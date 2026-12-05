@@ -7,7 +7,28 @@ cluster lock and the portlet preference checks change with the persistence and s
 
 ## Report
 
-REPORT_PLACEHOLDER
+Done. Head `8391b484a` passed its runs (below), and the report commit on top only adds this text
+and a merge of `feat/uportal-6` at `9104e88ff`.
+
+* Portlet output cache: `CachingPortletOutputHandlerTest`, `CachingPortletResourceOutputHandlerTest`
+  and `PortletCacheControlServiceImplTest` run again. The service test goes through the service and
+  checks scope, expiry, per-entry time to live, ETags and purging. Only its fixture knows Ehcache.
+  `HeaderSettingCacheControlTest` stays ignored here. Its revival found the bug fixed on
+  `fix/resource-cache-control-header`, which has its own note.
+* Cluster lock: the eight ignored tests run again, without sleeps for the abandoned-lock ones. They
+  run on every vendor in `db-integration.yml`. Their first CI run failed on MariaDB and MySQL. The
+  cause was the test context's 100 ms abandoned-lock age, now 60 s. They also found a product bug
+  in `unlockAbandonedLock`, fixed in 58597b442 with two new tests.
+* Portlet preferences: the four empty tests and four new ones check through Spring MVC who may
+  read and write definition and entity preferences. No denied case is allowed.
+* Every revived or new test fails on at least one seeded fault (table below). Survivors are
+  explained there.
+* Added beyond the brief: the lock fix 58597b442 (kept here by the coordinator) and the 60 s test
+  age. Also the separate header fix branch, and findings for P4-3 on per-entry time to live.
+* Open: proposed LOG rows need numbers. On `fix/resource-cache-control-header`, the replay entries
+  in uPortal-start. My processes are stopped. Worktrees `/home/user/wt/revive` and
+  `/home/user/wt/cache-header` are kept, and the local branches `rebuild-revive` and
+  `local/resource-cache-header` there can go.
 
 ## Ignored since
 
@@ -184,7 +205,13 @@ First push, uPortal `1078e5b92`:
 | DB copy tool 47539714681 | passed |
 | uPortal-start, paired by the coordinator | Integration 47539766393, CI 47539766382, HTTP replay 47539766520, Migration equivalence 47539766412, G-index 47539766392 |
 
-SECOND_RUNS
+Final code, uPortal `8391b484a`:
+
+| Run | Result |
+| --- | --- |
+| CI 47547437241 | red on JDK 25 only from the four time zone tests in `uPortal-events`, fixed on the integration branch since landing 14 (MOD-I450). JDK 21 was cancelled after that |
+| DB integration 47547469721 (manual) | passed on every vendor: PostgreSQL 18, MySQL 9.7, MariaDB 12.3, Oracle 23, SQL Server 2025, and the PostgreSQL 19, MySQL 26 and MariaDB 13 canaries |
+| DB copy tool 47547437161 | passed |
 
 ## Proposed LOG rows
 
