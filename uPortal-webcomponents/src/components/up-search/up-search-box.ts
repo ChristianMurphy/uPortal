@@ -57,16 +57,17 @@ export class UpSearchBox extends UpElement {
                 gap: var(--spacer-2);
             }
 
+            /* The size of the button text, so the icon follows the box's tokens */
             .icon {
-                width: 1rem;
-                height: 1rem;
+                width: 1em;
+                height: 1em;
             }
 
             .suggestions {
                 position: absolute;
                 z-index: 1000;
                 inset-inline: 0;
-                max-block-size: 20rem;
+                max-block-size: calc(20 * var(--up-rem));
                 margin: 0;
                 margin-block-start: var(--spacer-1);
                 overflow-y: auto;
