@@ -637,6 +637,16 @@ statistics from events stored before the upgrade still aggregate, and the aggreg
 change. An `ignoredEvents` filter in `eventHandlerContext.xml` that drops
 `PortletActionExecutionEvent` no longer affects search terms.
 
+## Web components scale their sizes by `--up-rem-scale`
+
+The web components size their controls in rem, and a rem inside a component resolves against the
+page's root font size. Respondr sets that to 10px. The components multiply their rem lengths by
+the CSS custom property `--up-rem-scale`, which Respondr's `common.scss` sets to 1.4 on `:root`
+beside the 10px root. A skin built on Respondr's `common.scss` inherits the rule. A skin with its
+own root font size sets the variable itself, such as `:root { --up-rem-scale: 1.6; }` for a 10px root
+and Bootstrap's own sizes. A skin that leaves the root at the browser's 16px doesn't need to set
+it, because the components' default is 1.
+
 ## Joda-Time replaced by `java.time` (outside the database mappings)
 
 Spring 6 dropped its Joda-Time support, so uPortal moves to `java.time`. This section covers the
