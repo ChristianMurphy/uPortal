@@ -1733,8 +1733,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             portletDef =
                     this.portletDefinitionRegistry.getPortletDefinition(String.valueOf(chanId));
             if (portletDef == null) {
-                // Portlet doesn't exist any more, drop the layout node
-                return 0;
+                // Portlet doesn't exist any more: drop its layout node, and keep the nodes after it
+                return this.saveStructure(node.getNextSibling(), structStmt, parmStmt);
             }
         }
 
