@@ -415,6 +415,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
 
         if (layout != null) {
+            this.removeSyntheticIds(person, layout);
             layout.addAttribute("script", "classpath://org/jasig/portal/io/import-layout_v3-2.crn");
             layout.addAttribute("username", userName);
         }
@@ -612,6 +613,15 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             }
         }
 
+        return layoutDoc.getRootElement();
+    }
+
+    /**
+     * Removes the database ids from a non-fragment owner's exported layout. The import gives the
+     * nodes new ones. Runs after the portlet preferences are matched to their nodes, which needs
+     * the ids.
+     */
+    private void removeSyntheticIds(IPerson person, org.dom4j.Element layout) {
         // Remove synthetic Ids, but from non-fragment owners only...
         if (!this.isFragmentOwner(person)) {
 
@@ -624,7 +634,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             // (5) Remove dlm:plfID...
             for (final Iterator<org.dom4j.Attribute> plfid =
                             (Iterator<org.dom4j.Attribute>)
-                                    layoutDoc.selectNodes("//@dlm:plfID").iterator();
+                                    layout.selectNodes("//@dlm:plfID").iterator();
                     plfid.hasNext(); ) {
                 final org.dom4j.Attribute plf = plfid.next();
                 plf.getParent().remove(plf);
@@ -632,15 +642,12 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
             // (6) Remove database Ids...
             for (final Iterator<org.dom4j.Attribute> ids =
-                            (Iterator<org.dom4j.Attribute>)
-                                    layoutDoc.selectNodes("//@ID").iterator();
+                            (Iterator<org.dom4j.Attribute>) layout.selectNodes("//@ID").iterator();
                     ids.hasNext(); ) {
                 final org.dom4j.Attribute a = ids.next();
                 a.getParent().remove(a);
             }
         }
-
-        return layoutDoc.getRootElement();
     }
 
     /**
