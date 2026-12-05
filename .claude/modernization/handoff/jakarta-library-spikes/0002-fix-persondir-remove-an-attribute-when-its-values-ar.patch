@@ -1,0 +1,96 @@
+From ec312366824384c3b5b7b4f690a0fd3768086bf6 Mon Sep 17 00:00:00 2001
+From: Christian Murphy <christian.murphy.42@gmail.com>
+Date: Sat, 5 Dec 2026 15:25:01 +0000
+Subject: [PATCH 2/3] fix(persondir): remove an attribute when its values are
+ null
+
+IAdditionalDescriptors says that the values may be null, but
+AdditionalDescriptors put the null into a ConcurrentHashMap, which
+throws NullPointerException. SpotBugs reports the three calls.
+
+Remove the attribute instead. uPortal never passes a null list, so a
+site sees no change. A test shows the new behaviour and that the
+1.8.16 original throws.
+
+Refs MOD-I?
+---
+ .../support/AdditionalDescriptors.java        | 10 ++++-----
+ .../CopiedPersonDirectoryClassesTest.java     | 21 +++++++++++++++++++
+ 2 files changed, 26 insertions(+), 5 deletions(-)
+
+diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
+index 8980fe6..78b9e7d 100644
+--- a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
++++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
+@@ -84,8 +84,10 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
+             final String name = newAttribute.getKey();
+             final List<Object> values = newAttribute.getValue();
+ 
++            // person-directory 1.8.16 put the null into the ConcurrentHashMap, which threw a
++            // NullPointerException. Removing the attribute is what "values may be null" means.
+             if (values == null) {
+-                this.attributes.put(name, null);
++                this.attributes.remove(name);
+             } else {
+                 this.attributes.put(name, new ArrayList<>(values));
+             }
+@@ -101,9 +103,7 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
+             final String name = newAttribute.getKey();
+             final List<Object> values = newAttribute.getValue();
+ 
+-            if (values == null) {
+-                newAttributes.put(name, null);
+-            } else {
++            if (values != null) {
+                 newAttributes.put(name, new ArrayList<>(values));
+             }
+         }
+@@ -120,7 +120,7 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
+         }
+ 
+         if (values == null) {
+-            return this.attributes.put(name, null);
++            return this.attributes.remove(name);
+         }
+ 
+         return this.attributes.put(name, new ArrayList<>(values));
+diff --git a/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
+index 575c476..7273441 100644
+--- a/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
++++ b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
+@@ -17,6 +17,7 @@ package org.apereo.portal.persondir.support;
+ import static org.junit.Assert.assertEquals;
+ import static org.junit.Assert.assertNull;
+ import static org.junit.Assert.assertSame;
++import static org.junit.Assert.assertThrows;
+ 
+ import java.util.Arrays;
+ import java.util.Collections;
+@@ -216,4 +217,24 @@ public class CopiedPersonDirectoryClassesTest {
+                 original.toString().replace("org.apereo.services.persondir.support.", ""),
+                 copy.toString().replace("org.apereo.portal.persondir.support.", ""));
+     }
++
++    /**
++     * The one intended difference: a null list of values removes the attribute. The original put
++     * the null into a ConcurrentHashMap and threw.
++     */
++    @Test
++    public void nullValuesRemoveTheAttribute() {
++        final AdditionalDescriptors copy = new AdditionalDescriptors();
++        copy.setAttributeValues("x", Collections.<Object>singletonList("a"));
++        copy.setAttributeValues("y", Collections.<Object>singletonList("b"));
++        assertEquals(Collections.<Object>singletonList("a"), copy.setAttributeValues("x", null));
++        copy.addAttributes(Collections.<String, List<Object>>singletonMap("y", null));
++        assertEquals(Collections.emptyMap(), copy.getAttributes());
++        copy.setAttributes(Collections.<String, List<Object>>singletonMap("z", null));
++        assertEquals(Collections.emptyMap(), copy.getAttributes());
++
++        final org.apereo.services.persondir.support.AdditionalDescriptors original =
++                new org.apereo.services.persondir.support.AdditionalDescriptors();
++        assertThrows(NullPointerException.class, () -> original.setAttributeValues("x", null));
++    }
+ }
+-- 
+2.43.0
+

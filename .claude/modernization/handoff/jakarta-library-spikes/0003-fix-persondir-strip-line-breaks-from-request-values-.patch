@@ -1,0 +1,64 @@
+From 3f659db5d52544a54a9918284e1ba1dc5ccb0a93 Mon Sep 17 00:00:00 2001
+From: Christian Murphy <christian.murphy.42@gmail.com>
+Date: Sat, 5 Dec 2026 15:25:01 +0000
+Subject: [PATCH 3/3] fix(persondir): strip line breaks from request values in
+ the filter log
+
+RequestAttributeSourceFilter logs request headers, cookies and
+parameters. A value with CR or LF can forge a log line. SpotBugs
+reports the three log calls.
+
+Replace CR and LF with an underscore in the logged values. The
+attributes the filter stores don't change. A site sees a difference
+only in a log line for a value that held a line break.
+
+Refs MOD-I?
+---
+ .../support/RequestAttributeSourceFilter.java      | 14 +++++++++++---
+ 1 file changed, 11 insertions(+), 3 deletions(-)
+
+diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
+index 7801808..5f11fda 100644
+--- a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
++++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
+@@ -411,13 +411,16 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
+                 logger.info(
+                         "No username found as attribute '{}' among {}",
+                         usernameAttribute,
+-                        attributes);
++                        forLog(attributes));
+                 username = null;
+             } else {
+                 username = usernameAttributes.get(0).toString();
+             }
+ 
+-            logger.debug("Adding attributes for user {}, attributes {}", username, attributes);
++            logger.debug(
++                    "Adding attributes for user {}, attributes {}",
++                    forLog(username),
++                    forLog(attributes));
+ 
+             this.additionalDescriptors.setName(username);
+ 
+@@ -607,7 +610,7 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
+             } else {
+                 logger.info(
+                         "Ignoring encoded parameter {} in referring url parameter because it has no value",
+-                        parts[0]);
++                        forLog(parts[0]));
+             }
+         }
+         return parameters;
+@@ -640,4 +643,9 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
+     private List<Object> list(final Object value) {
+         return Collections.singletonList(value);
+     }
++
++    /** Request values are logged on one line: CR and LF become '_' (log injection). */
++    private static String forLog(Object value) {
++        return String.valueOf(value).replace('\r', '_').replace('\n', '_');
++    }
+ }
+-- 
+2.43.0
+

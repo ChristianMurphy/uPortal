@@ -1,0 +1,1591 @@
+From a95db4fe144d66237943685b6f07d7f9e9075632 Mon Sep 17 00:00:00 2001
+From: Christian Murphy <christian.murphy.42@gmail.com>
+Date: Sat, 5 Dec 2026 15:25:01 +0000
+Subject: [PATCH 1/3] refactor(persondir): copy the request attribute classes
+ into uportal
+
+person-directory 3.x dropped five classes that uPortal wires: the
+request attribute filter, the additional descriptors, the mediating
+descriptors and their DAO. The filter is also the only class in
+person-directory 1.8.16 that uses javax.servlet, so it blocks the
+Jakarta switch whichever person-directory version uPortal keeps.
+
+Copy the five classes from person-directory 1.8.16 into
+org.apereo.portal.persondir.support and point
+PersonDirectoryConfiguration and CasAssertionSecurityContext at them.
+Only the package, the imports, the formatting, stale comments and the
+@Required annotation (Spring 6 removed it) differ from 1.8.16, so the
+copy can be read against the original. A test runs each class next to
+the original from the 1.8.16 jar and compares the results.
+
+SpotBugs reports six findings in the copied code. The next two commits
+fix them.
+
+Refs MOD-I?
+---
+ .../support/AdditionalDescriptors.java        | 168 +++++
+ ...ditionalDescriptorsPersonAttributeDao.java | 217 ++++++
+ .../support/IAdditionalDescriptors.java       |  59 ++
+ .../MediatingAdditionalDescriptors.java       | 156 +++++
+ .../support/RequestAttributeSourceFilter.java | 643 ++++++++++++++++++
+ .../CopiedPersonDirectoryClassesTest.java     | 219 ++++++
+ .../cas/CasAssertionSecurityContext.java      |   2 +-
+ .../PersonDirectoryConfiguration.java         |  10 +-
+ 8 files changed, 1468 insertions(+), 6 deletions(-)
+ create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
+ create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java
+ create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java
+ create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/MediatingAdditionalDescriptors.java
+ create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
+ create mode 100644 uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
+
+diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
+new file mode 100644
+index 0000000..8980fe6
+--- /dev/null
++++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
+@@ -0,0 +1,168 @@
++/**
++ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information regarding copyright ownership. Apereo
++ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
++ * this file except in compliance with the License. You may obtain a copy of the License at the
++ * following location:
++ *
++ * <p>http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
++ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
++ * express or implied. See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.apereo.portal.persondir.support;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
++import org.apache.commons.lang3.Validate;
++import org.apache.commons.lang3.builder.EqualsBuilder;
++import org.apache.commons.lang3.builder.HashCodeBuilder;
++import org.apache.commons.lang3.builder.ToStringBuilder;
++import org.apache.commons.lang3.builder.ToStringStyle;
++import org.apereo.services.persondir.IPersonAttributes;
++import org.apereo.services.persondir.util.CollectionsUtil;
++
++/**
++ * Implementation of {@link IPersonAttributes} for use with {@link
++ * AdditionalDescriptorsPersonAttributeDao}. Unlike most other implementations, <code>
++ * AdditionalDescriptors</code> is mutable. An instance of this class typically lives for the
++ * duration of a session or application, and external components are expected to add attributes to
++ * the collection after creation.
++ *
++ * @author awills
++ */
++public class AdditionalDescriptors implements IAdditionalDescriptors {
++
++    // Static Members.
++    private static final long serialVersionUID = 1L;
++
++    // Private Members.
++    private String name = null;
++    private Map<String, List<Object>> attributes = new ConcurrentHashMap<>();
++
++    /*
++     * Public API.
++     */
++
++    @Override
++    public Object getAttributeValue(final String name) {
++        final List<Object> values = attributes.get(name);
++        return values == null || values.size() == 0 ? null : values.get(0);
++    }
++
++    @Override
++    public List<Object> getAttributeValues(final String name) {
++        final List<Object> values = this.attributes.get(name);
++        if (values == null) {
++            return null;
++        }
++        return CollectionsUtil.safelyWrapAsUnmodifiableList(values);
++    }
++
++    @Override
++    public Map<String, List<Object>> getAttributes() {
++        return CollectionsUtil.safelyWrapAsUnmodifiableMap(this.attributes);
++    }
++
++    @Override
++    public String getName() {
++        return this.name;
++    }
++
++    @Override
++    public void setName(final String name) {
++        this.name = name;
++    }
++
++    @Override
++    public void addAttributes(final Map<String, List<Object>> attributes) {
++        for (final Map.Entry<String, List<Object>> newAttribute : attributes.entrySet()) {
++            final String name = newAttribute.getKey();
++            final List<Object> values = newAttribute.getValue();
++
++            if (values == null) {
++                this.attributes.put(name, null);
++            } else {
++                this.attributes.put(name, new ArrayList<>(values));
++            }
++        }
++    }
++
++    @Override
++    public void setAttributes(final Map<String, List<Object>> attributes) {
++        Validate.notNull(attributes, "Argument 'attributes' cannot be null");
++        final Map<String, List<Object>> newAttributes = new ConcurrentHashMap<>();
++
++        for (final Map.Entry<String, List<Object>> newAttribute : attributes.entrySet()) {
++            final String name = newAttribute.getKey();
++            final List<Object> values = newAttribute.getValue();
++
++            if (values == null) {
++                newAttributes.put(name, null);
++            } else {
++                newAttributes.put(name, new ArrayList<>(values));
++            }
++        }
++
++        this.attributes = newAttributes;
++    }
++
++    @Override
++    public List<Object> setAttributeValues(final String name, final List<Object> values) {
++        // Assertions.
++        if (name == null) {
++            final String msg = "Argument 'name' cannot be null.";
++            throw new IllegalArgumentException(msg);
++        }
++
++        if (values == null) {
++            return this.attributes.put(name, null);
++        }
++
++        return this.attributes.put(name, new ArrayList<>(values));
++    }
++
++    @Override
++    public List<Object> removeAttribute(final String name) {
++        Validate.notNull(name, "Argument 'name' cannot be null");
++        return this.attributes.remove(name);
++    }
++
++    /**
++     * @see java.lang.Object#equals(Object)
++     */
++    @Override
++    public boolean equals(final Object object) {
++        if (object == this) {
++            return true;
++        }
++        if (!(object instanceof IPersonAttributes)) {
++            return false;
++        }
++        final IPersonAttributes rhs = (IPersonAttributes) object;
++        return new EqualsBuilder().append(this.name, rhs.getName()).isEquals();
++    }
++
++    /**
++     * @see java.lang.Object#hashCode()
++     */
++    @Override
++    public int hashCode() {
++        return new HashCodeBuilder(1574945487, 827742191).append(this.name).toHashCode();
++    }
++
++    /**
++     * @see java.lang.Object#toString()
++     */
++    @Override
++    public String toString() {
++        return new ToStringBuilder(this, ToStringStyle.SHORT_PREFIX_STYLE)
++                .append("name", this.name)
++                .append("attributes", this.attributes)
++                .toString();
++    }
++}
+diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java
+new file mode 100644
+index 0000000..9b2d637
+--- /dev/null
++++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java
+@@ -0,0 +1,217 @@
++/**
++ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information regarding copyright ownership. Apereo
++ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
++ * this file except in compliance with the License. You may obtain a copy of the License at the
++ * following location:
++ *
++ * <p>http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
++ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
++ * express or implied. See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.apereo.portal.persondir.support;
++
++import com.fasterxml.jackson.annotation.JsonIgnore;
++import java.util.Collections;
++import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Set;
++import org.apereo.services.persondir.IPersonAttributeDao;
++import org.apereo.services.persondir.IPersonAttributeDaoFilter;
++import org.apereo.services.persondir.IPersonAttributes;
++import org.apereo.services.persondir.support.AbstractDefaultAttributePersonAttributeDao;
++import org.apereo.services.persondir.support.AbstractQueryPersonAttributeDao;
++import org.apereo.services.persondir.support.CaseInsensitiveNamedPersonImpl;
++import org.apereo.services.persondir.support.ICurrentUserProvider;
++import org.apereo.services.persondir.support.IUsernameAttributeProvider;
++import org.apereo.services.persondir.util.CaseCanonicalizationMode;
++
++/**
++ * Implementation of {@link IPersonAttributeDao} that allows other subsystems and components to
++ * <i>push</i> attributes to the <code>IPersonAttributeDao</code> stack. The collection of pushed
++ * attributes is represented by the <code>descriptors</code> property and backed by an instance of
++ * {@link AdditionalDescriptors}. In most cases this property should be configured as a
++ * Session-Scoped Proxy Bean. <br>
++ * <br>
++ * Configuration:
++ *
++ * <table border="1" summary="">
++ *     <tr>
++ *         <th align="left">Property</th>
++ *         <th align="left">Description</th>
++ *         <th align="left">Required</th>
++ *         <th align="left">Default</th>
++ *     </tr>
++ *     <tr>
++ *         <td align="right" valign="top">descriptors</td>
++ *         <td>
++ *             The {@link IPersonAttributes} object that models the collection
++ *             of pushed attributes.  In most cases this property should be configured
++ *             as a Session-Scoped Proxy Bean.
++ *         </td>
++ *         <td valign="top">Yes</td>
++ *         <td valign="top">null</td>
++ *     </tr>
++ * </table>
++ *
++ * @author awills
++ */
++public class AdditionalDescriptorsPersonAttributeDao
++        extends AbstractDefaultAttributePersonAttributeDao {
++    // Instance Members.
++    private IPersonAttributes descriptors;
++    private ICurrentUserProvider currentUserProvider;
++    private CaseCanonicalizationMode usernameCaseCanonicalizationMode =
++            AbstractQueryPersonAttributeDao.DEFAULT_USERNAME_CASE_CANONICALIZATION_MODE;
++    private Locale usernameCaseCanonicalizationLocale = Locale.getDefault();
++    private Set<String> possibleUserAttributeNames = null; // default
++
++    /*
++     * Public API.
++     */
++
++    /**
++     * Called by Spring DI to inject the collection of additional descriptors. Descriptors are user
++     * specific, and (therefore) the <code>Map</code> must be a session-scoped bean.
++     *
++     * @param descriptors Additional descriptors
++     */
++    public void setDescriptors(final IPersonAttributes descriptors) {
++
++        // Assertions.
++        if (descriptors == null) {
++            final String msg = "Argument 'descriptors' cannot be null";
++            throw new IllegalArgumentException(msg);
++        }
++
++        this.descriptors = descriptors;
++
++        if (this.logger.isDebugEnabled()) {
++            this.logger.debug("invoking setDescriptors(" + descriptors + ")");
++        }
++    }
++
++    public ICurrentUserProvider getCurrentUserProvider() {
++        return currentUserProvider;
++    }
++
++    /**
++     * Sets the {@link ICurrentUserProvider} to use when determining if the additional attributes
++     * should be returned.
++     *
++     * @param currentUserProvider current user provider
++     */
++    public void setCurrentUserProvider(final ICurrentUserProvider currentUserProvider) {
++        this.currentUserProvider = currentUserProvider;
++    }
++
++    /** Returns a <code>Set</code> containing only the configured username attribute. */
++    @Override
++    @JsonIgnore
++    public Set<String> getAvailableQueryAttributes(final IPersonAttributeDaoFilter filter) {
++        final IUsernameAttributeProvider usernameAttributeProvider =
++                super.getUsernameAttributeProvider();
++        return Collections.singleton(usernameAttributeProvider.getUsernameAttribute());
++    }
++
++    @Override
++    @JsonIgnore
++    public Set<IPersonAttributes> getPeopleWithMultivaluedAttributes(
++            final Map<String, List<Object>> query, final IPersonAttributeDaoFilter filter) {
++        if (this.logger.isDebugEnabled()) {
++            this.logger.debug("invoking getPeopleWithMultivaluedAttributes(" + query + ")");
++        }
++
++        final IUsernameAttributeProvider usernameAttributeProvider =
++                super.getUsernameAttributeProvider();
++        String uid = usernameAttributeProvider.getUsernameFromQuery(query);
++        if (uid == null) {
++            if (this.logger.isDebugEnabled()) {
++                this.logger.debug("No username attribute found in query, returning null");
++            }
++
++            return null;
++        }
++        uid =
++                usernameCaseCanonicalizationMode.canonicalize(
++                        uid, usernameCaseCanonicalizationLocale);
++
++        String targetName = this.descriptors.getName();
++        if (targetName == null) {
++            if (this.currentUserProvider != null) {
++                targetName = this.currentUserProvider.getCurrentUserName();
++            }
++
++            if (targetName == null) {
++                this.logger.warn(
++                        "AdditionalDescriptors has a null name and a null name was returned by the currentUserProvider, returning null. "
++                                + this.descriptors);
++                return null;
++            }
++        }
++
++        targetName =
++                usernameCaseCanonicalizationMode.canonicalize(
++                        targetName, usernameCaseCanonicalizationLocale);
++        if (uid.equals(targetName)) {
++            if (this.logger.isDebugEnabled()) {
++                this.logger.debug("Adding additional descriptors " + this.descriptors);
++            }
++
++            final IPersonAttributes personAttributes =
++                    new CaseInsensitiveNamedPersonImpl(
++                            targetName, this.descriptors.getAttributes());
++            return Collections.singleton(personAttributes);
++        }
++
++        return null;
++    }
++
++    @Override
++    public Set<String> getPossibleUserAttributeNames(final IPersonAttributeDaoFilter filter) {
++        return possibleUserAttributeNames;
++    }
++
++    /**
++     * Allows the developer to configure the set of possible attribute names in the Spring
++     * application context. Some downstream clients of person-directory need to know what attributes
++     * _may_ be present. The only way for this bean to know that is to tell it in config.
++     *
++     * @param possibleUserAttributeNames Set of possible attribute names.
++     * @since 1.6.2
++     */
++    public void setPossibleUserAttributeNames(final Set<String> possibleUserAttributeNames) {
++        this.possibleUserAttributeNames = possibleUserAttributeNames;
++    }
++
++    public CaseCanonicalizationMode getUsernameCaseCanonicalizationMode() {
++        return usernameCaseCanonicalizationMode;
++    }
++
++    public void setUsernameCaseCanonicalizationMode(
++            final CaseCanonicalizationMode usernameCaseCanonicalizationMode) {
++        if (usernameCaseCanonicalizationMode == null) {
++            this.usernameCaseCanonicalizationMode =
++                    AbstractQueryPersonAttributeDao.DEFAULT_USERNAME_CASE_CANONICALIZATION_MODE;
++        } else {
++            this.usernameCaseCanonicalizationMode = usernameCaseCanonicalizationMode;
++        }
++    }
++
++    public Locale getUsernameCaseCanonicalizationLocale() {
++        return usernameCaseCanonicalizationLocale;
++    }
++
++    public void setUsernameCaseCanonicalizationLocale(
++            final Locale usernameCaseCanonicalizationLocale) {
++        if (usernameCaseCanonicalizationLocale == null) {
++            this.usernameCaseCanonicalizationLocale = Locale.getDefault();
++        } else {
++            this.usernameCaseCanonicalizationLocale = usernameCaseCanonicalizationLocale;
++        }
++    }
++}
+diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java
+new file mode 100644
+index 0000000..d50144c
+--- /dev/null
++++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java
+@@ -0,0 +1,59 @@
++/**
++ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information regarding copyright ownership. Apereo
++ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
++ * this file except in compliance with the License. You may obtain a copy of the License at the
++ * following location:
++ *
++ * <p>http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
++ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
++ * express or implied. See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.apereo.portal.persondir.support;
++
++import java.util.List;
++import java.util.Map;
++import org.apereo.services.persondir.IPersonAttributes;
++
++/**
++ * Interface that describes what is essentially a mutable {@link IPersonAttributes} object
++ *
++ * @author Eric Dalquist
++ */
++public interface IAdditionalDescriptors extends IPersonAttributes {
++
++    /**
++     * @param name The user name for the attributes
++     */
++    public void setName(String name);
++
++    /**
++     * @param attributes Attributes to add to the existing attribute Map
++     */
++    public void addAttributes(Map<String, List<Object>> attributes);
++
++    /**
++     * This should be atomic to the view of other methods on this interface.
++     *
++     * @param attributes Replace all existing attributes witht he specified Map
++     */
++    public void setAttributes(Map<String, List<Object>> attributes);
++
++    /**
++     * Sets the specified attribute values
++     *
++     * @param name Name of the attribute, must not be null
++     * @param values Values for the attribute, may be null
++     * @return The previous values for the attribute if they existed
++     */
++    public List<Object> setAttributeValues(String name, List<Object> values);
++
++    /**
++     * @param name Removes the specified attribute, must not be null
++     * @return The removed values for the attribute if they existed
++     */
++    public List<Object> removeAttribute(String name);
++}
+diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/MediatingAdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/MediatingAdditionalDescriptors.java
+new file mode 100644
+index 0000000..57e581c
+--- /dev/null
++++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/MediatingAdditionalDescriptors.java
+@@ -0,0 +1,156 @@
++/**
++ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information regarding copyright ownership. Apereo
++ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
++ * this file except in compliance with the License. You may obtain a copy of the License at the
++ * following location:
++ *
++ * <p>http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
++ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
++ * express or implied. See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.apereo.portal.persondir.support;
++
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.List;
++import java.util.Map;
++import org.apache.commons.lang3.Validate;
++
++/**
++ * Uses a List of {@link IAdditionalDescriptors} objects to delegate method calls to. For
++ * set/add/remove operations all delegates are called. For get operations the first delegate to
++ * return a non-null/empty result is used.
++ *
++ * @author Eric Dalquist
++ */
++public class MediatingAdditionalDescriptors implements IAdditionalDescriptors {
++    private static final long serialVersionUID = 1L;
++
++    private List<IAdditionalDescriptors> delegateDescriptors = Collections.emptyList();
++
++    public void setDelegateDescriptors(final List<IAdditionalDescriptors> delegateDescriptors) {
++        Validate.noNullElements(
++                delegateDescriptors,
++                "delegateDescriptors List cannot be null or contain null attributes");
++        this.delegateDescriptors = new ArrayList<>(delegateDescriptors);
++    }
++
++    @Override
++    public void addAttributes(final Map<String, List<Object>> attributes) {
++        for (final IAdditionalDescriptors additionalDescriptors : this.delegateDescriptors) {
++            additionalDescriptors.addAttributes(attributes);
++        }
++    }
++
++    /**
++     * Returns list of all removed values
++     *
++     * @see IAdditionalDescriptors#removeAttribute(java.lang.String)
++     */
++    @Override
++    public List<Object> removeAttribute(final String name) {
++        List<Object> removedValues = null;
++
++        for (final IAdditionalDescriptors additionalDescriptors : this.delegateDescriptors) {
++            final List<Object> values = additionalDescriptors.removeAttribute(name);
++            if (values != null) {
++                if (removedValues == null) {
++                    removedValues = new ArrayList<>(values);
++                } else {
++                    removedValues.addAll(values);
++                }
++            }
++        }
++
++        return removedValues;
++    }
++
++    /**
++     * Returns list of all replaced values
++     *
++     * @see IAdditionalDescriptors#setAttributeValues(java.lang.String, java.util.List)
++     */
++    @Override
++    public List<Object> setAttributeValues(final String name, final List<Object> values) {
++        List<Object> replacedValues = null;
++
++        for (final IAdditionalDescriptors additionalDescriptors : delegateDescriptors) {
++            final List<Object> oldValues = additionalDescriptors.setAttributeValues(name, values);
++            if (oldValues != null) {
++                if (replacedValues == null) {
++                    replacedValues = new ArrayList<>(oldValues);
++                } else {
++                    replacedValues.addAll(oldValues);
++                }
++            }
++        }
++
++        return replacedValues;
++    }
++
++    @Override
++    public void setAttributes(final Map<String, List<Object>> attributes) {
++        for (final IAdditionalDescriptors additionalDescriptors : delegateDescriptors) {
++            additionalDescriptors.setAttributes(attributes);
++        }
++    }
++
++    @Override
++    public void setName(final String name) {
++        for (final IAdditionalDescriptors additionalDescriptors : delegateDescriptors) {
++            additionalDescriptors.setName(name);
++        }
++    }
++
++    @Override
++    public Object getAttributeValue(final String name) {
++        for (final IAdditionalDescriptors additionalDescriptors : delegateDescriptors) {
++            final Map<String, List<Object>> attributes = additionalDescriptors.getAttributes();
++            if (attributes != null && attributes.containsKey(name)) {
++                return additionalDescriptors.getAttributeValue(name);
++            }
++        }
++
++        return null;
++    }
++
++    @Override
++    public List<Object> getAttributeValues(final String name) {
++        for (final IAdditionalDescriptors additionalDescriptors : delegateDescriptors) {
++            final Map<String, List<Object>> attributes = additionalDescriptors.getAttributes();
++            if (attributes != null && attributes.containsKey(name)) {
++                return additionalDescriptors.getAttributeValues(name);
++            }
++        }
++
++        return null;
++    }
++
++    @Override
++    public Map<String, List<Object>> getAttributes() {
++        for (final IAdditionalDescriptors additionalDescriptors : delegateDescriptors) {
++            final Map<String, List<Object>> attributes = additionalDescriptors.getAttributes();
++            if (attributes != null && !attributes.isEmpty()) {
++                return attributes;
++            }
++        }
++
++        return Collections.emptyMap();
++    }
++
++    @Override
++    public String getName() {
++        for (final IAdditionalDescriptors additionalDescriptors : delegateDescriptors) {
++            final String name = additionalDescriptors.getName();
++            if (name != null) {
++                return name;
++            }
++        }
++
++        return null;
++    }
++}
+diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
+new file mode 100644
+index 0000000..7801808
+--- /dev/null
++++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
+@@ -0,0 +1,643 @@
++/**
++ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information regarding copyright ownership. Apereo
++ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
++ * this file except in compliance with the License. You may obtain a copy of the License at the
++ * following location:
++ *
++ * <p>http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
++ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
++ * express or implied. See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.apereo.portal.persondir.support;
++
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.util.Arrays;
++import java.util.Collections;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.LinkedHashMap;
++import java.util.LinkedList;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import javax.servlet.FilterChain;
++import javax.servlet.ServletException;
++import javax.servlet.ServletRequest;
++import javax.servlet.ServletResponse;
++import javax.servlet.http.Cookie;
++import javax.servlet.http.HttpServletRequest;
++import org.apache.commons.lang3.StringUtils;
++import org.apereo.services.persondir.support.MultivaluedPersonAttributeUtils;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.web.filter.GenericFilterBean;
++
++/**
++ * {@link javax.servlet.Filter} that can provide {@link HttpServletRequest} headers and other
++ * properties on the request as person attributes. The filter sets attributes on a {@link
++ * IAdditionalDescriptors} which it is configured with. To work correctly the {@link
++ * IAdditionalDescriptors} object needs to be a session scoped Spring bean so that each user gets
++ * only their own attributes correctly. <br>
++ * <br>
++ * Required Configuration:
++ *
++ * <ul>
++ *   <li>usernameAttribute
++ *   <li>additionalDescriptors
++ * </ul>
++ *
++ * @author Eric Dalquist
++ */
++public class RequestAttributeSourceFilter extends GenericFilterBean {
++    private Logger logger = LoggerFactory.getLogger(this.getClass());
++
++    public enum ProcessingPosition {
++        PRE,
++        POST,
++        BOTH;
++    }
++
++    private String usernameAttribute;
++    private Map<String, Set<String>> cookieAttributeMapping = Collections.emptyMap();
++    private Map<String, Set<String>> headerAttributeMapping = Collections.emptyMap();
++    private Map<String, Set<String>> parameterAttributeMapping = Collections.emptyMap();
++    private Map<String, Set<String>> requestAttributeMapping = Collections.emptyMap();
++    private Set<String> headersToIgnoreSemicolons =
++            new HashSet<>(Arrays.asList(new String[] {"User-Agent"}));
++    private IAdditionalDescriptors additionalDescriptors;
++    private String remoteUserAttribute;
++    private String remoteAddrAttribute;
++    private String remoteHostAttribute;
++    private String serverNameAttribute;
++    private String serverPortAttribute;
++    private boolean clearExistingAttributes = false;
++    private String referringParameterName;
++    private String urlCharacterEncoding = StandardCharsets.UTF_8.name();
++
++    private ProcessingPosition processingPosition = ProcessingPosition.POST;
++
++    public String getUsernameAttribute() {
++        return usernameAttribute;
++    }
++
++    /**
++     * The name of the attribute from the request (header or property) to use as the username.
++     * Required so that Person Directory can later associate these attributes with the user
++     * correctly during queries.
++     *
++     * @param usernameAttribute Name of the attribute from the request (header or property) to use
++     *     as the username
++     */
++    public void setUsernameAttribute(final String usernameAttribute) {
++        this.usernameAttribute = usernameAttribute;
++    }
++
++    public String getRemoteUserAttribute() {
++        return remoteUserAttribute;
++    }
++
++    /**
++     * If specified {@link HttpServletRequest#getRemoteUser()} is added as an attribute under the
++     * provided name
++     *
++     * @param remoteUserAttribute Name of the attribute to add when {@link
++     *     HttpServletRequest#getRemoteUser()} is invoked
++     */
++    public void setRemoteUserAttribute(final String remoteUserAttribute) {
++        this.remoteUserAttribute = remoteUserAttribute;
++    }
++
++    public String getRemoteAddrAttribute() {
++        return remoteAddrAttribute;
++    }
++
++    /**
++     * If specified {@link HttpServletRequest#getRemoteAddr()} is added as an attribute under the
++     * provided name
++     *
++     * @param remoteAddrAttribute Name of the attribute to add when {@link
++     *     HttpServletRequest#getRemoteAddr()} is invoked
++     */
++    public void setRemoteAddrAttribute(final String remoteAddrAttribute) {
++        this.remoteAddrAttribute = remoteAddrAttribute;
++    }
++
++    public String getRemoteHostAttribute() {
++        return remoteHostAttribute;
++    }
++
++    /**
++     * If specified {@link HttpServletRequest#getRemoteHost()} is added as an attribute under the
++     * provided name
++     *
++     * @param remoteHostAttribute Name of the attribute to add when {@link
++     *     HttpServletRequest#getRemoteHost()} is invoked
++     */
++    public void setRemoteHostAttribute(final String remoteHostAttribute) {
++        this.remoteHostAttribute = remoteHostAttribute;
++    }
++
++    public String getServerNameAttribute() {
++        return serverNameAttribute;
++    }
++
++    /**
++     * If specified {@link HttpServletRequest#getServerName()} is added as an attribute under the
++     * provided name
++     *
++     * @param serverNameAttribute Name of the attribute to add when {@link
++     *     HttpServletRequest#getServerName()} is invoked
++     */
++    public void setServerNameAttribute(final String serverNameAttribute) {
++        this.serverNameAttribute = serverNameAttribute;
++    }
++
++    public String getServerPortAttribute() {
++        return serverPortAttribute;
++    }
++
++    /**
++     * If specified {@link HttpServletRequest#getServerPort()} is added as an attribute under the
++     * provided name
++     *
++     * @param serverPortAttribute Name of the attribute to add when {@link
++     *     HttpServletRequest#getServerPort()} is invoked
++     */
++    public void setServerPortAttribute(final String serverPortAttribute) {
++        this.serverPortAttribute = serverPortAttribute;
++    }
++
++    public IAdditionalDescriptors getAdditionalDescriptors() {
++        return additionalDescriptors;
++    }
++
++    /**
++     * The {@link IAdditionalDescriptors} instance to set request attributes on. This should be a
++     * Spring session-scoped proxy to allow each session to have its own set of request-populated
++     * attributes.
++     *
++     * @param additionalDescriptors {@link IAdditionalDescriptors} instance to set request
++     *     attributes on
++     */
++    public void setAdditionalDescriptors(final IAdditionalDescriptors additionalDescriptors) {
++        this.additionalDescriptors = additionalDescriptors;
++    }
++
++    public boolean isClearExistingAttributes() {
++        return clearExistingAttributes;
++    }
++
++    /**
++     * If true when attributes are found on the request any existing attributes in the provided
++     * {@link IAdditionalDescriptors} object will cleared and replaced with the new attributes. If
++     * false (default) the new attributes overwrite existing attributes of the same name but
++     * attributes in {@link IAdditionalDescriptors} not found on the current request are not
++     * touched.
++     *
++     * @param clearExistingAttributes If existing all attributes should be cleared when any new
++     *     attributes are found.
++     */
++    public void setClearExistingAttributes(final boolean clearExistingAttributes) {
++        this.clearExistingAttributes = clearExistingAttributes;
++    }
++
++    public ProcessingPosition getProcessingPosition() {
++        return processingPosition;
++    }
++
++    /**
++     * Sets the pre/post/both position of the processing relative to the doFilter call. PRE means
++     * the attribute processing happens before the doFilter call POST means the attribute processing
++     * happens after the doFilter call BOTH means the attribute processing happens before and after
++     * the doFilter call
++     *
++     * @param processingPosition Processing position
++     */
++    public void setProcessingPosition(final ProcessingPosition processingPosition) {
++        this.processingPosition = processingPosition;
++    }
++
++    /**
++     * Set the {@link Map} to use for mapping from a cookie name to an attribute name or {@link Set}
++     * of attribute names. Cookie names that are not specified as keys in this {@link Map} will be
++     * ignored. <br>
++     * The passed {@link Map} must have keys of type {@link String} and values of type {@link
++     * String} or a {@link Set} of {@link String}.
++     *
++     * @param cookieAttributeMapping {@link Map} from cookie names to attribute names, may not be
++     *     null.
++     * @throws IllegalArgumentException If the {@link Map} doesn't follow the rules stated above.
++     * @see MultivaluedPersonAttributeUtils#parseAttributeToAttributeMapping(Map)
++     */
++    public void setCookieAttributeMapping(final Map<String, ?> cookieAttributeMapping) {
++        this.cookieAttributeMapping = makeMapValueSetOfStrings(cookieAttributeMapping);
++    }
++
++    public Map<String, Set<String>> getCookieAttributeMapping() {
++        return cookieAttributeMapping;
++    }
++
++    public Map<String, Set<String>> getHeaderAttributeMapping() {
++        return headerAttributeMapping;
++    }
++
++    /**
++     * Set the {@link Map} to use for mapping from a header name to an attribute name or {@link Set}
++     * of attribute names. Header names that are not specified as keys in this {@link Map} will be
++     * ignored. <br>
++     * The passed {@link Map} must have keys of type {@link String} and values of type {@link
++     * String} or a {@link Set} of {@link String}.
++     *
++     * @param headerAttributeMapping {@link Map} from header names to attribute names, may not be
++     *     null.
++     * @throws IllegalArgumentException If the {@link Map} doesn't follow the rules stated above.
++     * @see MultivaluedPersonAttributeUtils#parseAttributeToAttributeMapping(Map)
++     */
++    public void setHeaderAttributeMapping(final Map<String, ?> headerAttributeMapping) {
++        this.headerAttributeMapping = makeMapValueSetOfStrings(headerAttributeMapping);
++    }
++
++    public Map<String, Set<String>> getRequestAttributeMapping() {
++        return requestAttributeMapping;
++    }
++
++    /**
++     * Set the {@link Map} to use for mapping from a request attributes to an attribute name or
++     * {@link Set} of attribute names. Request attributes that are not specified as keys in this
++     * {@link Map} will be ignored. <br>
++     * The passed {@link Map} must have keys of type {@link String} and values of type {@link
++     * String} or a {@link Set} of {@link String}.
++     *
++     * @param requestAttributeMapping {@link Map} from request attributes to attribute names, may
++     *     not be null.
++     * @throws IllegalArgumentException If the {@link Map} doesn't follow the rules stated above.
++     * @see MultivaluedPersonAttributeUtils#parseAttributeToAttributeMapping(Map)
++     */
++    public void setRequestAttributeMapping(final Map<String, ?> requestAttributeMapping) {
++        this.requestAttributeMapping = makeMapValueSetOfStrings(requestAttributeMapping);
++    }
++
++    public Map<String, Set<String>> getParameterAttributeMapping() {
++        return parameterAttributeMapping;
++    }
++
++    /**
++     * Set the {@link Map} to use for mapping from a parameter name to an attribute name or {@link
++     * Set} of attribute names. Parameter names that are not specified as keys in this {@link Map}
++     * will be ignored. <br>
++     * The passed {@link Map} must have keys of type {@link String} and values of type {@link
++     * String} or a {@link Set} of {@link String}.
++     *
++     * @param parameterAttributeMapping {@link Map} from parameter names to attribute names, may not
++     *     be null.
++     * @throws IllegalArgumentException If the {@link Map} doesn't follow the rules stated above.
++     * @see MultivaluedPersonAttributeUtils#parseAttributeToAttributeMapping(Map)
++     * @since 1.7.1
++     */
++    public void setParameterAttributeMapping(final Map<String, ?> parameterAttributeMapping) {
++        this.parameterAttributeMapping = makeMapValueSetOfStrings(parameterAttributeMapping);
++    }
++
++    private Map<String, Set<String>> makeMapValueSetOfStrings(Map<String, ?> attributeMapping) {
++        final Map<String, Set<String>> parsedParameterAttributeMapping =
++                MultivaluedPersonAttributeUtils.parseAttributeToAttributeMapping(attributeMapping);
++
++        if (parsedParameterAttributeMapping.containsKey("")) {
++            throw new IllegalArgumentException(
++                    "The map from attribute names to attributes must not have any empty keys.");
++        }
++        return parsedParameterAttributeMapping;
++    }
++
++    public String getReferringParameterName() {
++        return referringParameterName;
++    }
++
++    /**
++     * Name of a request parameter whose value is decoded and checked for <code>
++     * parameterAttributeMapping</code> matches. This is useful when the user's browser follows a
++     * redirect path and the request parameters from the user's original request are encoded in a
++     * 'refUrl' or similar parameter. uPortal, for instance, does this. When a user accesses
++     * /uPortal?nativeClient=true, a redirect chain encodes this to
++     * '/uPortal/Login?refUrl=%2FuPortal%2F%3FnativeClient%3Dtrue'. Has no effect if not specified
++     * or if <code>parameterAttributeMapping</code> does not have matches to request parameters in
++     * the <code>referringParameterName</code>. If specified, <code>parameterAttributeMapping</code>
++     * matches in first the <code>referringParameterName</code> and then the request parameters
++     * (thus would overwrite).
++     *
++     * @param referringParameterName Name of a request parameter to decode and inspect for <code>
++     *     parameterAttributeMapping</code> matches.
++     * @since 1.7.1
++     */
++    public void setReferringParameterName(String referringParameterName) {
++        this.referringParameterName = referringParameterName;
++    }
++
++    public String getUrlCharacterEncoding() {
++        return urlCharacterEncoding;
++    }
++
++    /**
++     * Sets the URL character encoding to use to decode the value of the <code>
++     * referringParameterName</code> if it was specified. Defaults to UTF-8.
++     *
++     * @param urlCharacterEncoding URL character encoding name
++     * @since 1.7.1
++     */
++    public void setUrlCharacterEncoding(String urlCharacterEncoding) {
++        this.urlCharacterEncoding = urlCharacterEncoding;
++    }
++
++    public Set<String> getHeadersToIgnoreSemicolons() {
++        return headersToIgnoreSemicolons;
++    }
++
++    /**
++     * Set of header values to ignore splitting on semicolons. Some HTTP Headers, such as the
++     * User-Agent string, should not be split on semicolons. Defaults to User-Agent
++     *
++     * @param headersToIgnoreSemicolons Set of HTTP Header names to not split its value on
++     *     semicolons into multiple values
++     */
++    public void setHeadersToIgnoreSemicolons(Set<String> headersToIgnoreSemicolons) {
++        this.headersToIgnoreSemicolons = headersToIgnoreSemicolons;
++    }
++
++    @Override
++    public final void doFilter(
++            final ServletRequest servletRequest,
++            final ServletResponse servletResponse,
++            final FilterChain chain)
++            throws IOException, ServletException {
++        if (ProcessingPosition.PRE == this.processingPosition
++                || ProcessingPosition.BOTH == this.processingPosition) {
++            this.doProcessing(servletRequest);
++        }
++
++        chain.doFilter(servletRequest, servletResponse);
++
++        if (ProcessingPosition.POST == this.processingPosition
++                || ProcessingPosition.BOTH == this.processingPosition) {
++            this.doProcessing(servletRequest);
++        }
++    }
++
++    private void doProcessing(final ServletRequest servletRequest) {
++        if (servletRequest instanceof HttpServletRequest) {
++            final HttpServletRequest httpServletRequest = (HttpServletRequest) servletRequest;
++
++            final Map<String, List<Object>> attributes = new LinkedHashMap<>();
++
++            this.addRequestProperties(httpServletRequest, attributes);
++
++            this.addRequestCookies(httpServletRequest, attributes);
++
++            this.addRequestHeaders(httpServletRequest, attributes);
++
++            addRequestParameters(httpServletRequest, attributes);
++
++            addRequestAttributes(httpServletRequest, attributes);
++
++            final String username;
++            final List<Object> usernameAttributes = attributes.get(this.usernameAttribute);
++            if (usernameAttributes == null
++                    || usernameAttributes.isEmpty()
++                    || usernameAttributes.get(0) == null) {
++                logger.info(
++                        "No username found as attribute '{}' among {}",
++                        usernameAttribute,
++                        attributes);
++                username = null;
++            } else {
++                username = usernameAttributes.get(0).toString();
++            }
++
++            logger.debug("Adding attributes for user {}, attributes {}", username, attributes);
++
++            this.additionalDescriptors.setName(username);
++
++            if (this.clearExistingAttributes) {
++                this.additionalDescriptors.setAttributes(attributes);
++            } else {
++                this.additionalDescriptors.addAttributes(attributes);
++            }
++        }
++    }
++
++    /**
++     * Add other properties from the request to the attributes map.
++     *
++     * @param httpServletRequest Http Servlet Request
++     * @param attributes Map of attributes to add additional attributes to from the Http Request
++     */
++    protected void addRequestProperties(
++            final HttpServletRequest httpServletRequest,
++            final Map<String, List<Object>> attributes) {
++        if (this.remoteUserAttribute != null) {
++            final String remoteUser = httpServletRequest.getRemoteUser();
++            attributes.put(this.remoteUserAttribute, list(remoteUser));
++        }
++        if (this.remoteAddrAttribute != null) {
++            final String remoteAddr = httpServletRequest.getRemoteAddr();
++            attributes.put(this.remoteAddrAttribute, list(remoteAddr));
++        }
++        if (this.remoteHostAttribute != null) {
++            final String remoteHost = httpServletRequest.getRemoteHost();
++            attributes.put(this.remoteHostAttribute, list(remoteHost));
++        }
++        if (this.serverNameAttribute != null) {
++            final String serverName = httpServletRequest.getServerName();
++            attributes.put(this.serverNameAttribute, list(serverName));
++        }
++        if (this.serverPortAttribute != null) {
++            final int serverPort = httpServletRequest.getServerPort();
++            attributes.put(this.serverPortAttribute, list(serverPort));
++        }
++    }
++
++    /**
++     * Add request cookies to the attributes map
++     *
++     * @param httpServletRequest Http Servlet Request
++     * @param attributes Map of attributes to add additional attributes to from the Http Request
++     */
++    protected void addRequestCookies(
++            final HttpServletRequest httpServletRequest,
++            final Map<String, List<Object>> attributes) {
++        final Cookie[] cookies = httpServletRequest.getCookies();
++        if (cookies == null) {
++            return;
++        }
++
++        for (final Cookie cookie : cookies) {
++            final String cookieName = cookie.getName();
++            if (this.cookieAttributeMapping.containsKey(cookieName)) {
++                for (final String attributeName : this.cookieAttributeMapping.get(cookieName)) {
++                    attributes.put(attributeName, list(cookie.getValue()));
++                }
++            }
++        }
++    }
++
++    /**
++     * Add request headers to the attributes map
++     *
++     * @param httpServletRequest Http Servlet Request
++     * @param attributes Map of attributes to add additional attributes to from the Http Request
++     */
++    protected void addRequestHeaders(
++            final HttpServletRequest httpServletRequest,
++            final Map<String, List<Object>> attributes) {
++        for (final Map.Entry<String, Set<String>> headerAttributeEntry :
++                this.headerAttributeMapping.entrySet()) {
++            final String headerName = headerAttributeEntry.getKey();
++            final String value = httpServletRequest.getHeader(headerName);
++
++            if (value != null) {
++                for (final String attributeName : headerAttributeEntry.getValue()) {
++                    attributes.put(
++                            attributeName,
++                            headersToIgnoreSemicolons.contains(headerName)
++                                    ? list(value)
++                                    : splitOnSemiColonHandlingBackslashEscaping(value));
++                }
++            }
++        }
++    }
++
++    /**
++     * Add specified request parameters to the attributes map. Some Shibboleth (Apache httpd
++     * mod-shib) configurations use environment variables which get passed by AJP as request
++     * attributes rather than HTTP Headers to pass attributes from the IDP to the application. Since
++     * the attributes are likely from Shib, we want to do the same semicolon splitting behavior as
++     * HTTP headers. Shib often passes multi-valued attributes, such as a list of user roles.
++     *
++     * @param httpServletRequest Servlet Request
++     * @param attributes Map of attributes to add additional attributes to from the Http Request
++     * @since 1.7.1
++     */
++    protected void addRequestAttributes(
++            final HttpServletRequest httpServletRequest,
++            final Map<String, List<Object>> attributes) {
++        for (final Map.Entry<String, Set<String>> attributeMapping :
++                requestAttributeMapping.entrySet()) {
++            final String attributeName = attributeMapping.getKey();
++            final Object value = httpServletRequest.getAttribute(attributeName);
++
++            if (value != null) {
++                if (value instanceof String) {
++                    for (final String attrName : attributeMapping.getValue()) {
++                        attributes.put(
++                                attrName,
++                                splitOnSemiColonHandlingBackslashEscaping((String) value));
++                    }
++                } else {
++                    logger.warn(
++                            "Specified request attribute {} is not a String, is a {} so it is ignored",
++                            attributeName,
++                            value.getClass());
++                }
++            } else {
++                logger.debug("Did not find request attribute {} in the request", attributeName);
++            }
++        }
++    }
++
++    /**
++     * Add specified request parameters to the attributes map. The request parameters may be
++     * directly in the URL or in a referringUrl parameter (with uPortal accessing
++     * /uPortal?nativeClient=true will go through several redirects and get turned into
++     * /uPortal/Login?refUrl=%2FuPortal%2F%3FnativeClient%3Dtrue, which when fetched with
++     * request.getParameter(refurl) yields '/uPortal/?nativeClient=true').
++     *
++     * @param httpServletRequest Servlet Request
++     * @param attributes Map of attributes to add additional attributes to from the Http Request
++     * @since 1.7.1
++     */
++    protected void addRequestParameters(
++            final HttpServletRequest httpServletRequest,
++            final Map<String, List<Object>> attributes) {
++        // If a referringParameterName is specified, first match against
++        if (referringParameterName != null
++                && StringUtils.isNotBlank(
++                        httpServletRequest.getParameter(referringParameterName))) {
++            String referringValue = httpServletRequest.getParameter(referringParameterName);
++            Map<String, String> referringParameters = parseRequestParameterString(referringValue);
++            for (final Map.Entry<String, Set<String>> parameterMapping :
++                    parameterAttributeMapping.entrySet()) {
++                final String parameterName = parameterMapping.getKey();
++                final String value = referringParameters.get(parameterName);
++
++                if (value != null) {
++                    for (final String attributeName : parameterMapping.getValue()) {
++                        attributes.put(attributeName, list(value));
++                    }
++                }
++            }
++        }
++        for (final Map.Entry<String, Set<String>> parameterMapping :
++                parameterAttributeMapping.entrySet()) {
++            final String parameterName = parameterMapping.getKey();
++            final String value = httpServletRequest.getParameter(parameterName);
++
++            if (value != null) {
++                for (final String attributeName : parameterMapping.getValue()) {
++                    attributes.put(attributeName, list(value));
++                }
++            }
++        }
++    }
++
++    private Map<String, String> parseRequestParameterString(String requestParameterString) {
++        Map<String, String> parameters = new HashMap<>();
++        if (requestParameterString.indexOf("?") > 0) {
++            requestParameterString =
++                    requestParameterString.substring(requestParameterString.indexOf("?") + 1);
++        }
++        String[] parameterStrings = requestParameterString.trim().split("&");
++        for (String parameterString : parameterStrings) {
++            String[] parts = parameterString.split("=");
++            if (parts.length > 1) {
++                parameters.put(parts[0], parts[1]);
++            } else {
++                logger.info(
++                        "Ignoring encoded parameter {} in referring url parameter because it has no value",
++                        parts[0]);
++            }
++        }
++        return parameters;
++    }
++
++    /* Multiple attribute values are separated by a semicolon, and semicolons in values are escaped with a backslash */
++    /* (https://wiki.shibboleth.net/confluence/display/SHIB2/NativeSPAttributeAccess) */
++    /* transforms "a;b" into list { "a", "b" } */
++    /* transforms "a\;b" into list { "a;b" } */
++    /* transforms "a;b\;" into list { "a", "b;" } */
++    private static List<Object> splitOnSemiColonHandlingBackslashEscaping(final String in) {
++        final List<Object> result = new LinkedList<>();
++
++        int i = 1;
++        String prefix = "";
++        final String[] splitStringArr = in.split(";");
++        for (final String s : splitStringArr) {
++            final String s2 = s.replaceFirst("\\\\$", ";");
++            if (s.equals(s2) || i == splitStringArr.length) {
++                result.add(prefix + s2);
++                prefix = "";
++            } else {
++                prefix += s2;
++            }
++            i++;
++        }
++        return result;
++    }
++
++    private List<Object> list(final Object value) {
++        return Collections.singletonList(value);
++    }
++}
+diff --git a/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
+new file mode 100644
+index 0000000..575c476
+--- /dev/null
++++ b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
+@@ -0,0 +1,219 @@
++/**
++ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
++ * distributed with this work for additional information regarding copyright ownership. Apereo
++ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
++ * this file except in compliance with the License. You may obtain a copy of the License at the
++ * following location:
++ *
++ * <p>http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
++ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
++ * express or implied. See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++package org.apereo.portal.persondir.support;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertNull;
++import static org.junit.Assert.assertSame;
++
++import java.util.Arrays;
++import java.util.Collections;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import javax.servlet.http.Cookie;
++import org.apereo.services.persondir.IPersonAttributeDaoFilter;
++import org.apereo.services.persondir.IPersonAttributes;
++import org.apereo.services.persondir.support.SimpleUsernameAttributeProvider;
++import org.junit.Test;
++import org.springframework.mock.web.MockFilterChain;
++import org.springframework.mock.web.MockHttpServletRequest;
++import org.springframework.mock.web.MockHttpServletResponse;
++
++/**
++ * The classes copied from person-directory 1.8.16 behave as the originals. Each test runs the same
++ * steps on the copy and on the original from the person-directory jar and compares the results. The
++ * originals go away when uPortal stops depending on person-directory 1.8.x; delete the comparison
++ * then and keep the expected values.
++ */
++public class CopiedPersonDirectoryClassesTest {
++
++    private static final IPersonAttributeDaoFilter ALL = IPersonAttributeDaoFilter.alwaysChoose();
++
++    /** The request uPortal's requestAttributeSourceFilter sees after a Shibboleth or CAS login. */
++    private static MockHttpServletRequest request() {
++        final MockHttpServletRequest request =
++                new MockHttpServletRequest("GET", "/uPortal/f/welcome");
++        request.setRemoteUser("student");
++        request.setServerName("portal.example.edu");
++        request.addHeader("User-Agent", "Mozilla/5.0 (X11; Linux x86_64)");
++        request.addHeader("eppn", "student@example.edu;sam@example.edu");
++        request.addHeader("affiliation", "member;student");
++        request.setCookies(new Cookie("campus", "north"));
++        request.addParameter("lang", "fr");
++        request.setAttribute("Shib-Identity-Provider", "https://idp.example.edu/idp");
++        return request;
++    }
++
++    private static Map<String, Set<String>> mapping(String... pairs) {
++        final Map<String, Set<String>> result = new HashMap<>();
++        for (int i = 0; i < pairs.length; i += 2) {
++            result.put(pairs[i], Collections.singleton(pairs[i + 1]));
++        }
++        return result;
++    }
++
++    /** Configures the copied filter as PersonDirectoryConfiguration does, plus every source. */
++    private static void configure(RequestAttributeSourceFilter filter, IAdditionalDescriptors d) {
++        filter.setAdditionalDescriptors(d);
++        filter.setUsernameAttribute("remoteUser");
++        filter.setRemoteUserAttribute("remoteUser");
++        filter.setServerNameAttribute("serverName");
++        filter.setProcessingPosition(RequestAttributeSourceFilter.ProcessingPosition.BOTH);
++        filter.setHeaderAttributeMapping(
++                mapping("user-agent", "agentDevice", "eppn", "eppn", "affiliation", "affiliation"));
++        filter.setHeadersToIgnoreSemicolons(Collections.singleton("user-agent"));
++        filter.setCookieAttributeMapping(mapping("campus", "campus"));
++        filter.setParameterAttributeMapping(mapping("lang", "locale"));
++        filter.setRequestAttributeMapping(mapping("Shib-Identity-Provider", "idp"));
++    }
++
++    private static void configure(
++            org.apereo.services.persondir.support.web.RequestAttributeSourceFilter filter,
++            org.apereo.services.persondir.support.IAdditionalDescriptors d) {
++        filter.setAdditionalDescriptors(d);
++        filter.setUsernameAttribute("remoteUser");
++        filter.setRemoteUserAttribute("remoteUser");
++        filter.setServerNameAttribute("serverName");
++        filter.setProcessingPosition(
++                org.apereo.services.persondir.support.web.RequestAttributeSourceFilter
++                        .ProcessingPosition.BOTH);
++        filter.setHeaderAttributeMapping(
++                mapping("user-agent", "agentDevice", "eppn", "eppn", "affiliation", "affiliation"));
++        filter.setHeadersToIgnoreSemicolons(Collections.singleton("user-agent"));
++        filter.setCookieAttributeMapping(mapping("campus", "campus"));
++        filter.setParameterAttributeMapping(mapping("lang", "locale"));
++        filter.setRequestAttributeMapping(mapping("Shib-Identity-Provider", "idp"));
++    }
++
++    @Test
++    public void filterSetsTheSameAttributesAsTheOriginal() throws Exception {
++        final AdditionalDescriptors copy = new AdditionalDescriptors();
++        final RequestAttributeSourceFilter copyFilter = new RequestAttributeSourceFilter();
++        configure(copyFilter, copy);
++        copyFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
++
++        final org.apereo.services.persondir.support.AdditionalDescriptors original =
++                new org.apereo.services.persondir.support.AdditionalDescriptors();
++        final org.apereo.services.persondir.support.web.RequestAttributeSourceFilter
++                originalFilter =
++                        new org.apereo.services.persondir.support.web
++                                .RequestAttributeSourceFilter();
++        configure(originalFilter, original);
++        originalFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
++
++        assertEquals("student", copy.getName());
++        assertEquals(
++                Arrays.asList("student@example.edu", "sam@example.edu"),
++                copy.getAttributeValues("eppn"));
++        assertEquals(
++                Collections.singletonList("Mozilla/5.0 (X11; Linux x86_64)"),
++                copy.getAttributeValues("agentDevice"));
++        assertEquals("portal.example.edu", copy.getAttributeValue("serverName"));
++        assertEquals("north", copy.getAttributeValue("campus"));
++        assertEquals("fr", copy.getAttributeValue("locale"));
++        assertEquals("https://idp.example.edu/idp", copy.getAttributeValue("idp"));
++
++        assertEquals(original.getName(), copy.getName());
++        assertEquals(original.getAttributes(), copy.getAttributes());
++    }
++
++    /**
++     * The chain uPortal builds: a session-scoped and a request-scoped descriptor behind a mediating
++     * one, read by the DAO for the current user only.
++     */
++    @Test
++    public void daoReturnsTheSameAttributesAsTheOriginal() {
++        final MediatingAdditionalDescriptors copy = new MediatingAdditionalDescriptors();
++        final AdditionalDescriptors copySession = new AdditionalDescriptors();
++        final AdditionalDescriptors copyRequest = new AdditionalDescriptors();
++        copy.setDelegateDescriptors(
++                Arrays.<IAdditionalDescriptors>asList(copySession, copyRequest));
++        final AdditionalDescriptorsPersonAttributeDao copyDao =
++                new AdditionalDescriptorsPersonAttributeDao();
++        copyDao.setDescriptors(copy);
++        copyDao.setUsernameAttributeProvider(new SimpleUsernameAttributeProvider("username"));
++        copyDao.setCurrentUserProvider(() -> "student");
++
++        final org.apereo.services.persondir.support.MediatingAdditionalDescriptors original =
++                new org.apereo.services.persondir.support.MediatingAdditionalDescriptors();
++        final org.apereo.services.persondir.support.AdditionalDescriptors originalSession =
++                new org.apereo.services.persondir.support.AdditionalDescriptors();
++        original.setDelegateDescriptors(
++                Arrays.<org.apereo.services.persondir.support.IAdditionalDescriptors>asList(
++                        originalSession,
++                        new org.apereo.services.persondir.support.AdditionalDescriptors()));
++        final org.apereo.services.persondir.support.AdditionalDescriptorsPersonAttributeDao
++                originalDao =
++                        new org.apereo.services.persondir.support
++                                .AdditionalDescriptorsPersonAttributeDao();
++        originalDao.setDescriptors(original);
++        originalDao.setUsernameAttributeProvider(new SimpleUsernameAttributeProvider("username"));
++        originalDao.setCurrentUserProvider(() -> "student");
++
++        final Map<String, List<Object>> attributes = new HashMap<>();
++        attributes.put("agentDevice", Collections.<Object>singletonList("Mozilla/5.0"));
++        attributes.put("affiliation", Arrays.<Object>asList("member", "student"));
++        copy.addAttributes(attributes);
++        original.addAttributes(attributes);
++
++        // No name set: the DAO falls back to the current user.
++        final IPersonAttributes person = copyDao.getPerson("student", ALL);
++        assertEquals("student", person.getName());
++        assertEquals("Mozilla/5.0", person.getAttributeValue("agentDevice"));
++        assertEquals(originalDao.getPerson("student", ALL), person);
++        assertEquals(originalDao.getPerson("student", ALL).getAttributes(), person.getAttributes());
++
++        // Another user gets nothing from this session.
++        assertNull(copyDao.getPerson("staff", ALL));
++        assertNull(originalDao.getPerson("staff", ALL));
++
++        // Clearing the request-scoped bean keeps what the session-scoped one holds.
++        copyRequest.setAttributes(new HashMap<>());
++        assertEquals(
++                "Mozilla/5.0", copyDao.getPerson("student", ALL).getAttributeValue("agentDevice"));
++        assertEquals(originalSession.getAttributes(), copySession.getAttributes());
++
++        assertEquals(
++                originalDao.getAvailableQueryAttributes(ALL),
++                copyDao.getAvailableQueryAttributes(ALL));
++        assertEquals(
++                new HashSet<>(Collections.singleton("username")),
++                copyDao.getAvailableQueryAttributes(ALL));
++    }
++
++    @Test
++    public void descriptorsEditLikeTheOriginal() {
++        final AdditionalDescriptors copy = new AdditionalDescriptors();
++        final org.apereo.services.persondir.support.AdditionalDescriptors original =
++                new org.apereo.services.persondir.support.AdditionalDescriptors();
++        final List<Object> values = Arrays.<Object>asList("a", "b");
++
++        assertSame(null, copy.setAttributeValues("x", values));
++        original.setAttributeValues("x", values);
++        assertEquals(values, copy.setAttributeValues("x", Collections.<Object>singletonList("c")));
++        original.setAttributeValues("x", Collections.<Object>singletonList("c"));
++        copy.setName("n");
++        original.setName("n");
++        assertEquals(original.getAttributes(), copy.getAttributes());
++        assertEquals(original.removeAttribute("x"), copy.removeAttribute("x"));
++        assertEquals(original.getAttributes(), copy.getAttributes());
++        assertEquals(
++                original.toString().replace("org.apereo.services.persondir.support.", ""),
++                copy.toString().replace("org.apereo.portal.persondir.support.", ""));
++    }
++}
+diff --git a/uPortal-security/uPortal-security-authn/src/main/java/org/apereo/portal/security/provider/cas/CasAssertionSecurityContext.java b/uPortal-security/uPortal-security-authn/src/main/java/org/apereo/portal/security/provider/cas/CasAssertionSecurityContext.java
+index 01f187b..ea8f86e 100644
+--- a/uPortal-security/uPortal-security-authn/src/main/java/org/apereo/portal/security/provider/cas/CasAssertionSecurityContext.java
++++ b/uPortal-security/uPortal-security-authn/src/main/java/org/apereo/portal/security/provider/cas/CasAssertionSecurityContext.java
+@@ -27,10 +27,10 @@ import java.util.List;
+ import java.util.Map;
+ import javax.crypto.Cipher;
+ import javax.xml.bind.DatatypeConverter;
++import org.apereo.portal.persondir.support.IAdditionalDescriptors;
+ import org.apereo.portal.security.PortalSecurityException;
+ import org.apereo.portal.security.provider.ChainingSecurityContext;
+ import org.apereo.portal.spring.locator.ApplicationContextLocator;
+-import org.apereo.services.persondir.support.IAdditionalDescriptors;
+ import org.jasig.cas.client.util.AssertionHolder;
+ import org.jasig.cas.client.validation.Assertion;
+ import org.slf4j.Logger;
+diff --git a/uPortal-webapp/src/main/java/org/apereo/portal/context/persondir/PersonDirectoryConfiguration.java b/uPortal-webapp/src/main/java/org/apereo/portal/context/persondir/PersonDirectoryConfiguration.java
+index b6fe7a0..252510f 100644
+--- a/uPortal-webapp/src/main/java/org/apereo/portal/context/persondir/PersonDirectoryConfiguration.java
++++ b/uPortal-webapp/src/main/java/org/apereo/portal/context/persondir/PersonDirectoryConfiguration.java
+@@ -31,23 +31,23 @@ import org.apereo.portal.persondir.ILocalAccountDao;
+ import org.apereo.portal.persondir.ImpersonationStatusPersonAttributeDao;
+ import org.apereo.portal.persondir.LocalAccountPersonAttributeDao;
+ import org.apereo.portal.persondir.PortalRootPersonAttributeDao;
++import org.apereo.portal.persondir.support.AdditionalDescriptors;
++import org.apereo.portal.persondir.support.AdditionalDescriptorsPersonAttributeDao;
++import org.apereo.portal.persondir.support.IAdditionalDescriptors;
++import org.apereo.portal.persondir.support.MediatingAdditionalDescriptors;
+ import org.apereo.portal.persondir.support.PersonManagerCurrentUserProvider;
++import org.apereo.portal.persondir.support.RequestAttributeSourceFilter;
+ import org.apereo.portal.utils.cache.CacheLookup;
+ import org.apereo.portal.utils.cache.CachingPersonAttributeDao;
+ import org.apereo.portal.utils.cache.PersonDirectoryCacheKeyGenerator;
+ import org.apereo.services.persondir.IPersonAttributeDao;
+-import org.apereo.services.persondir.support.AdditionalDescriptors;
+-import org.apereo.services.persondir.support.AdditionalDescriptorsPersonAttributeDao;
+-import org.apereo.services.persondir.support.IAdditionalDescriptors;
+ import org.apereo.services.persondir.support.ICurrentUserProvider;
+ import org.apereo.services.persondir.support.IUsernameAttributeProvider;
+-import org.apereo.services.persondir.support.MediatingAdditionalDescriptors;
+ import org.apereo.services.persondir.support.MergingPersonAttributeDaoImpl;
+ import org.apereo.services.persondir.support.SimpleUsernameAttributeProvider;
+ import org.apereo.services.persondir.support.jdbc.SingleRowJdbcPersonAttributeDao;
+ import org.apereo.services.persondir.support.merger.NoncollidingAttributeAdder;
+ import org.apereo.services.persondir.support.merger.ReplacingAttributeAdder;
+-import org.apereo.services.persondir.support.web.RequestAttributeSourceFilter;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.beans.factory.annotation.Qualifier;
+ import org.springframework.cache.CacheManager;
+-- 
+2.43.0
+

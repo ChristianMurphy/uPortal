@@ -10,8 +10,8 @@ the facts for each decision, checked by running.
 ## Report
 
 * **Head:** see `git log origin/feat/uportal-6..docs/jakarta-library-spikes`. One code commit,
-  `refactor(persondir): copy the request attribute classes into uportal`, and this note with the
-  spike sources in `notes/jakarta-library-spikes/`.
+  `d4441d5`, split into three as patches in `.claude/modernization/handoff/jakarta-library-spikes/`
+  (section 1), and this note with the spike sources in `notes/jakarta-library-spikes/`.
 * **person-directory:** stay on 1.8.16 for 6.0 and copy in the 5 classes that 3.x dropped. The
   code commit does that. 1.8.16 runs on Spring 6.2, 7.0 and 7.1 in a spike outside the portal.
   3.0.1 would change about 25 files in uPortal and every site's LDAP source.
@@ -93,19 +93,29 @@ uPortal can exclude them.
 * Upstream: 3.0.1 (November 2022) is the last release on Central. The survey found the last
   commit on 2024-03-29.
 
-### The code commit
+### The code commits
 
-`refactor(persondir): copy the request attribute classes into uportal` copies the 5 classes into
-`org.apereo.portal.persondir.support` and points `PersonDirectoryConfiguration` and
-`CasAssertionSecurityContext` at them. After it, uPortal doesn't use any person-directory class
-that references `javax.servlet`, with either version. The code is the same apart from:
+On the branch, `d4441d5` holds the copy and the two fixes together. The coordinator asked for
+them as separate commits so the copy can be read against 1.8.16. The split is in
+`.claude/modernization/handoff/jakarta-library-spikes/` as patches for uPortal, to replace
+`d4441d5` without a force push. The tree after the three patches is the same as after `d4441d5`.
 
-* the package and imports, and stale `(non-Javadoc)` comments
-* `@Required` removed. Spring 6 removed the annotation.
-* SpotBugs found 6 new issues in the copied code. Fixed, not added to the baseline:
-  * A null list of values removes the attribute. The original put the null into a
-    `ConcurrentHashMap`, which threw `NullPointerException`. uPortal never passes null there.
-  * The filter replaces CR and LF in request values it logs (3 log calls).
+1. `refactor(persondir): copy the request attribute classes into uportal` copies the 5 classes
+   into `org.apereo.portal.persondir.support` and points `PersonDirectoryConfiguration` and
+   `CasAssertionSecurityContext` at them. After it, uPortal doesn't use any person-directory
+   class that references `javax.servlet`, with either version. Only the package, the imports,
+   the formatting, stale `(non-Javadoc)` comments and `@Required` (Spring 6 removed it) differ
+   from 1.8.16. On its own, this commit passes its tests and fails `spotbugsMain` with 6
+   findings in the copied code. The next two commits fix them, and none goes into the baseline.
+2. `fix(persondir): remove an attribute when its values are null`. The interface says the
+   values may be null, and the original put the null into a `ConcurrentHashMap`, which threw
+   `NullPointerException`. uPortal's callers (the filter and `CasAssertionSecurityContext`)
+   never pass a null list. A site doesn't see a change. Only custom code that passed null and
+   relied on the exception would notice.
+3. `fix(persondir): strip line breaks from request values in the filter log`. The filter
+   replaces CR and LF with `_` in the 3 log calls that print request values. The stored
+   attributes don't change. A site sees a difference only in a log line for a header, cookie
+   or parameter value that held a line break, which is the forged-line case the fix prevents.
 
 `CopiedPersonDirectoryClassesTest` runs each copy next to the original from the 1.8.16 jar on the
 same input and compares the results. It covers headers with `;` separated values, the user agent
@@ -287,6 +297,73 @@ lines alive, and uPortal is its only Java consumer.
   another filter in uPortal's chain changes `Cache-Control` for these files, and where the
   DefaultServlet's `precompressed` setting belongs (uPortal's `web.xml` or uPortal-start's Tomcat
   `conf/web.xml`).
+
+## Brief for the resource-server copy
+
+For the session that does the copy once the owner chooses it. Branch `refactor/resource-server-copy`
+in both repositories. Only step 5 changes behaviour: it changes headers.
+
+1. **Classes.** Copy these 15 from resource-server 1.5.3 (`-sources.jar` on Central has them),
+   keep the code as it is apart from the package, and point uPortal's callers at the copies:
+   * from `resource-server-api`: `aggr.ResourcesDao`, `ResourcesDaoImpl`,
+     `AggregationException`, and the 7 `aggr.om` classes (`Resources`, `Included`,
+     `BasicInclude`, `Css`, `Js`, `Parameter`, `ObjectFactory`, plus `package-info`)
+   * from `resource-server-utils`: `utils.aggr.ResourcesElementsProvider`,
+     `ResourcesElementsProviderImpl`, `ResourcesElementsProviderUtils` and
+     `utils.filter.PathBasedCacheExpirationFilter`
+
+   Put them in `uPortal-utils-core`, which declares the two jars today, such as
+   `org.apereo.portal.utils.web.resource` (the owner may prefer another name). Callers: 8 main
+   files in uPortal-rendering, uPortal-web, uPortal-utils-core and uPortal-webapp
+   (`RenderingPipelineConfiguration`), 5 test files, `cacheContext.xml` and
+   `renderingPipelineTestContext.xml`. Then remove `resource-server-api` and `-utils` from
+   `uPortal-utils-core/build.gradle`. Keep `resource-server-core` on the build script classpath
+   and the `-content` webjar: they don't reach the WAR's Java code. Add a test in the style of
+   `CopiedPersonDirectoryClassesTest` that runs each copy next to the original and compares them.
+2. **The JAXB model.** The 7 `aggr.om` classes are xjc 2.2.6 output with jaxb2-basics
+   (`Equals2`, `HashCode2`, `ToString2`). The XSD isn't in the jar. Take it from the
+   `uPortal-Project/resource-server` repository at the 1.5.3 release tag (likely under
+   `resource-server-api/src/main/resources`) and generate the classes in `uPortal-io-jaxb`'s
+   xjc task, which already runs jaxb2-basics. If the tag can't be reached, `schemagen` on the
+   copied classes gives an XSD to start from; check it against `skin.xml` and
+   `common_skin.xml`. Generated code then follows uPortal's own JAXB through the Jakarta step.
+   Decide this before copying. Keep the class names and the `equals` and `hashCode` behaviour,
+   so the callers don't change.
+3. **The taglib.** Remove `<%@ taglib prefix="rs" uri="http://www.jasig.org/resource-server" %>`
+   from `WEB-INF/jsp/include.jsp`. No JSP in uPortal uses an `rs:` tag. A site whose own JSPs
+   do needs a line in `docs/UPGRADING-6.0.md`.
+4. **Pre-compressed files.** After `aggregateRespondrSkins` in `uPortal-webapp/build.gradle`
+   (and the right-to-left copy of the skin), write `<file>.gz` beside each `*.aggr.min.js` and
+   `*.aggr.min.css` under `build/generated-sources/skin/main/webapp`, with
+   `java.util.zip.GZIPOutputStream` in a Gradle task so the build doesn't need a `gzip` binary.
+   Declare the inputs and outputs so the build cache keeps working.
+5. **Serve them and drop the page cache.** Turn on the DefaultServlet's `precompressed`
+   option. Either declare a servlet named `default` with
+   `org.apache.catalina.servlets.DefaultServlet` and `precompressed=true` in uPortal's
+   `web.xml` (the WAR overrides Tomcat's definition, keeps the setting next to the build step,
+   and ties `web.xml` to Tomcat), or set it in uPortal-start's Tomcat `conf/web.xml`. I'd take
+   uPortal's `web.xml`. Then remove the `pageCachingFilter` bean from `cacheContext.xml`, its
+   `<filter>` and `<filter-mapping>` from `web.xml`, and the
+   `ConfigurablePageCachingFilter.PAGE_CACHE` cache from `ehcache.xml` and
+   `ehcache-no-jgroups.xml`. Run `CacheConfigurationCoverageTest`. Keep `CacheExpiresFilter`,
+   now with the copied class.
+6. **What the replay must register.** Run uPortal-start's `tests/replay` against 5.17 first,
+   without the change, to see today's headers for an aggregated skin file. The harness predicts
+   `Cache-Control: max-age=0` and an `Expires` of the request time. With the change, expect for
+   `*.aggr.min.js` and `*.aggr.min.css`: `Cache-Control: public, max-age=31536000`, `Expires` a
+   year ahead, a weak `ETag` of the form `W/"<size>-<mtime>"` in place of a time-based strong
+   one, `Last-Modified` from the file, a new `Vary: accept-encoding`, and a slightly different
+   gzip `Content-Length`. Register each in `tests/replay/intended-differences.json` as
+   `visible`, with an UPGRADING-6.0 heading, because browsers and proxies cache differently
+   afterwards. If the replay shows the one-year header today, another filter is at work, and
+   the note's harness result needs a second look before step 5.
+7. **Evidence.** Gradle tests of uPortal-utils-core, uPortal-rendering, uPortal-web and
+   uPortal-webapp, `spotbugsMain` on each, the replay run, and `curl -sI -H 'Accept-Encoding:
+   gzip'` on an aggregated file in a local portal before and after (headers and bytes).
+
+Size: about 14 copied files (2,600 lines, half of them generated), about 15 changed callers and
+configuration files, one Gradle task and one `web.xml` entry. It can be done on `javax` now, before
+the Ehcache 2 removal (S6b) and the Jakarta step, and both get smaller for it.
 
 ## How to repeat
 
