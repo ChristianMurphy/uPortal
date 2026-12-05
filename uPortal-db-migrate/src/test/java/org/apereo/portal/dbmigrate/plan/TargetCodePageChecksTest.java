@@ -17,17 +17,22 @@ package org.apereo.portal.dbmigrate.plan;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.sql.SQLSyntaxErrorException;
 import java.sql.Statement;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apereo.portal.dbmigrate.Fixture;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.schema.SchemaReader;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
@@ -135,5 +140,74 @@ public class TargetCodePageChecksTest {
         assertTrue(
                 plan.warnings().toString(),
                 plan.warnings().stream().noneMatch(w -> w.contains("character set")));
+    }
+
+    /**
+     * A text column in the primary key is selected as a key and as the value. Oracle refuses to
+     * order by a name that appears twice in the select list (ORA-00960), which the copy from
+     * oracle-xe-21 into SQL Server met.
+     */
+    @Test
+    public void aTextColumnInThePrimaryKeyIsReadOnOracle() throws Exception {
+        new JdbcTemplate(source)
+                .update(
+                        "UPDATE UP_SEQUENCE SET SEQUENCE_NAME = 'UP_GROUP 🌱' WHERE SEQUENCE_NAME = 'UP_GROUP'");
+        MigrationPlan plan = plan();
+        TargetCodePageChecks.check(
+                plan,
+                new OracleOrderByRules(source),
+                (table, column) ->
+                        "UP_SEQUENCE".equals(table) && "SEQUENCE_NAME".equals(column.name())
+                                ? CP1252
+                                : null,
+                (table, column) -> null);
+        assertEquals(plan.errors().toString(), 1, plan.errors().size());
+        String error = plan.errors().get(0);
+        assertTrue(error, error.contains("1 source rows of UP_SEQUENCE.SEQUENCE_NAME"));
+        assertTrue(error, error.contains("SEQUENCE_NAME = UP_GROUP 🌱 has U+1F331"));
+    }
+
+    /** Refuses ORDER BY a column name that the select list has twice, as Oracle does. */
+    private static final class OracleOrderByRules extends JdbcTemplate {
+        private static final Pattern SELECT =
+                Pattern.compile("SELECT (.*) FROM .* ORDER BY (.*)", Pattern.DOTALL);
+
+        OracleOrderByRules(SingleConnectionDataSource dataSource) {
+            super(dataSource);
+        }
+
+        private static void refuseAmbiguousOrder(String sql) throws SQLSyntaxErrorException {
+            Matcher m = SELECT.matcher(sql);
+            if (!m.matches()) {
+                return;
+            }
+            List<String> selected = List.of(m.group(1).split(", "));
+            for (String order : m.group(2).split(", ")) {
+                if (selected.indexOf(order) != selected.lastIndexOf(order)) {
+                    throw new SQLSyntaxErrorException(
+                            "ORA-00960: ambiguous column naming in select list");
+                }
+            }
+        }
+
+        @Override
+        public <T> T execute(ConnectionCallback<T> action) {
+            return super.execute(
+                    (ConnectionCallback<T>)
+                            c ->
+                                    action.doInConnection(
+                                            (Connection)
+                                                    Proxy.newProxyInstance(
+                                                            Connection.class.getClassLoader(),
+                                                            new Class<?>[] {Connection.class},
+                                                            (proxy, method, args) -> {
+                                                                if ("prepareStatement"
+                                                                        .equals(method.getName())) {
+                                                                    refuseAmbiguousOrder(
+                                                                            (String) args[0]);
+                                                                }
+                                                                return method.invoke(c, args);
+                                                            })));
+        }
     }
 }
