@@ -1,0 +1,66 @@
+name: Verify the id token audience fix
+#
+# Runs the new IdTokenFactoryTest on JDK 11 with upstream's Gradle wrapper, once on upstream
+# master with only the test added (it must fail on the aud claim) and once on the fix branch (it
+# must pass), then the formatter check and upstream CI's whole build on the fix branch. Upstream's
+# CI starts only for pull requests and for master, so the branch has no run of its own yet.
+#
+on:
+  push:
+    branches:
+      - test/verify-id-token-audience
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  before:
+    name: "Before: master with the test only"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/id-token-audience
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Put the main code back to master's
+        run: |
+          git log -2 --format='%H %s'
+          git checkout HEAD~1 -- uPortal-security/uPortal-security-core/src/main
+          git status --short
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 11
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run the test, which must fail
+        run: |
+          set +e
+          ./gradlew -S --no-daemon :uPortal-security:uPortal-security-core:test --tests org.apereo.portal.security.oauth.IdTokenFactoryTest
+          status=$?
+          grep -h -o 'testcase name="[^"]*"\|<failure message="[^"]\{0,300\}' uPortal-security/uPortal-security-core/build/test-results/test/*IdTokenFactoryTest.xml
+          if [ "$status" -eq 0 ]; then echo "The test passed on master's code: it does not show the bug"; exit 1; fi
+          grep -q '<failure' uPortal-security/uPortal-security-core/build/test-results/test/*IdTokenFactoryTest.xml
+  after:
+    name: "After: the fix branch"
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix/id-token-audience
+          persist-credentials: false
+      - run: git log -1 --format='%H %s'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 11
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run the test, which must pass
+        run: |
+          ./gradlew -S --no-daemon :uPortal-security:uPortal-security-core:test --tests org.apereo.portal.security.oauth.IdTokenFactoryTest
+          grep -h -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' uPortal-security/uPortal-security-core/build/test-results/test/*IdTokenFactoryTest.xml
+      - name: Check the formatting
+        run: ./gradlew -S --no-daemon verGJF
+      - name: Build and test everything, as upstream CI does
+        run: ./gradlew -S --stacktrace --no-daemon --no-parallel build
