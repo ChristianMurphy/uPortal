@@ -1,0 +1,1407 @@
+[
+ {
+  "fixture": "crawl.json",
+  "exchange": {
+   "set": "crawl",
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "crawl.json",
+  "exchange": {
+   "set": "crawl",
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "crawl.json",
+  "exchange": {
+   "set": "crawl",
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "crawl.json",
+  "exchange": {
+   "set": "crawl",
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "crawl.json",
+  "exchange": {
+   "set": "crawl",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "tests": 39
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 39
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {},
+   "tests": 1
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 39
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {},
+   "tests": 1
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 39
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {},
+   "tests": 1
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 39
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {},
+   "tests": 1
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "tests": 46
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {},
+   "tests": 1
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 47
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 47
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 1
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 47
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 3
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "tests": 33
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 33
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 33
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 33
+  }
+ },
+ {
+  "fixture": "suite-requests.json",
+  "exchange": {
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "tests": 33
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 4992,
+     "sha": "1cfc2ffe2ee51719"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 9024,
+     "sha": "91c811c80929b037"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 8704,
+     "sha": "62f11c24b79bc409"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "guest",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 142016,
+     "sha": "bf146a0728268be8"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 4992,
+     "sha": "1cfc2ffe2ee51719"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 9024,
+     "sha": "91c811c80929b037"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 8704,
+     "sha": "62f11c24b79bc409"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "student",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 142016,
+     "sha": "bf146a0728268be8"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 4992,
+     "sha": "1cfc2ffe2ee51719"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 9024,
+     "sha": "91c811c80929b037"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 8704,
+     "sha": "62f11c24b79bc409"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "staff",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 142016,
+     "sha": "bf146a0728268be8"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 4992,
+     "sha": "1cfc2ffe2ee51719"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 9024,
+     "sha": "91c811c80929b037"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 8704,
+     "sha": "62f11c24b79bc409"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "faculty",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 142016,
+     "sha": "bf146a0728268be8"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/media/skins/respondr/defaultSkin.css",
+   "headers": {
+    "accept": "text/css,*/*;q=0.1"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/css;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 508224,
+     "sha": "2b7ac850f4450b28"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 4992,
+     "sha": "1cfc2ffe2ee51719"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/portal-analytics.js",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 4992,
+     "sha": "1cfc2ffe2ee51719"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 9024,
+     "sha": "91c811c80929b037"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/search/autosuggestHandler.js",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 9024,
+     "sha": "91c811c80929b037"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 8704,
+     "sha": "62f11c24b79bc409"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/scripts/session-timeout.js",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 8704,
+     "sha": "62f11c24b79bc409"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "headers": {
+    "accept": "*/*"
+   },
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 142016,
+     "sha": "bf146a0728268be8"
+    }
+   }
+  }
+ },
+ {
+  "fixture": "suite.json",
+  "exchange": {
+   "set": "suite",
+   "role": "admin",
+   "method": "GET",
+   "path": "/uPortal/webjars/jstree/dist/jstree.min.js",
+   "response": {
+    "status": 200,
+    "headers": {
+     "content-type": "text/javascript;charset=UTF-8",
+     "content-encoding": "gzip",
+     "cache-control": "max-age=0",
+     "expires": "{http-date}",
+     "last-modified": "{http-date}",
+     "etag": "\"{hash:13}\"",
+     "x-frame-options": "DENY",
+     "x-content-type-options": "nosniff",
+     "x-xss-protection": "1; mode=block"
+    },
+    "body": {
+     "kind": "text",
+     "length": 142016,
+     "sha": "bf146a0728268be8"
+    }
+   }
+  }
+ }
+]
