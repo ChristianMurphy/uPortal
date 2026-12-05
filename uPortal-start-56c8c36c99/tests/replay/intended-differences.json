@@ -1,0 +1,466 @@
+{
+    "$comment": [
+        "Reviewed differences between uPortal 5.17 (tests/replay/fixtures/5.17) and the current build that are intended (docs/http-replay.md, 'Intended differences' and 'Rules').",
+        "An entry matches an exchange by 'path' (glob, * matches anything), and optionally 'roles', 'method' and 'set' (crawl or suite), and one difference by 'field' (status, location, header:<name>, cookie:<name>, body, or a glob) and optionally its exact 'from' and 'to' values, regular expressions 'fromMatch' and 'toMatch' for them, or 'detail', a regular expression that every changed line of a JSON or HTML body must match.",
+        "An entry with 'security' instead matches a change in the security checks by its path (e.g. logins.admin.cas.password or csrf).",
+        "Every entry has a 'reason', a 'log' reference and 'visible' (does a user, admin or API client see the change). A visible entry, a lost-access entry and a CSRF entry name their section of uPortal's docs/UPGRADING-6.0.md in 'upgrading'. CSRF changes from protecting every unsafe /api request cite MOD-I130.",
+        "No entry can excuse a request that 5.17 refused and that is served now (rule 1).",
+        "An entry that matches nothing fails the run, unless 'where' and 'whereReason' say where it applies."
+    ],
+    "differences": [
+        {
+            "id": "tomcat-error-page-no-version",
+            "path": "*",
+            "field": "body",
+            "detail": "^- +h3 \"Apache Tomcat/[0-9.]+\"$",
+            "reason": "Tomcat's own error pages no longer end in the Tomcat version: uPortal-start's server.xml puts an ErrorReportValve with showReport=\"false\" and showServerInfo=\"false\" on the Host (uPortal-start \"fix(tomcat): leave the report and version off tomcat's error pages\"). 5.17 showed \"Apache Tomcat/8.5.100\". The valve also drops the Type, Message and Description paragraphs, which the outline doesn't keep. Only the removal is intended; a version line that comes back fails the replay. This entry replaces tomcat-9-error-page-version, which explained the 8.5 to 9.0 version change.",
+            "log": "MOD-I250",
+            "visible": true,
+            "upgrading": "Tomcat's error pages no longer show the Tomcat version"
+        },
+        {
+            "id": "tomcat-error-page-no-vary",
+            "path": "*",
+            "status": 400,
+            "field": "header:vary",
+            "from": "accept-encoding",
+            "to": null,
+            "reason": "A request the connector rejects (here a raw [ or ] in the query) gets Tomcat's own 400 page. Without the report and the version (uPortal-start \"fix(tomcat): leave the report and version off tomcat's error pages\") that page is 435 bytes, under the connector's compressionMinSize of 1024, so Tomcat neither compresses it nor sends Vary: accept-encoding. With the valve taken out of the deployed server.xml, the same request gets a 2143-byte page with Vary: accept-encoding. The status and the rest of the page are unchanged.",
+            "log": "MOD-I250",
+            "visible": false,
+            "upgrading": "Tomcat's error pages no longer show the Tomcat version"
+        },
+        {
+            "id": "tomcat-9-json-charset",
+            "path": "*",
+            "field": "header:content-type",
+            "from": "application/json;charset=ISO-8859-1",
+            "to": "application/json;charset=UTF-8",
+            "reason": "Error responses that uPortal writes as JSON (401, 403, 404 from the /api controllers) now say UTF-8. The same uPortal webapp on Tomcat 8.5 still says ISO-8859-1, so the change comes with Tomcat 9 (uPortal-start 2df5751); UTF-8 is what the bodies are.",
+            "log": "MOD-D17",
+            "visible": true,
+            "upgrading": "uPortal-start runs Tomcat 9"
+        },
+        {
+            "id": "portal-version",
+            "path": "*session.json*",
+            "field": "body",
+            "detail": "^\\$\\.person\\.version: \"5\\.17\\.9\" -> \"[^\"]+\"$",
+            "reason": "/api/session.json reports the uPortal version, which is the built version instead of 5.17.9. Every release reports its own version, so this is not listed as a change for adopters.",
+            "log": "MOD-D29",
+            "visible": false
+        },
+        {
+            "id": "portal-analytics-dropdown-fix",
+            "path": "/uPortal/scripts/portal-analytics.js",
+            "field": "body",
+            "reason": "uPortal f301239691 (on master after 5.17.9) removes a capture-phase click handler that blocked Bootstrap dropdowns.",
+            "log": "uPortal f301239691",
+            "visible": true,
+            "upgrading": "Fixes made after uPortal 5.17.9"
+        },
+        {
+            "id": "vendored-portlet-mvc-exception",
+            "path": "/uPortal/p/*/action.uP",
+            "method": "POST",
+            "field": "location",
+            "fromMatch": "pP_actionException=org\\.springframework\\.web\\.portlet\\.NoHandlerFoundException",
+            "toMatch": "pP_actionException=org\\.apereo\\.portal\\.spring\\.web\\.portlet\\.NoHandlerFoundException",
+            "reason": "A portlet action without a handler reports the exception in the redirect; its class is now the vendored Portlet MVC's (uPortal 272a417fb3). The redirect is otherwise the same. That the portal puts an exception message into a URL is 5.17 behaviour (see the http-replay notes).",
+            "log": "MOD-D26",
+            "visible": true,
+            "upgrading": "Spring Portlet MVC is now part of uPortal"
+        },
+        {
+            "id": "api-unmapped-404-status",
+            "path": "/uPortal/api/*",
+            "field": "status",
+            "from": 405,
+            "to": 404,
+            "reason": "An unmapped GET under /api answered 405 with Allow: POST on 5.17, because the /api dispatcher also loads renderingServletContext.xml and its legacy handler mapping matched PortalController's /** for POST. uPortal 3127a82ab9 maps the servlet controllers with RequestMappingHandlerMapping, and the same requests now answer 404. To review with WS6.",
+            "log": "uPortal 3127a82ab9",
+            "visible": true,
+            "upgrading": "Servlet controllers are mapped by RequestMappingHandlerMapping"
+        },
+        {
+            "id": "api-unmapped-404-allow",
+            "path": "/uPortal/api/*",
+            "field": "header:allow",
+            "from": "POST",
+            "to": null,
+            "reason": "An unmapped GET under /api answered 405 with Allow: POST on 5.17, because the /api dispatcher also loads renderingServletContext.xml and its legacy handler mapping matched PortalController's /** for POST. uPortal 3127a82ab9 maps the servlet controllers with RequestMappingHandlerMapping, and the same requests now answer 404. To review with WS6.",
+            "log": "uPortal 3127a82ab9",
+            "visible": true,
+            "upgrading": "Servlet controllers are mapped by RequestMappingHandlerMapping"
+        },
+        {
+            "id": "api-unmapped-404-page",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "^[+-] +((title|h1) \"HTTP Status 40[45] – (Not Found|Method Not Allowed)\"|h3 \"Apache Tomcat/[0-9.]+\")$",
+            "reason": "The error page that goes with the 405 to 404 change above.",
+            "log": "uPortal 3127a82ab9",
+            "visible": true,
+            "upgrading": "Servlet controllers are mapped by RequestMappingHandlerMapping"
+        },
+        {
+            "id": "spring-js-resource-servlet-removed",
+            "path": "/uPortal/resources/*",
+            "field": "*",
+            "reason": "uPortal bcc1d9139d removes the spring-js ResourceServlet, which served /resources/* from jars; nothing in the portal or the Playwright suite requested it. Its URLs answer 404 now. To review with WS6.",
+            "log": "uPortal bcc1d9139d",
+            "visible": true,
+            "upgrading": "The /resources/* servlet is gone"
+        },
+        {
+            "id": "csrf-api-unsafe-requests",
+            "path": "/uPortal/api/*",
+            "methods": [
+                "POST",
+                "PUT",
+                "PATCH",
+                "DELETE"
+            ],
+            "status": 403,
+            "field": "*",
+            "reason": "Unsafe requests under /api now need Spring Security's CSRF token (uPortal dc9f4c90fb). The probes send none, so each answers 403 with Tomcat's error page, whatever 5.17 answered: 200 for a removeFavorite of an unknown channel and 204 for an admin's DELETE of an unknown portlet definition (lost access, rule 2), 401 for guests, and 400, 404 or 500 for requests 5.17 refused later.",
+            "log": "MOD-I130",
+            "visible": true,
+            "upgrading": "Unsafe requests to /api need the CSRF token"
+        },
+        {
+            "id": "csrf-api-probes",
+            "security": "csrf.* /uPortal/api/*",
+            "to": "403 forbidden",
+            "reason": "The CSRF table's view of the change above: every unsafe /api probe without a token answers 403.",
+            "log": "MOD-I130",
+            "visible": true,
+            "upgrading": "Unsafe requests to /api need the CSRF token"
+        },
+        {
+            "id": "csrf-update-permission-post-only",
+            "path": "/uPortal/api/updatePermission",
+            "method": "GET",
+            "status": 404,
+            "field": "*",
+            "reason": "/api/updatePermission changed permissions on a GET, which no CSRF check covers; it now accepts POST only (uPortal dc9f4c90fb). A GET answered 400 for missing parameters on 5.17 and answers 404 now, as other unmapped GETs under /api do.",
+            "log": "MOD-I130",
+            "visible": true,
+            "upgrading": "Unsafe requests to /api need the CSRF token"
+        },
+        {
+            "id": "csrf-update-permission-probes",
+            "security": "csrf.* GET /uPortal/api/updatePermission",
+            "to": "404 not-found",
+            "reason": "The CSRF table's view of the change above: a GET of /api/updatePermission answers 404.",
+            "log": "MOD-I130",
+            "visible": true,
+            "upgrading": "Unsafe requests to /api need the CSRF token"
+        },
+        {
+            "id": "csrf-meta-tags",
+            "path": "/uPortal/*",
+            "field": "body",
+            "detail": "^[+] +meta\\[name=_csrf(_header)?\\]\\[meta=_csrf(_header)?\\]$",
+            "reason": "Every Respondr page carries the session's CSRF token and header name in <meta name=\"_csrf\"> and <meta name=\"_csrf_header\">, for scripts that call /api.",
+            "log": "MOD-I130",
+            "visible": true,
+            "upgrading": "Unsafe requests to /api need the CSRF token"
+        },
+        {
+            "id": "local-login-link",
+            "path": "/uPortal/*",
+            "field": "body",
+            "detail": "^[+-] +a#portalCASLoginLink\\.btn\\.btn-primary\\[href=(/uPortal/p/login|/cas/login\\?service)\\]$",
+            "reason": "uPortal-start no longer deploys CAS; the Sign In button on guest pages opens the portal's own login form (/uPortal/p/login) instead of /cas/login.",
+            "log": "uPortal-start 0efe5a1",
+            "visible": true,
+            "upgrading": "uPortal-start signs users in locally; CAS is opt-in"
+        },
+        {
+            "id": "local-login-cas-logins",
+            "security": "logins.*.cas.password",
+            "to": "refused",
+            "reason": "There is no CAS server in uPortal-start any more, so signing in through /cas/login fails for every account. The portal's own login still accepts the right password and refuses a wrong one.",
+            "log": "uPortal-start 0efe5a1",
+            "visible": true,
+            "upgrading": "uPortal-start signs users in locally; CAS is opt-in"
+        },
+        {
+            "id": "local-login-deep-links",
+            "path": "/uPortal/*",
+            "field": "location",
+            "fromMatch": "^/cas/login\\?service=\\{origin\\}/uPortal/Login%3FrefUrl%3D",
+            "toMatch": "^/uPortal/p/login\\?refUrl=%2FuPortal%2F",
+            "reason": "A guest who opens a page that needs a login goes to the local login form with the page in refUrl, instead of to CAS with the page encoded in the service URL.",
+            "log": "MOD-I180",
+            "visible": true,
+            "upgrading": "Deep links and failed logins with local login"
+        },
+        {
+            "id": "local-login-refused-to-form",
+            "path": "/uPortal/Login*",
+            "roles": [
+                "guest"
+            ],
+            "field": "location",
+            "from": "/uPortal/f/welcome/normal/render.uP",
+            "to": "/uPortal/p/login",
+            "reason": "/Login without a user name and password, or with a wrong password, goes back to the login form instead of to the guest page.",
+            "log": "MOD-I181",
+            "visible": true,
+            "upgrading": "Deep links and failed logins with local login"
+        },
+        {
+            "id": "favorites-web-component-page",
+            "path": "/uPortal/p/favorites/*",
+            "field": "body",
+            "detail": "^(- |\\+ +script\\[type=module\\]\\[src=/uPortal/webcomponents/assets/up-favorites-[^\\]]+\\.js\\]$)",
+            "reason": "The Favorites channel renders <up-favorites>: the portlet's list markup and edit link are gone from the page outline (the outline keeps no custom elements), and the page loads the component's module.",
+            "log": "uPortal-start 8b44d0a",
+            "visible": true,
+            "upgrading": "Favorites is a web component"
+        },
+        {
+            "id": "favorites-web-component-registry",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "(\\.editable: removed|webComponent\\.(moduleUrl|tagName|preferenceAttributes)\\b.*up-favorites|webComponent\\.preferenceAttributes: added .*max-height|\\.type: \"Portlet\" -> \"Web Component\")",
+            "reason": "The portlet registry and marketplace APIs describe Favorites as a Web Component channel: the type changes, the webComponent parameters are added and the portlet's editable parameter is gone. The type line also covers Popular Portlets.",
+            "log": "uPortal-start 8b44d0a",
+            "visible": true,
+            "upgrading": "Favorites is a web component"
+        },
+        {
+            "id": "popular-portlets-web-component",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "webComponent\\.(moduleUrl|tagName): added .*up-popular-portlets",
+            "reason": "The portlet registry and marketplace APIs list Popular Portlets' webComponent parameters.",
+            "log": "uPortal-start d34ce71",
+            "visible": true,
+            "upgrading": "Popular Portlets is a web component"
+        },
+        {
+            "id": "popular-portlets-web-component-page",
+            "path": "/uPortal/p/popular-portlets/*",
+            "field": "body",
+            "detail": "^(- |\\+ +script\\[type=module\\]\\[src=/uPortal/webcomponents/assets/up-popular-portlets-[^\\]]+\\.js\\]$)",
+            "reason": "Popular Portlets renders <up-popular-portlets>: the portlet's form and DataTables markup are gone from the page outline, and the page loads the component's module.",
+            "log": "uPortal-start d34ce71",
+            "visible": true,
+            "upgrading": "Popular Portlets is a web component"
+        },
+        {
+            "id": "background-preference-web-component-page",
+            "path": "/uPortal/*",
+            "field": "body",
+            "detail": "^(- .*(input\\.background-value\\[|form\\.background-edit-form\\[|_background-edit-control$|_background-preference-stylesheet$)|\\+ +script\\[type=module\\]\\[src=/uPortal/webcomponents/assets/up-background-preference-[^\\]]+\\.js\\]$)",
+            "reason": "The Background Preference channel in the Customize panel renders <up-background-preference>: the portlet's edit form, hidden input, edit control and inline stylesheet are gone from every page that has the panel, and the page loads the component's module. The component sets the background with an adopted stylesheet, which the outline doesn't show.",
+            "log": "uPortal-start d65aa9e",
+            "visible": true,
+            "upgrading": "Background Preference is a web component"
+        },
+        {
+            "id": "background-preference-web-component-registry",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "(webComponent\\.(moduleUrl|tagName): added .*up-background-prefer|portletName: \"backgroundPreference\" -> \"WebComponent\")",
+            "reason": "The layout and portlet registry APIs describe Background Preference as a Web Component channel: its portletName becomes WebComponent and the webComponent parameters are added.",
+            "log": "uPortal-start d65aa9e",
+            "visible": true,
+            "upgrading": "Background Preference is a web component"
+        },
+        {
+            "id": "self-edit-account-web-component-registry",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "webComponent\\.(moduleUrl|tagName): added .*up-self-edit-acc",
+            "reason": "The portlet registry and marketplace APIs describe Password Management (passwordmgr) as a Web Component channel: the webComponent parameters naming up-self-edit-account are added. Its type change is the Web Component type line that the Favorites entry already covers. passwordmgr is in no quickstart layout, so no page outline changes.",
+            "log": "uPortal-start 85329a9",
+            "visible": true,
+            "upgrading": "Password Management is a web component"
+        },
+        {
+            "id": "user-locale-web-component-page",
+            "path": "/uPortal/p/user-locales-selector/*",
+            "field": "body",
+            "detail": "^(- |\\+ +script\\[type=module\\]\\[src=/uPortal/webcomponents/assets/up-user-locale-[^\\]]+\\.js\\]$)",
+            "reason": "The User Locales Selector channel renders <up-user-locale>: the portlet's form with one radio button per locale and its Update button are gone from the page outline, and the page loads the component's module.",
+            "log": "uPortal-start 24fbb0b",
+            "visible": true,
+            "upgrading": "The user locale selector is a web component"
+        },
+        {
+            "id": "user-locale-web-component-registry",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "webComponent\\.(moduleUrl|tagName): added .*up-user-locale",
+            "reason": "The portlet registry and marketplace APIs list the User Locales Selector's webComponent parameters. Its type change is the Favorites registry entry's type line.",
+            "log": "uPortal-start 24fbb0b",
+            "visible": true,
+            "upgrading": "The user locale selector is a web component"
+        },
+        {
+            "id": "session-timeout-web-component-page",
+            "path": "/uPortal/*",
+            "field": "body",
+            "detail": "^(- .*(script\\[src=/uPortal/scripts/session-timeout\\.js\\]$|_session-timeout-dlg$|h4\\.modal-title \"Session expiration\"$|button\\.btn\\.btn-secondary\\.refresh-session\\[type=button\\] \"Yes, keep me signed in\"$|button\\.btn\\.btn-primary\\.logout\\[type=button\\] \"No, log me out\"$)|\\+ +script\\[type=module\\]\\[src=/uPortal/webcomponents/assets/up-session-timeout-[^\\]]+\\.js\\]$)",
+            "reason": "The Session Timeout channel, in the header region of every signed-in page, renders <up-session-timeout>: the portlet's warning dialog (heading and two buttons) and the page's scripts/session-timeout.js are gone from the outline, and the page loads the component's module. The component builds its dialog when the warning is due.",
+            "log": "uPortal-start ccbdf89",
+            "visible": true,
+            "upgrading": "Session Timeout is a web component"
+        },
+        {
+            "id": "session-timeout-web-component-registry",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "(webComponent\\.(moduleUrl|tagName): added .*up-session-timeout|webComponent\\.preferenceAttributes: added .*\"enabled=en|portletName: \"SessionTimeout\" -> \"WebComponent\")",
+            "reason": "The layout and portlet registry APIs describe Session Timeout as a Web Component channel: its portletName becomes WebComponent and the webComponent parameters are added, including the preference attributes for enabled, the dialog's display seconds and the logout URL.",
+            "log": "uPortal-start ccbdf89",
+            "visible": true,
+            "upgrading": "Session Timeout is a web component"
+        },
+        {
+            "id": "reset-my-layout-web-component-page",
+            "path": "/uPortal/p/reset-my-layout/*",
+            "field": "body",
+            "detail": "^(- |\\+ +script\\[type=module\\]\\[src=/uPortal/webcomponents/assets/up-reset-my-layout-[^\\]]+\\.js\\]$)",
+            "reason": "The Reset My Layout channel renders <up-reset-my-layout>: the flow's form with its Reset Now button is gone from the page outline, and the page loads the component's module.",
+            "log": "uPortal-start e3c7803",
+            "visible": true,
+            "upgrading": "Reset My Layout is a web component"
+        },
+        {
+            "id": "reset-my-layout-web-component-registry",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "webComponent\\.(moduleUrl|tagName): added .*up-reset-my-layout",
+            "reason": "The portlet registry and marketplace APIs list Reset My Layout's webComponent parameters. Its type change is the Favorites registry entry's type line.",
+            "log": "uPortal-start e3c7803",
+            "visible": true,
+            "upgrading": "Reset My Layout is a web component"
+        },
+        {
+            "id": "preferences-api-npe-message-java14",
+            "path": "/uPortal/api/preferences/*",
+            "status": 500,
+            "field": "*",
+            "reason": "PortletPreferencesRESTController never gets its IPortletDefinitionDao, IPortletEntityRegistry and IPersonManager injected (no setter or @Autowired since 5.17), so every /api/preferences request answers 500 with the NullPointerException's message as a text/plain body. On Java 11 that message is null and the body is empty, as 5.17 recorded it. Java 14 and later describe the null field in the message (JEP 358), so the body becomes text. The status is the same 500.",
+            "log": "MOD-I326",
+            "visible": false,
+            "where": "local",
+            "whereReason": "The replay workflow runs the portal under test on Java 11 (replay.yml sets JAVA_HOME to 11 for Tomcat), which leaves the message null. A local portal on Java 14 or later, such as Java 21 for uPortal 6.0, sends the text."
+        },
+        {
+            "id": "search-web-component-page",
+            "path": "/uPortal/*",
+            "field": "body",
+            "detail": "^(- .*(div#webSearchContainer\\.portal-search|_webSearchForm\\[method=POST\\]\\[action=/uPortal/p/search\\.ctf\\{n\\}/normal/action\\.uP\\?_csrf\\]\\[role=form\\]|_webSearchInput\\.form-control\\.searchInput\\[name=query\\]\\[type=search\\]|button#webSearchSubmit\\.btn\\.btn-secondary\\[name=submit\\]\\[type=submit\\] \"Search\"|link\\[type=text/css\\]\\[rel=stylesheet\\]\\[href=/uPortal/css/search/autosuggest\\.css\\]|script\\[type=text/javascript\\]\\[src=/uPortal/scripts/search/autosuggestHandler\\.js\\])$|\\+ +script\\[type=module\\]\\[src=/uPortal/webcomponents/assets/up-search-[^\\]]+\\.js\\]$)",
+            "reason": "The search-launcher channel, in the header region of every page, guest pages included, renders <up-search-launcher>: the Search portlet's form, field and Search button and the page's autosuggest script and stylesheet are gone from the outline, and the page loads the up-search module. The component's own box is in its shadow root, which the outline doesn't show.",
+            "log": "uPortal-start 46fc5e3",
+            "visible": true,
+            "upgrading": "Search is a web component, and the Search portlet is gone"
+        },
+        {
+            "id": "search-web-component-registry",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "(webComponent\\.(moduleUrl|tagName): added .*up-search|webComponent\\.attributes: added .*search-fname=search|portletName: \"Search\" -> \"WebComponent\")",
+            "reason": "The layout and portlet registry APIs describe the search and search-launcher channels as Web Component channels: their portletName becomes WebComponent, and the webComponent parameters are added, including the launcher's search-fname attribute. Their type change is the Favorites registry entry's type line.",
+            "log": "uPortal-start 46fc5e3",
+            "visible": true,
+            "upgrading": "Search is a web component, and the Search portlet is gone"
+        },
+        {
+            "id": "search-autosuggest-removed",
+            "path": "/uPortal/*/search/autosuggest*",
+            "field": "*",
+            "reason": "uPortal removes the Search portlet's type-ahead script (scripts/search/autosuggestHandler.js) and stylesheet (css/search/autosuggest.css); the type-ahead is part of <up-search-box>. Both answer 404, with Tomcat's error page and its headers.",
+            "log": "uPortal c565460d2",
+            "visible": true,
+            "upgrading": "The type-ahead script and stylesheet are gone"
+        },
+        {
+            "id": "web-components-admin-marketplace",
+            "path": "/uPortal/api/marketplace/entries.json",
+            "roles": [
+                "admin"
+            ],
+            "field": "body",
+            "reason": "The admin's marketplace list is larger than the replay keeps whole, so it is compared by shape and hash. The shape is the same and the hash changes; the other roles' lists show the cause, the Favorites and Popular Portlets entries above.",
+            "log": "uPortal-start 8b44d0a, d34ce71",
+            "visible": true,
+            "upgrading": "Favorites is a web component"
+        },
+        {
+            "id": "a11y-abstract-roles-page",
+            "path": "/uPortal/*",
+            "field": "body",
+            "detail": "^(- .*\\[role=(section|sectionhead)\\]$|\\+ +[^ \\[]*(\\.card|titlebar)[^ \\[]*$|- +input\\.form-control\\.up-autocomplete-searchterm\\[name=(principalDisplayName|activityDisplayName)\\]\\[type=text\\]$|\\+ +input#Pluto_\\{id\\}_ctf\\{n\\}_\\{id\\}_(principalDisplayName|activityDisplayName)\\.form-control\\.up-autocomplete-searchterm\\[name=(principalDisplayName|activityDisplayName)\\]\\[type=text\\]$)",
+            "reason": "uPortal d59247497 drops the abstract ARIA roles section and sectionhead from the cards and title bars of the uPortal portlets and Respondr's chrome, and gives the Permissions search inputs ids so their labels name them. The outline shows each card and title bar without [role=...] and the two inputs with their ids.",
+            "log": "uPortal d59247497",
+            "visible": true,
+            "upgrading": "Respondr fixes for the accessibility checks"
+        },
+        {
+            "id": "entity-type-and-id-hash-escapes",
+            "path": "/uPortal/api/*",
+            "field": "body",
+            "detail": "^\\$\\.[A-Za-z0-9_.\\[\\]]*\\.typeAndIdHash: \"(group|person)_[^\"]*\" -> \"(group|person)_([A-Za-z0-9]|_[0-9a-f]+_)*\"$",
+            "reason": "uPortal a939af93 gives each principal its own permission key: JsonEntityBean.getTypeAndIdHash used to turn every character outside ASCII letters, digits and _ into \"__\", so \"pags.Café\" and \"pags.Cafè\", or \"a.b\" and \"a_b\", got the same key. It now writes each such character, _ included, as _<hex code point>_: \"group_pags__Authenticated__Users\" becomes \"group_pags_2e_Authenticated_20_Users\" and \"person_admin__lo\" becomes \"person_admin_2d_lo\". /api/entities.json, /api/entities/group/*.json and /api/permissions/principals.json return the field.",
+            "log": "uPortal a939af93",
+            "visible": true,
+            "upgrading": "Entity keys (typeAndIdHash) spell out every character"
+        },
+        {
+            "id": "skin-css-pinned-compilers",
+            "path": "/uPortal/media/skins/respondr/*.css",
+            "field": "body",
+            "reason": "uPortal-start compiles the Respondr skins. master installs less ^3.13 and sass ^1.77 without a lockfile, so its CSS depends on the versions current on the day it is built. This branch installs the versions package-lock.json pins. The pages that use the CSS are compared on their own.",
+            "log": "MOD-I106",
+            "visible": false,
+            "where": "local",
+            "whereReason": "CI's runners resolve the same less and sass versions as the recording from master, so the CSS matches there. A machine whose npm resolves other versions sees a different CSS."
+        },
+        {
+            "id": "spring53-suffix-groups",
+            "path": "/uPortal/api/groups.*",
+            "status": 404,
+            "field": "*",
+            "reason": "Spring 5.3 no longer matches a path with a file extension against a mapping declared without one. GroupRESTController maps /api/groups, so /api/groups.json and /api/groups.xml (which 5.17 answered with the same JSON) now answer 404. Spring 6 removes suffix matching altogether, so it is not turned back on.",
+            "log": "MOD-D38",
+            "visible": true,
+            "upgrading": "URL suffixes under /api"
+        },
+        {
+            "id": "spring53-suffix-people-v50",
+            "path": "/uPortal/api/v5-0/people/*.*",
+            "status": 404,
+            "field": "*",
+            "reason": "As spring53-suffix-groups, for PeopleRESTControllerV50 (/api/v5-0/people/me and /{username}): me.json and admin.json answer 404. A dot in the user name is now part of it: 5.17 cut admin.smith at the dot and answered for admin; the replay has no admin.smith, so it answers 404.",
+            "log": "MOD-D38",
+            "visible": true,
+            "upgrading": "URL suffixes under /api"
+        },
+        {
+            "id": "spring53-security-headers-on-small-images",
+            "path": "/uPortal/media/skins/*",
+            "field": "header:x-*",
+            "from": null,
+            "reason": "Spring Security 5.8 writes X-Content-Type-Options, X-Frame-Options and X-XSS-Protection on these four small images too. On 5.17 every other /media answer in the recording already had them, and these did not. Headers are added, none removed.",
+            "log": "MOD-D38",
+            "visible": false
+        },
+        {
+            "id": "spring53-cors-vary",
+            "path": "/uPortal/api/swagger-ui.html",
+            "field": "header:vary",
+            "from": null,
+            "to": "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+            "reason": "swagger-ui.html is served by a Spring MVC resource handler, which carries a CORS configuration. Spring 5 adds these Vary values to every answer of such a handler, CORS request or not, so caches keep the two apart. Spring 4.3 added them only to CORS requests.",
+            "log": "MOD-D38",
+            "visible": false
+        }
+    ]
+}

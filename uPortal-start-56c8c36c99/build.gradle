@@ -1,0 +1,117 @@
+import org.gradle.internal.os.OperatingSystem
+
+plugins {
+    // Records all tasks in task graph, generates `build/reports/visteg.dot`
+    // dot file can be converted to an image using graphviz. `dot -Tsvg -O -v visteg.dot`
+    // id 'cz.malohlava' version '1.0.3'
+
+    id 'com.github.node-gradle.node' version '7.1.0'
+}
+
+// support integration with intellij and eclipse
+apply plugin: 'idea'
+apply plugin: 'eclipse'
+
+ext {
+    /*
+     * We need to define the buildProperties extended property here in order for the
+     * build to compile.  It will be bootstrapped during the Gradle initialization phase.
+     */
+    buildProperties = new Properties()
+    /*
+     * Unfortunately, several of the uPortal CLI tasks need to do
+     * significantly different things on different operating systems.
+     */
+    isWindows = OperatingSystem.current().isWindows()
+    /*
+     * TCP ports of the integrated Tomcat and HSQLDB.  Set any of them in gradle.properties or
+     * with -P (e.g. -PtomcatHttpPort=8180) to run more than one portal on the same machine.
+     * They replace the matching @tokens@ in etc/tomcat, etc/portal and etc/hsql as those files
+     * are deployed.
+     */
+    tomcatHttpPort = findProperty('tomcatHttpPort') ?: '8080'
+    tomcatShutdownPort = findProperty('tomcatShutdownPort') ?: '8005'
+    hsqlPort = findProperty('hsqlPort') ?: '8887'
+    portTokens = [
+        tomcatHttpPort: tomcatHttpPort,
+        tomcatShutdownPort: tomcatShutdownPort,
+        hsqlPort: hsqlPort,
+    ]
+    /*
+     * The java command for the JVMs the CLI tools start besides Tomcat:  HSQLDB and the data
+     * import/export tools.  Like Tomcat's catalina.sh, it comes from JAVA_HOME (or the PATH), so the
+     * whole portal runs on one JDK, which need not be the JDK that runs Gradle itself (see
+     * gradle/gradle-daemon-jvm.properties).
+     */
+    portalJava = System.getenv('JAVA_HOME') ? new File(System.getenv('JAVA_HOME'), 'bin/java').path : 'java'
+    /*
+     * The JVM options of the data import/export tools.  Tomcat's catalina.sh opens these packages
+     * itself, and these JVMs start without them.  Without them, on JDK 17 and later, the steps
+     * below fail with InaccessibleObjectException (spike B10).  JDK 11 accepts the options too.
+     */
+    portalJvmArgs = [
+        /*
+         * Released uPortal 5.17's dataInit, where Spring 4.3's cglib (ConfigurationClassEnhancer)
+         * calls ClassLoader.defineClass;  the CalendarPortlet and NewsReaderPortlet schema steps,
+         * where Hibernate 3's javassist proxies call it;  the Announcements import, where Spring's
+         * cglib (CglibAopProxy) calls it;  and the CalendarPortlet and NewsReaderPortlet imports,
+         * where the Groovy engine of the Cernunnos scripts opens a private String constructor.
+         */
+        '--add-opens=java.base/java.lang=ALL-UNNAMED',
+        /*
+         * The CalendarPortlet and NewsReaderPortlet imports, where that Groovy engine opens a
+         * HashSet constructor.
+         */
+        '--add-opens=java.base/java.util=ALL-UNNAMED',
+        /*
+         * The NewsReaderPortlet export (dataExport), where that Groovy engine opens a private File
+         * constructor.
+         */
+        '--add-opens=java.base/java.io=ALL-UNNAMED',
+    ]
+}
+
+node {
+    version = nodejsVersion
+    download = true
+    // Install exactly what package-lock.json lists; `npm install` rewrites the lockfile (MOD-I106)
+    npmInstallCommand = 'ci'
+}
+
+/*
+ * Load the buildProperties collection, which is used by the CLI Tools.
+ * (NOTE:  This item must come first.)
+ */
+apply from: rootProject.file('gradle/tasks/properties.gradle')
+
+/*
+ * uPortal CLI Tools
+ */
+apply from: rootProject.file('gradle/tasks/hsql.gradle')
+apply from: rootProject.file('gradle/tasks/tomcat.gradle')
+apply from: rootProject.file('gradle/tasks/auth.gradle')
+apply from: rootProject.file('gradle/tasks/portal.gradle')
+apply from: rootProject.file('gradle/tasks/portlet.gradle')
+apply from: rootProject.file('gradle/tasks/docker.gradle')
+apply from: rootProject.file('gradle/tasks/perf.gradle')
+apply from: rootProject.file('gradle/tasks/playwright.gradle')
+apply from: rootProject.file('gradle/tasks/db.gradle')
+apply from: rootProject.file('gradle/tasks/equivalence.gradle')
+
+/*
+ * If gradle/tasks/custom.gradle exists, tasks from that
+ * file will be made available
+ */
+File customTasks = rootProject.file('gradle/tasks/custom.gradle')
+
+if(customTasks.isFile()) {
+    apply from: customTasks
+}
+
+/*
+ * Before compiling Java, ensure the Java version is correct.
+ */
+apply plugin: 'java'
+compileJava {
+    dependsOn javaVersionCheck
+}

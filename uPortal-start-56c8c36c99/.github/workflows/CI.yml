@@ -1,0 +1,389 @@
+name: CI
+on:
+  push:
+    branches:
+      - master
+      # Prototype only (MOD-I74): run CI on the modernization
+      # integration branches. Drop this line before upstreaming.
+      # The names are in .github/scripts/branches.sh, and its table test checks this list.
+      # 'ccr-*' is the scheme from before 2026-11-10. Drop it when those branches are deleted.
+      - 'ccr-*'
+      - 'feat/**'
+      - 'fix/**'
+      - 'ci/**'
+      - 'docs/**'
+      - 'test/**'
+      - 'build/**'
+      - 'refactor/**'
+      - 'chore/**'
+      - 'perf/**'
+      - 'staging/landing-*'
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+    inputs:
+      nightly:
+        description: 'Run the nightly set: also Zulu and Corretto on Linux'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  # Prototype only (MOD-D53): a topic branch saves its own Gradle cache. setup-gradle
+  # writes the cache only on the default branch by default, and none of our work branches is that
+  # one, so no job ever saved or restored a cache. Pull requests keep the action's default.
+  # A workflow's env can't run branches.sh. So one of our branches is a name with a slash
+  # (fix/<topic>, feat/uportal-6, staging/landing-<n>) or the older ccr-*. The ref name of a
+  # pull request has a slash too (<number>/merge).
+  GRADLE_CACHE_READ_ONLY: ${{ github.event.repository.default_branch != github.ref_name && !startsWith(github.ref_name, 'ccr-') && (github.event_name == 'pull_request' || !contains(github.ref_name, '/')) }}
+  # Prototype only (MOD-D53): the first job of a key to finish saves its Gradle cache, and an entry
+  # is never replaced. So one job per runner OS and set of build files saves it, the one whose
+  # Gradle work is the broadest, and the other jobs of the key only read (this variable). On the
+  # default branch and in pull requests every job keeps the action's default.
+  GRADLE_CACHE_READ_ONLY_SHARED: ${{ github.event.repository.default_branch != github.ref_name }}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Prototype only (MOD-D30): a newer push to a workstream branch (<type>/<topic>)
+  # cancels the older run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || startsWith(github.ref_name, 'ccr-43ba0785-hzlrj5-') || (contains(github.ref_name, '/') && github.ref_name != 'feat/uportal-6') }}
+
+jobs:
+  # Prototype only: on the integration branch and on a staging branch
+  # (staging/landing-<n>), asks whether the slow jobs of this workflow already passed
+  # for this tree (.github/scripts/staged.sh). They are skipped when they did, and the notice of
+  # this job gives the run that passed.
+  staged:
+    name: Staging check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # to list the markers that earlier runs uploaded
+    outputs:
+      kind: ${{ steps.branch.outputs.kind }}
+      skip: ${{ steps.check.outputs.skip }}
+      mark: ${{ steps.check.outputs.mark }}
+      key: ${{ steps.check.outputs.key }}
+    steps:
+      - name: Checkout the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      # integration, staging, topic or other (.github/scripts/branches.sh), for the jobs below
+      - name: Which kind of branch is this
+        id: branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          kind=$(.github/scripts/branches.sh kind "$BRANCH")
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "::notice title=Branch kind::$BRANCH is $kind"
+      - name: Did the slow jobs already pass for this tree
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          WORKFLOW: CI
+        run: .github/scripts/staged.sh check
+
+  test:
+    name: "${{ matrix.platform }} with Java ${{ matrix.java-distribution }} version ${{ matrix.java-version }}"
+    needs: staged
+    if: ${{ needs.staged.outputs.skip != 'true' }}
+    strategy:
+      fail-fast: false
+      # Which cells run (MOD-D55; the one-leg topic push is MOD-D30, prototype only). The build uses
+      # one JDK for Tomcat and the data tools, 11, so the cells differ in platform and vendor:
+      #   push to a workstream branch (<type>/<topic>): Linux, Temurin;
+      #   master, pull requests, the integration branch, a staging branch
+      #   (staging/landing-<n>) and a manual run on any branch:
+      #     Linux, Windows and macOS with Temurin;
+      #   a manual run with "nightly" ticked: those, plus Linux with Zulu and Corretto.
+      matrix: >-
+        ${{ fromJSON(
+        inputs.nightly == true && '{"platform":["ubuntu-latest"],"java-distribution":["temurin","zulu","corretto"],"java-version":[11],"include":[{"platform":"windows-latest","java-distribution":"temurin","java-version":11},{"platform":"macos-latest","java-distribution":"temurin","java-version":11}]}'
+        || needs.staged.outputs.kind == 'topic' && github.event_name != 'workflow_dispatch' && '{"include":[{"platform":"ubuntu-latest","java-distribution":"temurin","java-version":11}]}'
+        || '{"platform":["ubuntu-latest"],"java-distribution":["temurin"],"java-version":[11],"include":[{"platform":"windows-latest","java-distribution":"temurin","java-version":11},{"platform":"macos-latest","java-distribution":"temurin","java-version":11}]}') }}
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bootstrap gradle.properties
+        run: cp gradle.properties.example gradle.properties
+        shell: bash
+      - name: Setup Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: ${{ matrix.java-distribution }}
+          # 21 runs the Gradle daemon (gradle/gradle-daemon-jvm.properties).  The last version
+          # listed becomes JAVA_HOME, which runs Tomcat, HSQLDB and the data tools.
+          java-version: |
+            21
+            ${{ matrix.java-version }}
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-provider: basic
+          # Read-only for the post step once a step of this job failed (see the job's last step)
+          cache-read-only: ${{ env.GRADLE_CACHE_READ_ONLY == 'true' || (env.GRADLE_CACHE_READ_ONLY_SHARED == 'true' && matrix.platform == 'ubuntu-latest') || env.GRADLE_CACHE_JOB_FAILED == 'true' }}
+      - name: Point Gradle at the JDK 21 for its daemon
+        run: |
+          # setup-gradle may move GRADLE_USER_HOME (D:\a\.gradle on Windows runners)
+          gradle_user_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_user_home"
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_21_ARM64" >> "$gradle_user_home/gradle.properties"
+        shell: bash
+      # :buildSrc:test runs the removed-API scanner's seeded-fault tests; 'build' only builds buildSrc's jar
+      - name: Build
+        run: ./gradlew -i build :buildSrc:test
+      - name: Tomcat Install
+        run: ./gradlew -i tomcatInstall
+      - name: Start Tomcat
+        run: ./gradlew -i tomcatStart
+      - name: Stop Tomcat
+        run: ./gradlew -i tomcatStop
+      - name: Clear Logs Tomcat
+        run: ./gradlew -i tomcatClearLogs
+      - name: Start Database
+        run: ./gradlew -i hsqlStart
+      - name: Init Data
+        run: ./gradlew -i dataInit
+      - name: Stop Database
+        run: ./gradlew -i hsqlStop
+      - name: Generate Skin
+        run: ./gradlew -i skinGenerate -DskinName=test
+      # Prototype only (MOD-D53): a failed job doesn't save the Gradle cache, as in the
+      # playwright-database job of integration.yml (job 128700895467 saved 484 bytes)
+      - name: Keep a failed job's Gradle home out of the cache
+        if: ${{ !success() }}
+        run: echo "GRADLE_CACHE_JOB_FAILED=true" >> "$GITHUB_ENV"
+        shell: bash
+
+  # Prototype only: a full run on the integration branch or a staging branch records that the slow
+  # jobs passed for this tree. The marker is an artifact that staged.sh looks for. This job runs
+  # only when every job it needs passed.
+  staged-mark:
+    name: Record the pass for this tree
+    needs: [staged, test]
+    if: ${{ needs.staged.outputs.mark == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Write the marker
+        id: marker
+        env:
+          KEY: ${{ needs.staged.outputs.key }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          mkdir marker
+          {
+            echo "workflow=CI"
+            echo "key=$KEY"
+            echo "repository=$GITHUB_REPOSITORY"
+            echo "branch=$BRANCH"
+            echo "commit=$GITHUB_SHA"
+            echo "run=$GITHUB_RUN_ID"
+          } > marker/staged.txt
+          cat marker/staged.txt
+          echo "written=true" >> "$GITHUB_OUTPUT"
+      - name: Upload the marker
+        if: ${{ steps.marker.outputs.written == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: staged-CI-${{ needs.staged.outputs.key }}
+          path: marker/staged.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+
+  playwright:
+    name: "Playwright E2E tests"
+    # Prototype only (MOD-D30, MOD-I74): the modernization branches carry data and specs that need
+    # unreleased uPortal (MOD-I135), and the Integration workflow runs Playwright there against
+    # uPortal built from source. So this released-uPortal run is skipped on the integration branch,
+    # the staging branches and the topic branches (.github/scripts/branches.sh), and on any other
+    # ccr-* branch as before. It still runs on master and pull requests.
+    needs: staged
+    if: ${{ needs.staged.outputs.kind == 'other' && !startsWith(github.ref_name, 'ccr-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bootstrap gradle.properties
+        run: cp gradle.properties.example gradle.properties
+      - name: Setup Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          # 21 runs the Gradle daemon; 11 (listed last, so JAVA_HOME) runs the portal
+          java-version: |
+            21
+            11
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ env.GRADLE_CACHE_READ_ONLY_SHARED }}
+      - name: Point Gradle at the JDK 21 for its daemon
+        run: |
+          # setup-gradle may move GRADLE_USER_HOME (D:\a\.gradle on Windows runners)
+          gradle_user_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$gradle_user_home"
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64" >> "$gradle_user_home/gradle.properties"
+      - name: Initialize portal
+        run: ./gradlew -i portalInit
+      - name: Start Tomcat
+        run: ./gradlew -i tomcatStart
+      - name: Wait for portal
+        run: |
+          echo "Waiting for uPortal to be ready..."
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/uPortal/ | grep -qE "200|302"; then
+              echo "Portal is ready"
+              break
+            fi
+            echo "Attempt $i/60 - waiting 2s..."
+            sleep 2
+          done
+          if ! curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/uPortal/ | grep -qE "200|302"; then
+            echo "Portal did not become ready after 120s. Failing the build."
+            exit 1
+          fi
+          .github/scripts/wait-for-portlets.sh
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Find the Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version | sed 's/^Version //')" >> "$GITHUB_OUTPUT"
+      - name: Cache the Playwright browsers
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright tests
+        run: npx playwright test --config=tests/uportal-pw.config.ts
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+      - name: Stop Tomcat
+        if: always()
+        run: ./gradlew -i tomcatStop
+
+  lint:
+    name: Lint the tests (tsc, type coverage, ESLint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install npm dependencies
+        run: npm ci
+      - name: Run npm run lint
+        run: npm run lint
+
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Find the commits to check
+        id: range
+        env:
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # The commits this push or pull request adds. Prototype only: a new topic or staging
+          # branch is checked from where it left the integration branch, and a new name of the
+          # integration branch from where it left the older name (.github/scripts/branches.sh).
+          # Any other new branch is checked from the commit that added each script onwards.
+          if [ -n "$PR_BASE" ]; then
+            range="$PR_BASE..HEAD"
+          elif [ -n "$EVENT_BEFORE" ] && ! [[ "$EVENT_BEFORE" =~ ^0+$ ]] && git cat-file -e "$EVENT_BEFORE^{commit}" 2>/dev/null; then
+            range="$EVENT_BEFORE..HEAD"
+          elif base=$(.github/scripts/branches.sh base "$BRANCH"); then
+            range="$base..HEAD"
+          else
+            range=HEAD
+          fi
+          echo "range=$range" >> "$GITHUB_OUTPUT"
+      - name: Check Conventional Commit subjects
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: .github/scripts/check-commit-messages.sh "$RANGE"
+      - name: Check commit messages for AI writing tells (Vale, MOD-D35)
+        if: ${{ !cancelled() && steps.range.outcome == 'success' }}
+        env:
+          RANGE: ${{ steps.range.outputs.range }}
+        run: .github/scripts/vale.sh commits "$RANGE"
+
+  prose:
+    name: Prose (Vale)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the 6.0 docs for AI writing tells (Vale, MOD-D35)
+        # Lints every doc in scope, so a docs-only [skip ci] push is checked by the next run.
+        run: .github/scripts/vale.sh docs
+
+  dependency-submission:
+    name: Submit dependency graph
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # required to submit the dependency graph
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bootstrap gradle.properties
+        run: cp gradle.properties.example gradle.properties
+      - name: Setup Java
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          # Gradle 9 runs on 17+;  this job runs no portal, so JAVA_HOME can be the daemon's JDK 21
+          java-version: 21
+      - name: Generate and submit dependency graph
+        uses: gradle/actions/dependency-submission@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-provider: basic

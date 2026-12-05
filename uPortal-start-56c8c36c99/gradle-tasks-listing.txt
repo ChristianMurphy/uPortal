@@ -1,0 +1,11 @@
+auth.gradle
+db.gradle
+docker.gradle
+equivalence.gradle
+hsql.gradle
+perf.gradle
+playwright.gradle
+portal.gradle
+portlet.gradle
+properties.gradle
+tomcat.gradle

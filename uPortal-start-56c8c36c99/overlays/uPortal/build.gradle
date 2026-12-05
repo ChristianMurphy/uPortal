@@ -1,0 +1,553 @@
+import org.apereo.portal.start.gradle.plugins.GradleImportExportPlugin
+import org.apereo.portal.start.gradle.plugins.GradlePlutoPlugin
+
+dependencies {
+    runtimeOnly "org.jasig.portal:uPortal-webapp:${uPortalVersion}@war"
+}
+
+configurations {
+    // Package the JDBC drivers declared in overlays/build.gradle into WEB-INF/lib
+    implementation.extendsFrom jdbc
+}
+
+apply plugin: GradleImportExportPlugin
+apply plugin: GradlePlutoPlugin
+apply plugin: 'com.github.node-gradle.node'
+
+node {
+    version = nodejsVersion
+    download = true
+    // Install exactly what package-lock.json lists; `npm install` rewrites the lockfile (MOD-I106)
+    npmInstallCommand = 'ci'
+}
+
+war {
+    archiveFileName = 'uPortal.war'
+    /*
+     * For uPortal 5 (and beyond), the Community Best Practice for WAR files published to Maven
+     * Central is that they should *not* contain JDBC driver jars;  all such WAR files are
+     * implemented locally by "overlaying" them, and it is the responsibility of they overlaying
+     * project (here uPortal-start) to provide them with the appropriate drivers.  When the
+     * published artifacts already contain drivers, the danger of conflicting versions is very
+     * high.
+     *
+     * Nevertheless, earlier versions of uPortal and Apereo portlets *do* contain JDBC drivers,
+     * specifically HSQLDB.  The following exclusion prevents the copy of this driver contained
+     * within the published WAR file from being deployed.  Please remove this line when the
+     * published artifact reliably omits the HSQLDB driver.
+     *
+     * See https://github.com/Jasig/uPortal-start/pull/120
+     */
+    exclude 'WEB-INF/lib/hsqldb-*.jar'
+}
+
+/*
+ * Skinning Support
+ */
+import java.util.regex.Pattern
+File skinsDir = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr")
+task skinGenerate() {
+    group = 'Skin'
+    description = 'Generate a new SCSS-based uPortal skin for Respondr;  pass -DskinName={name} (required) to specify a name'
+
+    doLast {
+        String skinName = System.getProperty('skinName');
+        if (skinName == null || skinName.isEmpty()) {
+            throw new GradleException('You must specify a skinName JVM argument to invoke the skinGenerate task')
+        }
+
+        // We have a name;  but is it valid?
+        if (!Pattern.matches(/[a-zA-Z0-9]{3,20}/, skinName)) {
+            throw new GradleException('A valid skinName contains between 3 and 20 alphanumeric characters')
+        }
+        File skinFile = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}.scss")
+        File skinDir = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}")
+        if (skinFile.exists() || skinDir.exists()) {
+            throw new GradleException("Unable to generate a skin with the same name as an existing skin:  ${skinName}")
+        }
+
+        skinsDir.mkdirs()
+
+        // First the ${skinName}.scss entry-point file (uses Groovy expand for import paths)
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName.scss"
+            into skinsDir
+            rename { return "${skinName}.scss" }
+            expand(skinName: skinName)
+        }
+
+        // Then the contents of the ${skinName}/scss folder (plain copy, no expand -- SCSS uses $ for variables)
+        File skinScssDir = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}/scss")
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName/scss"
+            into skinScssDir
+        }
+
+        // Copy skin.xml
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName/skin.xml"
+            into skinDir
+        }
+
+        // Copy skinList.xml if it does not exist
+        File skinListFile = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/skinList.xml")
+        File respondrDir = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr")
+        if (!skinListFile.exists()) {
+            copy {
+                from "${rootProject.projectDir}/etc/skin/skinList.xml"
+                into respondrDir
+            }
+        }
+
+        logger.lifecycle("Generated new SCSS skin ${skinName} at the following location:  ${skinsDir}")
+        logger.lifecycle("IMPORTANT!  To use the ${skinName} skin (instead of the default) change the 'PREFdynamicSkinName' preference in dynamic-respondr-skin")
+    }
+}
+
+task skinGenerateLess() {
+    group = 'Skin'
+    description = 'Generate a new LESS-based uPortal skin for Respondr (legacy);  pass -DskinName={name} (required) to specify a name'
+
+    doLast {
+        String skinName = System.getProperty('skinName');
+        if (skinName == null || skinName.isEmpty()) {
+            throw new GradleException('You must specify a skinName JVM argument to invoke the skinGenerateLess task')
+        }
+
+        // We have a name;  but is it valid?
+        if (!Pattern.matches(/[a-zA-Z0-9]{3,20}/, skinName)) {
+            throw new GradleException('A valid skinName contains between 3 and 20 alphanumeric characters')
+        }
+        File skinFile = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}.less")
+        File skinDir = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}")
+        if (skinFile.exists() || skinDir.exists()) {
+            throw new GradleException("Unable to generate a skin with the same name as an existing skin:  ${skinName}")
+        }
+
+        skinsDir.mkdirs()
+
+        // First the ${skinName}.less file
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName.less"
+            into skinsDir
+            rename { return "${skinName}.less" }
+            expand(skinName: skinName)
+        }
+
+        // Then the contents of the ${skinName} folder
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName/less"
+            into rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}/less")
+            expand(skinName: skinName)
+        }
+
+        // Copy skin.xml
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName/skin.xml"
+            into skinDir
+        }
+
+        // Copy skinList.xml if it does not exist
+        File skinListFile = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/skinList.xml")
+        File respondrDir = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr")
+        if (!skinListFile.exists()) {
+            copy {
+                from "${rootProject.projectDir}/etc/skin/skinList.xml"
+                into respondrDir
+            }
+        }
+
+        logger.lifecycle("Generated new LESS skin ${skinName} at the following location:  ${skinsDir}")
+        logger.lifecycle("IMPORTANT!  To use the ${skinName} skin (instead of the default) change the 'PREFdynamicSkinName' preference in dynamic-respondr-skin")
+    }
+}
+
+// Regenerate the playwrightSkin fixture from etc/skin/ before each Playwright run.
+// The committed copies of playwrightSkin.less and playwrightSkin/ exist so gradle's
+// skin-compile chain (below) registers compileLess tasks at configuration time;
+// this task overwrites them at execution time so any drift in the etc/skin/
+// templates fails the regression test rather than silently passing.
+task playwrightSkinFixture() {
+    group = 'Testing'
+    description = 'Regenerate the playwrightSkin scaffold consumed by tests/ux/skin/custom-skin.spec.ts'
+
+    String skinName = 'playwrightSkin'
+    File skinFile = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}.less")
+    File skinDir = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/${skinName}")
+
+    doLast {
+        delete skinFile, skinDir
+
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName.less"
+            into skinsDir
+            rename { return "${skinName}.less" }
+            expand(skinName: skinName)
+        }
+        copy {
+            from "${rootProject.projectDir}/etc/skin/skinName"
+            into skinDir
+            expand(skinName: skinName)
+        }
+
+        File skinListFile = rootProject.file("${projectDir}/src/main/webapp/media/skins/respondr/skinList.xml")
+        if (!skinListFile.exists()) {
+            copy {
+                from "${rootProject.projectDir}/etc/skin/skinList.xml"
+                into skinsDir
+            }
+        }
+        String skinListContent = skinListFile.text
+        if (!skinListContent.contains("<skin-key>${skinName}</skin-key>")) {
+            String entry = """
+  <skin>
+    <skin-key>${skinName}</skin-key>
+    <skin-name>${skinName}</skin-name>
+    <skin-description>
+      Test fixture skin used by tests/ux/skin/custom-skin.spec.ts to guard the
+      common.less import path (regression test for uPortal PR #2982).
+      Regenerated on every playwrightRun by :overlays:uPortal:playwrightSkinFixture.
+    </skin-description>
+  </skin>
+
+</skins>"""
+            skinListFile.text = skinListContent.replace('</skins>', entry)
+        }
+    }
+}
+
+// Set up resources from custom skins so we can compile with NodeJS & lessc
+boolean taskIsDataImport = project.gradle.startParameter.taskNames.any {
+  it.contains('dataImport')
+};
+
+if (taskIsDataImport) {
+    logger.lifecycle "Skipping prepareSkinResources;  dataImport doesn't require compiled skin(s)"
+}
+else if (!skinsDir.exists()) {
+    logger.lifecycle "Skipping prepareSkinResources;  no custom skin files defined in ${skinsDir}"
+}
+else {
+    // Step 1:  Unpack the upstream uPortal.war into a work directory
+    task prepareSkinResources(dependsOn: npmInstall) {
+        String workDir = "${layout.buildDirectory.get().asFile}/tmp/skin/uPortal"
+        doLast {
+            // Locate the uPortal.war dependency
+            File uPortalWar = configurations.runtimeClasspath.find { it.name ==~ /uPortal-webapp-.+\.war/ }
+            copy {
+                from zipTree(uPortalWar)
+                into workDir
+            }
+        }
+        // Step 2:  Add the skin resources from within src/main
+        doLast {
+            copy {
+                from skinsDir
+                into "${workDir}/media/skins/respondr"
+            }
+        }
+        // Lastly, update configuration of the 'war' task to include compiled skins
+        war {
+            from("${workDir}/media/skins/respondr") {
+                into('media/skins/respondr')
+            }
+        }
+    }
+
+    String skinTmpDir = "${layout.buildDirectory.get().asFile}/tmp/skin/uPortal/media/skins/respondr/"
+    // Identify custom skins located in skinsDir
+    logger.lifecycle "Preparing Gradle tasks to compile the following custom skin files defined in ${skinsDir}"
+    FileTree skinFiles = fileTree(dir: skinsDir, include: "*.less")
+    // Step 3:  Use NodeJS & lessc to compile custom skin(s) (LESS)
+    skinFiles.eachWithIndex { f, index ->
+        String it = f.toString()
+        // Strip the path
+        String skinFileName = it.substring(it.lastIndexOf(File.separator) + 1)
+        logger.lifecycle "  -> ${skinFileName} $index"
+
+        task "compileLess${index}"(type: NpmTask, dependsOn: prepareSkinResources) {
+            args = ['run', 'compile-less', "${skinTmpDir}${skinFileName}", "${skinTmpDir}${skinFileName.replace('.less', '.css')}"]
+        }
+    }
+
+    // Step 4:  Use NodeJS & sass to compile custom skin(s) (SCSS)
+    // Bootstrap SCSS source is included in the upstream uPortal WAR's webjars;
+    // --load-path tells sass where to find bare @import "bootstrap" references.
+    String bootstrapScssLoadPath = "${layout.buildDirectory.get().asFile}/tmp/skin/uPortal/webjars/bootstrap/scss"
+    FileTree scssFiles = fileTree(dir: skinsDir, include: "*.scss")
+    scssFiles.eachWithIndex { f, index ->
+        String it = f.toString()
+        // Strip the path
+        String skinFileName = it.substring(it.lastIndexOf(File.separator) + 1)
+        logger.lifecycle "  -> ${skinFileName} (scss) $index"
+
+        task "compileScss${index}"(type: NpmTask, dependsOn: prepareSkinResources) {
+            args = ['run', 'compile-scss', '--',
+                    "--load-path=${bootstrapScssLoadPath}",
+                    "${skinTmpDir}${skinFileName}:${skinTmpDir}${skinFileName.replace('.scss', '.css')}"]
+        }
+    }
+
+    task skinDeployFiles(type: Copy) {
+        dependsOn project.rootProject.tasks.portalProperties
+
+        File serverBase = project.rootProject.file(project.rootProject.ext['buildProperties'].getProperty('server.home'))
+        logger.lifecycle("serverBase: ${serverBase}")
+        File deployDir = new File(serverBase, "webapps/${project.name}/media/skins/respondr")
+        logger.lifecycle("deployDir: ${deployDir}")
+
+        doFirst {
+            logger.lifecycle("Copying skin files from ${skinTmpDir} to ${deployDir}")
+        }
+
+        from skinTmpDir
+        into deployDir
+    }
+
+    war.dependsOn tasks.matching { task -> task.name.startsWith('compileLess') || task.name.startsWith('compileScss') }
+}
+
+/*
+ * Import/Export Support
+ */
+
+import org.apereo.portal.start.shell.PortalShellInvoker
+
+// The task actions below pass this to PortalShellInvoker (Task.project is off limits at execution time)
+Project uPortalProject = project
+
+ext {
+    shellDir = layout.buildDirectory.dir('shell').get().asFile
+}
+
+dataInit {
+    description = 'Drop and recreate uPortal tables and reimport data'
+
+    /*
+     * Add to the scriptFile commands that drop then create then load the legacy database
+     * tables and data (i.e. non-Hibernate stuff that's still based on tables.xml and data.xml)
+     */
+    doLast {
+        String tablesFile = '/properties/db/tables.xml'
+        String dataFile = '/properties/db/data.xml'
+        boolean droptables = true
+        boolean createtables = true
+        boolean populatetables = true
+
+        shellDir.mkdirs()
+
+        File scriptFile = rootProject.file(new File(shellDir, 'dataInit.groovy'))
+        scriptFile.delete()  // Clear from previous invocation, if present
+        scriptFile.append(
+"""
+${PortalShellInvoker.importSummaryDefinition(uPortalProject)}
+//db(String target, String tablesFile, String dataFile, String scriptFile, boolean dropTables, boolean createTables, boolean populateTables)
+portalShellBuildHelper.db('db',
+    '${tablesFile}', '${dataFile}', ' ',
+    ${droptables}, ${createtables}, ${populatetables});
+"""     )
+    }
+    /*
+     * Add to the scriptFile commands that drop then create the Hibernate-managed tables.
+     */
+    doLast {
+        boolean export = true
+        String outputFile = ' '
+
+        File scriptFile = rootProject.file(new File(shellDir, 'dataInit.groovy'))
+        ['PortalDb', 'RawEventsDb', 'AggrEventsDb'].each { databaseQualifier ->
+            scriptFile.append(
+"""
+//hibernateDrop(String target, String databaseQualifier, boolean export, String outputFile)
+portalShellBuildHelper.hibernateDrop('db-hibernate',
+    '${databaseQualifier}',
+    ${export},
+    /${outputFile}/);
+//hibernateCreate(String target, String databaseQualifier, boolean export, String outputFile)
+portalShellBuildHelper.hibernateCreate('db-hibernate',
+    '${databaseQualifier}',
+    ${export},
+    /${outputFile}/);
+"""         )
+        }
+    }
+    /*
+     * Add to the scriptFile commands that import database entities in
+     * the folder defined by the 'base.entities.location' build property.
+     */
+    doLast {
+        String baseEntitiesLocation = PortalShellInvoker.createGroovySafePath(rootProject.ext['buildProperties'].getProperty('base.entities.location'))
+        String implementationEntitiesLocation = PortalShellInvoker.createGroovySafePath(rootProject.ext['buildProperties'].getProperty('implementation.entities.location'))
+
+        String pattern = ' '
+        String file = ' '
+        String archive = ' '
+        String files = ' '
+        String filesListFile = ' '
+        String logDir = PortalShellInvoker.createGroovySafePath(layout.buildDirectory.get().asFile.path)
+
+        File scriptFile = rootProject.file(new File(shellDir, 'dataInit.groovy'))
+        [ baseEntitiesLocation, implementationEntitiesLocation ].each { entitiesLocation ->
+            scriptFile.append(
+"""
+//dataImport(String target, String dataDir, String pattern, String filesList, String archive, String logDir)
+portalShellBuildHelper.dataImport('data-import',
+    '${entitiesLocation}',
+    '${pattern}',
+    portalShellBuildHelper.getFilesListStringFromInput('${file}', '${files}', '${filesListFile}'),
+    '${archive}',
+    '${logDir}');
+${PortalShellInvoker.importSummaryScript(uPortalProject, entitiesLocation, logDir)}
+"""         )
+        }
+    }
+    /*
+     * Execute the commands in the scriptFile.
+     */
+    doLast {
+        File scriptFile = rootProject.file(new File(shellDir, 'dataInit.groovy'))
+        PortalShellInvoker psi = new PortalShellInvoker()
+        psi.invoke(uPortalProject, scriptFile.getAbsolutePath())
+    }
+}
+
+dataImport {
+    description = 'Adds to or updates the portal database for the entities defined in the specified XML file(s). Requires -Dfile={path-to-file} or -Ddir={path-to-directory}'
+
+    doLast {
+        // Validate inputs
+        Map<String,String> args = [
+                file: System.getProperty('file'),
+                dir: System.getProperty('dir'),
+                manifest: System.getProperty('manifest'),
+                archive: System.getProperty('archive')
+        ].findAll { key, value -> value != null }
+        if (args.size() != 1) {
+            logger.lifecycle('Please specify exactly one of -Dfile={path}, -Ddir={path}, -Dmanifest={path}, or -Darchive={path}')
+            /*
+             * Stop the build by throwing the relevant exception from the org.gradle.api package
+             * (https://stackoverflow.com/questions/10312259/recommended-way-to-stop-a-gradle-build).
+             */
+            throw new InvalidUserDataException('Invalid number of parameters')
+        } else {
+            // Format the arguments
+            String dirEscaped = args.containsKey('dir') ? PortalShellInvoker.createGroovySafePath(args['dir']) : ' '
+            String pattern = ' ' // Not currently in use
+            String fileEscaped = args.containsKey('file') ? PortalShellInvoker.createGroovySafePath(args['file']) : ' '
+            String filesEscaped = ' ' // Not currently in use
+            String manifestEscaped = args.containsKey('manifest') ? PortalShellInvoker.createGroovySafePath(args['manifest']) : ' '
+            String archiveEscaped = args.containsKey('archive') ? PortalShellInvoker.createGroovySafePath(args['archive']) : ' '
+            String logDirEscaped = PortalShellInvoker.createGroovySafePath(layout.buildDirectory.get().asFile.path)
+
+            // Prepare the scriptFile
+            shellDir.mkdirs()
+            File scriptFile = rootProject.file(new File(shellDir, 'dataImport.groovy'))
+            scriptFile.delete()  // Clear from previous invocation, if present
+            scriptFile.write(
+"""
+${PortalShellInvoker.importSummaryDefinition(uPortalProject)}
+//dataImport(String target, String dataDir, String pattern, String filesList, String archive, String logDir)
+portalShellBuildHelper.dataImport("data-import",
+    '${dirEscaped}',
+    '${pattern}',
+    portalShellBuildHelper.getFilesListStringFromInput('${fileEscaped}','${filesEscaped}','${manifestEscaped}'),
+    '${archiveEscaped}',
+    '${logDirEscaped}');
+${args.containsKey('dir') ? PortalShellInvoker.importSummaryScript(uPortalProject, dirEscaped, logDirEscaped) : ''}
+"""         )
+
+            PortalShellInvoker psi = new PortalShellInvoker()
+            psi.invoke(uPortalProject, scriptFile.getAbsolutePath())
+        }
+    }
+}
+
+dataExport {
+    description = 'Creates XML files representing the requested entities and writes them to the specified file system location. Parameters: -Ddir={path-to-directory} -Dtype={entity-type} [-Dsysid={entity-identifier}]'
+
+    doLast {
+        // Three -D arguments may be passed;  all are optional
+        String dir = System.getProperty('dir') ?: "${layout.buildDirectory.get().asFile}/export"
+        String type = System.getProperty('type') ?: ' '
+        String sysid = System.getProperty('sysid') ?: ' '
+
+        String dirEscaped = PortalShellInvoker.createGroovySafePath(dir)
+        String logDirEscaped = PortalShellInvoker.createGroovySafePath(layout.buildDirectory.get().asFile.path)
+
+        // Prepare the scriptFile
+        shellDir.mkdirs()
+        File scriptFile = rootProject.file(new File(shellDir, 'dataExport.groovy'))
+        scriptFile.delete()  // Clear from previous invocation, if present
+        scriptFile.write(
+"""
+//dataExport(String target, String dataDir, String type, String sysid, String logDir)
+portalShellBuildHelper.dataExport('data-export',
+'${dirEscaped}',
+'${type}',
+'${sysid}',
+'${logDirEscaped}');
+"""         )
+
+        PortalShellInvoker psi = new PortalShellInvoker()
+        psi.invoke(uPortalProject, scriptFile.getAbsolutePath())
+    }
+}
+
+dataDelete {
+    description = 'Deletes the specified entity. Requires -Dtype={entity-type} and -Dsysid={id}'
+
+    doLast {
+        // Validate inputs
+        Map<String,String> args = [
+                type: System.getProperty('type'),
+                sysid: System.getProperty('sysid')
+        ].findAll { key, value -> value != null }
+        if (args.size() != 2) {
+            logger.lifecycle('Both -Dtype={entity-type} and -Dsysid={id} must be specified ' +
+                    'for dataDelete; use the dataList task to determine available data types')
+            /*
+             * Stop the build by throwing the relevant exception from the org.gradle.api package
+             * (https://stackoverflow.com/questions/10312259/recommended-way-to-stop-a-gradle-build).
+             */
+            throw new InvalidUserDataException('Missing type and/or sysid parameter(s)')
+        } else {
+            // Prepare the scriptFile
+            shellDir.mkdirs()
+            File scriptFile = rootProject.file(new File(shellDir, 'dataDelete.groovy'))
+            scriptFile.delete()  // Clear from previous invocation, if present
+            scriptFile.write(
+"""
+//dataDelete(String target, String type, String sysid)
+portalShellBuildHelper.dataDelete('data-delete',
+'${args['type']}',
+'${args['sysid']}')
+"""         )
+
+            PortalShellInvoker psi = new PortalShellInvoker()
+            psi.invoke(uPortalProject, scriptFile.getAbsolutePath())
+        }
+
+    }
+}
+
+dataList {
+    description = 'With no arguments (-Dtype={entity-type}) lists all supported portal data types and the operations (export, delete) supported for each. '
+
+    doLast {
+        // Is there a -Dtype= argument passed?
+        String type = System.getProperty('type') ?: ' '
+
+        // Prepare the scriptFile
+        shellDir.mkdirs()
+        File scriptFile = rootProject.file(new File(shellDir, 'dataList.groovy'))
+        scriptFile.delete()  // Clear from previous invocation, if present
+        scriptFile.write(
+"""
+//dataList(String target, String type)
+portalShellBuildHelper.dataList('data-list', '${type}');
+"""     )
+
+        PortalShellInvoker psi = new PortalShellInvoker()
+        psi.invoke(uPortalProject, scriptFile.getAbsolutePath())
+    }
+}
