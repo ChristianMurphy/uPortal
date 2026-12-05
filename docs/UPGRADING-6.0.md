@@ -261,6 +261,52 @@ same classes. `tomcatConfig` removes the Pluto jars an earlier run put in `share
 copies the new ones. `-PsharedPluto=apache` keeps Apache's jars, and uPortal-start uses them by
 default with a released uPortal 5.17, which doesn't publish uPortal's.
 
+## Portlet WARs are transformed from javax to jakarta
+
+uPortal 6 is moving to Tomcat 10.1 and later, where the Servlet, JSP, EL and WebSocket APIs are in
+`jakarta` packages. Portlets keep compiling against `javax.portlet` and `javax.servlet`: a portlet
+built for uPortal 5 is built the same way for uPortal 6. uPortal-start transforms each portlet WAR
+to the `jakarta` names when it builds it (ADR 0011), and the portal provides a `javax.portlet` API
+in Tomcat's `shared/lib` that is compiled against `jakarta.servlet`.
+
+For now the step is opt-in, because uPortal itself is still on `javax`: `./gradlew
+-PjakartaTransform assemble` writes each bundled portlet's transformed WAR to
+`overlays/<name>/build/jakarta`. For a portlet WAR you build or deploy yourself, run the same step:
+
+```sh
+./gradlew -PjakartaTransform jakartaTransformWar -PjakartaWar=/path/to/MyPortlet.war
+```
+
+It writes `build/jakarta/MyPortlet.war` and a report, `build/reports/jakarta-transform-MyPortlet.txt`.
+Read the report's "Needs a look" list. The step fails when a class, JSP, descriptor or service file
+in the output still names `javax.servlet`, `javax.el` or `javax.websocket`. If nothing loads that
+file in your deployment, accept it with a reason in uPortal-start's
+`overlays/jakarta-transform-excludes.txt`. Otherwise fix the WAR. uPortal-start's
+`docs/jakarta-war-transform.md` describes the report and the excludes.
+
+The step renames and keeps these packages:
+
+* It renames `javax.servlet` (with JSP and JSTL), `javax.el`, `javax.websocket` and
+  `javax.security.auth.message`, in classes, string constants, descriptors, TLDs, JSPs,
+  properties and service files.
+* It leaves `javax.portlet`, `javax.persistence`, `javax.mail`, `javax.annotation`,
+  `javax.transaction` and `javax.xml.bind` as they are. A WAR that uses them keeps packaging those
+  APIs, with one exception, `javax.annotation`.
+* Tomcat 9 gave every webapp the JSR-250 API (`javax.annotation.Resource`, `PostConstruct`,
+  `PreDestroy`). Tomcat 10.1 and 11 give only `jakarta.annotation`. With `-PjakartaTransform`,
+  uPortal-start's `tomcatConfig` puts `javax.annotation-api` 1.3.2 in Tomcat's `shared/lib` for
+  that reason. A site that fills `shared/lib` itself adds that jar there or to its WAR. Without
+  it, Spring ignores `@Resource` and
+  `@PostConstruct` without an error. The report says when a WAR uses them without the API.
+* It drops the signature of each jar it changes.
+* It doesn't see class names that your code builds from strings at run time, such as
+  `"javax." + "servlet"`. Search your source for them.
+
+Your WAR must not package the Servlet, JSP, EL or Portlet API jars. The report lists any it finds.
+The Servlet 6 and Pages 4.0 removals still apply to a transformed WAR: a method that Tomcat 10.1
+or 11 removed, such as `HttpSession.getValue`, fails at run time. uPortal-start's
+`removedApiScan` lists such uses in the bundled WARs.
+
 ## Fixes made after uPortal 5.17.9
 
 * The portal's analytics script (`scripts/portal-analytics.js`) no longer stops Bootstrap drop-down
@@ -806,6 +852,15 @@ in the JVM's default zone, as 5.17 did. What changed about that zone:
 * The zone rules now come from the JDK's time zone data, not from Joda-Time's copy. Joda-Time
   2.14.3 had tzdata 2026c. Update the JDK, or its time zone data with Oracle's `tzupdater`, when
   a zone's rules change. The portal uses the new rules only after that.
+* A term's start and end are stored as instants: the JVM zone's midnight under the rules the
+  portal had when the term was imported. 5.17 did the same. When the rules for such a date
+  change later, the stored instant is an hour away from that day's midnight. If it is an hour
+  after midnight, the term keeps its dates, and the events of that hour count as outside the term
+  at its start and inside it at its end. If it is an hour before midnight, the term's date reads
+  as the day before. Compared with 5.17's Joda-Time 2.14.3, a JDK with tzdata 2026f has new rules
+  from November 2026 for Cuba, Manitoba and Canada's Northwest Territories. Check the terms in
+  the event aggregation configuration after such a change, and import the file again if a date
+  moved. Importing it again wasn't tried against a running portal.
 
 ## spring-modules-cache is gone; the user attribute cache uses Spring's cache API
 
@@ -828,6 +883,33 @@ If your overlay defines its own caching person attribute DAO:
   `CacheKeyGenerator`.
 * The `cacheKeyAttributes`, `nullResultsObject`, `getQueries()` and `getMisses()` members are not
   carried over. Cache hit and miss counts are in the Cache Manager portlet.
+
+## The request attribute classes moved into uPortal
+
+uPortal's request attribute filter and the beans behind it now use uPortal's own copies of five
+Person Directory classes. Person Directory 3 dropped them, and the 1.8.16 filter uses
+`javax.servlet`. The bean ids and what the beans do are unchanged.
+
+| Old name | New name |
+| --- | --- |
+| `org.apereo.services.persondir.support.web.RequestAttributeSourceFilter` | `org.apereo.portal.persondir.support.RequestAttributeSourceFilter` |
+| `org.apereo.services.persondir.support.AdditionalDescriptors` | `org.apereo.portal.persondir.support.AdditionalDescriptors` |
+| `org.apereo.services.persondir.support.IAdditionalDescriptors` | `org.apereo.portal.persondir.support.IAdditionalDescriptors` |
+| `org.apereo.services.persondir.support.MediatingAdditionalDescriptors` | `org.apereo.portal.persondir.support.MediatingAdditionalDescriptors` |
+| `org.apereo.services.persondir.support.AdditionalDescriptorsPersonAttributeDao` | `org.apereo.portal.persondir.support.AdditionalDescriptorsPersonAttributeDao` |
+
+* If your overlay redefines `sessionScopeAdditionalDescriptors`, `requestAdditionalDescriptors`,
+  `requestAttributesDao` or `requestAttributeSourceFilter`, use the new names.
+  `CasAssertionSecurityContext` casts the session bean to the new interface, so a bean of an old
+  class fails at login with `ClassCastException`.
+* The classes log under the new names. If your `logback.xml` sets a level for
+  `org.apereo.services.persondir.support` or `org.apereo.services.persondir.support.web`, set it
+  for `org.apereo.portal.persondir.support` too. uPortal's own logging files name neither.
+* The DAO's `setDescriptors` no longer has `@Required`. A Spring XML bean of the new DAO class
+  without a `descriptors` property starts, and fails when it is first asked for a person.
+  uPortal's Java configuration always sets it.
+* The filter's log lines show a CR or LF in a request header, cookie or parameter value as `_`,
+  so a value can't start a new log line. The attributes it stores keep the value as sent.
 
 ## uPortal's caches are looked up through Spring's cache manager
 
@@ -1049,6 +1131,10 @@ that has access to its own sequences only.
 * A second-level cache region without an entry in `ehcache.xml` is still created from
   `defaultCache`. The warning is now HHH90001006 (it was HHH020003).
   `hibernate.properties` sets `hibernate.cache.ehcache.missing_cache_strategy=create-warn`.
+  uPortal's own `ehcache.xml` now has an entry for every region. See "Your own `ehcache.xml`"
+  below.
+* `PortletLifecycleEntryImpl` is marked `@Immutable`. It was already cached read-only and has no
+  setter. Hibernate 5.6 warned about it at every start (HHH90001003).
 * The portal logs HHH020100 at startup, because Hibernate deprecated its Ehcache 2 module.
   uPortal replaces the cache provider in a later step.
 * `SearchRequestAggregationImpl` is a final class, as the other aggregation entities are.
@@ -1062,6 +1148,83 @@ Hibernate does not load a NULL value of an element collection, so it did not del
 its owner, and the owner's delete failed with ORA-02292. This hit a portlet entity with an empty
 window state, a layout attribute with an empty target element name, and a portlet definition with
 an empty localization. uPortal now deletes those rows with their owner.
+
+### Your own `ehcache.xml`
+
+This applies to a portal that replaces `ehcache.xml` or `ehcache-no-jgroups.xml`, or names its
+own file in `org.apereo.portal.ehcache.filename`. A portal that uses uPortal's files needs no
+change.
+
+**Rename the four default regions.** Hibernate 5.3 renamed the regions that every cached query
+uses. Keep each entry's settings and change only its name:
+
+| Name in uPortal 5.17 | Name in uPortal 6.0 |
+| --- | --- |
+| `org.hibernate.cache.internal.StandardQueryCache` | `default-query-results-region` |
+| `org.hibernate.cache.spi.UpdateTimestampsCache` | `default-update-timestamps-region` |
+| `AggrEvents.org.hibernate.cache.internal.StandardQueryCache` | `AggrEvents.default-query-results-region` |
+| `AggrEvents.org.hibernate.cache.spi.UpdateTimestampsCache` | `AggrEvents.default-update-timestamps-region` |
+
+Hibernate 5.6 still finds the old names and logs HHH90001007 for each. On a cluster the old
+names have a cost. When a split heals, each node empties its caches and leaves the two timestamps
+regions alone (`mergeViewCacheClearer` in `cacheContext.xml`), and that list now has the new
+names. With the old names in your file, a merge empties the timestamps too. A query result that
+is cached at that moment can then stay in use after its table has changed.
+
+**Add the regions that had no entry.** These twelve regions were built from `defaultCache` in
+uPortal 5.17, with 1000 entries and 600 seconds to live, and they weren't replicated. Copy their
+entries from uPortal's `ehcache.xml`. They keep that size and lifetime. The first eight now
+replicate their removals, as the regions beside them do. Another node then drops its copy when
+one of them changes.
+
+* `org.apereo.portal.portlet.dao.jpa.PortletLifecycleEntryImpl`
+* `org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries`
+* `org.apereo.portal.layout.profile.dao.jpa.ProfileSelection`
+* `org.apereo.portal.layout.profile.dao.jpa.ProfileSelection-NaturalId` (in 5.17 Hibernate
+  called this region `ProfileSelection##NaturalId`)
+* `org.apereo.portal.dao.portletlist.jpa.PortletList`
+* `org.apereo.portal.dao.portletlist.jpa.PortletList.items`
+* `org.apereo.portal.dao.portletlist.jpa.PortletList.Query`
+* `org.apereo.portal.dao.portletlist.jpa.PortletListItem`
+* `AggrEvents.org.apereo.portal.events.aggr.action.SearchRequestAggregationImpl`
+* `AggrEvents.org.apereo.portal.events.aggr.action.SearchRequestAggregationImpl-NaturalId`
+* `AggrEvents.org.apereo.portal.events.aggr.portletlayout.PortletLayoutAggregationImpl`
+* `AggrEvents.org.apereo.portal.events.aggr.portletlayout.PortletLayoutAggregationImpl-NaturalId`
+
+Without them the portal starts and runs as before. It logs HHH90001006 for each missing region
+and builds it from `defaultCache`.
+
+**Replicate every aggregation timestamp update.** On a cluster, set `replicateUpdates=true` in
+the replicator of `AggrEvents.default-update-timestamps-region`, as uPortal's `ehcache.xml` now
+does. With `false`, another node learns of the first change to a table and of none after it. It
+then keeps serving cached aggregation queries, and the queries for quarters, terms and the group
+and interval settings never expire. After an import of those settings on one node, the other
+nodes used the old ones until they restarted. Keep `replicateUpdatesViaCopy=true`: replicating
+by removal doesn't work for this region.
+
+**Entries you can delete.** No persistence unit builds these regions, and uPortal's files no
+longer have them. The portal ignores them if you leave them in.
+
+* `org.apereo.portal.layout.dlm.providers.AllUsersEvaluatorFactory`, `AttributeEvaluator`,
+  `GroupMembershipEvaluator`, `GuestUserEvaluatorFactory` and `ProfileEvaluator` in the same
+  package. The evaluators use the region `org.apereo.portal.layout.dlm.Evaluator`.
+* `org.apereo.portal.layout.dlm.FragmentDefinition.evaluators` and
+  `org.apereo.portal.layout.dlm.providers.Paren.evaluators`. The collection's region is
+  `org.apereo.portal.layout.dlm.providers.EvaluatorGroup.evaluators`.
+* `org.apereo.portal.portlet.dao.jpa.MarketplaceRatingImpl`. Keep `MarketplaceRatingImpl.Query`.
+* `org.apereo.portal.portlet.dao.jpa.PortalCookieImpl.Query`.
+* In the aggregation unit, the `.Query` regions of `LoginAggregationImpl`,
+  `ConcurrentUserAggregationImpl`, `TabRenderAggregationImpl`, `PortletExecutionAggregationImpl`
+  and `EventSessionImpl`.
+
+**Check your file.** Start the portal and search `portal.log` for HHH90001006 and HHH90001007.
+Hibernate builds the entity, collection and natural-id regions at startup. It builds a query
+region when the first query uses it, so sign in and open the pages your users open before you
+read the log. On a test system you can also start the JVM with
+`-Dhibernate.cache.ehcache.missing_cache_strategy=fail`. The portal then stops at startup on a
+missing region, and a cached query whose region is missing fails. uPortal's own tests run with
+that setting. Production keeps `create-warn` in 6.0, and the step that replaces Ehcache 2 is
+planned to change it to `fail`.
 
 ### SQL Server: parallel inserts
 
@@ -1485,6 +1648,14 @@ while its portlets render, and each portlet render takes another.
 Set PostgreSQL's `max_connections` to at least 150, or size it from your own peak. uPortal-start
 `docs/connection-budget.md` lists every pool, the measurements, and how to read your peak from the
 pools' JMX beans (`uPortal:section=DataSource,name=PortalDb`) or from `pg_stat_activity`.
+
+## A short Soffit signing key stops the portal at startup
+
+uPortal 6.0 uses jjwt 0.13. The portal now builds the signing key from
+`org.apereo.portal.soffit.jwt.signatureKey` when it starts. A key that decodes from Base64 to
+fewer than 32 bytes stops the startup, with a message that gives the property. In 5.17 such a
+key failed, or was accepted, when the first token was signed. The default key and uPortal-start's
+settings are long enough. If you set your own key, check its length before the upgrade.
 
 ## Respondr reads right to left in Arabic, Hebrew, Persian and Urdu
 

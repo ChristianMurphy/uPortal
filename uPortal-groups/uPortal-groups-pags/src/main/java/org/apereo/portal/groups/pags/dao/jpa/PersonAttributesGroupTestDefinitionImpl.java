@@ -16,6 +16,7 @@ package org.apereo.portal.groups.pags.dao.jpa;
 
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import java.util.Objects;
 import javax.persistence.Cacheable;
 import javax.persistence.Column;
 import javax.persistence.Entity;
@@ -35,16 +36,12 @@ import org.dom4j.DocumentHelper;
 import org.dom4j.QName;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
-import org.hibernate.annotations.NaturalIdCache;
 
 @EqualsAndHashCode
 @ToString
 @Entity
 @Table(name = "UP_PAGS_TEST")
 @SequenceGenerator(name = "UP_PAGS_TEST_GEN", sequenceName = "UP_PAGS_TEST_SEQ", allocationSize = 5)
-@NaturalIdCache(
-        region =
-                "org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupTestDefinitionImpl-NaturalId")
 @Cacheable
 @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
 public class PersonAttributesGroupTestDefinitionImpl
@@ -149,9 +146,10 @@ public class PersonAttributesGroupTestDefinitionImpl
         }
 
         org.dom4j.Element elementTest = DocumentHelper.createElement(new QName("test"));
-        elementTest.addElement("attribute-name").addText(this.getAttributeName());
-        elementTest.addElement("tester-class").addText(this.getTesterClassName());
-        elementTest.addElement("test-value").addText(this.getTestValue());
+        // Oracle reads an empty string back as null; dom4j refuses null text
+        elementTest.addElement("attribute-name").addText(Objects.toString(getAttributeName(), ""));
+        elementTest.addElement("tester-class").addText(Objects.toString(getTesterClassName(), ""));
+        elementTest.addElement("test-value").addText(Objects.toString(getTestValue(), ""));
         parent.add(elementTest);
     }
 }

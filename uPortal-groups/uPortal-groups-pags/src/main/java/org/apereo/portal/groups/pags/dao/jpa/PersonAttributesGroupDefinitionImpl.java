@@ -18,6 +18,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import java.util.HashSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -48,7 +49,6 @@ import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
-import org.hibernate.annotations.NaturalIdCache;
 
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString
@@ -59,9 +59,6 @@ import org.hibernate.annotations.NaturalIdCache;
         name = "UP_PAGS_GROUP_GEN",
         sequenceName = "UP_PAGS_GROUP_SEQ",
         allocationSize = 5)
-@NaturalIdCache(
-        region =
-                "org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl-NaturalId")
 @Cacheable
 @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
 public class PersonAttributesGroupDefinitionImpl implements IPersonAttributesGroupDefinition {
@@ -250,7 +247,8 @@ public class PersonAttributesGroupDefinitionImpl implements IPersonAttributesGro
         }
 
         parent.addElement("name").addText(this.getName());
-        parent.addElement("description").addText(this.getDescription());
+        // Oracle reads an empty string back as null; dom4j refuses null text
+        parent.addElement("description").addText(Objects.toString(getDescription(), ""));
         if (!members.isEmpty()) {
             org.dom4j.Element elementMembers = DocumentHelper.createElement(new QName("members"));
             for (IPersonAttributesGroupDefinition member : members) {
