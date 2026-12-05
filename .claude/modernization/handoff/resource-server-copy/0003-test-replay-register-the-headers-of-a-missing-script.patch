@@ -1,0 +1,67 @@
+From 7e2ab5bc646e7c23bfbe40bb131acae6e05a74d7 Mon Sep 17 00:00:00 2001
+From: Christian Murphy <christian.murphy.42@gmail.com>
+Date: Sat, 5 Dec 2026 22:49:24 +0000
+Subject: [PATCH] test(replay): register the headers of a missing script
+
+The replay asks for up-favorite.js, which no uPortal version has. Its
+404 now carries the expires filter's public, max-age=0 and an Expires
+date, where 5.17 had Spring Security's no-store defaults and Pragma.
+The expires filter sets its headers before the request reaches the
+file, and since the page cache went it maps every script to max-age=0.
+The status and the body don't change.
+
+Refs MOD-I543
+---
+ tests/replay/intended-differences.json | 36 ++++++++++++++++++++++++++
+ 1 file changed, 36 insertions(+)
+
+diff --git a/tests/replay/intended-differences.json b/tests/replay/intended-differences.json
+index 8eedac2..563c488 100644
+--- a/tests/replay/intended-differences.json
++++ b/tests/replay/intended-differences.json
+@@ -534,6 +534,42 @@
+             "visible": true,
+             "upgrading": "The resource-server classes are part of uPortal, and the page cache is gone"
+         },
++        {
++            "id": "rs-copy-missing-script-cache-control",
++            "path": "/uPortal/*.js",
++            "status": 404,
++            "field": "header:cache-control",
++            "from": "no-cache, no-store, max-age=0, must-revalidate",
++            "to": "public, max-age=0",
++            "reason": "A request for a script that doesn't exist. The expires filter (CacheExpiresFilter in cacheContext.xml) sets its headers before the request reaches the file, so it also sets them on a 404. On 5.17 its map had no entry for a plain .js, the page cache doesn't cache a 404, and Spring Security wrote its defaults: no-cache, no-store, max-age=0, must-revalidate, Expires: 0 and Pragma: no-cache. Without the page cache, uPortal (\"perf(webapp): serve pre-compressed skin files without the page cache\") maps every script to public, max-age=0, so that browsers check scripts whose names don't change with their content on each use. The 404 gets the same value, and Spring Security leaves a Cache-Control that is already set and its Pragma out. A shared cache may now store the 404 but must check it again before each use, so nobody gets a stale answer. The status and the body don't change. The replay asks for one such file, up-favorite.js, which no uPortal version has.",
++            "log": "MOD-I543",
++            "visible": true,
++            "upgrading": "The resource-server classes are part of uPortal, and the page cache is gone"
++        },
++        {
++            "id": "rs-copy-missing-script-expires",
++            "path": "/uPortal/*.js",
++            "status": 404,
++            "field": "header:expires",
++            "from": "0",
++            "to": "{http-date}",
++            "reason": "A request for a script that doesn't exist. The expires filter (CacheExpiresFilter in cacheContext.xml) sets its headers before the request reaches the file, so it also sets them on a 404. On 5.17 its map had no entry for a plain .js, the page cache doesn't cache a 404, and Spring Security wrote its defaults: no-cache, no-store, max-age=0, must-revalidate, Expires: 0 and Pragma: no-cache. Without the page cache, uPortal (\"perf(webapp): serve pre-compressed skin files without the page cache\") maps every script to public, max-age=0, so that browsers check scripts whose names don't change with their content on each use. The 404 gets the same value, and Spring Security leaves a Cache-Control that is already set and its Pragma out. A shared cache may now store the 404 but must check it again before each use, so nobody gets a stale answer. The status and the body don't change. The replay asks for one such file, up-favorite.js, which no uPortal version has.",
++            "log": "MOD-I543",
++            "visible": true,
++            "upgrading": "The resource-server classes are part of uPortal, and the page cache is gone"
++        },
++        {
++            "id": "rs-copy-missing-script-pragma",
++            "path": "/uPortal/*.js",
++            "status": 404,
++            "field": "header:pragma",
++            "from": "no-cache",
++            "to": null,
++            "reason": "A request for a script that doesn't exist. The expires filter (CacheExpiresFilter in cacheContext.xml) sets its headers before the request reaches the file, so it also sets them on a 404. On 5.17 its map had no entry for a plain .js, the page cache doesn't cache a 404, and Spring Security wrote its defaults: no-cache, no-store, max-age=0, must-revalidate, Expires: 0 and Pragma: no-cache. Without the page cache, uPortal (\"perf(webapp): serve pre-compressed skin files without the page cache\") maps every script to public, max-age=0, so that browsers check scripts whose names don't change with their content on each use. The 404 gets the same value, and Spring Security leaves a Cache-Control that is already set and its Pragma out. A shared cache may now store the 404 but must check it again before each use, so nobody gets a stale answer. The status and the body don't change. The replay asks for one such file, up-favorite.js, which no uPortal version has.",
++            "log": "MOD-I543",
++            "visible": true,
++            "upgrading": "The resource-server classes are part of uPortal, and the page cache is gone"
++        },
+         {
+             "id": "rs-copy-scripts-cache-control",
+             "path": "/uPortal/scripts/*.js",
+-- 
+2.43.0
+
