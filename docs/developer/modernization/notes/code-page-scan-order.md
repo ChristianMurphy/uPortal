@@ -38,6 +38,12 @@ fails with the same `ConnectionCallback; bad SQL grammar []` as the nightly job.
 the plan has one error, and it gives the row's key. The `uPortal-db-migrate` tests pass on
 JDK 21 and 25, and SpotBugs doesn't report a finding.
 
+| Push run on `29fefb08c` | Result |
+| --- | --- |
+| CI 47557601014, with the `uPortal-db-migrate` tests on Temurin 21 and 25 | passed |
+| DB integration 47557601107 | passed |
+| DB copy tool 47557601075 | passed |
+
 The proof on Oracle is a later nightly run of G-migrate oracle-xe-21 to sqlserver-2025 with this
 change. The test above is the evidence until then.
 
