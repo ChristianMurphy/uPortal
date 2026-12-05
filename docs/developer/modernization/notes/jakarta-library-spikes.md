@@ -24,58 +24,17 @@ the facts for each decision, checked by running.
   `add_repo` for `christianmurphy/uPortal-start` (reported to the coordinator at the start). So
   there is no uPortal-start branch, no `dataInit` or `dataExport` run, and no measurement in a
   running portal.
-* **Runs:** no CI run. The code commit's tests ran locally (below). No processes are left
-  running. Worktrees: `/home/user/wt/pd301` (3.0.1 compile) and `/home/user/wt/crn-trace` (class
-  loading trace), both detached and disposable.
-
-## 1. person-directory (P5-e)
-
-### Jar scan
-
-`eerefs.sh` (in `notes/jakarta-library-spikes/`) lists the `javax` packages each class names in its
-constant pool.
-
-| Jar | Classes | EE packages named |
-| --- | --- | --- |
-| `person-directory-api` 1.8.16 and 3.0.1 | 4 | none |
-| `person-directory-impl` 1.8.16 | 95 | `javax.servlet` in `support.web.RequestAttributeSourceFilter` only. Also `javax.xml.bind` in the XML DAO (`support.xml`, 5 classes) and `javax.annotation` in `LdaptivePersonAttributeDao`. uPortal doesn't use those classes. |
-| `person-directory-impl` 3.0.1 | 68 | none (`javax.naming` and `javax.sql` are in the JDK) |
-
-uPortal names 24 person-directory classes. Of those, 3.0.1 lacks exactly the 5 the survey lists:
-`AdditionalDescriptors`, `IAdditionalDescriptors`, `MediatingAdditionalDescriptors`,
-`AdditionalDescriptorsPersonAttributeDao` and `support.web.RequestAttributeSourceFilter`. 3.0.1
-also dropped `support.ldap.LdapPersonAttributeDao`, which
-`docs/implement/user-attributes/ldap.md` tells sites to configure, and the XML, rule and regex
-DAOs.
-
-So the survey is right about the servlet class. It missed the JAXB 2 and `javax.annotation`
-classes, which don't matter because nothing loads them, and the dropped LDAP DAO, which does.
-
-### Does 1.8.16 run on Spring 6.2? Yes, and on 7.0 and 7.1
-
-Project: `notes/jakarta-library-spikes/persondir` (JDK 21, `--release 17`). It builds the DAOs
-that `PersonDirectoryConfiguration` builds. They are the `SingleRowJdbcPersonAttributeDao` on HSQLDB with
-uPortal's SQL and both `MergingPersonAttributeDaoImpl` instances with their mergers. The
-additional descriptors chain is built too. It also loads the LDAP bean from the docs page in Spring XML,
-against an in-memory UnboundID server, and runs a lookup and a wildcard search (`cn=S*`). Spring
-LDAP comes in the line that matches each Spring version. Run it with
-`./run.sh <label> -PspringVersion=<v> -PspringLdapVersion=<v>`.
-
-| Spring | Spring LDAP | Result |
-| --- | --- | --- |
-| 5.3.39 (today) | 2.4.4 | 3 of 3 pass |
-| 6.2.19 | 3.3.8 | 3 of 3 pass |
-| 7.0.11 | 4.0.7 | 3 of 3 pass |
-| 7.1.0 | 4.2.0 | 3 of 3 pass |
-| 6.2.19, seeded wrong expected value | 3.3.8 | 1 fails with `ComparisonFailure` |
-
-The runtime classpath on 6.2 still holds 1.8.16's transitive jars: `jaxb-api` and `jaxb-impl`
-2.2.7, `ldaptive` 1.2.4, Retrofit, OkHttp 3 and Guava 23 (uPortal excludes Guava). The JAXB 2
-jars use `javax.xml.bind`, a different package from Jakarta JAXB, so the two don't conflict. uPortal doesn't use them.
-uPortal can exclude them.
-
-### What would 3.0.1 cost?
-
+* **Runs (uPortal, head `8408c3d`):** DB copy tool 47535712341 and DB integration 47535712403
+  pass. CI 47535712269 fails only on the known red: the four Havana zone tests in
+  `uPortal-events` on Java 25 (job 145724223382, `AggregationIntervalHelperImplZoneTest` and
+  `AggregationIntervalJodaParityTest`), which `fix/aggregation-zone-tests` addresses. That job
+  stopped after 12 modules. `uPortal-persondir` ran there (10 of 10 pass), and
+  `uPortal-security-authn` and `uPortal-webapp` didn't. For those two, the local runs below are the
+  evidence. The Java 21 job was cancelled when the Java 25 job failed. uPortal-start's paired
+  runs (Integration 47535860757, HTTP replay 47535860967 and others) were started by the
+  coordinator, and this session can't read them. No processes are left running. Worktrees:
+  `/home/user/wt/pd301` (3.0.1 compile), `/home/user/wt/crn-trace` (class loading trace) and
+  `/home/user/wt/split` (the split), all disposable.
 * It is Java 17 bytecode (class version 61) built against Spring 6.0.1. uPortal can't take it
   before the Java 17 runtime and the Spring 6 step.
 * `IPersonAttributeDao` changed. `getPerson` and `getPeople` take an extra
