@@ -1,0 +1,314 @@
+# Spikes for three libraries with no Jakarta release
+
+Branch `docs/jakarta-library-spikes` in uPortal, from `feat/uportal-6` at `f3c9d78`. The survey
+`.claude/modernization/research/jakarta-readiness.md` (summary items 4 and 5, rows P5-e, P5-f and
+P5-g, open questions 3, 4 and 9) found three libraries in the uPortal WAR with no Jakarta
+release: person-directory 1.8.16, resource-server 1.5.3 and Cernunnos 1.4.0. The WAR is migrated
+in source at the Jakarta step, so nothing transforms the jars inside it. This note gives the owner
+the facts for each decision, checked by running.
+
+## Report
+
+* **Head:** see `git log origin/feat/uportal-6..docs/jakarta-library-spikes`. One code commit,
+  `refactor(persondir): copy the request attribute classes into uportal`, and this note with the
+  spike sources in `notes/jakarta-library-spikes/`.
+* **person-directory:** stay on 1.8.16 for 6.0 and copy in the 5 classes that 3.x dropped. The
+  code commit does that. 1.8.16 runs on Spring 6.2, 7.0 and 7.1 in a spike outside the portal.
+  3.0.1 would change about 25 files in uPortal and every site's LDAP source.
+* **Cernunnos:** it can cross unchanged. Only its servlet, portlet and mail classes name renamed
+  packages, and uPortal's scripts never load them.
+* **resource-server:** copy the classes uPortal uses into uPortal, as was done for Pluto, and
+  drop the page cache filter. Serve pre-compressed files instead. In a harness with uPortal's
+  filter order, the page cache also replaces the one-year `Cache-Control` with `max-age=0`.
+* **Not done:** anything that needs uPortal-start. The session's permission check refused
+  `add_repo` for `christianmurphy/uPortal-start` (reported to the coordinator at the start). So
+  there is no uPortal-start branch, no `dataInit` or `dataExport` run, and no measurement in a
+  running portal.
+* **Runs:** no CI run. The code commit's tests ran locally (below). No processes are left
+  running. Worktrees: `/home/user/wt/pd301` (3.0.1 compile) and `/home/user/wt/crn-trace` (class
+  loading trace), both detached and disposable.
+
+## 1. person-directory (P5-e)
+
+### Jar scan
+
+`eerefs.sh` (in `notes/jakarta-library-spikes/`) lists the `javax` packages each class names in its
+constant pool.
+
+| Jar | Classes | EE packages named |
+| --- | --- | --- |
+| `person-directory-api` 1.8.16 and 3.0.1 | 4 | none |
+| `person-directory-impl` 1.8.16 | 95 | `javax.servlet` in `support.web.RequestAttributeSourceFilter` only. Also `javax.xml.bind` in the XML DAO (`support.xml`, 5 classes) and `javax.annotation` in `LdaptivePersonAttributeDao`. uPortal doesn't use those classes. |
+| `person-directory-impl` 3.0.1 | 68 | none (`javax.naming` and `javax.sql` are in the JDK) |
+
+uPortal names 24 person-directory classes. Of those, 3.0.1 lacks exactly the 5 the survey lists:
+`AdditionalDescriptors`, `IAdditionalDescriptors`, `MediatingAdditionalDescriptors`,
+`AdditionalDescriptorsPersonAttributeDao` and `support.web.RequestAttributeSourceFilter`. 3.0.1
+also dropped `support.ldap.LdapPersonAttributeDao`, which
+`docs/implement/user-attributes/ldap.md` tells sites to configure, and the XML, rule and regex
+DAOs.
+
+So the survey is right about the servlet class. It missed the JAXB 2 and `javax.annotation`
+classes, which don't matter because nothing loads them, and the dropped LDAP DAO, which does.
+
+### Does 1.8.16 run on Spring 6.2? Yes, and on 7.0 and 7.1
+
+Project: `notes/jakarta-library-spikes/persondir` (JDK 21, `--release 17`). It builds the DAOs
+that `PersonDirectoryConfiguration` builds. They are the `SingleRowJdbcPersonAttributeDao` on HSQLDB with
+uPortal's SQL and both `MergingPersonAttributeDaoImpl` instances with their mergers. The
+additional descriptors chain is built too. It also loads the LDAP bean from the docs page in Spring XML,
+against an in-memory UnboundID server, and runs a lookup and a wildcard search (`cn=S*`). Spring
+LDAP comes in the line that matches each Spring version. Run it with
+`./run.sh <label> -PspringVersion=<v> -PspringLdapVersion=<v>`.
+
+| Spring | Spring LDAP | Result |
+| --- | --- | --- |
+| 5.3.39 (today) | 2.4.4 | 3 of 3 pass |
+| 6.2.19 | 3.3.8 | 3 of 3 pass |
+| 7.0.11 | 4.0.7 | 3 of 3 pass |
+| 7.1.0 | 4.2.0 | 3 of 3 pass |
+| 6.2.19, seeded wrong expected value | 3.3.8 | 1 fails with `ComparisonFailure` |
+
+The runtime classpath on 6.2 still holds 1.8.16's transitive jars: `jaxb-api` and `jaxb-impl`
+2.2.7, `ldaptive` 1.2.4, Retrofit, OkHttp 3 and Guava 23 (uPortal excludes Guava). The JAXB 2
+jars use `javax.xml.bind`, a different package from Jakarta JAXB, so the two don't conflict. uPortal doesn't use them.
+uPortal can exclude them.
+
+### What would 3.0.1 cost?
+
+* It is Java 17 bytecode (class version 61) built against Spring 6.0.1. uPortal can't take it
+  before the Java 17 runtime and the Spring 6 step.
+* `IPersonAttributeDao` changed. `getPerson` and `getPeople` take an extra
+  `Set<IPersonAttributes>`, `getTags()` is a new abstract method, and the interface extends
+  `Ordered`. A compile of uPortal with `-PpersonDirectoryVersion=3.0.1` (on top of the copy
+  commit) fails in `uPortal-persondir`, `uPortal-groups-local` and `uPortal-events` tests with
+  12 errors, and Gradle stops the modules that depend on them. From the code, 6 classes extend
+  person-directory DAOs or their interface, and about 20 files call the changed methods. With tests and
+  mocks, that is about 25 to 30 files.
+* LDAP: `V3Test` shows the docs' bean failing with `ClassNotFoundException`. The replacement,
+  `LdaptivePersonAttributeDao`, takes a connection factory and a search filter in place of a
+  context source and a query type. Every site with an LDAP source would rewrite its bean. It also
+  finds nobody for `cn=S*`, because its `FilterTemplate` escapes the `*`, while 1.8.16 makes a
+  substring filter. The exact match works.
+* Upstream: 3.0.1 (November 2022) is the last release on Central. The survey found the last
+  commit on 2024-03-29.
+
+### The code commit
+
+`refactor(persondir): copy the request attribute classes into uportal` copies the 5 classes into
+`org.apereo.portal.persondir.support` and points `PersonDirectoryConfiguration` and
+`CasAssertionSecurityContext` at them. After it, uPortal doesn't use any person-directory class
+that references `javax.servlet`, with either version. The code is the same apart from:
+
+* the package and imports, and stale `(non-Javadoc)` comments
+* `@Required` removed. Spring 6 removed the annotation.
+* SpotBugs found 6 new issues in the copied code. Fixed, not added to the baseline:
+  * A null list of values removes the attribute. The original put the null into a
+    `ConcurrentHashMap`, which threw `NullPointerException`. uPortal never passes null there.
+  * The filter replaces CR and LF in request values it logs (3 log calls).
+
+`CopiedPersonDirectoryClassesTest` runs each copy next to the original from the 1.8.16 jar on the
+same input and compares the results. It covers headers with `;` separated values, the user agent
+header, `REMOTE_USER`, server name, cookies, parameters, request attributes, the mediating chain,
+the current user fallback and clearing the request-scoped bean. With the cookie step removed from
+the copied filter, it fails with `expected:<north> but was:<null>`. When uPortal drops
+person-directory 1.8.x, delete the comparisons and keep the expected values.
+
+Local results on JDK 21: `:uPortal-persondir:test` 10 of 10 pass,
+`:uPortal-security:uPortal-security-authn:test` 4 of 4, `:uPortal-webapp:test` 418 pass and 76
+skipped (the same skips as the tip), `spotbugsMain` on all three modules clean, `spotlessCheck`
+and `check-freeze-store.py` pass.
+
+Sessions keep the session-scoped `AdditionalDescriptors` under a new class name. A session that
+Tomcat saved before the upgrade won't restore that bean. Sites already lose sessions on a portal
+upgrade, so this adds nothing new.
+
+### Recommendation
+
+Stay on 1.8.16 for 6.0, with the 5 classes copied in (the commit above). It runs on the Spring
+versions 6.0 targets. Moving to 3.0.1 costs more than it gives, mainly the LDAP change for every
+site, and upstream is quiet. Exclude 1.8.16's unused JAXB 2 jars when the build is touched next.
+
+* **Risk if it slips to the Jakarta step:** low. The commit is independent of the other steps.
+* **Not verified:** a running portal with Shibboleth or CAS attributes, Active Directory, and
+  uPortal's own DAO classes on Spring 6 (they are uPortal code and move with the Spring step).
+
+## 2. Cernunnos (P5-g)
+
+### Jar scan
+
+Cernunnos 1.4.0 has 245 classes. Every renamed EE package is in these:
+
+* `org.danann.cernunnos.runtime.web`: 19 classes name `javax.servlet`, and `CernunnosPortlet`
+  and `RequestDispatcherTask` name `javax.portlet`
+* `org.danann.cernunnos.mail.SendEmailTask`: `javax.mail`
+
+The rest name only JDK packages: `javax.naming`, `javax.script`, `javax.sql` and `javax.xml`.
+
+### Does it load them?
+
+From the source: `XmlGrammar` builds the main grammar by running `main.grammar`, which only
+records each entry's class name. `Entry.lazyLoad` loads a class the first time a script uses that
+element. The servlet and portlet grammars are read only by `CernunnosServlet` and
+`CernunnosPortlet`, which uPortal doesn't use. The main grammar's `request-dispatcher` entry
+points at `RequestDispatcherTask`.
+
+uPortal's 26 scripts use 48 element names and 8 phrases (`groovy`, `valueOf`, `jexl`, `singleNode`,
+`crn`, `attributeNode`, `newDoc`, `sql`). None is a web or mail entry, and the Groovy and JEXL code in
+the scripts doesn't reference a `javax` class.
+
+### The run
+
+`cernunnos/CrnCompileAllTest.java` compiles all 26 `.crn` files on the classpath and resolves
+each phrase above. I copied it into `uPortal-webapp/src/test/java/spike` in the
+`/home/user/wt/crn-trace` worktree, added
+`jvmArgs "-Xlog:class+load=info:file=..."` to that module's test task there, and ran it together
+with the tests that run Cernunnos for real: `ImportExportContextTest` (permission set export, then
+import of the result), `ProfileExportTest` (profile export) and
+`JaxbPortalDataHandlerServiceTest` (archive imports). 9 tests, all pass.
+
+* 109 Cernunnos classes loaded. None is in `runtime.web` or `mail`.
+* Their constant pools name `javax.naming`, `javax.naming.directory`, `javax.script` and
+  `javax.sql` only.
+* They call 33 Spring and Spring LDAP members (`JdbcTemplate`, `TransactionTemplate`,
+  `DataSourceTransactionManager`, `LdapTemplate.search` and so on). `cernunnos/RefCheck.java`
+  resolves each member by name and signature. All 33 resolve on Spring 6.2.19 with Spring LDAP
+  3.3.8, on 7.0.11 with 4.0.7, and on 7.1.0 with 4.2.0. Spring 7 drops `spring-jcl`, so the
+  classpath needs the real `commons-logging` 1.3 jar, which Spring 7 depends on and which
+  Cernunnos's `XmlGrammar` also uses.
+
+### Recommendation
+
+Cernunnos can cross unchanged. No transformed jar and no rewrite of the 26 scripts.
+
+* **Risk if it slips:** low. If a later script uses a servlet, portlet or mail element, it fails
+  at compile with `NoClassDefFoundError` on the Jakarta classpath.
+* **Not verified:** a full `dataInit` and `dataExport` in uPortal-start (blocked). Most import
+  scripts were compiled but not run, and SmartLdap's `ldap-search` was loaded but not run against
+  LDAP. At the Jakarta step, run uPortal-start's `dataInit` and `dataExport` once with
+  `-Xlog:class+load` and check that no `org.danann.cernunnos.runtime.web` class appears.
+
+## 3. resource-server (P5-f)
+
+### The 21 classes
+
+`resource-server-api` has 10 main classes and `resource-server-utils` has 11 (plus an inner
+class). `resource-server-core` (the aggregator) runs only in Gradle's build script classpath, and
+`resource-server-content` is static files. Neither is in the WAR's Java code.
+
+| Class | uPortal uses it | Servlet API | Other EE or Ehcache 2 |
+| --- | --- | --- | --- |
+| `aggr.ResourcesDao`, `ResourcesDaoImpl` | yes, `RenderingPipelineConfiguration` | none | `javax.xml.bind` (unmarshals `skin.xml`) |
+| `aggr.AggregationException` | through the DAO | none | none |
+| `aggr.om.Resources`, `Included` | yes, uPortal-web, -rendering, -utils-core | none | `javax.xml.bind` annotations |
+| `aggr.om.BasicInclude`, `Css`, `Js`, `Parameter`, `ObjectFactory` | through `Resources` | none | `javax.xml.bind`, and jaxb2-basics `Equals2`, `HashCode2`, `ToString2` |
+| `utils.aggr.ResourcesElementsProvider` | yes, 8 main files | `HttpServletRequest`, `ServletContext` in its methods | none |
+| `utils.aggr.ResourcesElementsProviderImpl` | yes, `RenderingPipelineConfiguration` | yes, and Spring's `ServletContextAware` | `javax.xml.bind` |
+| `utils.aggr.ResourcesElementsProviderUtils` | through the filters | `ServletContext` | none |
+| `utils.cache.AggregationAwarePageCachingFilter` | parent of the next | yes | extends `ehcache-web`'s `SimpleCachingHeadersPageCachingFilter` |
+| `utils.cache.ConfigurablePageCachingFilter` | yes, `cacheContext.xml` | through its parent | Ehcache 2 `CacheManager` |
+| `utils.filter.PathBasedCacheExpirationFilter` | yes, `cacheContext.xml` | yes | none |
+| `utils.filter.AggregationAwareFilterBean` | no. uPortal-web has its own | yes | none |
+| `utils.filter.CacheExpirationFilter` | no | yes | none |
+| `utils.taglib.ResourceIncludeTag`, `AggregatedResourcesTag`, `JavaScriptMinificationTag` | no. `include.jsp` declares the `rs` taglib, and no JSP uses an `rs:` tag | `javax.servlet.jsp` | none |
+
+So uPortal needs 15 of the 21 classes. The 7 `aggr.om` classes are JAXB 2.2.6 output, and the XSD
+is not in the jar. The api jar's JAXB is a second renamed package that the survey didn't list:
+`javax.xml.bind` moves to `jakarta.xml.bind` at the same step as the servlet API.
+
+### Copy or release upstream
+
+**Copy into uPortal.** About 14 files and 2,600 lines: the api jar (1,700 lines, 1,270 of them
+generated) and 4 utils classes (`ResourcesElementsProvider`, its `Impl` and `Utils`, and
+`PathBasedCacheExpirationFilter`, 890 lines). The JAXB model either becomes generated code from
+the upstream XSD in uPortal's build, or the generated classes are copied and renamed by hand. It
+depends on the same jaxb2-basics successor as uPortal's own JAXB classes. The page cache filter is
+not copied (below), and the `rs` taglib line goes from `include.jsp`. The build-time aggregator in
+`uPortal-webapp/build.gradle` keeps using the upstream `resource-server-core` and `-api` jars on
+Gradle's classpath. That is unaffected, because it is not in the WAR. This matches what was done
+for Pluto, and the classes then move with uPortal's own Jakarta rename.
+
+**A Jakarta release upstream.** A resource-server 2.0 would move the 2 library jars to Jakarta
+(servlet, JSP and JAXB) and to Spring 6 with Java 17. The 2 page cache filters would
+go or be rewritten. The project would also keep a 1.x line
+for uPortal 5 and the `resource-server` WAR (Spring Boot 2.7, which
+the survey puts through the WAR transform). Central shows 1.5.3, released on 2026-04-28. The
+survey found the last commit on 2026-10-09 and a Renovate rule that pins `javax` because its
+consumers are still on Java 11. The repository is `uPortal-Project/resource-server`, the same
+organization as uPortal, so the maintainers are uPortal's. I couldn't check who commits there.
+This session can only read the `christianmurphy/uportal` repository.
+
+### The page cache today
+
+`cacheContext.xml` wraps `ConfigurablePageCachingFilter` in uPortal's `AggregationAwareFilterBean`,
+and `web.xml` maps it to `*.js` and `*.css`, ahead of `CacheExpiresFilter`
+(`PathBasedCacheExpirationFilter`). It caches only when the skin is aggregated. The cache is
+`org.apereo.portal.utils.cache.ConfigurablePageCachingFilter.PAGE_CACHE` in `ehcache.xml`: 250
+entries in memory, `timeToIdleSeconds="900"`, `timeToLiveSeconds="0"`, LRU, in memory only. Each entry
+holds the whole response.
+
+I couldn't measure it in a running portal. `pagecache/PageCacheSpike.java` measures it in an
+embedded Tomcat 9.0.124 with the DefaultServlet, `compression="on"` and the same two filters in
+the same order, configured as `cacheContext.xml` and `ehcache.xml` configure them. The files are
+uPortal's `font-awesome.css` (28 KB) and 40 of its JS files joined (250 KB), named like aggregated
+skin files. Keys seen in the cache: `GET/uPortal/media/skins/respondr/respondr.aggr.min.cssnull`
+(method, URI and query string, so each `?v=` value is a new entry), each with TTI 900 and TTL 0.
+
+| Mode | 250 KB JS, gzip asked | `Cache-Control` | ETag and Last-Modified | Requests per second, 1 thread / 8 threads (last round) |
+| --- | --- | --- | --- | --- |
+| today: page cache, then expires filter | 48,309 bytes, gzip | `max-age=0`, `Expires` = now | strong ETag and Last-Modified from the time the entry was cached | 2,443 / 7,716 (other rounds up to 3,982 / 13,103) |
+| no page cache, Tomcat defaults | 249,971 bytes, **not compressed**. Tomcat uses sendfile for files over 48 KB and doesn't compress them | `public, max-age=31536000` | from the file | 1,584 / 4,296 |
+| no page cache, `useSendfile="false"` | 48,309 bytes, gzip on every request | `public, max-age=31536000` | from the file | 158 / 684 |
+| no page cache, `.gz` files beside the originals, DefaultServlet `precompressed=true` | 47,588 bytes, gzip | `public, max-age=31536000` | from the file, `Vary: accept-encoding` | 4,017 / 12,624 |
+
+Conditional requests answered 304 in every mode. The 28 KB CSS was compressed in every mode.
+
+From the harness, and not yet from a running portal:
+
+* The page cache's main effect today is gzip for files over 48 KB. Pre-compressed files give the
+  same speed with no cache.
+* With today's order, the page cache sets `Cache-Control: max-age=0` from its TTL of 0, over the
+  one-year value the expires filter sets inside it. Browsers then revalidate aggregated files on
+  every page view instead of keeping them for a year. If a running portal shows the same, removing
+  the page cache changes the headers uPortal sends, and the HTTP replay must register it.
+
+### Recommendation
+
+Copy the 15 classes uPortal needs into uPortal (as for Pluto), with the JAXB model generated from
+the XSD. Don't copy the page cache. Write a `.gz` next to each aggregated file in the build step
+that already aggregates, and serve them with the DefaultServlet's `precompressed` option. Keep
+`PathBasedCacheExpirationFilter` (copied) for the one-year header. A small filter over Spring's
+cache API isn't needed. A 2.0 release upstream is possible, but it needs an owner and keeps two
+lines alive, and uPortal is its only Java consumer.
+
+* **Risk if it slips to the Jakarta step:** medium to high. uPortal doesn't compile on Jakarta
+  without it, and the page cache must go before that anyway, with the Ehcache 2 removal (S6b).
+* **Not verified:** the headers and timings in a running portal (uPortal-start blocked), whether
+  another filter in uPortal's chain changes `Cache-Control` for these files, and where the
+  DefaultServlet's `precompressed` setting belongs (uPortal's `web.xml` or uPortal-start's Tomcat
+  `conf/web.xml`).
+
+## How to repeat
+
+* Maven Central answered 429 to version listings. All builds used Google's mirror through an init
+  script outside the repository that also removes `repo.maven.apache.org` (agent guide section 8).
+* person-directory: `cd notes/jakarta-library-spikes/persondir && ./run.sh v1-s6.2.19
+  -PspringVersion=6.2.19 -PspringLdapVersion=3.3.8`, and `-PpdVersion=3.0.1` for `V3Test`. The
+  script calls uPortal's `gradlew` at `/home/user/uPortal`.
+* Cernunnos: copy `CrnCompileAllTest.java` into `uPortal-webapp/src/test/java/spike` and add
+  the `-Xlog:class+load` option to that module's test task. `RefCheck.java` runs as
+  `java -cp <spring jars> RefCheck.java <refs file>`. The refs file is the `javap -v` member list
+  of the loaded Cernunnos classes that name `org/springframework`.
+* Page cache: in `pagecache/`, put the two files under `webroot/media/skins/respondr/` as
+  `respondr.aggr.min.css` and `.js` (gzip them with `gzip -9 -k` for the precompressed mode),
+  then run `gradlew -p . run -Pmode=nocache,nosendfile,current,precompressed`.
+
+## Proposed LOG rows
+
+| ID | Row |
+| --- | --- |
+| MOD-I? | person-directory 1.8.16 runs on Spring 6.2.19, 7.0.11 and 7.1.0 (JDBC, the docs' LDAP bean, merging, additional descriptors) in a spike outside the portal. 3.0.1 needs Java 17 and Spring 6, changes `IPersonAttributeDao`, and dropped the LDAP DAO the docs tell sites to use. |
+| MOD-I? | The 5 person-directory classes 3.x dropped are copied into `uPortal-persondir`. uPortal no longer uses person-directory's `javax.servlet` class. |
+| MOD-I? | Cernunnos 1.4.0 can cross to Jakarta unchanged. Its servlet, portlet and mail classes load only by name from a script, uPortal's 26 scripts use none of them, and the classes that load call Spring APIs that exist in Spring 7.1. |
+| MOD-I? | The resource-server page cache, in uPortal's filter order, sends `Cache-Control: max-age=0` for aggregated JS and CSS in a harness. Its other effect is gzip for files over 48 KB, which pre-compressed files give as fast. Unconfirmed in a running portal. |
+| MOD-I? | resource-server's api jar also uses `javax.xml.bind`, and uPortal uses 15 of its 21 classes. The `rs` taglib is declared in `include.jsp` and never used. |
