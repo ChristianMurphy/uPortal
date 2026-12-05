@@ -100,7 +100,7 @@ How to read it:
   Respondr's 14 px body.
 
 The per-component numbers come from the built components on a page with the current Respondr skin
-(the five components in the screenshots) and from the shared classes in a shadow root (the rest).
+(five components, the ones screenshotted in `e935cd0ab`) and from the shared classes in a shadow root (the rest).
 Method, so another session can repeat it:
 
 1. `git show v5.17.9:<path>` for the skin and the JSPs. The tag is on
@@ -121,15 +121,9 @@ Method, so another session can repeat it:
 At deviceScaleFactor 2, on the current Respondr skin, before and after the prototype (factor 1.4
 from the skin), in `web-component-rem-scale/`:
 
-* `up-reset-my-layout-before.png`, `up-reset-my-layout-after.png`
-* `up-user-locale-before.png`, `up-user-locale-after.png`
-* `up-self-edit-account-before.png`, `up-self-edit-account-after.png`
-* `up-favorites-before.png`, `up-favorites-after.png`
-* `up-popular-portlets-before.png`, `up-popular-portlets-after.png`
-
-`up-search`, `up-session-timeout` and `up-background-preference` aren't in the set. Search needs a
-query and results, the timeout dialog needs a clock, and the background preference component
-needs image files.
+`up-reset-my-layout-before.png` and `up-reset-my-layout-after.png`. The same pairs for
+`up-user-locale`, `up-self-edit-account`, `up-favorites` and `up-popular-portlets` were in commit
+`e935cd0ab`. Later commits removed them, because one pair shows the change.
 
 ## The prototype: scale on the host
 
