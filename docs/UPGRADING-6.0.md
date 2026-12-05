@@ -643,9 +643,12 @@ The web components size their controls in rem, and a rem inside a component reso
 page's root font size. Respondr sets that to 10px. The components multiply their rem lengths by
 the CSS custom property `--up-rem-scale`, which Respondr's `common.scss` sets to 1.4 on `:root`
 beside the 10px root. A skin built on Respondr's `common.scss` inherits the rule. A skin with its
-own root font size sets the variable itself, such as `:root { --up-rem-scale: 1.6; }` for a 10px root
-and Bootstrap's own sizes. A skin that leaves the root at the browser's 16px doesn't need to set
-it, because the components' default is 1.
+own root font size sets the variable itself, to the size one rem should have divided by the root
+font size: `:root { --up-rem-scale: 1.6; }` gives Bootstrap's 16px on a 10px root. The variable
+inherits, so it can also sit on any element that contains the components. Write a plain number:
+a value with a unit, such as `1.4px`, makes every size in the components invalid. A skin that
+leaves the root at the browser's 16px doesn't need to set it, because the components' default is
+1.
 
 ## Joda-Time replaced by `java.time` (outside the database mappings)
 

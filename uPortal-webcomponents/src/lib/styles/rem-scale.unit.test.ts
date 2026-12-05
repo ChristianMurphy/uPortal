@@ -22,6 +22,15 @@ describe('scaleRem', () => {
             'width: 12px; font-size: 1.5em; .remove { color: red }',
         );
     });
+
+    it('leaves the rem lengths in at-rule preludes alone', () => {
+        expect(scaleRem('@media (width >= 40rem) { .a { gap: 1rem } }')).toBe(
+            '@media (width >= 40rem) { .a { gap: calc(1 * var(--up-rem)) } }',
+        );
+        expect(scaleRem('@container (width < 30rem) { .b { margin: -2rem } }')).toBe(
+            '@container (width < 30rem) { .b { margin: calc(-2 * var(--up-rem)) } }',
+        );
+    });
 });
 
 describe('remScaleHost', () => {
