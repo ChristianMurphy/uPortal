@@ -160,8 +160,9 @@ The prototype leaves these open:
 
 * `up-search-launcher`'s `max-width: 24rem` is unchanged here. The `fix/header-search-look` branch
   sizes the header search. See "The header search box" below for how the two branches combine.
-* A rem in a `@media` or `@container` query would become invalid after the rewrite, because
-  `var()` isn't allowed there. The sheet has none today. A Bootstrap update could add one.
+* `scaleRem()` leaves at-rule preludes such as `@media (width >= 40rem)` as they are, because
+  `var()` isn't allowed there. Such a query keeps resolving against the browser's initial font
+  size. The sheet has none today.
 * The light DOM of the portal (portlets, the theme, the header) isn't touched.
 * A site that sets `--up-rem-scale` to the wrong value for its root, or a skin with a 10 px root
   that doesn't set it, gets components that are too large or too small, and no check reports it.
