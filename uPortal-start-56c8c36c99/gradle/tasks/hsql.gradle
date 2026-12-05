@@ -1,0 +1,153 @@
+import org.apache.tools.ant.filters.ReplaceTokens
+import org.gradle.api.Project
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+}
+
+configurations {
+    hsqldb
+}
+
+/*
+ * Where the embedded server keeps the uPortal database. -PhsqlDatabaseDir (with -PhsqlPort and
+ * -PhsqldbVersion) serves another database next to the default one, e.g. a 5.17 database that
+ * HSQLDB 2.5.1 created, for dbMigrate to read (tests/db/vendors/hsqldb-2.5.1.properties).
+ */
+String hsqlDatabaseDir = findProperty('hsqlDatabaseDir') ?: '.gradle/hsqldb'
+
+dependencies {
+    hsqldb "org.hsqldb:hsqldb:${hsqldbVersion}"
+    hsqldb "org.hsqldb:sqltool:${hsqldbVersion}"  // Needed for stopping the embedded HSQLDB
+}
+
+/*
+ * Used by tasks in this file to avoid trying to start the HSQL service twice, etc.
+ */
+private boolean verifyHsqlState(Project project, boolean verifyRunning) {
+    project.ant {
+        condition(property: 'hsqlIsRunning', value: true, else: false) {
+            socket(server: 'localhost', port: project.hsqlPort)
+        }
+        if (Boolean.valueOf(hsqlIsRunning) != verifyRunning) {
+            logger.lifecycle("The embedded HSQLDB uPortal database ${verifyRunning ? 'is not currently' : 'is already'} running; nothing to do")
+            throw new StopExecutionException()
+        }
+    }
+}
+
+task hsqlStart {
+    group = 'HSQL'
+    description = 'Start the embedded hsql server'
+    dependsOn project.tasks.portalProperties
+
+    doLast {
+        verifyHsqlState(rootProject, false)
+
+        logger.lifecycle('Starting embedded HSQLDB uPortal database')
+
+        String classpathSeparatorCharacter = isWindows ? ';' : ':'
+        String classpath = '';
+        configurations.hsqldb.resolve().each {
+            if (classpath.length() != 0) {
+                classpath += classpathSeparatorCharacter
+            }
+            classpath += it.getAbsolutePath()
+        }
+
+        ant.exec(executable: portalJava, spawn: true) {
+            arg(value: '-cp')
+            arg(value: classpath)
+            arg(value: 'org.hsqldb.server.Server')
+            arg(value: '--database.0')
+            arg(value: "file:./${hsqlDatabaseDir}/uPortal;hsqldb.tx=mvcc")
+            arg(value: '--dbname.0')
+            arg(value: 'uPortal')
+            arg(value: '--address')
+            arg(value: 'localhost')
+            arg(value: '--port')
+            arg(value: hsqlPort)
+        }
+
+        ant.waitfor() {
+            socket(server: 'localhost', port: hsqlPort)
+        }
+    }
+}
+
+task hsqlStop {
+    group = 'HSQL'
+    description = 'Stop the embedded hsql server'
+    dependsOn project.tasks.portalProperties
+
+    doLast {
+        verifyHsqlState(rootProject, true)
+
+        logger.lifecycle('Stopping embedded HSQLDB uPortal database')
+
+        String classpathSeparatorCharacter = isWindows ? ';' : ':'
+        String classpath = '';
+        configurations.hsqldb.resolve().each {
+            if (classpath.length() != 0) {
+                classpath += classpathSeparatorCharacter
+            }
+            classpath += it.getAbsolutePath()
+        }
+
+        // SqlTool needs a copy of the rc file that points at this build's hsqlPort
+        File rcDir = layout.buildDirectory.dir('tmp/hsql').get().asFile
+        copy {
+            from 'etc/hsql/hsqldb.sqltool.rc'
+            into rcDir
+            filter(ReplaceTokens, tokens: portTokens)
+        }
+
+        ant.exec(executable: portalJava, spawn: true) {
+            arg(value: '-cp')
+            arg(value: classpath)
+            arg(value: 'org.hsqldb.cmdline.SqlTool')
+            arg(value: '--rcFile')
+            arg(value: "${rcDir}/hsqldb.sqltool.rc")
+            arg(value: '--sql')
+            arg(value: 'shutdown compact;')
+            arg(value: 'uPortalDb')
+        }
+
+        ant.waitfor() {
+            not() {
+                socket(server: 'localhost', port: hsqlPort)
+            }
+        }
+    }
+}
+
+task hsqlOpen {
+    group = 'HSQL'
+    description = 'Launch the HSQL Database Manager connected to the default HSQL database'
+    dependsOn project.tasks.portalProperties
+    dependsOn hsqlStart
+
+    doLast {
+        logger.lifecycle('Starting the HSQLDB Database Manager, connected to the default HSQL database [uPortal]')
+
+        String classpathSeparatorCharacter = isWindows ? ';' : ':'
+        String classpath = '';
+        configurations.hsqldb.resolve().each {
+            if (classpath.length() != 0) {
+                classpath += classpathSeparatorCharacter
+            }
+            classpath += it.getAbsolutePath()
+        }
+
+        ant.exec(executable: portalJava, spawn: true) {
+            arg(value: '-cp')
+            arg(value: classpath)
+            arg(value: 'org.hsqldb.util.DatabaseManagerSwing')
+            arg(value: '--url')
+            arg(value: "jdbc:hsqldb:hsql://localhost:${hsqlPort}/uPortal")
+            arg(value: '--user')
+            arg(value: 'SA')
+        }
+    }
+}
