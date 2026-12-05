@@ -1,4 +1,4 @@
-From 3f659db5d52544a54a9918284e1ba1dc5ccb0a93 Mon Sep 17 00:00:00 2001
+From cdbc703b7b5e9c955f8f0b4e14f0ff1269ff72c3 Mon Sep 17 00:00:00 2001
 From: Christian Murphy <christian.murphy.42@gmail.com>
 Date: Sat, 5 Dec 2026 15:25:01 +0000
 Subject: [PATCH 3/3] fix(persondir): strip line breaks from request values in
@@ -8,20 +8,35 @@ RequestAttributeSourceFilter logs request headers, cookies and
 parameters. A value with CR or LF can forge a log line. SpotBugs
 reports the three log calls.
 
-Replace CR and LF with an underscore in the logged values. The
-attributes the filter stores don't change. A site sees a difference
-only in a log line for a value that held a line break.
+Replace CR and LF with an underscore in the logged values, and build
+the debug message only when debug logging is on, since the filter runs
+on every login request. The attributes the filter stores don't change.
+UPGRADING-6.0 says what a site sees in its logs.
 
 Refs MOD-I?
 ---
- .../support/RequestAttributeSourceFilter.java      | 14 +++++++++++---
- 1 file changed, 11 insertions(+), 3 deletions(-)
+ docs/UPGRADING-6.0.md                            |  2 ++
+ .../support/RequestAttributeSourceFilter.java    | 16 +++++++++++++---
+ 2 files changed, 15 insertions(+), 3 deletions(-)
 
+diff --git a/docs/UPGRADING-6.0.md b/docs/UPGRADING-6.0.md
+index 83e2096..dbd9860 100644
+--- a/docs/UPGRADING-6.0.md
++++ b/docs/UPGRADING-6.0.md
+@@ -853,6 +853,8 @@ Person Directory classes. Person Directory 3 dropped them, and the 1.8.16 filter
+ * The DAO's `setDescriptors` no longer has `@Required`. A Spring XML bean of the new DAO class
+   without a `descriptors` property starts, and fails when it is first asked for a person.
+   uPortal's Java configuration always sets it.
++* The filter's log lines show a CR or LF in a request header, cookie or parameter value as `_`,
++  so a value can't start a new log line. The attributes it stores keep the value as sent.
+ 
+ ## uPortal's caches are looked up through Spring's cache manager
+ 
 diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
-index 7801808..5f11fda 100644
+index 8c963cf..cf80459 100644
 --- a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
 +++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
-@@ -411,13 +411,16 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
+@@ -416,13 +416,18 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
                  logger.info(
                          "No username found as attribute '{}' among {}",
                          usernameAttribute,
@@ -33,14 +48,16 @@ index 7801808..5f11fda 100644
              }
  
 -            logger.debug("Adding attributes for user {}, attributes {}", username, attributes);
-+            logger.debug(
-+                    "Adding attributes for user {}, attributes {}",
-+                    forLog(username),
-+                    forLog(attributes));
++            if (logger.isDebugEnabled()) {
++                logger.debug(
++                        "Adding attributes for user {}, attributes {}",
++                        forLog(username),
++                        forLog(attributes));
++            }
  
              this.additionalDescriptors.setName(username);
  
-@@ -607,7 +610,7 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
+@@ -612,7 +617,7 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
              } else {
                  logger.info(
                          "Ignoring encoded parameter {} in referring url parameter because it has no value",
@@ -49,7 +66,7 @@ index 7801808..5f11fda 100644
              }
          }
          return parameters;
-@@ -640,4 +643,9 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
+@@ -645,4 +650,9 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
      private List<Object> list(final Object value) {
          return Collections.singletonList(value);
      }

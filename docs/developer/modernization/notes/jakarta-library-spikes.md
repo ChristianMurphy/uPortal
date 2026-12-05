@@ -57,14 +57,19 @@ the facts for each decision, checked by running.
 On the branch, `d4441d5` holds the copy and the two fixes together. The coordinator asked for
 them as separate commits so the copy can be read against 1.8.16. The split is in
 `.claude/modernization/handoff/jakarta-library-spikes/` as patches for uPortal, to replace
-`d4441d5` without a force push. The tree after the three patches is the same as after `d4441d5`.
+`d4441d5` without a force push. After a review, they also include the reviewer's points, so the
+result differs from `d4441d5` as the handoff README lists.
 
 1. `refactor(persondir): copy the request attribute classes into uportal` copies the 5 classes
    into `org.apereo.portal.persondir.support` and points `PersonDirectoryConfiguration` and
    `CasAssertionSecurityContext` at them. After it, uPortal doesn't use any person-directory
    class that references `javax.servlet`, with either version. Only the package, the imports,
    the formatting, stale `(non-Javadoc)` comments and `@Required` (Spring 6 removed it) differ
-   from 1.8.16. On its own, this commit passes its tests and fails `spotbugsMain` with 6
+   from 1.8.16. Each class says in its Javadoc that it is a copy and why, and UPGRADING-6.0 gives
+   the old and new class and logger names. A site that redefines one of these beans in its
+   overlay must use the new class names, because `CasAssertionSecurityContext` casts to the new
+   interface, and a `logback.xml` that sets levels for the old loggers must set them for the new ones. On its own,
+   this commit passes its tests and fails `spotbugsMain` with 6
    findings in the copied code. The next two commits fix them, and none goes into the baseline.
 2. `fix(persondir): remove an attribute when its values are null`. The interface says the
    values may be null, and the original put the null into a `ConcurrentHashMap`, which threw
@@ -72,18 +77,19 @@ them as separate commits so the copy can be read against 1.8.16. The split is in
    never pass a null list. A site doesn't see a change. Only custom code that passed null and
    relied on the exception would notice.
 3. `fix(persondir): strip line breaks from request values in the filter log`. The filter
-   replaces CR and LF with `_` in the 3 log calls that print request values. The stored
+   replaces CR and LF with `_` in the 3 log calls that print request values, and builds the
+   debug message only when debug logging is on. The stored
    attributes don't change. A site sees a difference only in a log line for a header, cookie
    or parameter value that held a line break, which is the forged-line case the fix prevents.
 
 `CopiedPersonDirectoryClassesTest` runs each copy next to the original from the 1.8.16 jar on the
 same input and compares the results. It covers headers with `;` separated values, the user agent
 header, `REMOTE_USER`, server name, cookies, parameters, request attributes, the mediating chain,
-the current user fallback and clearing the request-scoped bean. With the cookie step removed from
-the copied filter, it fails with `expected:<north> but was:<null>`. When uPortal drops
+`clearExistingAttributes`, the current user fallback and clearing the request-scoped bean.
+With the cookie step removed from the copied filter, it fails with `expected:<north> but was:<null>`. When uPortal drops
 person-directory 1.8.x, delete the comparisons and keep the expected values.
 
-Local results on JDK 21: `:uPortal-persondir:test` 10 of 10 pass,
+Local results on JDK 21: `:uPortal-persondir:test` 11 of 11 pass on the patches,
 `:uPortal-security:uPortal-security-authn:test` 4 of 4, `:uPortal-webapp:test` 418 pass and 76
 skipped (the same skips as the tip), `spotbugsMain` on all three modules clean, `spotlessCheck`
 and `check-freeze-store.py` pass.
@@ -142,9 +148,11 @@ import of the result), `ProfileExportTest` (profile export) and
 * They call 33 Spring and Spring LDAP members (`JdbcTemplate`, `TransactionTemplate`,
   `DataSourceTransactionManager`, `LdapTemplate.search` and so on). `cernunnos/RefCheck.java`
   resolves each member by name and signature. All 33 resolve on Spring 6.2.19 with Spring LDAP
-  3.3.8, on 7.0.11 with 4.0.7, and on 7.1.0 with 4.2.0. Spring 7 drops `spring-jcl`, so the
-  classpath needs the real `commons-logging` 1.3 jar, which Spring 7 depends on and which
-  Cernunnos's `XmlGrammar` also uses.
+  3.3.8, on 7.0.11 with 4.0.7, and on 7.1.0 with 4.2.0. The check put the `commons-logging`
+  1.3 jar on the classpath for the logging API, because Spring 7 drops `spring-jcl`. uPortal
+  bans that jar (root `build.gradle`) and gets the same API from `jcl-over-slf4j`, as
+  `uPortal-db-migrate` already does on Spring 7. Cernunnos's `XmlGrammar` uses that API too, so
+  it is covered the same way.
 
 ### Recommendation
 

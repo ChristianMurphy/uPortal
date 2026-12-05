@@ -1,4 +1,4 @@
-From ec312366824384c3b5b7b4f690a0fd3768086bf6 Mon Sep 17 00:00:00 2001
+From 96086726cc7431ff3e74da2e4080915ad048d303 Mon Sep 17 00:00:00 2001
 From: Christian Murphy <christian.murphy.42@gmail.com>
 Date: Sat, 5 Dec 2026 15:25:01 +0000
 Subject: [PATCH 2/3] fix(persondir): remove an attribute when its values are
@@ -19,10 +19,10 @@ Refs MOD-I?
  2 files changed, 26 insertions(+), 5 deletions(-)
 
 diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
-index 8980fe6..78b9e7d 100644
+index a8c61b6..9d6a28f 100644
 --- a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
 +++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
-@@ -84,8 +84,10 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
+@@ -88,8 +88,10 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
              final String name = newAttribute.getKey();
              final List<Object> values = newAttribute.getValue();
  
@@ -34,7 +34,7 @@ index 8980fe6..78b9e7d 100644
              } else {
                  this.attributes.put(name, new ArrayList<>(values));
              }
-@@ -101,9 +103,7 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
+@@ -105,9 +107,7 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
              final String name = newAttribute.getKey();
              final List<Object> values = newAttribute.getValue();
  
@@ -45,7 +45,7 @@ index 8980fe6..78b9e7d 100644
                  newAttributes.put(name, new ArrayList<>(values));
              }
          }
-@@ -120,7 +120,7 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
+@@ -124,7 +124,7 @@ public class AdditionalDescriptors implements IAdditionalDescriptors {
          }
  
          if (values == null) {
@@ -55,7 +55,7 @@ index 8980fe6..78b9e7d 100644
  
          return this.attributes.put(name, new ArrayList<>(values));
 diff --git a/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
-index 575c476..7273441 100644
+index d05a9e3..ce2d2cc 100644
 --- a/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
 +++ b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
 @@ -17,6 +17,7 @@ package org.apereo.portal.persondir.support;
@@ -66,7 +66,7 @@ index 575c476..7273441 100644
  
  import java.util.Arrays;
  import java.util.Collections;
-@@ -216,4 +217,24 @@ public class CopiedPersonDirectoryClassesTest {
+@@ -253,4 +254,24 @@ public class CopiedPersonDirectoryClassesTest {
                  original.toString().replace("org.apereo.services.persondir.support.", ""),
                  copy.toString().replace("org.apereo.portal.persondir.support.", ""));
      }

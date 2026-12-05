@@ -1,4 +1,4 @@
-From a95db4fe144d66237943685b6f07d7f9e9075632 Mon Sep 17 00:00:00 2001
+From 6e3c22f4f808a201e89f985de06fec68368b88ce Mon Sep 17 00:00:00 2001
 From: Christian Murphy <christian.murphy.42@gmail.com>
 Date: Sat, 5 Dec 2026 15:25:01 +0000
 Subject: [PATCH 1/3] refactor(persondir): copy the request attribute classes
@@ -15,23 +15,26 @@ org.apereo.portal.persondir.support and point
 PersonDirectoryConfiguration and CasAssertionSecurityContext at them.
 Only the package, the imports, the formatting, stale comments and the
 @Required annotation (Spring 6 removed it) differ from 1.8.16, so the
-copy can be read against the original. A test runs each class next to
-the original from the 1.8.16 jar and compares the results.
+copy can be read against the original. Each class says in its Javadoc
+that it is a copy. A test runs each class next to the original from
+the 1.8.16 jar and compares the results. UPGRADING-6.0 lists the new
+class and logger names for overlays and logging files.
 
 SpotBugs reports six findings in the copied code. The next two commits
 fix them.
 
 Refs MOD-I?
 ---
- .../support/AdditionalDescriptors.java        | 168 +++++
- ...ditionalDescriptorsPersonAttributeDao.java | 217 ++++++
- .../support/IAdditionalDescriptors.java       |  59 ++
- .../MediatingAdditionalDescriptors.java       | 156 +++++
- .../support/RequestAttributeSourceFilter.java | 643 ++++++++++++++++++
- .../CopiedPersonDirectoryClassesTest.java     | 219 ++++++
+ docs/UPGRADING-6.0.md                         |  25 +
+ .../support/AdditionalDescriptors.java        | 172 +++++
+ ...ditionalDescriptorsPersonAttributeDao.java | 222 ++++++
+ .../support/IAdditionalDescriptors.java       |  63 ++
+ .../MediatingAdditionalDescriptors.java       | 160 +++++
+ .../support/RequestAttributeSourceFilter.java | 648 ++++++++++++++++++
+ .../CopiedPersonDirectoryClassesTest.java     | 256 +++++++
  .../cas/CasAssertionSecurityContext.java      |   2 +-
  .../PersonDirectoryConfiguration.java         |  10 +-
- 8 files changed, 1468 insertions(+), 6 deletions(-)
+ 9 files changed, 1552 insertions(+), 6 deletions(-)
  create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
  create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java
  create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java
@@ -39,12 +42,48 @@ Refs MOD-I?
  create mode 100644 uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
  create mode 100644 uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
 
+diff --git a/docs/UPGRADING-6.0.md b/docs/UPGRADING-6.0.md
+index 0b98da3..83e2096 100644
+--- a/docs/UPGRADING-6.0.md
++++ b/docs/UPGRADING-6.0.md
+@@ -829,6 +829,31 @@ If your overlay defines its own caching person attribute DAO:
+ * The `cacheKeyAttributes`, `nullResultsObject`, `getQueries()` and `getMisses()` members are not
+   carried over. Cache hit and miss counts are in the Cache Manager portlet.
+ 
++## The request attribute classes moved into uPortal
++
++uPortal's request attribute filter and the beans behind it now use uPortal's own copies of five
++Person Directory classes. Person Directory 3 dropped them, and the 1.8.16 filter uses
++`javax.servlet`. The bean ids and what the beans do are unchanged.
++
++| Old name | New name |
++| --- | --- |
++| `org.apereo.services.persondir.support.web.RequestAttributeSourceFilter` | `org.apereo.portal.persondir.support.RequestAttributeSourceFilter` |
++| `org.apereo.services.persondir.support.AdditionalDescriptors` | `org.apereo.portal.persondir.support.AdditionalDescriptors` |
++| `org.apereo.services.persondir.support.IAdditionalDescriptors` | `org.apereo.portal.persondir.support.IAdditionalDescriptors` |
++| `org.apereo.services.persondir.support.MediatingAdditionalDescriptors` | `org.apereo.portal.persondir.support.MediatingAdditionalDescriptors` |
++| `org.apereo.services.persondir.support.AdditionalDescriptorsPersonAttributeDao` | `org.apereo.portal.persondir.support.AdditionalDescriptorsPersonAttributeDao` |
++
++* If your overlay redefines `sessionScopeAdditionalDescriptors`, `requestAdditionalDescriptors`,
++  `requestAttributesDao` or `requestAttributeSourceFilter`, use the new names.
++  `CasAssertionSecurityContext` casts the session bean to the new interface, so a bean of an old
++  class fails at login with `ClassCastException`.
++* The classes log under the new names. If your `logback.xml` sets a level for
++  `org.apereo.services.persondir.support` or `org.apereo.services.persondir.support.web`, set it
++  for `org.apereo.portal.persondir.support` too. uPortal's own logging files name neither.
++* The DAO's `setDescriptors` no longer has `@Required`. A Spring XML bean of the new DAO class
++  without a `descriptors` property starts, and fails when it is first asked for a person.
++  uPortal's Java configuration always sets it.
++
+ ## uPortal's caches are looked up through Spring's cache manager
+ 
+ uPortal is moving its own caching onto Spring's cache abstraction, so that a later release can
 diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
 new file mode 100644
-index 0000000..8980fe6
+index 0000000..a8c61b6
 --- /dev/null
 +++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptors.java
-@@ -0,0 +1,168 @@
+@@ -0,0 +1,172 @@
 +/**
 + * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
 + * distributed with this work for additional information regarding copyright ownership. Apereo
@@ -79,6 +118,10 @@ index 0000000..8980fe6
 + * AdditionalDescriptors</code> is mutable. An instance of this class typically lives for the
 + * duration of a session or application, and external components are expected to add attributes to
 + * the collection after creation.
++ *
++ * <p>Copied from person-directory 1.8.16 ({@code
++ * org.apereo.services.persondir.support.AdditionalDescriptors}): person-directory 3.x dropped it,
++ * and 1.8.16's request attribute filter uses {@code javax.servlet}.
 + *
 + * @author awills
 + */
@@ -215,10 +258,10 @@ index 0000000..8980fe6
 +}
 diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java
 new file mode 100644
-index 0000000..9b2d637
+index 0000000..67079e1
 --- /dev/null
 +++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/AdditionalDescriptorsPersonAttributeDao.java
-@@ -0,0 +1,217 @@
+@@ -0,0 +1,222 @@
 +/**
 + * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
 + * distributed with this work for additional information regarding copyright ownership. Apereo
@@ -278,6 +321,11 @@ index 0000000..9b2d637
 + *         <td valign="top">null</td>
 + *     </tr>
 + * </table>
++ *
++ * <p>Copied from person-directory 1.8.16 ({@code
++ * org.apereo.services.persondir.support.AdditionalDescriptorsPersonAttributeDao}): person-directory
++ * 3.x dropped it, and 1.8.16's request attribute filter uses {@code javax.servlet}. Its
++ * {@code @since} tags give person-directory versions.
 + *
 + * @author awills
 + */
@@ -438,10 +486,10 @@ index 0000000..9b2d637
 +}
 diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java
 new file mode 100644
-index 0000000..d50144c
+index 0000000..c9bc8da
 --- /dev/null
 +++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/IAdditionalDescriptors.java
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,63 @@
 +/**
 + * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
 + * distributed with this work for additional information regarding copyright ownership. Apereo
@@ -464,6 +512,10 @@ index 0000000..d50144c
 +
 +/**
 + * Interface that describes what is essentially a mutable {@link IPersonAttributes} object
++ *
++ * <p>Copied from person-directory 1.8.16 ({@code
++ * org.apereo.services.persondir.support.IAdditionalDescriptors}): person-directory 3.x dropped it,
++ * and 1.8.16's request attribute filter uses {@code javax.servlet}.
 + *
 + * @author Eric Dalquist
 + */
@@ -503,10 +555,10 @@ index 0000000..d50144c
 +}
 diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/MediatingAdditionalDescriptors.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/MediatingAdditionalDescriptors.java
 new file mode 100644
-index 0000000..57e581c
+index 0000000..affa517
 --- /dev/null
 +++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/MediatingAdditionalDescriptors.java
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,160 @@
 +/**
 + * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
 + * distributed with this work for additional information regarding copyright ownership. Apereo
@@ -533,6 +585,10 @@ index 0000000..57e581c
 + * Uses a List of {@link IAdditionalDescriptors} objects to delegate method calls to. For
 + * set/add/remove operations all delegates are called. For get operations the first delegate to
 + * return a non-null/empty result is used.
++ *
++ * <p>Copied from person-directory 1.8.16 ({@code
++ * org.apereo.services.persondir.support.MediatingAdditionalDescriptors}): person-directory 3.x
++ * dropped it, and 1.8.16's request attribute filter uses {@code javax.servlet}.
 + *
 + * @author Eric Dalquist
 + */
@@ -665,10 +721,10 @@ index 0000000..57e581c
 +}
 diff --git a/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
 new file mode 100644
-index 0000000..7801808
+index 0000000..8c963cf
 --- /dev/null
 +++ b/uPortal-persondir/src/main/java/org/apereo/portal/persondir/support/RequestAttributeSourceFilter.java
-@@ -0,0 +1,643 @@
+@@ -0,0 +1,648 @@
 +/**
 + * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
 + * distributed with this work for additional information regarding copyright ownership. Apereo
@@ -721,6 +777,11 @@ index 0000000..7801808
 + *   <li>usernameAttribute
 + *   <li>additionalDescriptors
 + * </ul>
++ *
++ * <p>Copied from person-directory 1.8.16 ({@code
++ * org.apereo.services.persondir.support.web.RequestAttributeSourceFilter}): person-directory 3.x
++ * dropped it, and 1.8.16's request attribute filter uses {@code javax.servlet}. Its {@code @since}
++ * tags give person-directory versions.
 + *
 + * @author Eric Dalquist
 + */
@@ -1314,10 +1375,10 @@ index 0000000..7801808
 +}
 diff --git a/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
 new file mode 100644
-index 0000000..575c476
+index 0000000..d05a9e3
 --- /dev/null
 +++ b/uPortal-persondir/src/test/java/org/apereo/portal/persondir/support/CopiedPersonDirectoryClassesTest.java
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,256 @@
 +/**
 + * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
 + * distributed with this work for additional information regarding copyright ownership. Apereo
@@ -1450,6 +1511,43 @@ index 0000000..575c476
 +
 +        assertEquals(original.getName(), copy.getName());
 +        assertEquals(original.getAttributes(), copy.getAttributes());
++    }
++
++    /** With clearExistingAttributes, the filter replaces what the descriptors held. */
++    @Test
++    public void filterClearsExistingAttributesLikeTheOriginal() throws Exception {
++        final Map<String, List<Object>> old =
++                Collections.singletonMap("stale", Collections.<Object>singletonList("x"));
++
++        final AdditionalDescriptors copy = new AdditionalDescriptors();
++        copy.addAttributes(old);
++        final RequestAttributeSourceFilter copyFilter = new RequestAttributeSourceFilter();
++        configure(copyFilter, copy);
++        copyFilter.setClearExistingAttributes(true);
++        copyFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
++
++        final org.apereo.services.persondir.support.AdditionalDescriptors original =
++                new org.apereo.services.persondir.support.AdditionalDescriptors();
++        original.addAttributes(old);
++        final org.apereo.services.persondir.support.web.RequestAttributeSourceFilter
++                originalFilter =
++                        new org.apereo.services.persondir.support.web
++                                .RequestAttributeSourceFilter();
++        configure(originalFilter, original);
++        originalFilter.setClearExistingAttributes(true);
++        originalFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
++
++        assertNull(copy.getAttributeValues("stale"));
++        assertEquals("north", copy.getAttributeValue("campus"));
++        assertEquals(original.getAttributes(), copy.getAttributes());
++
++        // Without the flag, the filter adds to what was there.
++        final AdditionalDescriptors kept = new AdditionalDescriptors();
++        kept.addAttributes(old);
++        final RequestAttributeSourceFilter keepFilter = new RequestAttributeSourceFilter();
++        configure(keepFilter, kept);
++        keepFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
++        assertEquals("x", kept.getAttributeValue("stale"));
 +    }
 +
 +    /**
