@@ -981,6 +981,122 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals("rows after the rename", stored, rows(ZOE));
     }
 
+    /**
+     * Stress for the concurrent addTab NullPointerException: sessions of one user add tabs and
+     * columns together and save, and the loop counts the failures and the tabs missing from their
+     * folder's child list. Runs only with STRESS_ROUNDS set, e.g. STRESS_ROUNDS=200.
+     */
+    @Test
+    public void stressConcurrentAddTab() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final int rounds = Integer.parseInt(System.getenv().getOrDefault("STRESS_ROUNDS", "0"));
+        final boolean evict = "true".equals(System.getenv("STRESS_EVICT"));
+        final java.util.concurrent.atomic.AtomicInteger failures =
+                new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.Map<String, Integer> kinds = new java.util.concurrent.ConcurrentHashMap<>();
+        final java.util.concurrent.atomic.AtomicInteger orphans =
+                new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger added =
+                new java.util.concurrent.atomic.AtomicInteger();
+        for (int round = 0; round < rounds; round++) {
+            if (round % 50 == 0) {
+                importFixture("fixture-zoe.layout.xml");
+            }
+            final int sessions = 4;
+            final DistributedLayoutManager[] managers = new DistributedLayoutManager[sessions];
+            for (int i = 0; i < sessions; i++) {
+                managers[i] = signIn(profile);
+            }
+            final java.util.concurrent.CyclicBarrier barrier =
+                    new java.util.concurrent.CyclicBarrier(sessions);
+            final Thread[] threads = new Thread[sessions];
+            final java.util.Queue<String> tabIds =
+                    new java.util.concurrent.ConcurrentLinkedQueue<>();
+            for (int i = 0; i < sessions; i++) {
+                final DistributedLayoutManager manager = managers[i];
+                final int n = i;
+                threads[i] =
+                        new Thread(
+                                () -> {
+                                    final EntityManager em =
+                                            entityManagerFactory.createEntityManager();
+                                    TransactionSynchronizationManager.bindResource(
+                                            entityManagerFactory, new EntityManagerHolder(em));
+                                    try {
+                                        for (int k = 0; k < 5; k++) {
+                                            barrier.await(
+                                                    30, java.util.concurrent.TimeUnit.SECONDS);
+                                            final String tabId = addTab(manager, "Tab " + n);
+                                            tabIds.add(tabId);
+                                            manager.saveUserLayout();
+                                            if (evict && n == 1) {
+                                                layoutCachingService.removeCachedLayout(
+                                                        person("fixture-zoe", ZOE), profile);
+                                            }
+                                            final UserLayoutFolderDescription column =
+                                                    new UserLayoutFolderDescription();
+                                            column.setName("Column");
+                                            column.setId("tbd");
+                                            column.setFolderType(
+                                                    IUserLayoutFolderDescription.REGULAR_TYPE);
+                                            manager.addNode(column, tabId, null);
+                                            manager.saveUserLayout();
+                                        }
+                                    } catch (Throwable e) {
+                                        failures.incrementAndGet();
+                                        final StackTraceElement[] st = e.getStackTrace();
+                                        final String key =
+                                                e
+                                                        + " @ "
+                                                        + (st.length > 0 ? st[0] : "")
+                                                        + " < "
+                                                        + (st.length > 1 ? st[1] : "")
+                                                        + " < "
+                                                        + (st.length > 2 ? st[2] : "");
+                                        kinds.merge(key, 1, Integer::sum);
+                                    } finally {
+                                        TransactionSynchronizationManager.unbindResource(
+                                                entityManagerFactory);
+                                        em.close();
+                                    }
+                                });
+                threads[i].start();
+            }
+            for (Thread thread : threads) {
+                thread.join();
+            }
+            final Document shared = managers[0].getUserLayoutDOM();
+            for (String tabId : tabIds) {
+                added.incrementAndGet();
+                final Element tab = shared.getElementById(tabId);
+                if (tab == null) {
+                    continue;
+                }
+                boolean listed = false;
+                for (Node c = tab.getParentNode().getFirstChild();
+                        c != null;
+                        c = c.getNextSibling()) {
+                    listed |= c == tab;
+                }
+                if (!listed) {
+                    orphans.incrementAndGet();
+                }
+            }
+        }
+        System.out.println(
+                "STRESS rounds="
+                        + rounds
+                        + " tabs="
+                        + added
+                        + " orphanedTabs="
+                        + orphans
+                        + " failures="
+                        + failures
+                        + " "
+                        + kinds);
+    }
+
     /** A new session of zoe: a layout manager wired as the portal's prototype bean, signed in */
     private DistributedLayoutManager signIn(IUserProfile profile) throws Exception {
         final DistributedLayoutManager manager =
