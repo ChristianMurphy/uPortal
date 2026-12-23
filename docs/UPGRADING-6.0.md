@@ -2017,3 +2017,15 @@ hasn't changed.
   `empty-all.html`.
 * The page's messages have new keys, which start with `admin.cache-manager.`. A site that changed
   one of the old keys, such as `available.caches`, `flush.cache` or `cache.hits`, changes the new one.
+
+## Portal Administration is an admin page
+
+Portal Administration is now a server-rendered page at `/uPortal/admin/portal-administration`, with
+the same links. The points of [Toggle Resources Aggregation](#toggle-resources-aggregation-is-an-admin-page)
+apply to it as well.
+
+* "Manage This Skin" opens the skin's settings as a page of their own. It opened them in a window over
+  the page before. The link is there for a user who may configure the portlet `dynamic-respondr-skin`.
+* A site that added links in `WEB-INF/flows/portal-administration/administrativeLinks.jsp` adds them to
+  a copy of the template `admin-pages/portal-administration/show.html`. The links' texts are messages,
+  whose keys start with `admin.portal-administration.`.
