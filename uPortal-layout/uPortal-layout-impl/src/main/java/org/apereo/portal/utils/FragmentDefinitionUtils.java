@@ -121,7 +121,10 @@ public class FragmentDefinitionUtils implements IFragmentDefinitionUtils {
         final List<UserView> userViews =
                 this.getFragmentDefinitionUserViews(fragmentDefinitions, locale);
         for (UserView userView : userViews) {
-            result.add(userView.getLayout());
+            // An owner without a layout, or one that can't be read
+            if (userView.getLayout() != null) {
+                result.add(userView.getLayout());
+            }
         }
         return result;
     }

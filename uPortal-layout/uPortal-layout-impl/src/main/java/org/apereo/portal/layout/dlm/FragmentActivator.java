@@ -349,13 +349,26 @@ public class FragmentActivator {
                             owner, Collections.singletonList(locale));
             profile.setLocaleManager(localeManager);
 
+            // The owner's own layout, also if the system's profile is used below
+            final int layoutId = profile.getLayoutId();
+            if (layoutId == 0) {
+                LOG.warn(
+                        "The owner '"
+                                + fragment.getOwnerId()
+                                + "' of fragment '"
+                                + fragment.getName()
+                                + "' has no layout. The fragment has the system's layout. Users with"
+                                + " changes to an earlier layout of the owner can't change theirs"
+                                + " until the owner saves one.");
+            }
+
             // see if we have structure & theme stylesheets for this user yet.
             // If not then fall back on system's selected stylesheets.
             if (profile.getStructureStylesheetId() == 0 || profile.getThemeStylesheetId() == 0)
                 profile = userLayoutStore.getSystemProfileByFname(profile.getProfileFname());
 
             view.setProfileId(profile.getProfileId());
-            view.setLayoutId(profile.getLayoutId());
+            view.setLayoutId(layoutId);
 
             layout = userLayoutStore.getFragmentLayout(owner, profile);
             Element root = layout.getDocumentElement();
@@ -371,7 +384,8 @@ public class FragmentActivator {
                     "Anomaly occurred while loading layout for fragment '"
                             + fragment.getName()
                             + "'. The fragment will not be "
-                            + "available for inclusion into user layouts.",
+                            + "available for inclusion into user layouts. Users with changes to it"
+                            + " can't change their layouts until it is back.",
                     e);
         }
     }

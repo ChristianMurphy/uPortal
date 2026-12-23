@@ -111,6 +111,11 @@ public class TransientUserLayoutManagerWrapper implements IUserLayoutManager {
     }
 
     @Override
+    public boolean isFragmentMissing() throws PortalException {
+        return man.isFragmentMissing();
+    }
+
+    @Override
     public Set<String> getAllSubscribedChannels() {
         final Set<String> allSubscribedChannels =
                 new LinkedHashSet<String>(man.getAllSubscribedChannels());

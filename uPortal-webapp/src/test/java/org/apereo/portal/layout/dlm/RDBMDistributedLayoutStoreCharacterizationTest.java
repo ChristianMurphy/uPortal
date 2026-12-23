@@ -20,6 +20,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,6 +48,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
@@ -66,6 +68,7 @@ import org.apereo.portal.AuthorizationException;
 import org.apereo.portal.ICounterStore;
 import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.IUserProfile;
+import org.apereo.portal.PortalException;
 import org.apereo.portal.UserPreferencesManager;
 import org.apereo.portal.events.IPortalLayoutEventFactory;
 import org.apereo.portal.i18n.ILocaleStore;
@@ -115,6 +118,7 @@ import org.dom4j.io.SAXReader;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -621,28 +625,217 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
-     * The owner of a fragment has an imported profile, and no layout yet. A sign-in of a subscriber
-     * fails and keeps the user's changes to the fragment's nodes. They are back once the owner's
+     * The owner of a fragment has an imported profile, and no layout yet. A subscriber signs in
+     * without the fragment and keeps the changes to its nodes. They are back once the owner's
      * layout is imported.
      */
     @Test
     public void subscriberKeepsChangesWhileTheFragmentOwnerHasNoLayout() {
         importAll();
         final List<String> page = outline(signInAsZoe().getLayout());
-        final List<String> rows = rows(ZOE);
+        final List<String> stored = stored(ZOE);
         deleteLayout(FIXTURE_LO);
         clearFragments();
 
-        try {
-            signInAsZoe();
-            fail("a sign-in without the fragment");
-        } catch (RuntimeException e) {
-            assertEquals("rows after the sign-in", rows, rows(ZOE));
-        }
+        final DistributedUserLayout without = signInAsZoe();
+        assertTrue(without.isFragmentMissing());
+        assertEquals(
+                Arrays.asList("Welcome", "_favorite", "Mine ✓ « » &"),
+                tabNames(without.getLayout()));
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
 
         importFixture("fixture-lo.fragment-layout.xml");
         clearFragments();
-        assertEquals("page after the owner's import", page, outline(signInAsZoe().getLayout()));
+        final DistributedUserLayout with = signInAsZoe();
+        assertFalse(with.isFragmentMissing());
+        assertEquals("page after the owner's import", page, outline(with.getLayout()));
+    }
+
+    /**
+     * A reset gives the owner the layout id 0, and the fragment shows the system's layout. The
+     * subscriber's changes to the owner's old layout stay until the owner saves a new one.
+     */
+    @Test
+    public void subscriberKeepsChangesAfterAResetOfTheFragmentOwner() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        resetFragmentOwner();
+
+        assertTrue(signInAsZoe().isFragmentMissing());
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
+
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE USER_ID = ?", FIXTURE_LO);
+        clearFragments();
+        assertEquals("page without the reset", page, outline(signInAsZoe().getLayout()));
+
+        resetFragmentOwner();
+        final IPerson owner = person("fixture-lo", FIXTURE_LO);
+        final IUserProfile profile = profile(owner);
+        layout(owner, profile);
+        store.setUserLayout(owner, profile, RDBMDistributedLayoutStore.getPLF(owner), false);
+        clearFragments();
+        assertFalse(signInAsZoe().isFragmentMissing());
+        assertFalse("a change to the old layout", stored(ZOE).toString().contains("=u10l1s7"));
+    }
+
+    /** Only the users with changes to the missing fragment are kept from changing their layouts */
+    @Test
+    public void userWithoutChangesToAMissingFragmentCanChangeTheLayout() throws Exception {
+        importAll();
+        profile(person("welcome-lo", WELCOME_LO));
+        deleteLayout(WELCOME_LO);
+        clearFragments();
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+
+        assertFalse(manager.isFragmentMissing());
+        // This looks for the tab in every fragment, and in the missing one first
+        final IUserLayoutFolderDescription tab =
+                (IUserLayoutFolderDescription) manager.getNode(firstTabOf(FIXTURE_LO, 1, manager));
+        tab.setName("Hello");
+        assertTrue(manager.updateNode(tab));
+        addTab(manager, "Mine");
+        manager.saveUserLayout();
+
+        final List<String> tabs =
+                tabNames(signIn(person("newbie", NEWBIE), profile).getUserLayoutDOM());
+        assertTrue(tabs.toString(), tabs.containsAll(Arrays.asList("Hello", "Mine")));
+    }
+
+    /** A change to the system's layout, which a fragment shows before its owner's first save */
+    @Test
+    public void changeToTheSystemsLayoutInAFragmentDoesNotKeepTheUserFromChanges()
+            throws Exception {
+        importAll();
+        store.importLayout(
+                read(
+                        fixture("system.layout.xml")
+                                .replace(
+                                        "</folder>\n</layout>",
+                                        "<folder hidden=\"false\" immutable=\"false\""
+                                                + " name=\"System tab\" type=\"regular\""
+                                                + " unremovable=\"false\"/></folder></layout>")));
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        profile(person("fixture-lo", FIXTURE_LO));
+        resetFragmentOwner();
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+        // Under the layout id 0. Her own copy of the system's layout has the tab too.
+        final String systemTab = firstTabOf(FIXTURE_LO, 0, manager);
+        final IUserLayoutFolderDescription tab =
+                (IUserLayoutFolderDescription) manager.getNode(systemTab);
+        tab.setName("Renamed");
+        assertTrue(manager.updateNode(tab));
+        manager.saveUserLayout();
+        assertTrue(stored(NEWBIE).toString(), stored(NEWBIE).toString().contains("=u10l0s"));
+
+        assertFalse(signIn(person("newbie", NEWBIE), profile).isFragmentMissing());
+    }
+
+    /** Every kind of change is refused before it reaches the session's or the stored layout */
+    @Test
+    public void changesAreRefusedWhileAFragmentIsMissing() throws Exception {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+        final DistributedLayoutManager manager = signIn(profile(person("fixture-zoe", ZOE)));
+        assertTrue(manager.isFragmentMissing());
+        final List<String> shown = outline(manager.getUserLayoutDOM());
+        final String tabId = "s" + structIdOf(ZOE, "NAME LIKE 'Mine%'");
+        final String portletId = "n" + structIdOf(ZOE, "CHAN_ID = 107");
+
+        assertRefused(() -> addTab(manager, "New"));
+        assertRefused(() -> addColumn(manager, tabId));
+        assertRefused(() -> manager.moveNode(portletId, tabId, null));
+        assertRefused(() -> manager.deleteNode(tabId));
+        final IUserLayoutFolderDescription tab =
+                (IUserLayoutFolderDescription) manager.getNode(tabId);
+        tab.setName("Renamed");
+        assertRefused(() -> manager.updateNode(tab));
+
+        assertEquals("the page", shown, outline(manager.getUserLayoutDOM()));
+        manager.saveUserLayout();
+        assertEquals("rows after a save", stored, stored(ZOE));
+
+        // The same session gets the fragment back when it next asks before a change
+        importFixture("fixture-lo.fragment-layout.xml");
+        clearFragments();
+        assertFalse(manager.isFragmentMissing());
+        assertEquals(page, outline(manager.getUserLayoutDOM()));
+        addTab(manager, "New");
+        manager.saveUserLayout();
+        final List<String> tabs = tabNames(signInAsZoe().getLayout());
+        assertTrue(tabs.toString(), tabs.containsAll(Arrays.asList("Umbenannt 名前 🎉", "New")));
+    }
+
+    /**
+     * The sessions of a user share the merged layout, so a change in the older one is refused too
+     */
+    @Test
+    public void olderSessionKeepsChangesWhenAFragmentGoesMissing() throws Exception {
+        importAll();
+        signInAsZoe();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager older = signIn(profile);
+        assertFalse(older.isFragmentMissing());
+        // A change that the older session makes with the fragment, and saves without it
+        addTab(older, "Before");
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+        signIn(profile);
+
+        assertRefused(() -> addTab(older, "After"));
+        older.saveUserLayout();
+
+        importFixture("fixture-lo.fragment-layout.xml");
+        clearFragments();
+        final List<String> tabs = tabNames(signInAsZoe().getLayout());
+        assertTrue(tabs.toString(), tabs.containsAll(Arrays.asList("Umbenannt 名前 🎉", "Before")));
+        assertFalse(tabs.toString(), tabs.contains("After"));
+    }
+
+    /** The administrators' list of fragments leaves out the layout of the missing one */
+    @Test
+    public void fragmentLayoutCopiesWithoutTheMissingFragment() {
+        importAll();
+        profile(person("fixture-lo", FIXTURE_LO));
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+
+        final Set<String> owners = store.getFragmentLayoutCopies().keySet();
+        assertTrue(owners.toString(), owners.contains("welcome-lo"));
+        assertFalse(owners.toString(), owners.contains("fixture-lo"));
+    }
+
+    private void resetFragmentOwner() {
+        // As UserLayoutHelperImpl.resetUserLayout. The rows of the old layout stay.
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 0 WHERE USER_ID = ?", FIXTURE_LO);
+        clearFragments();
+    }
+
+    private List<String> stored(int userId) {
+        final List<String> stored = rows(userId);
+        stored.addAll(storedPreferences(userId));
+        return stored;
+    }
+
+    private static void assertRefused(ThrowingRunnable change) {
+        final PortalException refused = assertThrows(PortalException.class, change);
+        assertTrue(refused.toString(), refused.getMessage().contains("is missing"));
+    }
+
+    private static String firstTabOf(int owner, int layoutId, DistributedLayoutManager manager) {
+        final Element root =
+                (Element) manager.getUserLayoutDOM().getDocumentElement().getFirstChild();
+        for (Node child = root.getFirstChild(); child != null; child = child.getNextSibling()) {
+            final String id = ((Element) child).getAttribute("ID");
+            if (id.startsWith("u" + owner + "l" + layoutId + "s")) {
+                return id;
+            }
+        }
+        throw new AssertionError("no tab of user " + owner);
     }
 
     /**
@@ -683,6 +876,9 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         clearFragments();
 
         assertNotNull(firstSignIn());
+        final List<String> stored = stored(ZOE);
+        assertTrue(signInAsZoe().isFragmentMissing());
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
     }
 
     /** A subscriber's layout is imported before the owner's: the error names the owner */
