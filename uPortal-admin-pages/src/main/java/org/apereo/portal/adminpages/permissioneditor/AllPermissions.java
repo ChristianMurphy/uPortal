@@ -12,7 +12,7 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apereo.portal.adminpages.permissionsadministration;
+package org.apereo.portal.adminpages.permissioneditor;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -26,6 +26,7 @@ import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
+import org.apereo.portal.portlets.permissionsadmin.Assignment;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
@@ -37,10 +38,10 @@ import org.springframework.stereotype.Component;
  * assignment for it.
  */
 @Component
-class AllPermissions {
+public class AllPermissions {
 
-    static final String OWNER = IPermission.PORTAL_SYSTEM;
-    static final String ACTIVITY = IPermission.ALL_PERMISSIONS_ACTIVITY;
+    private static final String OWNER = IPermission.PORTAL_SYSTEM;
+    private static final String ACTIVITY = IPermission.ALL_PERMISSIONS_ACTIVITY;
 
     private final IPermissionStore permissionStore;
     private final IAuthorizationService authorizationService;
@@ -55,18 +56,59 @@ class AllPermissions {
         this.groupListHelper = groupListHelper;
     }
 
-    /** The names of the people and groups whose assignment gives this principal everything. */
-    List<String> getSources(IAuthorizationPrincipal principal) {
-        return findGrants(principal, "").stream().map(this::nameOf).collect(Collectors.toList());
+    public static boolean isActivity(String owner, String activity) {
+        return OWNER.equals(owner) && ACTIVITY.equals(activity);
     }
 
-    /** Whether the principal has the permission only through what this one was granted. */
-    boolean dependsOn(IAuthorizationPrincipal principal, String granted) {
-        return !findGrants(principal, "").isEmpty() && findGrants(principal, granted).isEmpty();
+    /** The names of the people and groups whose assignment gives this principal everything. */
+    public List<String> getSources(IAuthorizationPrincipal principal) {
+        return findGrants(principal, Map.of()).stream()
+                .map(this::nameOf)
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Whether the principal has the permission now and not after these changes.
+     *
+     * @param changes what each principal string is granted or denied then. A type that is neither
+     *     leaves the principal with what it inherits
+     */
+    public boolean isLostWith(
+            IAuthorizationPrincipal principal, Map<String, Assignment.Type> changes) {
+        return !findGrants(principal, Map.of()).isEmpty()
+                && findGrants(principal, changes).isEmpty();
+    }
+
+    /** The principal strings that are granted the permission now and not after these changes. */
+    Set<String> getTakenGrants(Map<String, Assignment.Type> changes) {
+        final Map<String, String> types = getTypes();
+        return changes.keySet().stream()
+                .filter(key -> IPermission.PERMISSION_TYPE_GRANT.equals(types.get(key)))
+                .filter(key -> changes.get(key) != Assignment.Type.GRANT)
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     /** As the permission policy does, a deny ends the way up through the groups. */
-    private Set<String> findGrants(IAuthorizationPrincipal principal, String without) {
+    private Set<String> findGrants(
+            IAuthorizationPrincipal principal, Map<String, Assignment.Type> changes) {
+        final Map<String, String> types = getTypes();
+        changes.forEach(
+                (key, type) -> {
+                    if (PermissionEditorController.isOwn(type)) {
+                        types.put(key, type.toString());
+                    } else {
+                        types.remove(key);
+                    }
+                });
+        final Set<String> grants = new TreeSet<>();
+        if (types.containsValue(IPermission.PERMISSION_TYPE_GRANT)) {
+            findGrants(principal, types, new HashSet<>(), grants);
+        }
+        return grants;
+    }
+
+    /** What each principal is granted or denied now. */
+    private Map<String, String> getTypes() {
         final Map<String, String> types = new HashMap<>();
         final Date now = new Date();
         for (final IPermission permission :
@@ -75,18 +117,14 @@ class AllPermissions {
                     (permission.getEffective() == null || !permission.getEffective().after(now))
                             && (permission.getExpires() == null
                                     || permission.getExpires().after(now));
-            if (active && !permission.getPrincipal().equals(without)) {
+            if (active) {
                 types.merge(
                         permission.getPrincipal(),
                         permission.getType(),
                         (one, other) -> one.equals(other) ? one : IPermission.PERMISSION_TYPE_DENY);
             }
         }
-        final Set<String> grants = new TreeSet<>();
-        if (!types.isEmpty()) {
-            findGrants(principal, types, new HashSet<>(), grants);
-        }
-        return grants;
+        return types;
     }
 
     private void findGrants(
@@ -109,7 +147,7 @@ class AllPermissions {
         }
     }
 
-    private String nameOf(String principal) {
+    String nameOf(String principal) {
         final JsonEntityBean entity = groupListHelper.getEntityForPrincipal(principal);
         return entity != null && entity.getName() != null ? entity.getName() : principal;
     }

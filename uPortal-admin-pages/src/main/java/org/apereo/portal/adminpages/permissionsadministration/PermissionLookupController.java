@@ -22,6 +22,7 @@ import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.adminpages.entityselector.EntitySelection;
 import org.apereo.portal.adminpages.entityselector.EntitySelector;
+import org.apereo.portal.adminpages.permissioneditor.AllPermissions;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.permission.IPermissionActivity;

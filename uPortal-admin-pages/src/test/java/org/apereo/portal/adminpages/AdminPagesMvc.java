@@ -42,6 +42,8 @@ import org.apereo.portal.portlet.rendering.adminpage.AdminPageRegistry;
 import org.apereo.portal.portlet.rendering.webcomponent.WebComponentModuleResolver;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
+import org.apereo.portal.security.IPermission;
+import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.security.csrf.PortalCsrfSecurityRequestMatcher;
@@ -143,6 +145,11 @@ public final class AdminPagesMvc {
                                         ? null
                                         : new NamedPersonImpl(call.getArgument(0), Map.of()));
         withBean("personAttributeDao", IPersonAttributeDao.class, personAttributeDao);
+        // Nobody has the permission to do everything. A test can put its own store in its place
+        final IPermissionStore permissionStore = mock(IPermissionStore.class);
+        when(permissionStore.select(any(), any(), any(), any(), any()))
+                .thenReturn(new IPermission[0]);
+        withBean(IPermissionStore.class, permissionStore);
         withBean("localeStore", ILocaleStore.class, mock(ILocaleStore.class));
         withBean("messageSource", MessageSource.class, portalMessages());
         withBean(
@@ -257,6 +264,7 @@ public final class AdminPagesMvc {
         when(userInstance.getPerson()).thenReturn(person);
 
         final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
+        when(principal.getPrincipalString()).thenReturn("2." + user);
         when(principal.canRender(anyString()))
                 .thenAnswer(
                         call ->

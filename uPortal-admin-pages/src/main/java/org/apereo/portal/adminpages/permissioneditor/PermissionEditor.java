@@ -15,6 +15,7 @@
 package org.apereo.portal.adminpages.permissioneditor;
 
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,8 @@ import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.portlets.permissionsadmin.Assignment;
 import org.apereo.portal.portlets.permissionsadmin.IPermissionAdministrationHelper;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.RuntimeAuthorizationException;
 import org.jspecify.annotations.Nullable;
@@ -57,6 +60,8 @@ public class PermissionEditor {
     final EntitySelector entitySelector;
     final Drafts drafts;
     final CustomGroups customGroups;
+    private final AllPermissions allPermissions;
+    private final IAuthorizationService authorizationService;
     private final IPermissionOwnerDao permissionOwnerDao;
     private final IPermissionTargetProviderRegistry targetProviderRegistry;
     private final IPermissionAdministrationHelper helper;
@@ -67,6 +72,8 @@ public class PermissionEditor {
             EntitySelector entitySelector,
             Drafts drafts,
             CustomGroups customGroups,
+            AllPermissions allPermissions,
+            IAuthorizationService authorizationService,
             IPermissionOwnerDao permissionOwnerDao,
             IPermissionTargetProviderRegistry targetProviderRegistry,
             IPermissionAdministrationHelper helper,
@@ -75,6 +82,8 @@ public class PermissionEditor {
         this.entitySelector = entitySelector;
         this.drafts = drafts;
         this.customGroups = customGroups;
+        this.allPermissions = allPermissions;
+        this.authorizationService = authorizationService;
         this.permissionOwnerDao = permissionOwnerDao;
         this.targetProviderRegistry = targetProviderRegistry;
         this.helper = helper;
@@ -149,6 +158,29 @@ public class PermissionEditor {
             throw new RuntimeAuthorizationException(person, "EDIT_PERMISSIONS", "ALL");
         }
         find(permission);
+    }
+
+    /**
+     * What the user has to confirm before these changes, because it takes every permission away.
+     *
+     * @return {@code null} when there is nothing to confirm
+     */
+    @Nullable Loss findLoss(
+            PermissionReference permission, Map<String, Assignment.Type> changes, IPerson person) {
+        checkMayEdit(permission, person);
+        if (!AllPermissions.isActivity(permission.getOwner(), permission.getActivity())) {
+            return null;
+        }
+        final Map<String, Assignment.Type> taken = new LinkedHashMap<>();
+        for (final String principal : allPermissions.getTakenGrants(changes)) {
+            taken.put(allPermissions.nameOf(principal), changes.get(principal));
+        }
+        final IAuthorizationPrincipal user =
+                authorizationService.newPrincipal(
+                        person.getEntityIdentifier().getKey(),
+                        person.getEntityIdentifier().getType());
+        final boolean own = allPermissions.isLostWith(user, changes);
+        return taken.isEmpty() && !own ? null : new Loss(taken, own);
     }
 
     /**
@@ -238,6 +270,28 @@ public class PermissionEditor {
             this.owner = owner;
             this.activity = activity;
             this.target = target;
+        }
+    }
+
+    /** Who loses the permission to do everything. */
+    public static final class Loss {
+
+        private final Map<String, Assignment.Type> taken;
+        private final boolean own;
+
+        private Loss(Map<String, Assignment.Type> taken, boolean own) {
+            this.taken = taken;
+            this.own = own;
+        }
+
+        /** The names of those who were granted it, with what they get now. */
+        public Map<String, Assignment.Type> getTaken() {
+            return taken;
+        }
+
+        /** Whether the user loses it too. */
+        public boolean isOwn() {
+            return own;
         }
     }
 

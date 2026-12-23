@@ -56,6 +56,7 @@ import org.apereo.portal.permission.target.IPermissionTargetProvider;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
 import org.apereo.portal.portlets.groupadmin.GroupAdministrationHelper;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
+import org.apereo.portal.portlets.permissionsadmin.Assignment;
 import org.apereo.portal.portlets.permissionsadmin.IPermissionAdministrationHelper;
 import org.apereo.portal.rest.permissions.JsonPermission;
 import org.apereo.portal.security.IAuthorizationPrincipal;
@@ -80,6 +81,8 @@ public class PermissionsAdministrationTest {
     private final IGroupListHelper groups = mock(IGroupListHelper.class);
     private final PermissionAssignments assignments = mock(PermissionAssignments.class);
     private final IPermissionOwnerDao owners = mock(IPermissionOwnerDao.class);
+    private final PermissionAssignmentTree tree = mock(PermissionAssignmentTree.class);
+    private final IPermissionTargetProvider provider = mock(IPermissionTargetProvider.class);
     private AdminPagesMvc mvc;
 
     @Before
@@ -99,7 +102,6 @@ public class PermissionsAdministrationTest {
         final IPermissionTarget target = mock(IPermissionTarget.class);
         when(target.getKey()).thenReturn("DETAILS");
         when(target.getName()).thenReturn("Stack Trace");
-        final IPermissionTargetProvider provider = mock(IPermissionTargetProvider.class);
         when(provider.getTarget("DETAILS")).thenReturn(target);
         when(provider.searchTargets("stack")).thenReturn(List.of(target));
         final IPermissionTargetProviderRegistry providers =
@@ -120,9 +122,7 @@ public class PermissionsAdministrationTest {
                         .withBean(PermissionAssignments.class, assignments)
                         .withBean(IPermissionOwnerDao.class, owners)
                         .withBean(IPermissionTargetProviderRegistry.class, providers)
-                        .withBean(
-                                PermissionAssignmentTree.class,
-                                mock(PermissionAssignmentTree.class))
+                        .withBean(PermissionAssignmentTree.class, tree)
                         .withBean(PagsService.class, mock(PagsService.class))
                         .withBean(
                                 GroupAdministrationHelper.class,
@@ -412,10 +412,10 @@ public class PermissionsAdministrationTest {
         when(amyMember.getParentGroups()).thenReturn(Set.of(staff));
         when(service.getGroupMember(amy)).thenReturn(amyMember);
         when(groups.getPrincipalForEntity(any())).thenReturn(amy);
-        // The test's administrator has a principal without a name
         final IGroupMember admin = mock(IGroupMember.class);
         when(admin.getParentGroups()).thenReturn(Set.of(everyone));
-        when(service.getGroupMember(argThat(p -> p != null && p.getPrincipalString() == null)))
+        when(service.getGroupMember(
+                        argThat(p -> p != null && "2.admin".equals(p.getPrincipalString()))))
                 .thenReturn(admin);
     }
 
@@ -464,6 +464,63 @@ public class PermissionsAdministrationTest {
         grantAll(permission("3.staff", "ALL", "DENY"));
         assertTrue(show(path + "3.staff").select(".alert").isEmpty());
         assertTrue(show("/activity/delete" + STORED).select(".alert").isEmpty());
+    }
+
+    private MockHttpServletRequestBuilder change(String... changes) {
+        return post(URL + "/permission")
+                .param("owner", "UP_SYSTEM")
+                .param("activity", "ALL_PERMISSIONS")
+                .param("target", "ALL")
+                .param("change", changes);
+    }
+
+    @Test
+    public void theEditorAsksBeforeAllPermissionsAreTakenAway() throws Exception {
+        final IPermissionTarget everything = mock(IPermissionTarget.class);
+        when(everything.getName()).thenReturn("Everything");
+        when(provider.getTarget("ALL")).thenReturn(everything);
+        grantAll(permission("3.staff", "ALL", "GRANT"), permission("3.everyone", "ALL", "GRANT"));
+        final String all =
+                "This assignment gives every permission in the portal. Whoever has it only from here"
+                        + " loses all permissions that are not granted in another way.";
+        final String own = "With this change, you lose this permission yourself.";
+
+        assertAsks(List.of("Staff: Deny"), List.of(all), "", "DENY:3.staff");
+        final Document page =
+                assertAsks(List.of("Everyone: Inherit"), List.of(all, own), "INHERIT:3.everyone");
+        verify(tree, never()).assign(any(), any(), any(), any(), any());
+
+        mvc.performWithCsrf(
+                        ADMIN,
+                        change(page.select("[name=change]").val()).param("confirmed", "true"))
+                .andExpect(status().isFound());
+        verify(tree)
+                .assign(
+                        "3.everyone",
+                        "UP_SYSTEM",
+                        "ALL_PERMISSIONS",
+                        "ALL",
+                        Assignment.Type.INHERIT_DENY);
+
+        // Nobody loses it
+        mvc.performWithCsrf(ADMIN, change("GRANT:3.everyone")).andExpect(status().isFound());
+        // A deny for the administrator takes away what comes from Everyone
+        assertAsks(List.of(), List.of(own), "DENY:2.admin");
+    }
+
+    private Document assertAsks(List<String> taken, List<String> alerts, String... changes)
+            throws Exception {
+        final Document page =
+                mvc.content(
+                        mvc.performWithCsrf(ADMIN, change(changes))
+                                .andExpect(status().isOk())
+                                .andReturn());
+        assertEquals(taken, page.select("ul li").eachText());
+        assertEquals(alerts, page.select(".alert").eachText());
+        assertEquals(
+                URL + "/permission?owner=UP_SYSTEM&activity=ALL_PERMISSIONS&target=ALL&back=",
+                page.select("a:contains(Cancel)").attr("href"));
+        return page;
     }
 
     @Test

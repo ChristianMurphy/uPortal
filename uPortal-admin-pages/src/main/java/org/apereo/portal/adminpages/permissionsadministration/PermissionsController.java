@@ -16,11 +16,14 @@ package org.apereo.portal.adminpages.permissionsadministration;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.adminpages.Notice;
+import org.apereo.portal.adminpages.permissioneditor.AllPermissions;
 import org.apereo.portal.permission.IPermissionActivity;
+import org.apereo.portal.portlets.permissionsadmin.Assignment;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
@@ -127,13 +130,15 @@ public class PermissionsController {
         addActivity(owner, activity, model);
         model.addAttribute("assignment", assignment);
         final boolean all =
-                AllPermissions.OWNER.equals(owner)
-                        && AllPermissions.ACTIVITY.equals(activity)
+                AllPermissions.isActivity(owner, activity)
                         && IPermission.PERMISSION_TYPE_GRANT.equals(assignment.getType());
         model.addAttribute("removesAll", all);
         model.addAttribute(
                 "removesOwn",
-                all && allPermissions.dependsOn(getPrincipal(page.getPerson()), principal));
+                all
+                        && allPermissions.isLostWith(
+                                getPrincipal(page.getPerson()),
+                                Map.of(principal, Assignment.Type.INHERIT_DENY)));
         return "permissions-administration/delete";
     }
 
