@@ -48,16 +48,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class BackgroundPreferenceService {
 
-    /** The framework portlet of channels not converted yet. */
-    static final String PORTLET_NAME = "backgroundPreference";
-
     static final String TAG_NAME = "up-background-preference";
     static final String TAG_NAME_PARAMETER = "webComponent.tagName";
     static final String CAPTIONS_PREFERENCE = "backgroundImageCaptions";
 
-    /**
-     * Where the portlet's descriptor (portlet.xml) put the image when the definition says nothing.
-     */
+    /** Where the image goes when the definition says nothing. */
     static final String DEFAULT_CONTAINER_SELECTOR = "body.portal #portalPageBody::before";
 
     static final String MOBILE_CONTAINER_SELECTOR = "body.portal #portalPageBody";
@@ -150,11 +145,7 @@ public class BackgroundPreferenceService {
     private static boolean isBackgroundPreference(IPortletDefinition definition) {
         final @Nullable IPortletDefinitionParameter tagName =
                 definition.getParameter(TAG_NAME_PARAMETER);
-        if (tagName != null) {
-            return TAG_NAME.equals(tagName.getValue());
-        }
-        return definition.getPortletDescriptorKey().isFrameworkPortlet()
-                && PORTLET_NAME.equals(definition.getPortletDescriptorKey().getPortletName());
+        return tagName != null && TAG_NAME.equals(tagName.getValue());
     }
 
     /** The user's preferences of the channel, for the default or mobile set. */
