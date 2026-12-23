@@ -213,6 +213,12 @@ class LayoutPreferences {
                             .catch(async (error) => {
                                 // Error - show error dialog and offer reload
                                 console.error('Move failed:', error);
+                                if (error.userMessage) {
+                                    persistence.showErrorMessage(
+                                        error.userMessage
+                                    );
+                                    return;
+                                }
                                 if (
                                     await window.up.confirm(
                                         this.options.messages.movePortletError
