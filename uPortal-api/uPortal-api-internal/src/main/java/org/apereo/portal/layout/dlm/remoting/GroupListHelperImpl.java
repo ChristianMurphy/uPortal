@@ -21,9 +21,11 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IEntityNameFinder;
 import org.apereo.portal.groups.IGroupMember;
@@ -42,6 +44,9 @@ public class GroupListHelperImpl implements IGroupListHelper {
 
     private static final String PRINCIPAL_SEPARATOR = "\\.";
 
+    /** The number of the entity type, then the key */
+    private static final Pattern PRINCIPAL = Pattern.compile("\\d{1,9}\\..+", Pattern.DOTALL);
+
     private static final Log log = LogFactory.getLog(GroupListHelperImpl.class);
 
     /*
@@ -59,7 +64,7 @@ public class GroupListHelperImpl implements IGroupListHelper {
 
         EntityEnum entityEnum = EntityEnum.getEntityEnum(entityType);
         if (entityEnum == null) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException(
                     String.format("Parameter entityType has an unknown value of [%s]", entityType));
         }
 
@@ -297,7 +302,7 @@ public class GroupListHelperImpl implements IGroupListHelper {
         // get the EntityEnum for the specified entity type
         EntityEnum entityEnum = EntityEnum.getEntityEnum(entityType);
         if (entityEnum == null) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException(
                     String.format("Parameter entityType has an unknown value of [%s]", entityType));
         }
         // if the entity type is a group, use the group service's findGroup method
@@ -377,6 +382,10 @@ public class GroupListHelperImpl implements IGroupListHelper {
     public JsonEntityBean getEntityForPrincipal(String principalString) {
         if (principalString == null) {
             throw new IllegalArgumentException("Parameter cannot be null.");
+        }
+        if (!PRINCIPAL.matcher(principalString).matches()) {
+            // Not the principal of any entity
+            return null;
         }
         // split the principal string into its type and key components
         String[] parts = principalString.split(PRINCIPAL_SEPARATOR, 2);
