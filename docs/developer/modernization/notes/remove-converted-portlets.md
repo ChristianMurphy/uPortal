@@ -19,6 +19,8 @@ calls, and its jar is there without its dependencies.
 * **Copy tool.** The rule `convert-portlets` in `from-5.17.rules` sets the changed, removed and added
   rows on the table mappings before the copy. Copy and verification read the source through the
   mappings. The verification compares converted rows, in a later `--verify-only` run too.
+* **In place.** `StoredPortletDefinitionConverter` converts the definitions of a database that wasn't
+  copied. uPortal-start's `dataConvertPortlets` task runs it in the portal shell, in one transaction.
 
 A setting that a component can't honor gives a warning with the fname. The conversion keeps every
 preference.
@@ -71,7 +73,9 @@ The definitions in `uPortal-io-types/src/test/resources/.../5.17` are the files 
 | `portalInit` with the quickstart data on HSQLDB | passes |
 | Import of the nine 5.17 definitions into that portal | all converted. Their exports equal those of uPortal-start's own definitions, apart from the lifecycle date. `search` and `search-launcher` differ by their old preferences and by `preferenceAttributes` in place of a fixed attribute |
 | Specs of the eight components on the converted definitions | 109 passed, and 65 more for search, locale, account, password and User Administration (Chromium 1243, about 9 GB of memory available) |
-| A definition put back to `Favorites` in the database, exported and imported | converted, with the same ID. Without the Web Component type the import fails with the message |
+| `dataConvertPortlets` on the quickstart database, with Favorites and Session Timeout put back to their old portlets | converts both. A dump of all tables before and after differs only in `UP_PORTLET_DEF` and `UP_PORTLET_DEF_PARAM`, and a second run converts none. Without the Web Component type it adds the type |
+| The page of a user while a definition isn't converted | the channel is missing and only the log says why |
+| A background channel for everyone whose default image isn't offered | shows the image to a guest and to a student. Before the fix the API dropped the image and answered 401 to guests. Both can choose another image, which stays after a reload |
 | HTTP replay | no unexplained difference in 2387 requests. Without the new entry for `scripts/session-timeout.js` it reports 6 |
 | Equivalence in place, HSQLDB | 5.17.9 equals the reference, and this build equals 5.17.9 |
 | Copy of the 5.17.9 HSQLDB database into 6.0 | verified, also with `--verify-only`. Its uPortal export differs from 5.17.9's by exactly `copy-6.0.diff` |
@@ -80,11 +84,16 @@ The last check found a fault that the tests with invented rows had missed: uPort
 each preference value, so the copy tool warned about values that are fine. The test's rows now have
 the prefix.
 
+## Commits to join in the replay
+
+`SpringXmlContextsTest` wants more than 30 portlet contexts. Session Timeout's removal leaves 30 and
+User Locale's 29, but the limit is lowered to 20 only in Background Preference's. Move that line to
+the Session Timeout commit, or join the three commits.
+
 ## Proposed LOG rows
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
 | MOD-I133 (update) | Data upgrade | The conversion of definitions that belong to replaced portlets is built, for the import and the copy tool, with one class of rules. | **Fixed**. The importer converts instead of a new data version |
 | MOD-I? | Portlets | Favorites, Popular Portlets, Reset My Layout, Self-Edit Account, Session Timeout, User Locale and Background Preference are deleted. `portlet.xml` has seven portlets fewer, and `flows` three flows fewer. | **Done** |
-| MOD-I? | Data upgrade | An import removes subscribe permissions of single users (MOD-I155). So does the export and import that converts a database that wasn't copied. | Open. UPGRADING-6.0 warns about it |
 | MOD-I? | Portlets | The `update-password` flow has no caller and creates a class that doesn't exist. | Open. Delete it with `portlets.account.selfedit` |

@@ -562,7 +562,8 @@ sign-in, because the session keeps the layout it loaded.
 | `GET /api/v6-0/background-preference/{fname}` | `{"containerSelector": ..., "images": [{"url", "thumbnailUrl", "caption"}, ...], "selected": url or null}` |
 | `PUT /api/v6-0/background-preference/{fname}` with `{"selected": url or null}` | Saves the choice and answers the same body; 400 for a URL that is not one of the offered images. |
 
-`fname` must be a Background Preference channel that the user may use, else 404. The choice is the `*SelectedBackgroundImage` preference of the user's own
+`fname` must be a Background Preference channel that the user may use, else 404 (401 for a guest).
+`selected` can be an image that isn't offered, such as the definition's own default. The choice is the `*SelectedBackgroundImage` preference of the user's own
 portlet entity for the channel, the one the portlet used.
 
 ### User locale
@@ -623,8 +624,8 @@ produce, each checked with axe.
 
 A portal upgraded from 5.x has definitions whose descriptor is the framework portlet `Favorites`, or
 another portlet that a web component replaced. A channel is a Favorites channel by that descriptor,
-whatever its fname. Two paths convert such definitions (MOD-I133), and both take the rules from one
-class, `WebComponentConversion` (uPortal-io-types):
+whatever its fname. Such definitions are converted in these places (MOD-I133), which all take the
+rules from one class, `WebComponentConversion` (uPortal-io-types):
 
 * **The import.** `ExternalPortletDefinitionUnmarshaller` converts each definition before it stores
   it. An import upgrader (`XsltDataUpgrader`) can't do this, because it runs only for a data version
@@ -634,6 +635,8 @@ class, `WebComponentConversion` (uPortal-io-types):
   before the copy (`WebComponentConverter`, uPortal-db-migrate): the type and the portlet name in
   `UP_PORTLET_DEF`, removed and added rows in `UP_PORTLET_DEF_PARAM`, and a new row in
   `UP_PORTLET_TYPE` if the source lacks the type. The verification expects the converted rows.
+* **In place.** `StoredPortletDefinitionConverter` converts the definitions in the portal's own
+  database, for a site that doesn't copy it. uPortal-start's `dataConvertPortlets` task runs it.
 
 The class says for each portlet which component replaced it, which preferences become attributes,
 and which preferences and values the component can't honor. Those are reported in the import's log
@@ -670,7 +673,7 @@ Its machine has `loading`, `failed`, `signedOut` and `ready` (`closed`, `open`, 
 background belongs to the page, outside the shadow root, so `page-background.ts` keeps one
 constructable stylesheet per document in `document.adoptedStyleSheets` and replaces its single
 rule on every change. The rule is built with `insertRule` and the CSSOM, so a selector or URL
-cannot add rules, and the URL comes only from the API's list.
+cannot add rules.
 
 ## Conversion: Session Timeout
 

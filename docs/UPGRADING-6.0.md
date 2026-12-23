@@ -521,27 +521,23 @@ Web components replaced eight of the portal's own portlets, and those portlets a
 | `SessionTimeout` | `up-session-timeout` |
 | `Search` | `up-search`, or `up-search-launcher` when the `searchLaunchFname` preference is set |
 
-A definition of one of these portlets shows an error in its channel. The copy tool and the import
-convert such definitions, whatever their fname:
+A channel whose definition still belongs to one of these portlets disappears from the page, and its
+link (`/p/<fname>`) opens the user's first page. The page doesn't show an error. The portal's log says "No
+portlet descriptor could be found for the portlet definition". Definitions are converted in these
+ways, whatever their fname:
 
 * **The copy tool** (`./gradlew dbMigrate`) converts them while it copies a 5.17 database into a
-  6.0 one, and adds the Web Component portlet type if the source has none.
-* **An import** (`./gradlew dataImport`) converts each definition file it reads. Import
-  uPortal-start's `data/base/portlet-type/Web_Component.portlet-type.xml` before your own
-  definitions. Without that type the import of such a definition fails, and its message says so.
+  6.0 one.
+* **`./gradlew dataConvertPortlets`** in uPortal-start converts them in the database that 6.0
+  already uses. Run it once if the database wasn't copied. Deploy 6.0 first, and stop Tomcat on
+  every node. It changes the definitions and their parameters, and leaves permissions, categories
+  and layouts alone. Running it again does nothing.
+* **An import** (`./gradlew dataImport`) converts each definition file it reads, such as the files
+  in your own `data` directory. Import uPortal-start's
+  `data/base/portlet-type/Web_Component.portlet-type.xml` first. Without that type the import of
+  such a definition fails, and its message says so.
 
-If you start 6.0 on a database that wasn't copied, export its portlet definitions and import them
-again:
-
-```sh
-./gradlew dataImport -Dfile=data/base/portlet-type/Web_Component.portlet-type.xml
-./gradlew dataExport -Dtype=portlet-definition -Ddir=/tmp/definitions
-./gradlew dataImport -Ddir=/tmp/definitions
-```
-
-An import removes the subscribe permissions of individual users (the `<user>` elements), and keeps
-those of groups. Import only the files of the portlets in the table, and grant such permissions
-again.
+The first two add the Web Component portlet type if the database lacks it.
 
 The conversion changes the type to `Web Component` and the descriptor to the framework portlet
 `WebComponent`, and adds the component's `webComponent.*` parameters. The ID, fname, title,
@@ -551,7 +547,7 @@ favorites and the choices users saved.
 The parameters `editable`, `hasHelp`, `hasAbout` and `configurable` are removed when they are `true`,
 because a web component has no portlet modes. Some other settings have no effect any more, such as
 a logout page on another site for Session Timeout. The copy tool lists each such setting as a
-warning, also with `--dry-run`, and an import logs it. Look for "can't honor this setting", with the
+warning, also with `--dry-run`. The other two log it. Look for "can't honor this setting", with the
 portlet's fname. The sections below say what each component reads.
 
 The conversion can't see changes your site made to the old portlets themselves: overlays of their
@@ -668,8 +664,10 @@ The Background Preference channel (`background-preference`) was the backgroundPr
 It is now a **Web Component** channel that renders `<up-background-preference>`. The element
 reads the offered images and the user's choice from
 `GET /api/v6-0/background-preference/{fname}` and saves a choice with a `PUT` to the same path.
-The API accepts only one of the offered images (or none), and answers anything else with 400.
-Guests get 401.
+The API saves only one of the offered images (or none), and answers anything else with 400. As in
+5.17, a definition's own default shows even if it isn't one of the offered images, and so does an
+earlier choice that is no longer offered. Guests who may use the channel see its background too, and
+their choice lasts the session. Other guests get 401.
 
 Users see the same control: "Change Background Image" opens a list of None and the images with
 their thumbnails, and the chosen image shows behind the page at once and on every page after.
