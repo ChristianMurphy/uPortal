@@ -57,10 +57,15 @@ a full cache can evict a different entry.
   Hibernate's entity keys. A server that can't read a key empties the region, so each remote change
   would have emptied it. `HibernateRegionClusterTest` failed on that, and the three classes are now
   in the filter.
-* The filter also refused `java.sql.Date` and `java.sql.Time`. Hibernate puts the converted column
-  value into a natural id key, so the keys of the date and time dimensions hold them. Every removal
-  would have emptied those regions. `HibernateCacheRegionsTest` failed on it in the same CI run. It
-  sends one key of each replicated Hibernate region to a second server.
+* The filter also refused every natural id key. Hibernate keeps the values in a `Serializable[]`, and
+  a filter checks an array by its element type, `java.io.Serializable`. Each removal would have
+  emptied the natural id regions. `HibernateCacheRegionsTest`, which sends one key of each replicated
+  Hibernate region to a second server, failed on it in CI run 51234123454. The first fix
+  (`java.sql.Date` and `java.sql.Time`) was a wrong guess, and the test failed again in runs
+  51236067128 and 51236064974. Reading a hand-built key with the filter then showed that it refused the array.
+  The filter now allows `java.io.Serializable`. That is only the interface, and each value is still
+  checked by its own class. The key of `EventAggregatorStatusImpl` also needed its enum,
+  `IEventAggregatorStatus$ProcessingType`. The test now lists every refused key at once.
 * `InvalidationClusterTest.aRemovalByTagRemovesTheTaggedEntriesOnEveryNode` failed in CI run
   51225571823 (job 158226237446, line 478). The test waited wrongly, and no removal was missed. It
   waited until one of two entries was gone on the other server and then looked for the second, while
@@ -73,9 +78,27 @@ a full cache can evict a different entry.
 
 ## State
 
-The main code of every module compiles. In `uPortal-utils-cache`, 66 of 67 tests passed before the
-filter fix above, and the run with the fix is still to come. The converted tests of the other modules
-have not been compiled or run, and neither has the portal or the cluster test.
+Local run on JDK 21 at the last code change: `uPortal-utils-cache` 67 tests, `uPortal-utils-core` 61
+(1 skipped) and `uPortal-webapp` 583 (50 skipped), none failed. The skipped tests are old ones. That
+includes `PermissionDecisionCacheRaceTest` (10), `HibernateCacheRegionsTest` (6, which boots both
+persistence units with the strict missing-region setting) and the ArchUnit rules (7). SpotBugs and
+the format check passed for the ten changed modules, and `runtimeClasspath` of the web application
+has no Ehcache.
+
+On uPortal `e8c5ba5dc` and uPortal-start `aad13af5e`, before the last fix of the key filter:
+
+* Integration run 51236068140 passed. Its Cluster job (158270007070) passed the checks of title,
+  layout and permission changes, of a split and merge, and of failover. Playwright passed on HSQLDB,
+  PostgreSQL 18 and with CAS, and empties a cache in the Cache Manager portlet.
+* G-index run 51236071478 passed on PostgreSQL 18.
+* DB integration run 51236064974 failed on all five databases with one test,
+  `HibernateCacheRegionsTest`, for the key filter. It has to run again.
+
+Not checked: the seeded cluster faults `replication-off`, `join-gives-up` and `merge-clear-off`, which
+run only in the nightly set. This branch changed how `replication-off` is set.
+
+MOD-I568 is still open. A server that missed a removal during a split still keeps a deleted lifecycle
+row's id until the merge or 600 s.
 
 ## Choices
 
