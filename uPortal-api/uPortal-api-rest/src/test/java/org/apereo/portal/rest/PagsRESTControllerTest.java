@@ -43,7 +43,7 @@ public class PagsRESTControllerTest {
     public static final String USER_NAME = "jdoe";
 
     private static final String SERVER_ERROR =
-            "{ 'error': 'The server could not complete the request. Its log has the cause.' }";
+            "{\"error\":\"The server could not complete the request. Its log has the cause.\"}";
 
     private static final RuntimeException FAILURE =
             new DataIntegrityViolationException(
@@ -78,6 +78,33 @@ public class PagsRESTControllerTest {
     }
 
     @Test
+    public void escapesTheNameInAnAnswer() throws Exception {
+        final String name = "Tom's \"group\" \\ <b>";
+        final IPersonAttributesGroupDefinition group = new PersonAttributesGroupDefinitionImpl();
+        Mockito.when(
+                        mapper.readValue(
+                                Mockito.anyString(),
+                                Mockito.eq(PersonAttributesGroupDefinitionImpl.class)))
+                .thenReturn((PersonAttributesGroupDefinitionImpl) group);
+        try (MockedStatic<GroupService> groups = Mockito.mockStatic(GroupService.class)) {
+            groups.when(
+                            () ->
+                                    GroupService.searchForGroups(
+                                            name,
+                                            IGroupConstants.SearchMethod.DISCRETE,
+                                            IPerson.class))
+                    .thenReturn(new EntityIdentifier[0]);
+
+            final String response = pagsRESTController.createPagsGroup(req, res, name, "{}");
+
+            Assert.assertEquals(400, res.getStatus());
+            Assert.assertEquals(
+                    "Parent group does not exist: " + name,
+                    new ObjectMapper().readTree(response).path("error").asText());
+        }
+    }
+
+    @Test
     public void testFindPagsGroup404() {
         String groupName = "groupname";
         IPerson person = new PersonImpl();
@@ -87,7 +114,7 @@ public class PagsRESTControllerTest {
         Mockito.when(personManager.getPerson(req)).thenReturn(person);
         Mockito.when(pagsService.getPagsDefinitionByName(person, groupName)).thenReturn(null);
         String response = pagsRESTController.findPagsGroup(req, res, "groupname");
-        String expectedResponse = "{ 'error': 'Not Found' }";
+        String expectedResponse = "{\"error\":\"Not Found\"}";
 
         Assert.assertEquals(expectedResponse, response);
         org.junit.Assert.assertEquals(404, res.getStatus());
@@ -112,7 +139,7 @@ public class PagsRESTControllerTest {
     @Test
     public void testUpdateGroup404() throws JsonProcessingException {
         String response = pagsRESTController.updatePagsGroup(req, res, "groupName", null);
-        String expectedResponse = "{ 'error': 'Not found' }";
+        String expectedResponse = "{\"error\":\"Not found\"}";
 
         Assert.assertEquals(expectedResponse, response);
         org.junit.Assert.assertEquals(404, res.getStatus());
@@ -183,7 +210,7 @@ public class PagsRESTControllerTest {
     public void testUnreadableJsonAnswersAFixedText() throws Exception {
         Mockito.when(mapper.readValue("{}", PersonAttributesGroupDefinitionImpl.class))
                 .thenThrow(FAILURE);
-        final String expected = "{ 'error': 'The JSON of the group could not be read' }";
+        final String expected = "{\"error\":\"The JSON of the group could not be read\"}";
 
         assertServerError(expected, pagsRESTController.createPagsGroup(req, res, "parent", "{}"));
         res = new MockHttpServletResponse();
