@@ -2003,3 +2003,14 @@ Check these points:
 * The page needs Chrome or Edge 111, Firefox 123, or Safari 16.4. An older browser shows the portal
   page with nothing in it. uPortal supports the latest version of each browser and the one before
   ([Supported Browsers](SUPPORTED_BROWSERS.md)).
+
+## The REST API lists the permissions of groups
+
+The calls `/api/assignments/principal/{principal}.json`, `/api/assignments/{entityType}/{id}.json` and
+`/api/assignments/target/{target}.json` return more than before:
+
+* The permissions that a group has. The list of a group was always empty.
+* The permissions that were given directly on a person or group. Only the inherited ones were listed.
+
+They need the same permission as before. A permission that belongs to a deleted person or group is left
+out.
