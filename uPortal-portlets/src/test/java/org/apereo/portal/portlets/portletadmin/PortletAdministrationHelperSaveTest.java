@@ -195,4 +195,14 @@ public class PortletAdministrationHelperSaveTest {
 
         assertEquals(PortletLifecycleState.MAINTENANCE, lastState());
     }
+
+    @Test
+    public void savesAndRemovesAPortletWithoutALifecycle() {
+        definition.clearLifecycle();
+
+        helper.removePortletRegistration(admin, new PortletDefinitionForm(definition));
+        helper.savePortletRegistration(admin, form());
+
+        assertEquals(PortletLifecycleState.PUBLISHED, lastState());
+    }
 }
