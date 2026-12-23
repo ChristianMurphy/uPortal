@@ -18,6 +18,7 @@ import java.util.Locale;
 import org.apereo.portal.i18n.LocaleDirection;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.rendering.adminpage.AdminPageRegistry;
+import org.apereo.portal.security.IPerson;
 
 /**
  * What the templates, the controllers and {@link AdminPageView} need to know about the page of the
@@ -33,11 +34,14 @@ public class AdminPageFrame {
     static final String STYLESHEET = "up-admin-pages";
 
     private final IPortletDefinition definition;
+    private final IPerson person;
     private final String stylesheet;
     private final Locale locale;
 
-    AdminPageFrame(IPortletDefinition definition, String stylesheet, Locale locale) {
+    AdminPageFrame(
+            IPortletDefinition definition, IPerson person, String stylesheet, Locale locale) {
         this.definition = definition;
+        this.person = person;
         this.stylesheet = stylesheet;
         this.locale = locale;
     }
@@ -53,6 +57,11 @@ public class AdminPageFrame {
      */
     public String getPath() {
         return AdminPageRegistry.getPath(definition);
+    }
+
+    /** The user, who may see the definition. */
+    public IPerson getPerson() {
+        return person;
     }
 
     /** The URL of the pages' stylesheet. */
