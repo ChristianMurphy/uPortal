@@ -2316,12 +2316,16 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
     MOD-I645).
   * `fix/portlet-parameter-without-value` (MOD-I626, MOD-I627), `fix/profile-import-without-layout`
     (MOD-I652 to MOD-I654) and `fix/list-portlets-while-one-is-deleted` (MOD-I651).
+  * `fix/gallery-fewer-columns`: the Customize panel reduces a tab's columns again, and a moved
+    portlet stays when its old column goes (MOD-I662 to MOD-I666).
   * The skin's `.gz` files come from the same build (MOD-I617, MOD-I646), and the workflows record a
     pass only when every job passed (MOD-I661).
 
   A first run on `staging/landing-31` came before Portlet Administration and the group changes. It
   found two unit tests and a spec that didn't fit every database, and a table and a list that were
-  too wide for a phone. Commits of this landing correct them.
+  too wide for a phone. Commits of this landing correct them. The first run on `staging/landing-31b`
+  found a cache test that counted too early, and headers of the portlet list that broke in the
+  middle of a word at 320 px. Both are corrected.
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -3036,6 +3040,11 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I659 | Caching | A cached query with a converter in its key broke the replication of other caches. `DateDimensionImpl.Query` had this fault | **Fixed** in landing 31. (`notes/user-types-without-jadira.md`) |
 | MOD-I660 | Build | `commons-math3` is declared in a module that others depend on, and belongs in the modules that use it | **Open.** (`notes/user-types-without-jadira.md`) |
 | MOD-I661 | Tests | uPortal-start's workflows recorded a pass for a commit whose Mac job was cancelled, because the step that records it didn't look at the other jobs | **Fixed** in landing 31, in both repositories. A pass is recorded only when every job passed. |
+| MOD-I662 | Layout | The Customize panel can't reduce a tab's columns since 5.17.3: three to two or one is refused, and two to one keeps the second column at a width of 0 | **Fixed** in landing 31. (`notes/gallery-fewer-columns.md`) |
+| MOD-I663 | Layout | A fragment's portlet that the user moved to another column was gone at the next sign-in after the user removed the column it came from, since 2.5 | **Fixed** in landing 31. (`notes/layout-keep-moved-fragment-portlet.md`) |
+| MOD-I664 | Layout | A fragment's portlet that the user moved to a column of their own returns to its original column after the user removes their own column | **Open.** (`notes/layout-keep-moved-fragment-portlet.md`) |
+| MOD-I665 | Layout | A fragment's portlet that was moved out of a removed column doesn't come back after a sign-in without the permission to see it | **Open.** (`notes/gallery-fewer-columns.md`) |
+| MOD-I666 | Portlets | The time zone in the Calendar's settings can't be saved, because `editCalendars.jsp` in CalendarPortlet 2.7.4 escapes the form's URL twice. 5.17.9 has it too | **Open.** (`notes/gallery-fewer-columns.md`) |
 
 ## Open questions
 

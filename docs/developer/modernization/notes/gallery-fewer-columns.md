@@ -1,4 +1,4 @@
-# Fewer columns in the Customize panel (MOD-I?)
+# Fewer columns in the Customize panel (MOD-I662)
 
 ## What happened
 
@@ -102,12 +102,12 @@ Without the restore, a refusal after the first move leaves the moved portlets in
 next save writes them. Without the repair, a fragment's moved portlets are gone at the next sign-in. `[100, 0]` from an old page in the browser's
 cache still gives two columns.
 
-## Proposed LOG rows
+## LOG rows
 
 | Row | Status |
 | --- | --- |
-| MOD-I? | Regression since 5.17.3. The Customize panel can't reduce a tab's columns: three to two or one is refused, and two to one keeps the second column at a width of 0. **Fixed** on `fix/gallery-fewer-columns-r3` in both repositories. |
-| MOD-I? | DLM. A fragment's portlet that the user moved to another column was gone at the next sign-in after the user removed the column it came from, since 2.5. **Fixed** on `fix/gallery-fewer-columns-r3`. |
-| MOD-I? | DLM. A fragment's portlet that the user moved to a column of their own returns to its original column after the user removes their own column. **Open** (`notes/layout-keep-moved-fragment-portlet.md`). |
-| MOD-I? | DLM. A fragment's portlet that was moved out of a removed column doesn't come back after a sign-in without the permission to see it. **Open.** |
-| MOD-I? | Calendar. The time zone in the settings can't be saved, because `editCalendars.jsp` in CalendarPortlet 2.7.4 escapes the form's URL twice. 5.17.9 has it too. **Open.** |
+| MOD-I662 | Regression since 5.17.3. The Customize panel can't reduce a tab's columns: three to two or one is refused, and two to one keeps the second column at a width of 0. **Fixed** on `fix/gallery-fewer-columns-r3` in both repositories. |
+| MOD-I663 | DLM. A fragment's portlet that the user moved to another column was gone at the next sign-in after the user removed the column it came from, since 2.5. **Fixed** on `fix/gallery-fewer-columns-r3`. |
+| MOD-I664 | DLM. A fragment's portlet that the user moved to a column of their own returns to its original column after the user removes their own column. **Open** (`notes/layout-keep-moved-fragment-portlet.md`). |
+| MOD-I665 | DLM. A fragment's portlet that was moved out of a removed column doesn't come back after a sign-in without the permission to see it. **Open.** |
+| MOD-I666 | Calendar. The time zone in the settings can't be saved, because `editCalendars.jsp` in CalendarPortlet 2.7.4 escapes the form's URL twice. 5.17.9 has it too. **Open.** |
