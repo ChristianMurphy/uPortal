@@ -1,0 +1,287 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.adminpagestest;
+
+import static org.apereo.portal.adminpages.AdminPagesMvc.ADMIN;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.portlet.PortletPreferences;
+import javax.servlet.http.HttpSession;
+import org.apereo.portal.adminpages.AdminPage;
+import org.apereo.portal.adminpages.AdminPageFrame;
+import org.apereo.portal.adminpages.AdminPagesMvc;
+import org.apereo.portal.adminpages.Drafts;
+import org.apereo.portal.adminpages.entityselector.EntitySelection;
+import org.apereo.portal.adminpages.entityselector.EntitySelector;
+import org.apereo.portal.adminpages.personlookup.PersonLookup;
+import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
+import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
+import org.apereo.portal.portlets.groupselector.EntityEnum;
+import org.apereo.portal.portlets.lookup.IPersonLookupHelper;
+import org.apereo.services.persondir.support.NamedPersonImpl;
+import org.jsoup.nodes.Document;
+import org.junit.Before;
+import org.junit.Test;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/** The entity selector and the person lookup, on a page that has nothing else. */
+public class PickersTest {
+
+    private static final String URL = "/uPortal/admin/demo-page";
+    private static final String STUDENTS = "group:local.1";
+    private static final String STAFF = "group:local.2";
+
+    /** A page with a selection of groups, and a lookup that shows whom the user chose. */
+    @AdminPage("demo-page")
+    public static class DemoController {
+
+        private final EntitySelector entitySelector;
+        private final PersonLookup personLookup;
+        private final IGroupListHelper groups;
+        private final Drafts drafts;
+
+        public DemoController(
+                EntitySelector entitySelector,
+                PersonLookup personLookup,
+                IGroupListHelper groups,
+                Drafts drafts) {
+            this.entitySelector = entitySelector;
+            this.personLookup = personLookup;
+            this.groups = groups;
+            this.drafts = drafts;
+        }
+
+        @PostMapping("/start")
+        public String start(AdminPageFrame page, HttpSession session) {
+            final EntitySelection selection =
+                    new EntitySelection(
+                            List.of(EntityEnum.GROUP), true, groups.getRootEntity("group"));
+            return "redirect:" + page.getPath() + "/groups/" + drafts.add(session, selection);
+        }
+
+        @GetMapping("/groups/{draft}")
+        public String select(
+                @PathVariable String draft,
+                @RequestParam(required = false) String entity,
+                @RequestParam(required = false) String q,
+                AdminPageFrame page,
+                HttpSession session,
+                Model model) {
+            model.addAttribute("path", "/groups/" + draft);
+            model.addAttribute(
+                    "selector",
+                    entitySelector.view(
+                            drafts.get(session, draft, EntitySelection.class),
+                            entity,
+                            q,
+                            page.getPerson()));
+            return "demo-page/selector";
+        }
+
+        @PostMapping("/groups/{draft}")
+        public String change(
+                @PathVariable String draft,
+                EntitySelector.Change change,
+                AdminPageFrame page,
+                HttpSession session,
+                RedirectAttributes redirectAttributes) {
+            drafts.change(
+                    session,
+                    draft,
+                    EntitySelection.class,
+                    selection -> entitySelector.apply(change, selection, page.getPerson()));
+            change.addTo(redirectAttributes);
+            return "redirect:" + page.getPath() + "/groups/" + draft;
+        }
+
+        @GetMapping
+        public String lookUp(
+                @RequestParam(required = false) String attribute,
+                @RequestParam(required = false) String q,
+                PortletPreferences preferences,
+                AdminPageFrame page,
+                Model model) {
+            model.addAttribute(
+                    "lookup", personLookup.view(preferences, attribute, q, page.getPerson()));
+            return "demo-page/lookup";
+        }
+
+        @GetMapping("/user")
+        public ResponseEntity<String> user(@RequestParam String username, AdminPageFrame page) {
+            return ResponseEntity.ok(personLookup.find(username, page.getPerson()).getName());
+        }
+    }
+
+    private final IGroupListHelper groups = mock(IGroupListHelper.class);
+    private final IPersonLookupHelper people = mock(IPersonLookupHelper.class);
+    private AdminPagesMvc mvc;
+
+    @Before
+    public void setUp() throws Exception {
+        final JsonEntityBean everyone = group("local.0", "Everyone");
+        final JsonEntityBean students = group("local.1", "Students <b>");
+        final JsonEntityBean staff = group("local.2", "Staff");
+        everyone.addChild(students);
+        everyone.addChild(staff);
+        when(groups.getRootEntity("group")).thenReturn(everyone);
+        when(groups.search("group", "stu")).thenReturn(Set.of(students, staff));
+        when(people.getQueryAttributes(any(PortletPreferences.class)))
+                .thenReturn(new LinkedHashSet<>(List.of("sn", "x-id")));
+        mvc =
+                new AdminPagesMvc("demo-page")
+                        .withController(DemoController.class)
+                        .withBean(IGroupListHelper.class, groups)
+                        .withBean(IPersonLookupHelper.class, people);
+    }
+
+    private JsonEntityBean group(String id, String name) {
+        final JsonEntityBean group = new JsonEntityBean();
+        group.setEntityType(EntityEnum.GROUP);
+        group.setId(id);
+        group.setName(name);
+        group.setTargetString(id);
+        when(groups.getEntity(eq("group"), eq(id), anyBoolean())).thenReturn(group);
+        return group;
+    }
+
+    private String start() throws Exception {
+        return mvc.performWithCsrf(ADMIN, post(URL + "/start"))
+                .andReturn()
+                .getResponse()
+                .getRedirectedUrl();
+    }
+
+    private Document show(String url) throws Exception {
+        return mvc.content(mvc.perform(ADMIN, get(url)).andExpect(status().isOk()).andReturn());
+    }
+
+    private static String basket(Document page) {
+        return page.select(".selection-basket").text();
+    }
+
+    @Test
+    public void addsAndRemovesWhatTheUserChooses() throws Exception {
+        final String url = start();
+        Document page = show(url);
+        assertEquals("Nothing Selected", basket(page));
+        assertEquals(List.of("Staff", "Students <b>"), page.select(".member-list td a").eachText());
+        for (final String form : page.select("form").eachAttr("action")) {
+            assertEquals(url, form);
+        }
+
+        mvc.performWithCsrf(ADMIN, post(url).param("add", STUDENTS).param("q", "stu"))
+                .andExpect(redirectedUrl(url + "?q=stu"));
+        page = show(url);
+        assertEquals("Students <b> Remove Students <b>", basket(page));
+
+        mvc.performWithCsrf(ADMIN, post(url).param("remove", STUDENTS));
+        assertEquals("Nothing Selected", basket(show(url)));
+    }
+
+    @Test
+    public void findsAndAddsOnlyWhatTheUserMayView() throws Exception {
+        mvc.denying("local.2");
+        final String url = start();
+
+        assertEquals(
+                List.of("Students <b>"),
+                show(url + "?q=stu").select(".search-list td:first-child").eachText());
+        mvc.performWithCsrf(ADMIN, post(url).param("add", STAFF)).andExpect(status().isForbidden());
+        mvc.perform(ADMIN, get(url + "?entity=" + STAFF)).andExpect(status().isForbidden());
+        assertEquals("Nothing Selected", basket(show(url)));
+    }
+
+    @Test
+    public void refusesATypeThatCannotBeChosen() throws Exception {
+        final String url = start();
+        for (final String key : List.of("person:amy", "group:gone", "nonsense")) {
+            mvc.performWithCsrf(ADMIN, post(url).param("add", key))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    public void startsAgainWithoutTheDraft() throws Exception {
+        mvc.perform(ADMIN, get(URL + "/groups/gone")).andExpect(redirectedUrl(URL));
+
+        assertEquals(
+                "This step is no longer available. Start again here.",
+                show(URL).select("[role=status]").text());
+    }
+
+    @Test
+    public void searchesAllAttributesOrOne() throws Exception {
+        when(people.searchForPeople(any(), eq(Map.of("sn", "李 & é", "x-id", "李 & é"))))
+                .thenReturn(
+                        List.of(
+                                new NamedPersonImpl(
+                                        "k&lee", Map.of("displayName", List.of("Kim <Lee>"))),
+                                new NamedPersonImpl("noname", Map.of())));
+        when(people.searchForPeople(any(), eq(Map.of("sn", "x")))).thenReturn(List.of());
+
+        Document page = mvc.content(search("", " 李 & é "));
+
+        assertEquals(
+                List.of("Default (directory attributes)", "Last Name", "x-id"),
+                page.select("option").eachText());
+        assertEquals(List.of("Kim <Lee>", "noname"), page.select("tbody a").eachText());
+        assertEquals(URL + "/user?username=k%26lee", page.selectFirst("tbody a").attr("href"));
+        page = mvc.content(search("sn", "x"));
+        assertEquals("No Results", page.select("[role=status]").text());
+        assertEquals("Last Name", page.select("option[selected]").text());
+    }
+
+    private MvcResult search(String attribute, String query) throws Exception {
+        return mvc.perform(ADMIN, get(URL).param("attribute", attribute).param("q", query))
+                .andExpect(status().isOk())
+                .andReturn();
+    }
+
+    @Test
+    public void searchesOnlyTheAttributesOfThePreferences() throws Exception {
+        assertTrue(show(URL).select("table, [role=status]").isEmpty());
+        mvc.perform(ADMIN, get(URL).param("attribute", "password").param("q", "x"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    public void saysNothingAboutAPersonWhomTheUserMayNotView() throws Exception {
+        when(people.findPerson(any(), eq("kim"))).thenReturn(new NamedPersonImpl("kim", Map.of()));
+
+        mvc.perform(ADMIN, get(URL + "/user?username=kim")).andExpect(status().isOk());
+        mvc.perform(ADMIN, get(URL + "/user?username=hidden")).andExpect(status().isNotFound());
+    }
+}
