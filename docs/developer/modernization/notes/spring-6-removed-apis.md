@@ -69,7 +69,7 @@ own copy of one of these XML files.
 * The tests of the 20 changed modules pass on JDK 21 and on JDK 25. Each run had 1231 tests and
   skipped 51 of them. `spotlessCheck` and `spotbugsMain` pass on JDK 21. XJC on JDK 25
   generates the same sources.
-* Not run: a portal in Tomcat, and XJC on Windows outside CI.
+* Not run: a portal in Tomcat, and XJC on Windows. A topic push runs CI on Linux only.
 
 ## Choices
 
@@ -80,6 +80,23 @@ own copy of one of these XML files.
   runs with `-quiet`, which leaves out its list of files and still prints errors.
 * The generated headers keep their date, so that this change could be compared.
 * `PortalRootPersonAttributeDao.setDelegatePersonAttributeDao` is gone. UPGRADING-6.0 has it.
+
+## After the review
+
+CI run 51227735988 passed on `fe11dec54`. The review asked for these:
+
+* `xjc` empties its output directory first. With `ExternalUser` renamed in `bindings.xjb`, a rebuild
+  with `--build-cache` has only the new class, and so does the copy restored from the cache after
+  `build` is deleted. Before, both classes came back. The sources of the unchanged schemas are
+  still the same.
+* The `Assert` rule also finds method references such as `Assert::notNull`, and
+  `doesNotContain` with two arguments. It fails on a seeded use of each. The deprecated methods in
+  Spring 5.3's `Assert` are these and the ones with one argument.
+* `HttpServletPortletResponseWrapper` guards `setContentLengthLong`, which used to reach the
+  portal's own response. The 3 tests in `ContentLengthTest` fail without the guard. The portlet API
+  takes an `int`, so a longer length is left out.
+* UPGRADING-6.0 says what to do with a copied `applicationContext.xml` and with a subclass that has
+  its own `afterPropertiesSet`.
 
 ## Left out
 
@@ -93,4 +110,5 @@ still call them), and the CC/PP `ProfileFactory` call.
 | MOD-I? | Spring | Spring 6 removed `@Required`. 26 classes relied on it to stop the portal when a bean definition left a property out. | **Fixed:** 16 classes check their properties at startup, one takes its property in the constructor and 9 don't need a check. An ArchUnit rule blocks new uses. |
 | MOD-I? | Spring | Spring 6 removed the `Assert` methods without a message. uPortal had 20 such calls in 13 files. | **Fixed:** each has a message. An ArchUnit rule blocks new uses. |
 | MOD-I? | Portlets | Pluto's 3 `ServletOutputStream` subclasses lacked `isReady` and `setWriteListener`, so a call to either ended in an `AbstractMethodError`. | **Fixed:** the modules compile against Servlet 3.1, and the streams have both methods. |
+| MOD-I? | Portlets | `HttpServletPortletResponseWrapper` guarded `setContentLength` but not Servlet 3.1's `setContentLengthLong`. A servlet that a portlet included could set the length of the whole page. | **Fixed:** both go through the same check. |
 | MOD-I? | Build | The `xjc` task ran the jaxb2-basics Ant task inside Gradle's JVM, set a system property there, and didn't declare the XJC classpath as an input. | **Fixed:** XJC runs in its own JVM. The generated classes are the same. |

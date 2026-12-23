@@ -344,13 +344,17 @@ both jars define the `org.apache.commons.logging` classes.
 Spring 6 removes `@Required`. uPortal no longer uses it, and `applicationContext.xml` no longer
 declares `RequiredAnnotationBeanPostProcessor`.
 
+* Remove the `RequiredAnnotationBeanPostProcessor` bean from your own copy of
+  `applicationContext.xml`, because Spring 6 doesn't have that class.
 * If your own classes use `@Required`, nothing checks it any more. Take the property in the
   constructor, or check it in the `afterPropertiesSet` method of `InitializingBean`.
 * The uPortal beans that you may declare in your overlay still stop the portal at startup when a
-  property is missing. These are the rendering pipeline's branch points, predicates and redirects, the TinCan
-  providers, converters and interceptors, the server name and sticky profile mappers, the CAS login
-  URL encoder, the server name customizer and the exporters. The error gives the bean and says
-  `The property 'id' is required`. A bean from an `@Bean` method is now checked too.
+  property is missing. These are the rendering pipeline's branch points, predicates and redirects,
+  the TinCan providers, converters and interceptors, the server name and sticky profile mappers,
+  the CAS login URL encoder, the server name customizer and the exporters. The error gives the bean
+  and says `The property 'id' is required`. A bean from an `@Bean` method is now checked too.
+* If your own class extends one of these and has an `afterPropertiesSet` method, that method must
+  call `super.afterPropertiesSet()`, and it can't declare `throws Exception`.
 * `PortalRootPersonAttributeDao` takes its delegate in the constructor.
   `setDelegatePersonAttributeDao` is gone.
 
