@@ -100,10 +100,17 @@
 
     // A wide table scrolls sideways on a phone and keeps its words whole
     .table-responsive {
+        // Keeps a visually hidden text of the table inside the part that scrolls
+        position: relative;
         overflow-wrap: break-word;
 
         .form-control {
             min-width: 10rem;
         }
+    }
+
+    // WCAG 2.2 asks for 24 pixels
+    .check {
+        --check-size: 1.5rem;
     }
 }

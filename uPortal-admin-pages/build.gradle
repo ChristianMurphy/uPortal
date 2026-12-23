@@ -11,6 +11,7 @@ dependencies {
     implementation project(':uPortal-groups:uPortal-groups-pags')
     implementation project(':uPortal-persondir')
 
+    implementation "org.jsoup:jsoup:${jsoupVersion}"
     api "org.thymeleaf:thymeleaf-spring5:${thymeleafVersion}"
 
     compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
@@ -20,7 +21,6 @@ dependencies {
     testImplementation "org.springframework:spring-test:${springVersion}"
     testImplementation "org.springframework.security:spring-security-config:${springSecurityVersion}"
     testImplementation "org.springframework.security:spring-security-test:${springSecurityVersion}"
-    testImplementation "org.jsoup:jsoup:${jsoupVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-driver-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')

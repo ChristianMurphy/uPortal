@@ -941,10 +941,10 @@
     <portlet>
         <portlet-name>TenantManager</portlet-name>
         <display-name xml:lang="en">Tenant Manager</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
+        <portlet-class>org.apereo.portal.adminpages.AdminPagePortlet</portlet-class>
         <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/TenantManager-portlet.xml</value>
+            <name>adminPage</name>
+            <value>tenant-manager</value>
         </init-param>
         <expiration-cache>-1</expiration-cache>
         <supports>
