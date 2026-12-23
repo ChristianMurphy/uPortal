@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -103,6 +104,12 @@ public final class AdminPagesMvc {
     /** Each definition's ID, which is its fname here, and the users who may see it. */
     private final Map<String, Set<String>> usersByDefinition = new HashMap<>();
 
+    /** Finer permissions, each as the user, the owner, the activity and the target. */
+    private final Set<List<String>> permissions = new HashSet<>();
+
+    /** Each user and the ID of a definition that they may configure. */
+    private final Set<List<String>> configurable = new HashSet<>();
+
     private final List<Class<?>> controllers = new ArrayList<>();
     private final MockServletContext servletContext = new MockServletContext();
     private final MockHttpSession session = new MockHttpSession();
@@ -168,6 +175,18 @@ public final class AdminPagesMvc {
         return this;
     }
 
+    /** Gives a user a permission that the page checks itself. Nobody has one otherwise. */
+    public AdminPagesMvc permit(String user, String owner, String activity, String target) {
+        permissions.add(List.of(user, owner, activity, target));
+        return this;
+    }
+
+    /** Lets a user configure the published definition with this fname. */
+    public AdminPagesMvc permitConfigure(String user, String fname) {
+        configurable.add(List.of(user, fname));
+        return this;
+    }
+
     private <T> AdminPagesMvc withBean(String name, Class<T> type, T bean) {
         root.registerBean(name, type, () -> bean);
         return this;
@@ -218,6 +237,17 @@ public final class AdminPagesMvc {
                                 usersByDefinition
                                         .getOrDefault(call.getArgument(0), Set.of())
                                         .contains(user));
+        when(principal.hasPermission(anyString(), anyString(), anyString()))
+                .thenAnswer(
+                        call ->
+                                permissions.contains(
+                                        List.of(
+                                                user,
+                                                call.getArgument(0),
+                                                call.getArgument(1),
+                                                call.getArgument(2))));
+        when(principal.canConfigure(anyString()))
+                .thenAnswer(call -> configurable.contains(List.of(user, call.getArgument(0))));
         when(authorizationService.newPrincipal(user, IPerson.class)).thenReturn(principal);
 
         return mockMvc()
