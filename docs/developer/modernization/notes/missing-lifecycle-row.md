@@ -11,7 +11,7 @@ that exception and returns null, so nothing is logged and the portlet looks dele
 ## The change
 
 `StaleCollectionReloadIntegrator` puts a listener in front of Hibernate's own code that fills a
-collection. When a row of a collection from the cache is missing, it evicts that one collection
+collection. When a row of a cached portlet lifecycle is missing, it evicts that one collection
 with a warning in the log. It then fills the collection from the database, once. If that fails too, the
 exception goes on as before. It uses only Hibernate's API (`Cache.evictCollectionData`), so the
 cache provider doesn't matter.
@@ -26,13 +26,17 @@ collection registered as being read. It returns without an error then, and the c
 definition without its lifecycle. `aLastingFaultIsLoggedOnceForEachRequest` failed that way with a
 retry after every failure.
 
+A lifecycle without any rows usually means that another server deleted the portlet. The first
+exception then goes on, so the portlet isn't found, as before. The listener also evicts the
+definition, because the next request would otherwise find it in the cache with an empty lifecycle.
+
 A fix in `JpaPortletDefinitionDao` alone would have to repeat the retry in every method that loads
 definitions, and each query there loads the collection too. The listener covers them all.
 
 ## Choice
 
-The listener works for every cached collection of entities, not only `lifecycleEntries`, because
-each can have the same stale id. To limit it, compare the collection's role.
+The listener is limited to `PortletDefinitionImpl.lifecycleEntries`, the collection of this row.
+Every other collection fails as it did in Hibernate alone, and nothing is logged for it.
 
 ## Evidence
 
@@ -45,12 +49,21 @@ Without the listener, loading by id and by functional name returns null, and the
 failure. `aLastingFaultIsLoggedOnceForEachRequest` makes the row fail in the database too: two
 requests log one line each and read the database once each. Both fail without the listener.
 
+`aDeletedDefinitionIsNotFound` and `aStaleCollectionOfAnotherEntityFailsAsBefore` pass without the
+listener and fail with its earlier version, which had neither limit.
+
 ## For the Hibernate upgrade
 
 This comes from reading the source of Hibernate 6.6.36 and 7.4.0, and wasn't run.
 `PersistentBag.initializeFromCache` assigns the bag before the missing row fails. The second attempt
 then calls `injectLoadedState`, which asserts that the bag is null, so with `-ea` the retry should
-throw an `AssertionError`. The imports and the signature of `Integrator.integrate` change too.
+throw an `AssertionError`. Version 6.6 also has no `locateLoadingCollection`. The imports and the signature of `Integrator.integrate` change too.
+
+## For a backport
+
+This comes from reading the source of Hibernate 4.3.11. There, `locateLoadingCollection` takes the
+owner's id. A `CollectionKey` compiles but never matches, and the listener would then retry after
+every failure. `Integrator.integrate` and the method that evicts a collection differ too.
 
 ## Proposed LOG row
 
