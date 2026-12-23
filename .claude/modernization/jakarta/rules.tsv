@@ -17,6 +17,8 @@
 \.gradle$	org\.jasig\.cas\.client:	org.apereo.cas.client:
 \.gradle$	org\.jvnet\.jaxb2_commons:jaxb2-basics-runtime\b	org.jvnet.jaxb:jaxb-plugins-runtime
 \.gradle$	org\.jvnet\.jaxb2_commons:jaxb2-basics:	org.jvnet.jaxb:jaxb-plugins:
+\.gradle$	org\.jvnet\.jaxb2_commons:jaxb2-basics-ant\b	org.jvnet.jaxb:jaxb-plugins-ant
+\.gradle$	org\.jvnet\.jaxb2_commons\.xjc\.XJC2Task\b	org.jvnet.jaxb.xjc.XJCTask
 \.gradle$	'javax\.servlet\.(\w)	'jakarta.servlet.$1
 
 # Jakarta EE packages, as names, strings and paths. Not renamed, because they aren't here:
