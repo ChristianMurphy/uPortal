@@ -311,7 +311,11 @@ section.emergency-alert {
   position: initial;
   width: auto;
   max-width: 1000px;
-  min-width: 600px;
+
+  /* Below that, the window is as wide as the screen */
+  @media (min-width: 640px) {
+    min-width: 600px;
+  }
 }
 
 #config-lightbox .loading {

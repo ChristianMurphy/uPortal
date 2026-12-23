@@ -100,7 +100,7 @@
                         <button type="button" class="cancelButton btn btn-secondary"><spring:message code="cancel"/></button>
                     </div>
                 </form>
-                <div class="loadingMessage hidden"><i class="fa fa-spinner fa-spin"></i></div>
+                <div class="loadingMessage d-none"><i class="fa fa-spinner fa-spin"></i></div>
             </div>
         </div>
     </div>
@@ -134,7 +134,7 @@
         var showLoading = function() {
             $(settings.formSelector).find(".cancelButton").prop("disabled", true);
             $(settings.formSelector).find(".saveButton").prop("disabled", true);
-            $(settings.portletSelector).find(".loadingMessage").removeClass("hidden");
+            $(settings.portletSelector).find(".loadingMessage").removeClass("d-none");
         };
 
         $('#${n}skinManagerConfig .cancelButton').on('click', exitConfigMode);
