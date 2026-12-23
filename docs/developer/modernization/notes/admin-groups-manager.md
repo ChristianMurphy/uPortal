@@ -50,12 +50,23 @@ the entity selector as a server-rendered template.
 * `permissions-manager.spec.ts` passes with the changed flow. Links to three permissions in a row each
   opened their own.
 
+### Runs
+
+| Run | What |
+| --- | --- |
+| uPortal CI 51235432624 | The push of this branch |
+| uPortal-start CI 51235474294 | The push of the specs |
+| uPortal-start Integration 51235486821 | The changed spec on the portlet, with uPortal `feat/admin-pages-foundation` |
+| uPortal-start Integration 51235506635 | The spec on the page, with this branch |
+
 ## Open
 
 * The members of a group and what a group contains are shown in full, as in the portlet. A group with
   thousands of direct members makes a long page.
 * When administrators change the members of one group in parallel, the last one to save overwrites
   the others. The flow had the same behaviour.
+* The breadcrumbs of the permission editor don't work (MOD-I58), so a user who opened it from a group
+  leaves it through the portal's navigation. They answer 404 now, where MOD-I58 saw 405.
 * `modern-entity-selector.js` and the flow `entity-selector` stay for Permissions Administration and
   Portlet Administration.
 
@@ -64,4 +75,3 @@ the entity selector as a server-rendered template.
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
 | MOD-I? | Permissions | `EntityTargetProviderImpl.getTarget` returns the first match over a `HashSet` of target types. For the category `local.25` it answered "Demonstration" on one start of the portal and "Toggle Resources Aggregation" on the next, because a portlet lookup also matches the key. The name in the permission lists depends on the start. | **Open.** Found while comparing the REST listings. A fixed order of the types, and a portlet lookup that refuses a group key, would settle it. |
-| MOD-I? | Permissions | The breadcrumbs of the permission editor (`edit-permission/editPermission.jsp`) are action URLs in plain links. The portal takes an action only as a POST, so each of them answers 404. | **Open.** Found while checking the links from the Groups Manager page. The conversion of Permissions Administration replaces the editor. |

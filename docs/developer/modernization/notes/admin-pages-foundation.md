@@ -56,6 +56,12 @@ isn't a template, and Thymeleaf's own fragments cover `layout.html`.
   key, a page in `portlet.xml` without a controller, a build without the CSS target, and a build that
   doesn't scale the page's rem lengths.
 
+### Runs
+
+All passed. uPortal CI 51231193952 (`d6fab9234`), and uPortal-start CI 51231288489, Integration
+51231285792 and HTTP replay 51231288722 (`be48fc313` with uPortal `d6fab9234`). The replay found no
+unexplained difference and did not need a new entry, because the portlet definition stays the same.
+
 ## Open
 
 * MOD-I56 also concerns the admin pages: a request of the page before can clear the focused channel,
