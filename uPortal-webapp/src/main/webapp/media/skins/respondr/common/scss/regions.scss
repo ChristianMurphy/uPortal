@@ -34,25 +34,48 @@
   [id^="region-"] {
     [id^="portlet_"] {
       position: relative;
+
+      &:hover > .hover-chrome {
+        clip-path: none;
+        opacity: 0.5;
+      }
     }
 
+    /*
+     * Links such as Configure, over the corner of the portlet. They are only clipped, because Tab
+     * doesn't get to an element with "display: none". The script in regions.xsl writes that into
+     * the element after the pointer has left, so "display" is important here.
+     */
     .hover-chrome {
-      display: none;
+      display: block !important;
+      clip-path: inset(50%);
       position: absolute;
-      opacity: 0.5;
+      opacity: 0;
       list-style: none;
       padding: 0 4px;
       top: -1em;
       background-color: $grayscale2;
 
+      &:focus-within {
+        clip-path: none;
+        opacity: 1;
+        z-index: 1100;
+      }
+
       .hover-option {
         display: inline-block;
 
         a {
-          color: $grayscale9;
+          /* The footer has a white link color for its own dark background */
+          color: $grayscale9 !important;
         }
       }
     }
+  }
+
+  /* The skin's portlet is at the upper edge of the page and has no height */
+  #region-page-top .hover-chrome {
+    top: 0;
   }
 
   /* ==========================================================================
