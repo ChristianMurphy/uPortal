@@ -85,6 +85,8 @@ dependencies {
     compileOnly "org.apereo.service.persondir:person-directory-api:${personDirectoryVersion}"
     compileOnly "${servletApiDependency}"
 
+    // EmailPasswordResetNotificationImplTest reads the message that the portal sends
+    testImplementation "javax.mail:mail:${javaxMailVersion}"
     testImplementation "com.tngtech.archunit:archunit-junit4:${archunitVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-driver-api')
