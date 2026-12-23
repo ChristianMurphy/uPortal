@@ -36,6 +36,11 @@ up.jQuery(function() {
         // Not configUrl. In the maximized state the settings take the place of the skin's CSS.
         link.href = link.dataset.lightboxUrl = up.dynamicSkinManagement.lightboxConfigUrl;
         skinSettings.hidden = false;
+        // The sentence that there is nothing to open
+        var noTools = adminPage.shadowRoot.querySelector('.no-tools');
+        if (noTools) {
+            noTools.hidden = true;
+        }
     }
 });
 </script>

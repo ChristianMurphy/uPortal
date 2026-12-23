@@ -21,7 +21,8 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::content})}">
 <body>
 <div th:fragment="content">
-    <p th:if="${tools.isEmpty()}" th:text="#{admin.portal-administration.none}">You may not open any of the administration tools.</p>
+    <p class="no-tools" th:if="${tools.isEmpty()}"
+       th:text="#{admin.portal-administration.none}">You may not open any of the administration tools.</p>
     <th:block th:if="${#lists.contains(sections, 'entities')}">
         <h3 th:text="#{admin.portal-administration.entities}">Portal Entity Administration</h3>
         <ul>
@@ -51,7 +52,7 @@
         </ul>
     </th:block>
     <!--/* The skin's portlet on the page (skinBody.jsp) shows this link, and gives it its address,
-        to a user who may change the skin's settings. The settings need JavaScript. */-->
+        to a user who may change the skin's settings. It then hides the sentence above. The settings need JavaScript. */-->
     <ul class="skin-settings" hidden>
         <li><a th:data-lightbox-title="#{admin.portal-administration.skin}"
                th:text="#{admin.portal-administration.skin}">Manage This Skin</a></li>
