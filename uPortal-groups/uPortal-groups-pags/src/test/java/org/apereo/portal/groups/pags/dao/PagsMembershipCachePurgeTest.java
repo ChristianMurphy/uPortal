@@ -20,20 +20,17 @@ import static org.junit.Assert.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import net.sf.ehcache.CacheException;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
-import net.sf.ehcache.config.SearchAttribute;
-import net.sf.ehcache.config.Searchable;
+import java.util.Collections;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.security.IPerson;
+import org.apereo.portal.utils.cache.RegionTaggedCacheEntryPurger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.springframework.cache.Cache;
-import org.springframework.cache.ehcache.EhCacheCache;
 
 /**
  * After a person signs in, their cached PAGS membership decisions are gone and other people's stay.
@@ -45,44 +42,31 @@ public class PagsMembershipCachePurgeTest {
     private static final String CACHE_NAME =
             "org.apereo.portal.groups.pags.dao.EntityPersonAttributesGroupStore.membership";
 
-    private CacheManager ehcacheManager;
-    private Cache membershipCache;
+    private InvalidatingCacheManager cacheManager;
+    private InvalidatingCache membershipCache;
     private final PagsMembershipCacheAuthenticationListener listener =
             new PagsMembershipCacheAuthenticationListener();
 
     @Before
     public void setUp() {
-        ehcacheManager =
-                new CacheManager(
-                        new Configuration()
-                                .name("PagsMembershipCachePurgeTest")
-                                .defaultCache(new CacheConfiguration("default", 10)));
-        // As in ehcache.xml: searchable by the member's key
-        ehcacheManager.addCache(
-                new net.sf.ehcache.Cache(
-                        new CacheConfiguration(CACHE_NAME, 100)
-                                .searchable(
-                                        new Searchable()
-                                                .searchAttribute(
-                                                        new SearchAttribute()
-                                                                .name("memberId")
-                                                                .className(
-                                                                        EhcacheMemberIdAttributeExtractor
-                                                                                .class
-                                                                                .getName())))));
-        final net.sf.ehcache.Cache nativeCache = ehcacheManager.getCache(CACHE_NAME);
-        // The store writes through Spring's cache API
-        membershipCache = new EhCacheCache(nativeCache);
+        cacheManager =
+                new InvalidatingCacheManager(
+                        Collections.singletonList(
+                                CacheRegion.named(CACHE_NAME)
+                                        .maximumSize(100)
+                                        .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
+                                        .build()),
+                        null);
+        membershipCache = cacheManager.getCache(CACHE_NAME);
 
-        final EhcacheSearchMembershipCachePurger purger = new EhcacheSearchMembershipCachePurger();
-        purger.setMembershipCache(nativeCache);
-        purger.init();
+        final TaggedMembershipCachePurger purger = new TaggedMembershipCachePurger();
+        purger.setCacheManager(cacheManager);
         listener.setMembershipCachePurger(purger);
     }
 
     @After
     public void tearDown() {
-        ehcacheManager.shutdown();
+        cacheManager.close();
     }
 
     @Test
@@ -99,22 +83,24 @@ public class PagsMembershipCachePurgeTest {
         assertNull(membershipCache.get(studentInA));
         assertNull(membershipCache.get(studentInB));
         assertNotNull(membershipCache.get(facultyInA));
-        assertEquals(1, ehcacheManager.getCache(CACHE_NAME).getSize());
+        assertEquals(1, membershipCache.getNativeCache().asMap().size());
     }
 
     @Test
     public void signInWithNothingCachedIsHarmless() {
         listener.userAuthenticated(person("guest"));
-        assertEquals(0, ehcacheManager.getCache(CACHE_NAME).getSize());
+        assertEquals(0, membershipCache.getNativeCache().asMap().size());
     }
 
-    @Test(expected = CacheException.class)
-    public void cacheWithoutSearchFailsAtStartup() {
-        // Without <searchable> in ehcache.xml the portal stops at startup, not at each sign-in
-        ehcacheManager.addCache("plain");
-        final EhcacheSearchMembershipCachePurger purger = new EhcacheSearchMembershipCachePurger();
-        purger.setMembershipCache(ehcacheManager.getCache("plain"));
-        purger.init();
+    @Test(expected = IllegalStateException.class)
+    public void cacheWithoutTagsFailsAtStartup() {
+        // Without "tagged" the portal stops at startup, not at each sign-in
+        new TaggedMembershipCachePurger()
+                .setCacheManager(
+                        new InvalidatingCacheManager(
+                                Collections.singletonList(
+                                        CacheRegion.named(CACHE_NAME).maximumSize(100).build()),
+                                null));
     }
 
     private static MembershipCacheKey key(String groupKey, String personKey) {

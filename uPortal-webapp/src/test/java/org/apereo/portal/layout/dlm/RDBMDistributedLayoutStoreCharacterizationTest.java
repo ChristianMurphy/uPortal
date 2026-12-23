@@ -61,7 +61,6 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.events.Attribute;
 import javax.xml.stream.events.XMLEvent;
-import net.sf.ehcache.Ehcache;
 import org.apereo.portal.AuthorizationException;
 import org.apereo.portal.ICounterStore;
 import org.apereo.portal.IUserIdentityStore;
@@ -117,6 +116,7 @@ import org.junit.runner.RunWith;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.context.MessageSource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -205,6 +205,9 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     @Autowired private XPathOperations xPathOperations;
     @Autowired private XmlUtilities xmlUtilities;
 
+    private static final String USER_VIEWS =
+            "org.apereo.portal.layout.dlm.FragmentActivator.userViews";
+
     /** The layout cache that all sessions of a user share, as the portal's is */
     private LayoutCachingService layoutCachingService;
 
@@ -214,17 +217,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
     @Autowired private IPortletEntityRegistry portletEntityRegistry;
 
-    @Autowired
-    @Qualifier("org.apereo.portal.layout.dlm.FragmentActivator.userViews")
-    private Ehcache userViews;
-
-    @Autowired
-    @Qualifier("org.apereo.portal.layout.dlm.FragmentActivator.userViewErrors")
-    private Ehcache userViewErrors;
-
-    @Autowired
-    @Qualifier("org.apereo.portal.layout.dlm.RDBMDistributedLayoutStore.fragmentNodeInfoCache")
-    private Ehcache fragmentNodeInfoCache;
+    @Autowired private CacheManager cacheManager;
 
     private JdbcTemplate jdbc;
     private boolean caseSensitiveNames;
@@ -269,9 +262,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         ((InitializingBean) databaseMetadata).afterPropertiesSet();
         ((InitializingBean) AopTestUtils.getTargetObject(store)).afterPropertiesSet();
         assertTrue(vendor.id() + " supports outer joins", databaseMetadata.supportsOuterJoins());
-        for (final Ehcache cache :
-                new Ehcache[] {userViews, userViewErrors, fragmentNodeInfoCache}) {
-            cache.removeAll();
+        for (final String cache : cacheManager.getCacheNames()) {
+            cacheManager.getCache(cache).clear();
         }
 
         addUser(SYSTEM, "system");
@@ -746,9 +738,13 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
     /** As after a restart, or once the caches have expired */
     private void clearFragments() {
-        for (final Ehcache cache :
-                new Ehcache[] {userViews, userViewErrors, fragmentNodeInfoCache}) {
-            cache.removeAll();
+        for (final String cache :
+                new String[] {
+                    USER_VIEWS,
+                    "org.apereo.portal.layout.dlm.FragmentActivator.userViewErrors",
+                    "org.apereo.portal.layout.dlm.RDBMDistributedLayoutStore.fragmentNodeInfoCache"
+                }) {
+            cacheManager.getCache(cache).clear();
         }
     }
 
@@ -921,7 +917,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final List<String> own = outline(dom(export("fixture-zoe")));
         jdbc.update(
                 "UPDATE UP_USER_PROFILE SET PROFILE_FNAME = 'other' WHERE USER_ID = ?", FIXTURE_LO);
-        userViews.removeAll(); // as in the JVM of a dataExport
+        cacheManager.getCache(USER_VIEWS).clear(); // as in the JVM of a dataExport
         final List<String> rows = rows(FIXTURE_LO);
 
         final List<String> exported = outline(dom(export("fixture-zoe")));

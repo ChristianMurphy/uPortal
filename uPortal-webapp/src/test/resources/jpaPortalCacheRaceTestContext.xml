@@ -39,14 +39,23 @@
                 <prop key="hibernate.cache.use_second_level_cache">true</prop>
                 <prop key="hibernate.cache.use_query_cache">true</prop>
                 <prop key="hibernate.cache.use_minimal_puts">true</prop>
-                <prop key="hibernate.cache.region.factory_class">org.hibernate.cache.ehcache.EhCacheRegionFactory</prop>
-                <prop key="net.sf.ehcache.configurationResourceName">/cacheRaceTest-ehcache.xml</prop>
-                <!-- That file has only a defaultCache, and every region is created from it -->
-                <prop key="hibernate.cache.ehcache.missing_cache_strategy">create</prop>
                 <!-- Empty (the default in dataSource.properties): resolved from the JDBC metadata -->
                 <prop key="hibernate.dialect">${hibernate.dialect}</prop>
                 <prop key="persistenceUnitName">${persistenceUnitName}</prop>
             </props>
+        </property>
+        <property name="jpaPropertyMap">
+            <map>
+                <entry key="hibernate.cache.region.factory_class">
+                    <bean class="org.apereo.portal.cache.hibernate.InvalidatingRegionFactory">
+                        <!-- The caches of properties/cache-regions.properties, without a cluster -->
+                        <constructor-arg>
+                            <bean class="org.apereo.portal.cache.invalidation.TwoLinkedServers"
+                                  factory-method="singleServer" />
+                        </constructor-arg>
+                    </bean>
+                </entry>
+            </map>
         </property>
     </bean>
 </beans>

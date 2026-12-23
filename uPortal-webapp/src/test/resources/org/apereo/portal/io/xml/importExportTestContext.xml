@@ -45,7 +45,7 @@
     <bean id="localAccountDaoImpl" class="org.apereo.portal.persondir.dao.jpa.JpaLocalAccountDaoImpl" />
     <bean id="userIdentityStore" class="org.apereo.portal.RDBMUserIdentityStore" />
     <!-- Spring CacheManager for the beans that look their caches up through CacheLookup -->
-    <bean id="ehCacheManager" class="org.springframework.cache.concurrent.ConcurrentMapCacheManager">
+    <bean id="cacheManager" class="org.springframework.cache.concurrent.ConcurrentMapCacheManager">
         <constructor-arg>
             <list>
                 <value>org.apereo.portal.RDBMUserIdentityStore.userLockCache</value>

@@ -26,19 +26,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
 import org.apereo.portal.IUserProfile;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
@@ -46,7 +45,6 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentMatchers;
-import org.springframework.cache.ehcache.EhCacheCacheManager;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -65,7 +63,7 @@ import org.w3c.dom.NodeList;
 public class DistributedLayoutManagerReloadTest {
     private static final String USER_NAME = "student";
 
-    private CacheManager ehcacheManager;
+    private InvalidatingCacheManager cacheManager;
     private LayoutCachingService cachingService;
     private IUserLayoutStore store;
     private IUserProfile profile;
@@ -78,17 +76,15 @@ public class DistributedLayoutManagerReloadTest {
 
     @Before
     public void setUp() {
-        ehcacheManager =
-                new CacheManager(
-                        new Configuration()
-                                .name("DistributedLayoutManagerReloadTest-" + UUID.randomUUID()));
-        ehcacheManager.addCache(
-                new net.sf.ehcache.Cache(
-                        new CacheConfiguration(LayoutCachingService.LAYOUT_CACHE_NAME, 100)));
-        final EhCacheCacheManager springCacheManager = new EhCacheCacheManager(ehcacheManager);
-        springCacheManager.afterPropertiesSet();
+        cacheManager =
+                new InvalidatingCacheManager(
+                        Collections.singletonList(
+                                CacheRegion.named(LayoutCachingService.LAYOUT_CACHE_NAME)
+                                        .maximumSize(100)
+                                        .build()),
+                        null);
         cachingService = new LayoutCachingService();
-        cachingService.setCacheManager(springCacheManager);
+        cachingService.setCacheManager(cacheManager);
 
         profile = mock(IUserProfile.class);
         when(profile.getProfileId()).thenReturn(1);
@@ -115,7 +111,7 @@ public class DistributedLayoutManagerReloadTest {
 
     @After
     public void tearDown() {
-        ehcacheManager.shutdown();
+        cacheManager.close();
     }
 
     /**
