@@ -85,7 +85,14 @@ page. Its controller checks `IAuthorizationPrincipal.canConfigure` for each GET 
 | `/p/<fname>`, with or without `/max`, and every link the portal makes to the maximized portlet: search results, favorites, the marketplace, the Portal Administration links | `AdminPagePermalinkInterceptor` redirects to the page |
 | A form of the old portlet that was open during the upgrade | The same redirect. The form's data is not used |
 | These URLs, for a user without permission | The portal answers as before. A guest gets the sign-in form, and other users get their home page |
-| A tab that has the channel in its layout | The channel shows a link to the page. The portlet showed its form there |
+| A tab that has the channel in its layout | The channel shows a link to the page, or what the page's `AdminPageChannel` gives it. The portlet showed its form there |
+
+A few portlets have to be at hand on every page, such as the Exit button of a fragment's owner. Such
+a page has an `AdminPageChannel` class, which gives the markup that the channel shows in
+place of the link. The class is a component in `org.apereo.portal.portlet.rendering.adminpage`,
+because the portal page is rendered outside the admin servlet. Its markup is in the portal page and
+not in a shadow root, so it uses Bootstrap 5 and the skin's styles. `ExitFragmentAdministrationChannel`
+is an example.
 
 ### Who may use a page
 

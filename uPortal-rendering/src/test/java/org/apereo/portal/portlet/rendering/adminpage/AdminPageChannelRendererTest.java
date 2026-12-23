@@ -24,6 +24,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import javax.portlet.WindowState;
 import org.apereo.portal.portlet.om.IPortletWindow;
@@ -40,6 +42,7 @@ public class AdminPageChannelRendererTest {
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final IPortletWindow window = window("Demo");
+    private final List<AdminPageChannel> channels = new ArrayList<>();
     private AdminPageRegistry registry;
     private AdminPageChannelRenderer renderer;
 
@@ -51,7 +54,7 @@ public class AdminPageChannelRendererTest {
         final LocaleResolver localeResolver = mock(LocaleResolver.class);
         when(localeResolver.resolveLocale(any())).thenReturn(spanish);
         registry = AdminPageTestSupport.registry();
-        renderer = new AdminPageChannelRenderer(registry, messages, localeResolver);
+        renderer = new AdminPageChannelRenderer(registry, messages, localeResolver, channels);
         request.setContextPath("/uPortal");
     }
 
@@ -81,6 +84,20 @@ public class AdminPageChannelRendererTest {
         AdminPageChannelRenderer.setContent(request, "second-demo", "<main>content</main>");
 
         assertEquals(LINK, renderer.render(request, window));
+    }
+
+    @Test
+    public void showsWhatThePageHasForItsChannel() {
+        final AdminPageChannel channel = mock(AdminPageChannel.class);
+        when(channel.getPage()).thenReturn("other-page", PAGE);
+        when(channel.render(any(), any(), any())).thenReturn("<p>channel</p>");
+        channels.add(channel);
+
+        // The channel belongs to another page the first time
+        assertEquals(LINK, renderer.render(request, window));
+        assertEquals("<p>channel</p>", renderer.render(request, window));
+        AdminPageChannelRenderer.setContent(request, "my-demo", "<main>content</main>");
+        assertEquals("<main>content</main>", renderer.render(request, window));
     }
 
     @Test
