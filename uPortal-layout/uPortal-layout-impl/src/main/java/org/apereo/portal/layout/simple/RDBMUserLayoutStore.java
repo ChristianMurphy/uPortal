@@ -438,6 +438,22 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                 }));
     }
 
+    /** Marks a document from {@link #getPersonalUserLayout} that has the system's layout */
+    private static final String SYSTEM_LAYOUT = "org.apereo.portal.layout.systemLayout";
+
+    /**
+     * Whether the user has no nodes of their own for this profile, so that the system's layout was
+     * read in place of the user's. That is so for each reason: no layout id, no such layout, or a
+     * layout without nodes. A copy of the document doesn't have the mark.
+     */
+    public static boolean isSystemLayout(final Document layout) {
+        return layout.getUserData(SYSTEM_LAYOUT) != null;
+    }
+
+    protected static void markSystemLayout(final Document layout) {
+        layout.setUserData(SYSTEM_LAYOUT, Boolean.TRUE, null);
+    }
+
     protected Document getPersonalUserLayout(final IPerson person, final IUserProfile profile) {
         final LocaleManager localeManager = profile.getLocaleManager();
 
@@ -723,6 +739,9 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                         break;
                                     }
                                 } while (!foundLayout);
+                                if (userId != realUserId) {
+                                    markSystemLayout(doc);
+                                }
 
                                 HashMap layoutStructure = new HashMap();
                                 StringBuilder structChanIds = new StringBuilder();
@@ -1625,8 +1644,7 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
      * imported and whose layout wasn't yet. The system's layout in its place would make the users
      * of the fragment lose their changes to it.
      *
-     * @param profile only its fname counts, as it can be the system's profile in place of the
-     *     owner's
+     * @param profile only its fname counts, as a profile that isn't stored has no id
      */
     protected void requireImportedLayout(IPerson owner, IUserProfile profile) {
         if (!jdbcOperations

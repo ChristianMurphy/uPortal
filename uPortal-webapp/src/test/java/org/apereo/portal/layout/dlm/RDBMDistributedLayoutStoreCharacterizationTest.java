@@ -680,6 +680,59 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertFalse("a change to the old layout", stored(ZOE).toString().contains("=u10l1s7"));
     }
 
+    /** The owner's layout is read with the owner's own profile, which needs no stylesheets */
+    @Test
+    public void subscriberKeepsChangesWhileTheOwnersProfileHasNoStylesheets() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        profile(person("fixture-lo", FIXTURE_LO));
+        jdbc.update(
+                "UPDATE UP_USER_PROFILE SET STRUCTURE_SS_ID = 0, THEME_SS_ID = 0 WHERE USER_ID = ?",
+                FIXTURE_LO);
+        clearFragments();
+
+        final DistributedUserLayout layout = signInAsZoe();
+        assertFalse(layout.isFragmentMissing());
+        assertEquals(page, outline(layout.getLayout()));
+        assertEquals(stored, stored(ZOE));
+    }
+
+    /**
+     * The owner has a layout id and a row for it, but no nodes. The system's layout is read then.
+     */
+    @Test
+    public void subscriberKeepsChangesWhileTheOwnersLayoutHasNoNodes() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        jdbc.update("DELETE FROM UP_LAYOUT_PARAM WHERE USER_ID = ?", FIXTURE_LO);
+        jdbc.update("DELETE FROM UP_LAYOUT_STRUCT WHERE USER_ID = ?", FIXTURE_LO);
+        clearFragments();
+
+        assertTrue(signInAsZoe().isFragmentMissing());
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
+
+        importFixture("fixture-lo.fragment-layout.xml");
+        clearFragments();
+        assertEquals(page, outline(signInAsZoe().getLayout()));
+    }
+
+    /** The file would have node ids in place of paths, and couldn't be imported again */
+    @Test
+    public void exportOfASubscriberAfterAResetOfTheFragmentOwnerFails() {
+        importAll();
+        signInAsZoe();
+        final org.dom4j.Element welcome = export("welcome-lo");
+        resetFragmentOwner();
+
+        final RuntimeException refused =
+                assertThrows(RuntimeException.class, () -> export("fixture-zoe"));
+        final String message = String.valueOf(rootCause(refused).getMessage());
+        assertTrue(message, message.contains("'fixture-lo', who has no layout"));
+        assertEquals(welcome.asXML(), export("welcome-lo").asXML());
+    }
+
     /** Only the users with changes to the missing fragment are kept from changing their layouts */
     @Test
     public void userWithoutChangesToAMissingFragmentCanChangeTheLayout() throws Exception {
@@ -1157,7 +1210,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         saveTheLayoutUnderAnotherProfile(FIXTURE_LO);
         final LayoutExporter exporter = exporter();
 
-        exporter.exportData("fixture-zoe");
+        // It has changes to the owner's layout, which the fragment doesn't show
+        assertThrows(RuntimeException.class, () -> exporter.exportData("fixture-zoe"));
 
         assertEquals(own, outline(dom(exporter.exportData("fixture-lo").second)));
     }

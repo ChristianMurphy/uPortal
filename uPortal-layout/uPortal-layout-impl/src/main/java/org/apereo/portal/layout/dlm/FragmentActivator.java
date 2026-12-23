@@ -32,6 +32,7 @@ import org.apereo.portal.UserProfile;
 import org.apereo.portal.i18n.LocaleManager;
 import org.apereo.portal.i18n.LocaleManagerFactory;
 import org.apereo.portal.layout.IUserLayoutStore;
+import org.apereo.portal.layout.simple.RDBMUserLayoutStore;
 import org.apereo.portal.properties.PropertiesManager;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.provider.PersonImpl;
@@ -349,9 +350,16 @@ public class FragmentActivator {
                             owner, Collections.singletonList(locale));
             profile.setLocaleManager(localeManager);
 
-            // The owner's own layout, also if the system's profile is used below
-            final int layoutId = profile.getLayoutId();
-            if (layoutId == 0) {
+            // The owner's own profile, also if it has no stylesheets: the layout needs none, and
+            // the
+            // owner has no layout under the system's profile
+            view.setProfileId(profile.getProfileId());
+            view.setLayoutId(profile.getLayoutId());
+
+            layout = userLayoutStore.getFragmentLayout(owner, profile);
+            if (RDBMUserLayoutStore.isSystemLayout(layout)) {
+                // Not the id of the owner's layout: users can have changes to the nodes of that one
+                view.setLayoutId(0);
                 LOG.warn(
                         "The owner '"
                                 + fragment.getOwnerId()
@@ -361,16 +369,6 @@ public class FragmentActivator {
                                 + " changes to an earlier layout of the owner can't change theirs"
                                 + " until the owner saves one.");
             }
-
-            // see if we have structure & theme stylesheets for this user yet.
-            // If not then fall back on system's selected stylesheets.
-            if (profile.getStructureStylesheetId() == 0 || profile.getThemeStylesheetId() == 0)
-                profile = userLayoutStore.getSystemProfileByFname(profile.getProfileFname());
-
-            view.setProfileId(profile.getProfileId());
-            view.setLayoutId(layoutId);
-
-            layout = userLayoutStore.getFragmentLayout(owner, profile);
             Element root = layout.getDocumentElement();
             root.setAttribute(
                     Constants.ATT_ID,
