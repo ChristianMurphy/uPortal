@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import javax.persistence.Cacheable;
 import javax.persistence.CascadeType;
@@ -557,32 +558,32 @@ public class PortletDefinitionImpl implements IPortletDefinition {
 
     @Override
     public void addLocalizedDescription(String locale, String chanDesc) {
-        PortletLocalizationData localeData = localizations.get(locale);
-        if (localeData == null) {
-            localeData = new PortletLocalizationData();
-        }
-        localeData.setDescription(chanDesc);
-        localizations.put(locale, localeData);
+        localize(locale, localeData -> localeData.setDescription(chanDesc));
     }
 
     @Override
     public void addLocalizedName(String locale, String chanName) {
-        PortletLocalizationData localeData = localizations.get(locale);
-        if (localeData == null) {
-            localeData = new PortletLocalizationData();
-        }
-        localeData.setName(chanName);
-        localizations.put(locale, localeData);
+        localize(locale, localeData -> localeData.setName(chanName));
     }
 
     @Override
     public void addLocalizedTitle(String locale, String chanTitle) {
-        PortletLocalizationData localeData = localizations.get(locale);
-        if (localeData == null) {
-            localeData = new PortletLocalizationData();
+        localize(locale, localeData -> localeData.setTitle(chanTitle));
+    }
+
+    /** Keeps no entry without a text, because Hibernate stores its row but doesn't load it. */
+    private void localize(String locale, Consumer<PortletLocalizationData> change) {
+        final PortletLocalizationData localeData =
+                localizations.getOrDefault(locale, new PortletLocalizationData());
+        change.accept(localeData);
+        // Oracle stores an empty text as null
+        if (StringUtils.hasLength(localeData.getTitle())
+                || StringUtils.hasLength(localeData.getName())
+                || StringUtils.hasLength(localeData.getDescription())) {
+            localizations.put(locale, localeData);
+        } else {
+            localizations.remove(locale);
         }
-        localeData.setTitle(chanTitle);
-        localizations.put(locale, localeData);
     }
 
     @Override
