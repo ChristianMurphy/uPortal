@@ -24,6 +24,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Pattern;
 import javax.annotation.PostConstruct;
 import javax.portlet.WindowState;
 import javax.servlet.http.HttpServletRequest;
@@ -31,6 +33,7 @@ import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.beanutils.BeanUtils;
 import org.apache.commons.lang.StringUtils;
 import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.IUserPreferencesManager;
 import org.apereo.portal.PortalException;
 import org.apereo.portal.UserPreferencesManager;
 import org.apereo.portal.groups.IEntity;
@@ -170,6 +173,13 @@ public class UpdatePreferencesServlet {
     /** UP_LAYOUT_STRUCT.NAME holds 35 characters (MOD-I272) */
     private static final int TAB_NAME_MAX_LENGTH = 35;
 
+    /** A column's width in percent */
+    private static final Pattern COLUMN_WIDTH = Pattern.compile("\\d{1,4}(\\.\\d{1,4})?");
+
+    /** Set on the request of a layout action that failed */
+    private static final String FAILED_ATTRIBUTE =
+            UpdatePreferencesServlet.class.getName() + ".failed";
+
     /**
      * Remove an element from the layout.
      *
@@ -181,9 +191,14 @@ public class UpdatePreferencesServlet {
     @RequestMapping(method = RequestMethod.POST, params = "action=removeElement")
     public ModelAndView removeElement(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
+        return changeLayout(request, response, () -> removeElementInLock(request, response));
+    }
+
+    private ModelAndView removeElementInLock(
+            HttpServletRequest request, HttpServletResponse response) throws IOException {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
-        IPerson per = getPerson(ui, response);
+        getPerson(ui, response); // Answers 401 for a guest
 
         UserPreferencesManager upm = (UserPreferencesManager) ui.getPreferencesManager();
         IUserLayoutManager ulm = upm.getUserLayoutManager();
@@ -202,6 +217,7 @@ public class UpdatePreferencesServlet {
             } catch (PortalException e) {
                 // Gone after the check above. A failure of the save below is not.
                 if (isMissing(ulm, elementId)) {
+                    markFailed(request);
                     return nodeNotFound(response, elementId);
                 }
                 throw e;
@@ -245,6 +261,12 @@ public class UpdatePreferencesServlet {
             HttpServletRequest request,
             HttpServletResponse response,
             @RequestParam(value = "fname") String fname)
+            throws IOException {
+        return changeLayout(request, response, () -> removeByFNameInLock(request, response, fname));
+    }
+
+    private ModelAndView removeByFNameInLock(
+            HttpServletRequest request, HttpServletResponse response, String fname)
             throws IOException {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
@@ -305,6 +327,20 @@ public class UpdatePreferencesServlet {
             @RequestParam String sourceId,
             @RequestParam String previousNodeId,
             @RequestParam String nextNodeId) {
+        return changeLayout(
+                request,
+                response,
+                () ->
+                        movePortletAjaxInLock(
+                                request, response, sourceId, previousNodeId, nextNodeId));
+    }
+
+    private ModelAndView movePortletAjaxInLock(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String sourceId,
+            String previousNodeId,
+            String nextNodeId) {
         final Locale locale = RequestContextUtils.getLocale(request);
         final String missing =
                 missingNode(
@@ -416,6 +452,19 @@ public class UpdatePreferencesServlet {
             @RequestParam String method,
             @RequestParam(value = "elementID") String destinationId)
             throws IOException, PortalException {
+        return changeLayout(
+                request,
+                response,
+                () -> moveElementInLock(request, response, sourceId, method, destinationId));
+    }
+
+    private ModelAndView moveElementInLock(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String sourceId,
+            String method,
+            String destinationId)
+            throws IOException, PortalException {
         final Locale locale = RequestContextUtils.getLocale(request);
         final String missing = missingNode(request, sourceId, destinationId);
         if (missing != null) {
@@ -466,6 +515,20 @@ public class UpdatePreferencesServlet {
             @RequestParam("widths[]") String[] widths,
             @RequestParam(value = "deleted[]", required = false) String[] deleted,
             @RequestParam(value = "acceptor", required = false) String acceptor)
+            throws IOException, PortalException {
+        return changeLayout(
+                request,
+                response,
+                () -> changeColumnsInLock(request, response, tabId, widths, deleted, acceptor));
+    }
+
+    private ModelAndView changeColumnsInLock(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String tabId,
+            String[] widths,
+            String[] deleted,
+            String acceptor)
             throws IOException, PortalException {
 
         final IUserInstance ui = userInstanceManager.getUserInstance(request);
@@ -577,7 +640,7 @@ public class UpdatePreferencesServlet {
         try {
             ulm.saveUserLayout();
         } catch (PortalException e) {
-            logger.warn("Error saving layout", e);
+            return handlePersistError(request, response, e);
         }
 
         return new ModelAndView("jsonView", model);
@@ -603,6 +666,19 @@ public class UpdatePreferencesServlet {
             @RequestParam(value = "sourceID") String sourceId,
             @RequestParam String method,
             @RequestParam(value = "elementID") String destinationId)
+            throws IOException {
+        return changeLayout(
+                request,
+                response,
+                () -> moveTabInLock(request, response, sourceId, method, destinationId));
+    }
+
+    private ModelAndView moveTabInLock(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String sourceId,
+            String method,
+            String destinationId)
             throws IOException {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
@@ -641,6 +717,7 @@ public class UpdatePreferencesServlet {
         } catch (PortalException e) {
             final String missing = missingNode(request, sourceId, destinationId);
             if (missing != null) {
+                markFailed(request);
                 return nodeNotFound(response, missing);
             }
             return handlePersistError(request, response, e);
@@ -658,6 +735,13 @@ public class UpdatePreferencesServlet {
             @RequestParam String channelId,
             HttpServletRequest request,
             HttpServletResponse response)
+            throws IOException {
+        return changeLayout(
+                request, response, () -> addFavoriteInLock(channelId, request, response));
+    }
+
+    private ModelAndView addFavoriteInLock(
+            String channelId, HttpServletRequest request, HttpServletResponse response)
             throws IOException {
 
         final IUserInstance ui = userInstanceManager.getUserInstance(request);
@@ -760,6 +844,13 @@ public class UpdatePreferencesServlet {
             HttpServletRequest request,
             HttpServletResponse response)
             throws IOException {
+        return changeLayout(
+                request, response, () -> removeFavoriteInLock(channelId, request, response));
+    }
+
+    private ModelAndView removeFavoriteInLock(
+            String channelId, HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
         UserPreferencesManager upm =
                 (UserPreferencesManager)
                         userInstanceManager.getUserInstance(request).getPreferencesManager();
@@ -778,7 +869,7 @@ public class UpdatePreferencesServlet {
                     FavoritesUtils.getDuplicateFavoritesByFNameToDelete(
                             favoritePortlets, functionalName);
 
-            String resp = new String();
+            String resp = "";
 
             removeOrphanedFavoritesFromLayout(ulm, favoritePortlets);
 
@@ -796,12 +887,14 @@ public class UpdatePreferencesServlet {
                                             : upm.getPerson().getID()));
 
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                            // load fail message
-                            resp =
-                                    getMessage(
-                                            "error.remove.favorite",
-                                            "Can''t remove favorite",
-                                            locale);
+                            return new ModelAndView(
+                                    "jsonView",
+                                    Collections.singletonMap(
+                                            "response",
+                                            getMessage(
+                                                    "error.remove.favorite",
+                                                    "Can''t remove favorite",
+                                                    locale)));
                         } else {
                             saveNeeded = true;
                             // load success message
@@ -844,6 +937,11 @@ public class UpdatePreferencesServlet {
      */
     @RequestMapping(method = RequestMethod.POST, params = "action=addPortlet")
     public ModelAndView addPortlet(HttpServletRequest request, HttpServletResponse response)
+            throws IOException, PortalException {
+        return changeLayout(request, response, () -> addPortletInLock(request, response));
+    }
+
+    private ModelAndView addPortletInLock(HttpServletRequest request, HttpServletResponse response)
             throws IOException, PortalException {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
@@ -972,6 +1070,12 @@ public class UpdatePreferencesServlet {
             HttpServletResponse response,
             @RequestParam("widths[]") String[] widths)
             throws IOException {
+        return changeLayout(request, response, () -> addTabInLock(request, response, widths));
+    }
+
+    private ModelAndView addTabInLock(
+            HttpServletRequest request, HttpServletResponse response, String[] widths)
+            throws IOException {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
         IPerson person = getPerson(ui, response);
@@ -991,6 +1095,14 @@ public class UpdatePreferencesServlet {
                     "jsonView", Collections.singletonMap("error", "Add tab disabled"));
         }
 
+        for (final String width : widths) {
+            if (!COLUMN_WIDTH.matcher(width).matches()) {
+                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+                return new ModelAndView(
+                        "jsonView", Collections.singletonMap("error", "Invalid column width"));
+            }
+        }
+
         // construct a brand new tab
         String id = "tbd";
         String tabName = request.getParameter("tabName");
@@ -1007,13 +1119,8 @@ public class UpdatePreferencesServlet {
         newTab.setImmutable(false);
 
         // add the tab to the layout
-        ulm.addNode(newTab, ulm.getRootFolderId(), null);
-
-        try {
-            // save the user's layout
-            ulm.saveUserLayout();
-        } catch (PortalException e) {
-            return handlePersistError(request, response, e);
+        if (ulm.addNode(newTab, ulm.getRootFolderId(), null) == null) {
+            return elementNotAdded(request, response);
         }
 
         // get the id of the newly added tab
@@ -1031,7 +1138,9 @@ public class UpdatePreferencesServlet {
             newColumn.setImmutable(false);
 
             // add the column to our layout
-            ulm.addNode(newColumn, tabId, null);
+            if (ulm.addNode(newColumn, tabId, null) == null) {
+                return elementNotAdded(request, response);
+            }
 
             this.stylesheetUserPreferencesService.setLayoutAttribute(
                     request,
@@ -1100,6 +1209,18 @@ public class UpdatePreferencesServlet {
             @RequestParam("targetId") String targetId,
             @RequestParam(value = "siblingId", required = false) String siblingId,
             @RequestBody(required = false) Map<String, Map<String, String>> attributes) {
+        return changeLayout(
+                request,
+                response,
+                () -> addFolderInLock(request, response, targetId, siblingId, attributes));
+    }
+
+    private ModelAndView addFolderInLock(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String targetId,
+            String siblingId,
+            Map<String, Map<String, String>> attributes) {
         IUserLayoutManager ulm =
                 userInstanceManager
                         .getUserInstance(request)
@@ -1171,6 +1292,17 @@ public class UpdatePreferencesServlet {
             HttpServletResponse response,
             @RequestParam("targetId") String targetId,
             @RequestBody Map<String, Map<String, String>> attributes) {
+        return changeLayout(
+                request,
+                response,
+                () -> updateAttributesInLock(request, response, targetId, attributes));
+    }
+
+    private ModelAndView updateAttributesInLock(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            String targetId,
+            Map<String, Map<String, String>> attributes) {
         IUserLayoutManager ulm =
                 userInstanceManager
                         .getUserInstance(request)
@@ -1218,6 +1350,11 @@ public class UpdatePreferencesServlet {
      */
     @RequestMapping(method = RequestMethod.POST, params = "action=renameTab")
     public ModelAndView renameTab(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        return changeLayout(request, response, () -> renameTabInLock(request, response));
+    }
+
+    private ModelAndView renameTabInLock(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
@@ -1284,6 +1421,11 @@ public class UpdatePreferencesServlet {
     @RequestMapping(method = RequestMethod.POST, params = "action=updatePermissions")
     public ModelAndView updatePermissions(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
+        return changeLayout(request, response, () -> updatePermissionsInLock(request, response));
+    }
+
+    private ModelAndView updatePermissionsInLock(
+            HttpServletRequest request, HttpServletResponse response) throws IOException {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
         UserPreferencesManager upm = (UserPreferencesManager) ui.getPreferencesManager();
@@ -1547,6 +1689,7 @@ public class UpdatePreferencesServlet {
         if (missing == null) {
             throw failure;
         }
+        markFailed(request);
         logger.debug("A node of the layout action went away after its check", failure);
         return missing;
     }
@@ -1561,9 +1704,66 @@ public class UpdatePreferencesServlet {
                 Collections.singletonMap("error", "Unable to locate node with id: " + nodeId));
     }
 
+    /** The part of a layout action that reads and changes the layout. */
+    private interface LayoutAction<E extends Exception> {
+        ModelAndView run() throws E;
+    }
+
+    /**
+     * Runs a layout action. If it fails after it changed the session's layout, the saved layout is
+     * read again. Otherwise the change would stay in the session, and the next action's save would
+     * write it.
+     *
+     * <p>One session's actions run one after the other, because that reload would also drop the
+     * changes that another action hasn't saved yet. The lock is the session's preferences manager,
+     * which nothing else locks. It comes before the shared layout document, the layout manager and
+     * the database rows (see DistributedLayoutManager.getUserLayoutDOM), so don't call an action
+     * from code that holds one of those.
+     */
+    private <E extends Exception> ModelAndView changeLayout(
+            HttpServletRequest request, HttpServletResponse response, LayoutAction<E> action)
+            throws E {
+        final IUserPreferencesManager upm =
+                userInstanceManager.getUserInstance(request).getPreferencesManager();
+        synchronized (upm) {
+            final IUserLayoutManager ulm = upm.getUserLayoutManager();
+            // Every change gives the layout a new key
+            final String keyBefore = ulm.getCacheKey();
+            final ModelAndView answer;
+            try {
+                answer = action.run();
+            } catch (RuntimeException e) {
+                restoreLayout(ulm);
+                throw e;
+            }
+            if (request.getAttribute(FAILED_ATTRIBUTE) != null
+                    || response.getStatus() >= HttpServletResponse.SC_BAD_REQUEST
+                            && !Objects.equals(keyBefore, ulm.getCacheKey())) {
+                restoreLayout(ulm);
+            }
+            return answer;
+        }
+    }
+
+    /** For an exception that the action answers itself: it can come after part of a change. */
+    private static void markFailed(HttpServletRequest request) {
+        request.setAttribute(FAILED_ATTRIBUTE, true);
+    }
+
+    private void restoreLayout(IUserLayoutManager ulm) {
+        try {
+            ulm.loadUserLayout(true);
+        } catch (RuntimeException e) {
+            // The answer is about the action's own failure. The failed reload has already emptied
+            // the cache, and the layout manager reads the layout again when it is next asked.
+            logger.warn("Could not reload the layout after a failed layout action", e);
+        }
+    }
+
     private ModelAndView handlePersistError(
             HttpServletRequest request, HttpServletResponse response, Exception e) {
         logger.warn("Error saving layout", e);
+        markFailed(request);
         response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         return new ModelAndView(
                 "jsonView",
@@ -1646,6 +1846,18 @@ public class UpdatePreferencesServlet {
     /** Tab names are counted in characters (code points), so 35 emoji fit */
     private static boolean isTooLongForTabName(String tabName) {
         return tabName != null && tabName.codePointCount(0, tabName.length()) > TAB_NAME_MAX_LENGTH;
+    }
+
+    private ModelAndView elementNotAdded(HttpServletRequest request, HttpServletResponse response) {
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        return new ModelAndView(
+                "jsonView",
+                Collections.singletonMap(
+                        "error",
+                        getMessage(
+                                "error.add.element",
+                                "Unable to add element",
+                                RequestContextUtils.getLocale(request))));
     }
 
     private ModelAndView tabNameTooLong(HttpServletRequest request, HttpServletResponse response) {
@@ -1770,6 +1982,7 @@ public class UpdatePreferencesServlet {
             }
         } catch (PortalException e) {
             logger.warn("Error saving layout", e);
+            markFailed(request);
             return false;
         }
 

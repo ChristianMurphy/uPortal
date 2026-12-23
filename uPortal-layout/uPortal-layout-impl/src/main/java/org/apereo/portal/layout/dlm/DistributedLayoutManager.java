@@ -219,7 +219,10 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     protected synchronized DistributedUserLayout getDistributedUserLayout() {
         DistributedUserLayout userLayout =
                 this.layoutCachingService.getCachedLayout(owner, profile);
-        if (null == userLayout) {
+        // After a failed reload this session has no PLF, and another session can have cached the
+        // merged layout since. All guests share that layout, and only the first one loads a PLF.
+        final boolean plfMissing = !owner.isGuest() && owner.getAttribute(Constants.PLF) == null;
+        if (null == userLayout || plfMissing) {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Load from store for " + owner.getUserName());
             }
