@@ -78,6 +78,10 @@ public class UserAccountHelper {
      */
     static final String ATTR_LOGIN_TOKEN_ISSUED = "loginTokenIssued";
 
+    /** Attributes of a local account that pages neither show nor edit. */
+    public static final Set<String> INTERNAL_ATTRIBUTES =
+            Set.of("password", ATTR_LOGIN_TOKEN, ATTR_LOGIN_TOKEN_ISSUED);
+
     private ILocaleStore localeStore;
     private LocaleManagerFactory localeManagerFactory;
     private ILocalAccountDao accountDao;
@@ -203,7 +207,7 @@ public class UserAccountHelper {
         return form;
     }
 
-    protected boolean isLocalAccount(String username) {
+    public boolean isLocalAccount(String username) {
         ILocalAccountPerson person = accountDao.getPerson(username);
         if (person != null) {
             return true;
@@ -223,29 +227,31 @@ public class UserAccountHelper {
     }
 
     public boolean canEditUser(IPerson currentUser, String target) {
+        // Only a local account can be edited
+        return isLocalAccount(target) && hasEditPermission(currentUser, target);
+    }
 
-        // first check to see if this is a local user
-        if (!isLocalAccount(target)) {
-            return false;
-        }
-
-        EntityIdentifier ei = currentUser.getEntityIdentifier();
-        IAuthorizationPrincipal ap =
-                AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
-
+    /**
+     * Whether the user has the permission to edit the target, who may have no local account. Such a
+     * person still has other data in the portal, such as a layout.
+     */
+    public boolean hasEditPermission(IPerson currentUser, String target) {
+        final IAuthorizationPrincipal ap = getPrincipal(currentUser);
         // if the target represents the current user, determine if they can
         // edit their own account
-        if (currentUser.getName().equals(target)
-                && ap.hasPermission("UP_USERS", "EDIT_USER", "SELF")) {
-            return true;
-        }
+        return (currentUser.getName().equals(target)
+                        && ap.hasPermission("UP_USERS", "EDIT_USER", "SELF"))
+                || ap.hasPermission("UP_USERS", "EDIT_USER", target);
+    }
 
-        // otherwise determine if the user has permission to edit the account
-        else if (ap.hasPermission("UP_USERS", "EDIT_USER", target)) {
-            return true;
-        } else {
-            return false;
-        }
+    /** Whether the user may create a local account with this user name. */
+    public boolean canCreateUser(IPerson currentUser, String username) {
+        return getPrincipal(currentUser).hasPermission("UP_USERS", "EDIT_USER", username);
+    }
+
+    private static IAuthorizationPrincipal getPrincipal(IPerson person) {
+        final EntityIdentifier ei = person.getEntityIdentifier();
+        return AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
     }
 
     /**
@@ -342,6 +348,27 @@ public class UserAccountHelper {
         log.info("Account " + person.getName() + " successfully deleted");
     }
 
+    /**
+     * Creates a local account with the user name, the password and those attributes of the form
+     * that the user may edit.
+     *
+     * @throws RuntimeException if the user may not create the account, or the name is taken
+     */
+    public void createAccount(IPerson currentUser, PersonForm form) {
+        final String username = form.getUsername();
+        if (!canCreateUser(currentUser, username)) {
+            throw new RuntimeException(
+                    "Current user "
+                            + currentUser.getName()
+                            + " does not have permissions to create person "
+                            + username);
+        }
+        if (isLocalAccount(username)) {
+            throw new RuntimeException("Person " + username + " has an account already");
+        }
+        saveAccount(currentUser, accountDao.createPerson(username), form);
+    }
+
     public void updateAccount(IPerson currentUser, PersonForm form) {
 
         ILocalAccountPerson account;
@@ -378,10 +405,12 @@ public class UserAccountHelper {
                             + account.getName());
         }
 
+        saveAccount(currentUser, account, form);
+    }
+
+    private void saveAccount(IPerson currentUser, ILocalAccountPerson account, PersonForm form) {
         // Used w/ check #2
-        EntityIdentifier ei = currentUser.getEntityIdentifier();
-        IAuthorizationPrincipal ap =
-                AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
+        IAuthorizationPrincipal ap = getPrincipal(currentUser);
 
         // update the account attributes to match those specified in the form
         List<Preference> editableAttributes = getEditableUserAttributes(currentUser);
