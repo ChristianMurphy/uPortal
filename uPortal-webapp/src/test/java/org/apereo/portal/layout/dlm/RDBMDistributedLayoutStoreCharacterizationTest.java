@@ -126,6 +126,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.context.MessageSource;
+import org.springframework.context.support.ReloadableResourceBundleMessageSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -768,6 +769,70 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         manager.saveUserLayout();
         final List<String> tabs = tabNames(signInAsZoe().getLayout());
         assertTrue(tabs.toString(), tabs.containsAll(Arrays.asList("Umbenannt 名前 🎉", "New")));
+    }
+
+    /** The user moved a portlet out of the fragment, to the first place of a column of her own */
+    @Test
+    public void movedPortletKeepsItsPlaceWhileItsFragmentIsMissing() throws Exception {
+        importAll();
+        signInAsZoe();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager before = signIn(profile);
+        final String own = "n" + structIdOf(ZOE, "CHAN_ID = 107");
+        final String column = before.getParentId(own);
+        final String moved = "u10l1n12";
+        assertTrue(before.moveNode(moved, column, own));
+        before.saveUserLayout();
+        final List<String> order = Collections.list(signIn(profile).getChildIds(column));
+        assertEquals(Arrays.asList(moved, own), order.subList(0, 2));
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+
+        final DistributedLayoutManager without = signIn(profile);
+        assertEquals(Collections.singletonList(own), Collections.list(without.getChildIds(column)));
+        without.saveUserLayout();
+
+        importFixture("fixture-lo.fragment-layout.xml");
+        clearFragments();
+        assertEquals(order, Collections.list(signIn(profile).getChildIds(column)));
+    }
+
+    /** The layout API refuses a change in the user's language, and stores nothing */
+    @Test
+    public void layoutActionWhileAFragmentIsMissingAnswers409InTheUsersLanguage() throws Exception {
+        importAll();
+        signInAsZoe();
+        final List<String> stored = stored(ZOE);
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+        final DistributedLayoutManager manager = signIn(profile(person("fixture-zoe", ZOE)));
+        // As in mvcContext.xml
+        final ReloadableResourceBundleMessageSource messages =
+                new ReloadableResourceBundleMessageSource();
+        messages.setBasename("classpath:/properties/i18n/Messages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setAlwaysUseMessageFormat(true);
+        messages.setFallbackToSystemLocale(false);
+
+        final String[][] expected = {
+            {"en", "Your change wasn't saved, because part of your page"},
+            {"fr", "Votre modification n'a pas été enregistrée, car"},
+            {"es", "No se guardó el cambio, porque una parte de su página"}
+        };
+        for (final String[] language : expected) {
+            final MockHttpServletRequest request = new MockHttpServletRequest();
+            request.addPreferredLocale(Locale.forLanguageTag(language[0]));
+            final MockHttpServletResponse response = new MockHttpServletResponse();
+            final UpdatePreferencesServlet servlet = servlet(request, manager);
+            servlet.setMessageSource(messages);
+
+            final Object error =
+                    servlet.addTab(request, response, new String[] {"100"}).getModel().get("error");
+
+            assertEquals(409, response.getStatus());
+            assertTrue(error.toString(), error.toString().startsWith(language[1]));
+        }
+        assertEquals(stored, stored(ZOE));
     }
 
     /**
