@@ -44,7 +44,6 @@ import org.apereo.portal.layout.IUserLayout;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.layout.PortletSubscribeIdResolver;
-import org.apereo.portal.layout.dlm.Constants;
 import org.apereo.portal.layout.dlm.MissingPortletDefinition;
 import org.apereo.portal.layout.dlm.UserPrefsHandler;
 import org.apereo.portal.layout.node.IUserLayoutChannelDescription;
@@ -605,7 +604,7 @@ public class UpdatePreferencesServlet {
 
                 for (String columnId : surplus) {
                     for (String childId : Collections.list(ulm.getChildIds(columnId))) {
-                        if (!moveToFirstAcceptor(ulm, childId, columnId, acceptors)) {
+                        if (!moveToFirstAcceptor(ulm, childId, acceptors)) {
                             return columnsNotRemovable(request, response);
                         }
                     }
@@ -1508,7 +1507,7 @@ public class UpdatePreferencesServlet {
                         && !columnId.equals(acceptor)
                         && ulm.canDeleteNode(columnId)
                         && Collections.list(ulm.getChildIds(columnId)).stream()
-                                .allMatch(childId -> canLeave(ulm, childId, columnId, acceptor))) {
+                                .allMatch(childId -> ulm.canMoveNode(childId, acceptor, null))) {
                     surplus.addFirst(columnId);
                 }
             }
@@ -1525,42 +1524,10 @@ public class UpdatePreferencesServlet {
         return reversed;
     }
 
-    /** Whether the user can take a node out of a column that is about to be deleted */
-    private static boolean canLeave(
-            IUserLayoutManager ulm, String nodeId, String fromColumnId, String columnId) {
-        // The copy of a folder would be empty
-        return (!needsCopy(nodeId, fromColumnId)
-                        || ulm.getNode(nodeId) instanceof IUserLayoutChannelDescription)
-                && ulm.canMoveNode(nodeId, columnId, null);
-    }
-
-    /**
-     * When the layout is loaded again, the deletion of a fragment's column comes first, and takes
-     * the fragment's own portlets in it along. A move would come too late for them, and they would
-     * be gone. The user gets a copy instead.
-     */
-    private static boolean needsCopy(String nodeId, String fromColumnId) {
-        return isFromFragment(fromColumnId) && isFromFragment(nodeId);
-    }
-
-    /**
-     * Moves a node out of a column that is about to be deleted, to the first of the other columns
-     * that takes it.
-     */
+    /** Moves a node to the first of the columns that takes it. */
     private static boolean moveToFirstAcceptor(
-            IUserLayoutManager ulm, String nodeId, String fromColumnId, List<String> columnIds) {
-        for (String columnId : columnIds) {
-            if (canLeave(ulm, nodeId, fromColumnId, columnId)) {
-                return needsCopy(nodeId, fromColumnId)
-                        ? ulm.addNode(ulm.getNode(nodeId), columnId, null) != null
-                        : ulm.moveNode(nodeId, columnId, null);
-            }
-        }
-        return false;
-    }
-
-    private static boolean isFromFragment(String nodeId) {
-        return nodeId.startsWith(Constants.FRAGMENT_ID_USER_PREFIX);
+            IUserLayoutManager ulm, String nodeId, List<String> columnIds) {
+        return columnIds.stream().anyMatch(columnId -> ulm.moveNode(nodeId, columnId, null));
     }
 
     /** What was moved or deleted before this is taken back: see changeLayout */
