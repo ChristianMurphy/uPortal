@@ -127,6 +127,7 @@ class ModernConfigLightbox {
         }
         lightboxElement.tabIndex = -1;
 
+        const path = this.pathOf(link);
         this.disableBehind(lightboxElement);
         // Bootstrap sends the focus back into the window when it gets to an element outside. All of
         // those are inert, so Tab would leave the page. These two elements catch it.
@@ -142,7 +143,7 @@ class ModernConfigLightbox {
             () => {
                 for (const edge of edges) edge.remove();
                 this.enableBehind();
-                this.returnFocus(link);
+                this.returnFocus(path);
             },
             {once: true}
         );
@@ -171,16 +172,27 @@ class ModernConfigLightbox {
         this.behind = [];
     }
 
-    /**
-     * Back to the link. The link of a portlet in a region is hidden without the pointer over it, and
-     * then the focus goes to what is visible around it.
-     */
-    returnFocus(link) {
-        let target = link;
-        while (target.parentElement && !target.checkVisibility()) {
-            target = target.parentElement;
+    /** The link and everything around it, also outside the shadow root of an admin page. */
+    pathOf(link) {
+        const path = [];
+        let element = link;
+        while (element) {
+            path.push(element);
+            element = element.parentElement || element.getRootNode().host;
         }
-        if (target !== link) {
+        return path;
+    }
+
+    /**
+     * Back to the link. When a script has hidden or removed it, the focus goes to what is left
+     * around it, such as the portlet.
+     */
+    returnFocus(path) {
+        const target = path.find(
+            (element) => element.isConnected && element.checkVisibility()
+        );
+        if (!target) return;
+        if (target !== path[0]) {
             target.tabIndex = -1;
         }
         target.focus();
