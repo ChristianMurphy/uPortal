@@ -106,21 +106,9 @@ public class HttpServletPortletResponseWrapper extends HttpServletResponseWrappe
     }
 
     @Override
-    public String encodeRedirectUrl(String url)
-    {
-        return null;
-    }
-
-    @Override
     public String encodeRedirectURL(String url)
     {
         return null;
-    }
-
-    @Override
-    public String encodeUrl(String url)
-    {
-        return encodeURL(url);
     }
 
     @Override
@@ -184,12 +172,6 @@ public class HttpServletPortletResponseWrapper extends HttpServletResponseWrappe
     }
 
     @Override
-    public void setStatus(int sc, String sm)
-    {
-        setStatus(sc);
-    }
-
-    @Override
     public void setStatus(int sc)
     {
         if (forwarded && !included && PortletRequest.RESOURCE_PHASE.equals(lifecyclePhase))
@@ -250,6 +232,16 @@ public class HttpServletPortletResponseWrapper extends HttpServletResponseWrappe
 					{
 						outputStream.write(b);
 					}
+
+    @Override
+    public boolean isReady() {
+        return true;
+    }
+
+    @Override
+    public void setWriteListener(jakarta.servlet.WriteListener writeListener) {
+        throw new IllegalStateException("Asynchronous output is not supported");
+    }
         		};
         	}
     	}

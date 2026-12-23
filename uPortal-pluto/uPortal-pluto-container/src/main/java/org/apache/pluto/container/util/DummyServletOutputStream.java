@@ -113,5 +113,13 @@ public final class DummyServletOutputStream extends ServletOutputStream{
 	public void write(byte[] b) throws IOException {
 	}
 
-	
+    @Override
+    public boolean isReady() {
+        return true;
+    }
+
+    @Override
+    public void setWriteListener(jakarta.servlet.WriteListener writeListener) {
+        throw new IllegalStateException("Asynchronous output is not supported");
+    }
 }

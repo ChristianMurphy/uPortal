@@ -130,4 +130,14 @@ public class PrintWriterServletOutputStream extends ServletOutputStream {
     public void println() throws IOException {
         mPrintWriter.println();
     }
+
+    @Override
+    public boolean isReady() {
+        return true;
+    }
+
+    @Override
+    public void setWriteListener(jakarta.servlet.WriteListener writeListener) {
+        throw new IllegalStateException("Asynchronous output is not supported");
+    }
 }
