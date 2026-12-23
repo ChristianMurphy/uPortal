@@ -74,6 +74,15 @@ public interface IdentitySwapperManager {
     void impersonateUser(HttpSession session, String currentUserName, String targetUsername);
 
     /**
+     * Setup the session so that a subsequent redirect to the login servlet will result in
+     * impersonation with the profile that has this fname. For callers that aren't portlets.
+     *
+     * @throws RuntimeAuthorizationException if the current user cannot impersonate the target user
+     */
+    void impersonateUser(
+            HttpSession session, String currentUserName, String targetUsername, String profile);
+
+    /**
      * During impersonation of targetUsername sets the original user to currentUserName for later
      * retrieval by {@link #getOriginalUsername(HttpSession)}. If the original authentication will
      * also be needed for later retrieval, use {@link #setOriginalUser(HttpSession, String, String,
