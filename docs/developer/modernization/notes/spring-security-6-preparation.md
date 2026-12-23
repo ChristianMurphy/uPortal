@@ -39,6 +39,12 @@ One commit each, in this order.
 9. **Method security.** `method-security` in the two servlets with annotated controllers. The
    root context's `global-method-security` turned on no annotation, so it is gone.
 
+10. **`X-XSS-Protection`** is set to `1; mode=block`, the value of today. Spring Security 6 would
+    change it to `0` without a word (found by the trial on `chore/jakarta-trial`).
+
+Tests that build a `CsrfFilter` of their own (ten classes) set `CsrfTokenRequestAttributeHandler`. They
+send the token as the session has it, and version 6 refuses that by default.
+
 ## Readers of the CSRF token
 
 | Reader | How it gets the token | Result |
@@ -73,13 +79,26 @@ One commit each, in this order.
 
 ## Evidence
 
-The tests, SpotBugs and the runs against a portal have not finished. This part gets their results.
+* `SecurityFilterChainTest` sends requests through the chain of `securityContext.xml`. All 12 tests
+  pass. With `securityContext.xml` and the filter of `29f02cbd4a`, 6 of them fail. One is
+  about the session id after a sign-in and one about `AuthorizationFilter`. Two count reads from the
+  session, and two are about the form of the token. The other 6 guard what must not change.
+* `CsrfTokenInCachedPageTest`, the tests of uPortal-security-core, uPortal-rendering,
+  uPortal-utils-core and uPortal-api-rest, and SpotBugs pass on a local machine.
+* The runs of uPortal CI, and of uPortal-start's Integration and HTTP replay workflows, are in the
+  report of this topic.
 
 ## Choices
 
 * The filter chain stays on requests only (see above). To have it on forwards and errors too, add
   the dispatchers to the mapping in `web.xml`.
 * `/api` answers that hold action URLs have another ETag on each request now.
+
+## Question for the owner
+
+* Should `X-XSS-Protection` become `0`, as in Spring Security 6? Current browsers ignore the
+  header, and their old filters could be used to break pages. The value of today is kept until you
+  decide.
 
 ## Proposed rows
 
