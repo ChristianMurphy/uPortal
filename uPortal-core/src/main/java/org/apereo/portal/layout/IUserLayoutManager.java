@@ -74,6 +74,15 @@ public interface IUserLayoutManager {
     public void saveUserLayout() throws PortalException;
 
     /**
+     * Whether the layout can't be changed for now, because it has changes to a fragment that can't
+     * be read. If the last answer was yes, this reads the layout again, so ask only before a
+     * change.
+     */
+    default boolean isFragmentMissing() throws PortalException {
+        return false;
+    }
+
+    /**
      * @return The set of all channels the user is subscribed to
      */
     public Set<String> getAllSubscribedChannels();
