@@ -17,6 +17,7 @@ package org.apereo.portal.security;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -123,6 +124,34 @@ public class StoredPasswordHashesTest {
                 service.validatePassword(
                         "correct horse battery staple",
                         "{pbkdf2-sha256-600000}00112233445566778899aabbccddeeff7c0123695eb46911838d4c16fa259d7280c59060c6031130b8269b624faacd02"));
+    }
+
+    @Test
+    public void theHashOfUPortal5CanBeKept() {
+        final PortalPasswordServiceImpl likeUPortal5 = new PortalPasswordServiceImpl();
+        likeUPortal5.setPasswordHash("sha256");
+
+        final String hash = likeUPortal5.encryptPassword("Zoe\u0308");
+        assertTrue(hash.startsWith("(SHA256)"));
+        assertEquals(made.getProperty("ascii.sha256").length(), hash.length());
+        assertTrue("both read it", service.validatePassword("Zo\u00eb", hash));
+        assertTrue(likeUPortal5.validatePassword("Zo\u00eb", hash));
+        assertFalse(likeUPortal5.isUpgradeNeeded(hash));
+        assertFalse(likeUPortal5.isUpgradeNeeded(made.getProperty("ascii.md5")));
+
+        assertTrue(
+                "a hash stored before the setting changed",
+                likeUPortal5.validatePassword("secret", service.encryptPassword("secret")));
+    }
+
+    @Test
+    public void anotherValueOfTheSettingIsRefused() {
+        final IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> new PortalPasswordServiceImpl().setPasswordHash("md5"));
+        assertTrue(
+                e.getMessage(), e.getMessage().contains("org.apereo.portal.security.passwordHash"));
     }
 
     @Test

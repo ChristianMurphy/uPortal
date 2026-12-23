@@ -17,6 +17,9 @@ package org.apereo.portal.security;
 import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
@@ -31,6 +34,11 @@ import org.springframework.stereotype.Component;
 @Component("portalPasswordService")
 public class PortalPasswordServiceImpl implements IPortalPasswordService {
 
+    /** Which hash a password gets: {@code pbkdf2}, or {@code sha256} as in uPortal 5. */
+    public static final String PASSWORD_HASH_PROPERTY = "org.apereo.portal.security.passwordHash";
+
+    private static final Logger logger = LoggerFactory.getLogger(PortalPasswordServiceImpl.class);
+
     private static final int ITERATIONS = 600_000;
     private static final int SALT_BYTES = 16;
 
@@ -42,7 +50,9 @@ public class PortalPasswordServiceImpl implements IPortalPasswordService {
      */
     private static final String PBKDF2 = "pbkdf2-sha256-" + ITERATIONS;
 
+    private final PasswordEncoder uPortal5Encoder = new DigestPasswordEncoder();
     private final DelegatingPasswordEncoder encoder;
+    private boolean likeUPortal5;
 
     public PortalPasswordServiceImpl() {
         final Map<String, PasswordEncoder> encoders = new HashMap<>();
@@ -54,12 +64,36 @@ public class PortalPasswordServiceImpl implements IPortalPasswordService {
                         ITERATIONS,
                         SecretKeyFactoryAlgorithm.PBKDF2WithHmacSHA256));
         encoder = new DelegatingPasswordEncoder(PBKDF2, encoders);
-        encoder.setDefaultPasswordEncoderForMatches(new DigestPasswordEncoder());
+        encoder.setDefaultPasswordEncoderForMatches(uPortal5Encoder);
+    }
+
+    /**
+     * With {@code sha256}, new and changed passwords get the hash of uPortal 5, and a sign-in
+     * replaces no hash. Another program that reads the hashes from the database may need this.
+     */
+    @Value("${" + PASSWORD_HASH_PROPERTY + ":pbkdf2}")
+    public void setPasswordHash(String passwordHash) {
+        switch (passwordHash.trim()) {
+            case "pbkdf2":
+                likeUPortal5 = false;
+                break;
+            case "sha256":
+                likeUPortal5 = true;
+                logger.warn(
+                        "{} is sha256. Passwords get the weaker hash of uPortal 5.",
+                        PASSWORD_HASH_PROPERTY);
+                break;
+            default:
+                throw new IllegalArgumentException(
+                        PASSWORD_HASH_PROPERTY
+                                + " must be pbkdf2 or sha256, but is "
+                                + passwordHash);
+        }
     }
 
     @Override
     public String encryptPassword(String cleartext) {
-        return encoder.encode(normalize(cleartext));
+        return (likeUPortal5 ? uPortal5Encoder : encoder).encode(normalize(cleartext));
     }
 
     @Override
@@ -72,7 +106,7 @@ public class PortalPasswordServiceImpl implements IPortalPasswordService {
 
     @Override
     public boolean isUpgradeNeeded(String encrypted) {
-        return encrypted != null && encoder.upgradeEncoding(encrypted);
+        return !likeUPortal5 && encrypted != null && encoder.upgradeEncoding(encrypted);
     }
 
     /** An accented letter may be typed as one character or as two. uPortal 5 did this too. */

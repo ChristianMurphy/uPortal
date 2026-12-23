@@ -18,13 +18,14 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.Base64;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /**
- * Checks the password hashes that uPortal stored up to 5.17: the Base64 form of an 8 byte salt and
- * the digest of the salt and the password, after a prefix that names the algorithm.
+ * The password hashes that uPortal stored up to 5.17: the Base64 form of an 8 byte salt and the
+ * digest of the salt and the password, after a prefix that names the algorithm.
  */
 class DigestPasswordEncoder implements PasswordEncoder {
 
@@ -33,9 +34,19 @@ class DigestPasswordEncoder implements PasswordEncoder {
 
     private static final int SALT_BYTES = 8;
 
+    private static final int SHA256_ITERATIONS = 1000;
+
+    private final SecureRandom random = new SecureRandom();
+
+    /** Makes an {@code (SHA256)} hash, as uPortal 5 did. */
     @Override
     public String encode(CharSequence password) {
-        throw new UnsupportedOperationException("New passwords get another kind of hash");
+        final byte[] salt = new byte[SALT_BYTES];
+        random.nextBytes(salt);
+        final byte[] hash = hash(password, salt, "SHA-256", SHA256_ITERATIONS);
+        final byte[] stored = Arrays.copyOf(salt, SALT_BYTES + hash.length);
+        System.arraycopy(hash, 0, stored, SALT_BYTES, hash.length);
+        return SHA256_PREFIX + Base64.getEncoder().encodeToString(stored);
     }
 
     @Override
@@ -44,7 +55,11 @@ class DigestPasswordEncoder implements PasswordEncoder {
             return matches(password, encoded.substring(MD5_PREFIX.length()), "MD5", 1);
         }
         if (encoded.startsWith(SHA256_PREFIX)) {
-            return matches(password, encoded.substring(SHA256_PREFIX.length()), "SHA-256", 1000);
+            return matches(
+                    password,
+                    encoded.substring(SHA256_PREFIX.length()),
+                    "SHA-256",
+                    SHA256_ITERATIONS);
         }
         throw new IllegalArgumentException("The stored password has an unknown format");
     }
@@ -55,17 +70,24 @@ class DigestPasswordEncoder implements PasswordEncoder {
         if (stored.length <= SALT_BYTES) {
             return false;
         }
+        final byte[] hash =
+                hash(password, Arrays.copyOf(stored, SALT_BYTES), algorithm, iterations);
+        return MessageDigest.isEqual(Arrays.copyOfRange(stored, SALT_BYTES, stored.length), hash);
+    }
+
+    private static byte[] hash(
+            CharSequence password, byte[] salt, String algorithm, int iterations) {
         final MessageDigest digest;
         try {
             digest = MessageDigest.getInstance(algorithm);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
-        digest.update(stored, 0, SALT_BYTES);
+        digest.update(salt);
         byte[] hash = digest.digest(password.toString().getBytes(UTF_8));
         for (int i = 1; i < iterations; i++) {
             hash = digest.digest(hash);
         }
-        return MessageDigest.isEqual(Arrays.copyOfRange(stored, SALT_BYTES, stored.length), hash);
+        return hash;
     }
 }
