@@ -16,7 +16,7 @@ package org.apereo.portal.utils.threading;
 
 import java.lang.reflect.Method;
 import java.time.Duration;
-import java.util.Date;
+import java.time.Instant;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Delayed;
 import java.util.concurrent.ExecutionException;
@@ -82,10 +82,10 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
         return this.lastStartDelay;
     }
 
-    protected Date getDelayedStartDate(Date startDate) {
+    protected Instant getDelayedStartDate(Instant startDate) {
         final long additionalStartDelay = this.getAdditionalStartDelay();
         if (additionalStartDelay > 0) {
-            final Date newStartDate = new Date(startDate.getTime() + additionalStartDelay);
+            final Instant newStartDate = startDate.plusMillis(additionalStartDelay);
             logger.debug(
                     "Updated startDate with additionalStartDelay from "
                             + startDate
@@ -150,8 +150,8 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
                     boolean firstExecution = false;
 
                     @Override
-                    public Date nextExecutionTime(TriggerContext triggerContext) {
-                        Date nextExecutionTime = trigger.nextExecutionTime(triggerContext);
+                    public Instant nextExecution(TriggerContext triggerContext) {
+                        Instant nextExecutionTime = trigger.nextExecution(triggerContext);
                         if (nextExecutionTime == null) {
                             return null;
                         }
@@ -173,7 +173,7 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
     }
 
     @Override
-    public ScheduledFuture<?> schedule(Runnable task, Date startTime) {
+    public ScheduledFuture<?> schedule(Runnable task, Instant startTime) {
         startTime = getDelayedStartDate(startTime);
 
         final DelegatingRunnable delegatingRunnable =
@@ -185,10 +185,10 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
     }
 
     @Override
-    public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, Date startTime, long period) {
+    public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, Instant startTime, Duration period) {
         task = wrapRunnable(task);
         startTime = getDelayedStartDate(startTime); // Add scheduled task delay
-        startTime = new Date(startTime.getTime() + period); // Add period to inital run time
+        startTime = startTime.plus(period); // Add period to inital run time
 
         final DelegatingRunnable delegatingRunnable =
                 new DelegatingRunnable(this.executorService, task);
@@ -200,12 +200,12 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
     }
 
     @Override
-    public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, long period) {
+    public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, Duration period) {
         task = wrapRunnable(task);
         final long additionalStartDelay = this.getAdditionalStartDelay();
         if (additionalStartDelay > 0) {
             // If there is an additional delay use the alternate call which includes a startTime
-            return this.scheduleAtFixedRate(task, new Date(), period);
+            return this.scheduleAtFixedRate(task, Instant.now(), period);
         }
 
         final DelegatingRunnable delegatingRunnable =
@@ -217,10 +217,10 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
     }
 
     @Override
-    public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, Date startTime, long delay) {
+    public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, Instant startTime, Duration delay) {
         task = wrapRunnable(task);
         startTime = getDelayedStartDate(startTime); // Add scheduled task delay
-        startTime = new Date(startTime.getTime() + delay); // Add period to inital run time
+        startTime = startTime.plus(delay); // Add period to inital run time
 
         final DelegatingRunnable delegatingRunnable =
                 new DelegatingRunnable(this.executorService, task);
@@ -232,12 +232,12 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
     }
 
     @Override
-    public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, long delay) {
+    public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, Duration delay) {
         task = wrapRunnable(task);
         final long additionalStartDelay = this.getAdditionalStartDelay();
         if (additionalStartDelay > 0) {
             // If there is an additional delay use the alternate call which includes a startTime
-            return this.scheduleWithFixedDelay(task, new Date(), delay);
+            return this.scheduleWithFixedDelay(task, Instant.now(), delay);
         }
 
         final DelegatingRunnable delegatingRunnable =
