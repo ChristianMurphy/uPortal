@@ -1725,6 +1725,8 @@ differed, and "Create a User" with a user name that was already taken saved over
 but the bean was `personValidator`, so `PersonFormValidator` never ran. `flowsContext.xml` now
 gives the bean the alias `accountFormValidator`. Both forms now refuse a differing confirmation
 ("Passwords must match") and a new account with a taken user name ("Username is already in use").
+"Create a User" also refuses a blank user name ("Please enter a username"). In 5.x it stored an
+account with a blank name.
 
 A site that overrides `self-edit-account/editLocalAccount.jsp` should start again from the new
 page. The old page's script compared the inputs' `textLength`, which is undefined on an input. Its
