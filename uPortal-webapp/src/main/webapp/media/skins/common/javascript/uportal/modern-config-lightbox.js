@@ -22,6 +22,8 @@ class ModernConfigLightbox {
         };
 
         this.modal = null;
+        // The elements behind the open window, which it made inert
+        this.behind = [];
         this.init();
     }
 
@@ -83,7 +85,8 @@ class ModernConfigLightbox {
             this.options.selectors.lightbox
         );
         if (lightboxElement) {
-            this.modal = new bootstrap.Modal(
+            this.prepareLightbox(lightboxElement, link);
+            this.modal = bootstrap.Modal.getOrCreateInstance(
                 lightboxElement,
                 this.options.lightboxOptions
             );
@@ -117,6 +120,77 @@ class ModernConfigLightbox {
             // Fallback to classic inline method
             window.location.href = link.href;
         }
+    }
+
+    /**
+     * Makes the window usable with a keyboard and a screen reader. It needs a tabindex, or
+     * Bootstrap can't move the focus into it.
+     */
+    prepareLightbox(lightboxElement, link) {
+        const title = document.querySelector(this.options.selectors.title);
+        if (title) {
+            title.id = title.id || 'config-lightbox-title';
+            lightboxElement.setAttribute('aria-labelledby', title.id);
+        }
+        lightboxElement.tabIndex = -1;
+
+        this.disableBehind(lightboxElement);
+        // Bootstrap sends the focus back into the window when it gets to an element outside. All of
+        // those are inert, so Tab would leave the page. These two elements catch it.
+        const edges = [0, 1].map(() => {
+            const edge = document.createElement('div');
+            edge.tabIndex = 0;
+            return edge;
+        });
+        lightboxElement.before(edges[0]);
+        lightboxElement.after(edges[1]);
+        lightboxElement.addEventListener(
+            'hidden.bs.modal',
+            () => {
+                for (const edge of edges) edge.remove();
+                this.enableBehind();
+                this.returnFocus(link);
+            },
+            {once: true}
+        );
+    }
+
+    /** Everything on the page that is neither the window nor around it. */
+    disableBehind(lightboxElement) {
+        for (
+            let element = lightboxElement;
+            element !== document.body && element.parentElement;
+            element = element.parentElement
+        ) {
+            for (const sibling of element.parentElement.children) {
+                if (sibling !== element && !sibling.inert) {
+                    sibling.inert = true;
+                    this.behind.push(sibling);
+                }
+            }
+        }
+    }
+
+    enableBehind() {
+        for (const element of this.behind) {
+            element.inert = false;
+        }
+        this.behind = [];
+    }
+
+    /**
+     * Back to the link. The link of a portlet in a region is hidden without the pointer over it, and
+     * then the focus goes to what is visible around it.
+     */
+    returnFocus(link) {
+        let target = link;
+        while (target.parentElement && !target.checkVisibility()) {
+            target = target.parentElement;
+        }
+        if (target !== link) {
+            target.tabIndex = -1;
+        }
+        target.focus();
     }
 
     async loadContent(url) {
@@ -164,6 +238,14 @@ class ModernConfigLightbox {
                     this.convertExclusiveUrlToPageUrl(href)
                 );
             }
+        }
+
+        // This button relies on the form's own script, which doesn't run in the window. A Cancel
+        // that submits its form or follows a link works without this.
+        for (const button of temporaryDiv.querySelectorAll(
+            'button[type="button"].cancelButton'
+        )) {
+            button.addEventListener('click', () => this.hide());
         }
 
         // Clear content and append processed HTML
