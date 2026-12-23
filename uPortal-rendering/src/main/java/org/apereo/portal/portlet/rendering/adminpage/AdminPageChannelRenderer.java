@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.portlet.rendering.adminpage;
 
+import java.util.List;
 import java.util.Locale;
 import javax.portlet.WindowState;
 import javax.servlet.http.HttpServletRequest;
@@ -44,15 +45,18 @@ public class AdminPageChannelRenderer implements PortalChannelRenderer {
     private final AdminPageRegistry adminPageRegistry;
     private final MessageSource messageSource;
     private final LocaleResolver localeResolver;
+    private final List<AdminPageChannel> channels;
 
     @Autowired
     public AdminPageChannelRenderer(
             AdminPageRegistry adminPageRegistry,
             MessageSource messageSource,
-            LocaleResolver localeResolver) {
+            LocaleResolver localeResolver,
+            List<AdminPageChannel> channels) {
         this.adminPageRegistry = adminPageRegistry;
         this.messageSource = messageSource;
         this.localeResolver = localeResolver;
+        this.channels = channels;
     }
 
     /**
@@ -91,6 +95,11 @@ public class AdminPageChannelRenderer implements PortalChannelRenderer {
             return content;
         }
         final Locale locale = localeResolver.resolveLocale(request);
+        for (final AdminPageChannel channel : channels) {
+            if (channel.getPage().equals(adminPageRegistry.getPage(definition))) {
+                return channel.render(request, definition, locale);
+            }
+        }
         final String text =
                 messageSource.getMessage(
                         OPEN_MESSAGE,
