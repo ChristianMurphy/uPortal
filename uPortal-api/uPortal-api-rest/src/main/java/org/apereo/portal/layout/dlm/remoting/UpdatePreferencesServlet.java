@@ -1493,25 +1493,30 @@ public class UpdatePreferencesServlet {
 
     /**
      * The columns to remove when the request doesn't name them: the last ones that the user may
-     * delete, and whose content may move to another column. They come in the order of the page, so
-     * that their portlets keep it.
+     * delete, and whose content one of the columns that stay takes. They come in the order of the
+     * page, so that their portlets keep it.
      *
      * @return null when the tab doesn't have enough of them
      */
     private static List<String> findSurplusColumns(
             IUserLayoutManager ulm, List<String> columnIds, int count) {
-        final LinkedList<String> surplus = new LinkedList<>();
-        for (String columnId : lastFirst(columnIds)) {
-            if (surplus.size() == count) {
-                break;
+        // Try the first column as the one that stays and takes the content, then the next
+        for (String acceptor : columnIds) {
+            final LinkedList<String> surplus = new LinkedList<>();
+            for (String columnId : lastFirst(columnIds)) {
+                if (surplus.size() < count
+                        && !columnId.equals(acceptor)
+                        && ulm.canDeleteNode(columnId)
+                        && Collections.list(ulm.getChildIds(columnId)).stream()
+                                .allMatch(childId -> canLeave(ulm, childId, columnId, acceptor))) {
+                    surplus.addFirst(columnId);
+                }
             }
-            if (ulm.canDeleteNode(columnId)
-                    && Collections.list(ulm.getChildIds(columnId)).stream()
-                            .allMatch(childId -> canLeave(ulm, childId, columnId, columnIds))) {
-                surplus.addFirst(columnId);
+            if (surplus.size() == count) {
+                return surplus;
             }
         }
-        return surplus.size() == count ? surplus : null;
+        return null;
     }
 
     private static List<String> lastFirst(List<String> columnIds) {
@@ -1520,33 +1525,35 @@ public class UpdatePreferencesServlet {
         return reversed;
     }
 
+    /** Whether the user can take a node out of a column that is about to be deleted */
     private static boolean canLeave(
-            IUserLayoutManager ulm, String nodeId, String columnId, List<String> columnIds) {
-        return columnIds.stream()
-                .anyMatch(other -> !other.equals(columnId) && ulm.canMoveNode(nodeId, other, null));
+            IUserLayoutManager ulm, String nodeId, String fromColumnId, String columnId) {
+        // The copy of a folder would be empty
+        return (!needsCopy(nodeId, fromColumnId)
+                        || ulm.getNode(nodeId) instanceof IUserLayoutChannelDescription)
+                && ulm.canMoveNode(nodeId, columnId, null);
+    }
+
+    /**
+     * When the layout is loaded again, the deletion of a fragment's column comes first, and takes
+     * the fragment's own portlets in it along. A move would come too late for them, and they would
+     * be gone. The user gets a copy instead.
+     */
+    private static boolean needsCopy(String nodeId, String fromColumnId) {
+        return isFromFragment(fromColumnId) && isFromFragment(nodeId);
     }
 
     /**
      * Moves a node out of a column that is about to be deleted, to the first of the other columns
      * that takes it.
-     *
-     * <p>When the layout is loaded again, the deletion of a fragment's column comes first, and
-     * takes the fragment's own portlets in it along. A move would come too late for them, and they
-     * would be gone. The user gets a copy instead.
      */
     private static boolean moveToFirstAcceptor(
             IUserLayoutManager ulm, String nodeId, String fromColumnId, List<String> columnIds) {
-        final boolean copy = isFromFragment(fromColumnId) && isFromFragment(nodeId);
         for (String columnId : columnIds) {
-            if (!copy) {
-                if (ulm.moveNode(nodeId, columnId, null)) {
-                    return true;
-                }
-            } else if (ulm.canMoveNode(nodeId, columnId, null)) {
-                final IUserLayoutNodeDescription node = ulm.getNode(nodeId);
-                // The copy of a folder would be empty
-                return node instanceof IUserLayoutChannelDescription
-                        && ulm.addNode(node, columnId, null) != null;
+            if (canLeave(ulm, nodeId, fromColumnId, columnId)) {
+                return needsCopy(nodeId, fromColumnId)
+                        ? ulm.addNode(ulm.getNode(nodeId), columnId, null) != null
+                        : ulm.moveNode(nodeId, columnId, null);
             }
         }
         return false;
