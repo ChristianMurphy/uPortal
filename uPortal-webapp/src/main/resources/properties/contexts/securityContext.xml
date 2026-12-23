@@ -26,11 +26,6 @@
            http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
            http://www.springframework.org/schema/security http://www.springframework.org/schema/security/spring-security.xsd">
 
-    <!--
-     | Spring-managed Security
-     +-->
-    <security:global-method-security />
-
     <!-- Spring Security pre-authentication -->
     <security:http auto-config='true'
                    request-matcher="mvc"
