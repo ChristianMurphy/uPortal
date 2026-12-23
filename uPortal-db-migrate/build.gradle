@@ -16,21 +16,6 @@ description = "Apereo uPortal Database Copy Migration Tool"
  */
 apply plugin: 'org.springframework.boot'
 
-// Spring Boot 4 needs Java 17+; the tool targets Java 21 (the portal itself stays on --release 11).
-// These run after the root build's `options.release = 11`, so they win for this project only.
-java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
-}
-tasks.withType(JavaCompile).configureEach {
-    options.release = 21
-    // The code is written in the portal's Java 11 style for now
-    options.errorprone.disable('StatementSwitchToExpressionSwitch', 'PatternMatchingInstanceof')
-}
-tasks.withType(GroovyCompile).configureEach {
-    options.release = 21
-}
-
 configurations {
     // The modules that contain JPA entities, with everything their classes need to load.
     entityScan
@@ -91,14 +76,11 @@ dependencies {
  * The catalog describes the entity mappings of the code being built, which is the 5.17 schema
  * today, and so also the 6.0 profile's until the 6.0 schema step: the task writes the same file
  * into both profile directories. When the 6.0 schema change lands, freeze this output as a
- * checked-in 5.17 resource and point the task at the 6.0 profile directory only. The scanner (its own source set, Java 11, no Spring)
+ * checked-in 5.17 resource and point the task at the 6.0 profile directory only. The scanner (its own source set, no Spring)
  * runs against the entity modules' classes, apart from the tool's own classpath.
  */
 sourceSets {
     scanner
-}
-tasks.named('compileScannerJava') {
-    options.release = 11
 }
 def generatedResourcesDir = layout.buildDirectory.dir('generated-resources/generator-catalog')
 def generateGeneratorCatalog = tasks.register('generateGeneratorCatalog', JavaExec) {

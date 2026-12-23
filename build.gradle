@@ -147,16 +147,16 @@ allprojects {
     }
 
     java {
-        sourceCompatibility = JavaVersion.VERSION_11
+        sourceCompatibility = JavaVersion.VERSION_21
     }
-    // Compile against the Java 11 platform API and emit Java 11 bytecode whichever JDK runs
-    // the build (javac --release), so building with a newer JDK cannot leak Java 12+
+    // Compile against the Java 21 platform API and emit Java 21 bytecode whichever JDK runs
+    // the build (javac --release), so building with a newer JDK cannot leak Java 22+
     // language features or APIs into the published classes.
     tasks.withType(JavaCompile).configureEach {
-        options.release = 11
+        options.release = 21
     }
     tasks.withType(GroovyCompile).configureEach {
-        options.release = 11
+        options.release = 21
     }
     // Record method parameter names in the class files (javac -parameters). Spring 6.1+ no
     // longer reads them from debug info, and needs them for name-based
@@ -188,6 +188,9 @@ allprojects {
             // Disabled so the toolchain upgrade needs no production change; each finding
             // should be fixed (and its check re-enabled) separately.
             disable('BanJNDI', 'BoxedPrimitiveEquality', 'SelfAssertion')
+            // Suggestions that apply from Java 14 and 16. The existing code is written in the Java 11
+            // style, so they would add a warning for most switch statements and instanceof casts.
+            disable('StatementSwitchToExpressionSwitch', 'PatternMatchingInstanceof')
             // NullAway (MOD-D27) checks only code that is @NullMarked (JSpecify), so packages
             // adopt it one at a time: annotate the package-info.java with @NullMarked, and
             // anything in it that may be null with @Nullable. JSpecify mode follows the

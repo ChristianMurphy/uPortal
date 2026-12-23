@@ -329,8 +329,8 @@ The rules that agents hit most often:
 * **Playwright browsers.** Don't run `playwright install` with downloads. Point
   `PLAYWRIGHT_BROWSERS_PATH` at a symlink tree over the Chromium in `/opt/pw-browsers`.
 * **The portal's JDK.** Run `portalInit` and Tomcat on the JDK that uPortal-start's `.sdkmanrc`
-  names (11) until the JDK 21 runtime step (P4-2) is merged. On JDK 21, Announcements, Calendar,
-  NewsReader and uPortal's own `dataInit` fail with javassist and CGLIB module access errors.
+  names (21). The build opens the JDK packages that the portlets' javassist, CGLIB and Groovy need
+  (MOD-I365, MOD-I368), and it refuses an older JDK.
 * **The shared machine** (local agents). Memory and disk are tight. Run each portal session and
   each multi-container database test through the coordinator's `portal-slot.sh` (your brief gives
   the path), which allows two at a time. Run `disk-guard.sh` before big steps. When two portals
