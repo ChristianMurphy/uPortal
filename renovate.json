@@ -131,10 +131,6 @@
       "matchPackageNames": ["/^com.sun.xml.bind/"]
     },
     {
-      "groupName": "Jadira Usertype",
-      "matchPackageNames": ["/^org.jadira.usertype/"]
-    },
-    {
       "groupName": "database images",
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["docker"]
