@@ -1,8 +1,13 @@
 # Handoff: Portlet Administration as an admin page
 
-Branch `feat/admin-portlet-administration` in uPortal, on top of `feat/admin-shared-pickers`, and in
-uPortal-start, on top of `feat/admin-pages-foundation-r2` with `test/admin-portlet-specs` merged. It
-converts the flows `portlet-manager` and `edit-portlet`.
+Branch `feat/admin-portlet-administration-r2` in uPortal and uPortal-start. It converts the flows
+`portlet-manager` and `edit-portlet`. It has no merges, so some commits of other branches are copied:
+
+* uPortal: `feat/admin-shared-pickers` at `30f258bc6`, then five commits of `fix/portlet-admin-categories`:
+  `c469698f0`, `3c31dd9cf`, `ec338c2cf`, `9a3b85b04` and `af3377acd`. Their copies are the first five
+  commits on the branch. Skip them when the page is put on a branch that has the fix.
+* uPortal-start: `test/admin-portlet-specs` at `c540589c`, then the three commits of
+  `feat/admin-pages-foundation-r2` and the groups spec of `feat/admin-groups-manager-r2` (`6f49a4e3`).
 
 ## From the flows to the page
 
@@ -49,11 +54,22 @@ and the configuration mode, so the shared permission editor isn't used here.
   `PortletMaintenanceScheduler` and `PortletAdministrationHelper` read in the same way. With another
   offset they didn't.
 
+* **An unchanged portlet is stored as it was.** A list without a value has the choice "Not set
+  (default)". The save doesn't add parameters that only repeat a default. It keeps the empty values that
+  the form doesn't show. It adds an entry with the time and the user to the lifecycle, as before.
+* **A portlet without a state** needs `MANAGE_CREATED`, as one in the state Created does. Nobody can
+  browse or use it until it has a state.
+* **Someone with only `MANAGE_EXPIRED` or `MANAGE_MAINTENANCE`** can open and change a published portlet of
+  the category by its URL, but the list doesn't have it. The list needs the exact permission of the
+  state. For the form, a stronger one is enough. I left both rules as they are, because
+  `/api/portlets.json` shares the first one.
+
 ## Assertions that changed in the specs
 
 | Spec | Before | Now | Why |
 | --- | --- | --- | --- |
 | `portlet-manager.spec.ts`, `portlet-editing.spec.ts` | `PUBLISHED`, `MAINTENANCE` in the list | the same words in any case | The list showed the state's code in every language |
+| `entity-picker.spec.ts` | another category isn't stored | it is | `fix/portlet-admin-categories` |
 | `entity-picker.spec.ts` | a stored choice can't be taken out | it can, on the page | The defect in the row "Entity picker" |
 
 Both forms of each assertion pass on the portlet and on the page. The other changes are in the page
@@ -64,15 +80,17 @@ objects, such as a button in place of a link.
 * `portlet-manager.spec.ts`, `portlet-editing.spec.ts` and `entity-picker.spec.ts` passed on the portlet
   before any change (14 of 14 tests).
 * On the page, the same specs, `groups-manager.spec.ts`, `admin-pages.spec.ts` and the new
-  `portlet-administration.spec.ts` ran together on a local portal (HSQLDB, JDK 11, Chromium 1243). 32 of 33
-  tests passed. In the other one, the list answered 500 because of the race described below. The new spec
-  passed after its lookup of a category stopped using the list.
+  `portlet-administration.spec.ts` pass together on a local portal (HSQLDB, JDK 11, Chromium 1243, 35 tests).
+* I opened the 93 portlets of the quickstart data and saved them unchanged. In the database, each of them got its new
+  lifecycle entry. The definitions, parameters, preferences, permissions and categories were the same as
+  before. `portlet-administration.spec.ts` does the same with the exported definitions, in half a
+  minute.
+* A portlet whose lifecycle rows were deleted is listed as "Unknown", and can be edited and removed. The APIs
+  `portlets.json`, `portletList`, `portletRegistry.json` and `marketplace/entries.json` answer 200 with it.
 * The HTTP replay on a reset local portal has no unexplained differences (2387 requests). It has new entries for
   the redirects of `/p/portlet-admin` and for `/api/v4-3/portlet/portlet-admin.html`.
 * The accessibility ratchet passes for the page. The layout check passes at 320, 390, 768 and 1024 pixels
   without the entries that the portlet had in its baseline.
-* The tests of `uPortal-admin-pages` pass with `feat/admin-shared-pickers` at `81d630a` merged. That merge isn't
-  on the branch yet.
 * `portlet-administration.spec.ts` signs in as administrators with `MANAGE` or `MANAGE_APPROVED` on one
   category only. They get 403 for other portlets, also with a changed id. One test runs without JavaScript.
 * The tests of `uPortal-portlets` and `uPortal-admin-pages`, SpotBugs and the format check pass.
@@ -80,17 +98,16 @@ objects, such as a button in place of a link.
   1366 pixels. No element is outside the screen at the six widths. axe found a seeded image without a text.
 * The new tests of the helper fail without their fixes.
 
+* The portal with this branch and `fix/list-portlets-while-one-is-deleted` keeps the query budget of the page: no
+  statements, where the portlet needed one for its first request.
+
 ## Open
 
-* A changed category shows up late, until `fix/portlet-admin-categories` is merged. The assertion of
-  that defect in `entity-picker.spec.ts` is still the old one.
 * A permission that was granted after a user signed in counts later, for the same reason as before
   (`fix/decision-marker-stamps`).
 * When two administrators change one portlet, the last one to save overwrites the other.
-* The list answers 500 when a portlet is deleted while the portal reads all of them. The query in
-  `JpaPortletDefinitionDao.getPortletDefinitions` then throws an `EntityNotFoundException`.
-  `/api/portlets.json` uses the same query, and `/api/portletList` fails in the same way. It happened in two
-  of the local runs, where other specs delete portlets in parallel, so it can fail a CI run. The fix belongs in the DAO.
+* The list answers 500 when a portlet is deleted while the portal reads all of them. The fix is on
+  `fix/list-portlets-while-one-is-deleted`.
 * `AdminPagesMvc` can't give a user `canManage` or `canConfigure`, and has no way to stub the registry. The
   tests here read the registry with reflection. The redirect to the configuration mode is tested in
   the browser spec.
@@ -106,5 +123,6 @@ objects, such as a button in place of a link.
 | MOD-I? | Portlets | A portlet planned for 00:30 was published at 12:30, and one for 12:30 a day later. | **Fixed** ("fix(portlets): keep noon and midnight in publishing dates"). |
 | MOD-I? | Portlets | A new portlet with a planned maintenance had no lifecycle state. Saving a published one after its maintenance should have started failed. | **Fixed** ("fix(portlets): give a portlet with planned maintenance its state"). |
 | MOD-I? | Portlets | A maintenance could not be planned in a browser east of UTC, because the stored offset has no place for a minus. | **Fixed** by the page, which stores UTC. |
-| MOD-I? | Persistence | Reading all portlet definitions fails with an `EntityNotFoundException` when another request deletes one of them. The admin list and `/api/portletList` then answer 500. | **Open.** |
+| MOD-I? | API, Portlets | One portlet without a lifecycle state made `/api/portlets.json` and the admin list answer 500. It couldn't be saved or removed, and the planned maintenance of the portlets after it didn't start or end. | **Fixed** ("fix(api): list a portlet that has no lifecycle state" and "fix(portlets): save and remove a portlet without a lifecycle state"). |
+| MOD-I? | Portlets | Saving a portlet unchanged stored the first choice of each list without a value, and added parameters with their defaults. It also dropped empty preference values. | **Fixed** by the page and "fix(portlets): change only what the form of a portlet changed". |
 | MOD-I? | Portlets | Types such as App Launcher hid the preferences that an administrator had added, and dropped them at the next save. A text area that a type describes was never saved. | **Fixed** by the page. |
