@@ -2115,7 +2115,10 @@ tenants, their template data and the settings in `servicesContext.xml` stay as t
   page of its own with the question. The portlet asked with a script. The question before an update
   says that the portal imports the contact's account and the tenant's groups again.
 * A new tenant can't have the name or the fname of another one, also when the names differ only in
-  upper and lower case.
+  upper and lower case or in the spaces around them.
+* When a step aborts, what the steps before it did stays. After an aborted "Add a Tenant" the list doesn't
+  have the tenant, and you repair it by adding the tenant again. After an aborted removal the tenant is
+  still in the list, without its logo, its skin and the owner account of its layout. Remove it again.
 * When a step aborts an update, the tenant keeps its attributes. `TenantService.updateTenant` gives
   the `ITenantOperationsListener` classes a copy of the tenant and returns that copy.
 * The report shows the messages of your own `ITenantOperationsListener` classes as text. It keeps the

@@ -12,7 +12,7 @@ Branch `feat/admin-pages-tenant-manager-r3` in uPortal and uPortal-start, on top
   again. The entered values are in the form of the question, and the portal checks them again.
 * A new tenant can't have the name or the fname of another one. The template import runs before the
   tenant is stored, so it would change the data of the other tenant. Names that differ only in case
-  count as the same.
+  or in the spaces around them count as the same, and so do names that the database finds equal.
 * The report shows the messages of each step as text, with the entries of their lists. The hint to
   wait for the groups appears after a new tenant and after an update. The portlet showed it after
   every change.

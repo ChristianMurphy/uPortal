@@ -94,7 +94,7 @@ public class TenantManagerController {
             Model model,
             RedirectAttributes redirectAttributes) {
         final Set<String> chosen = optionalListener != null ? optionalListener : Set.of();
-        final String name = parameters.getOrDefault(NAME, "");
+        final String name = parameters.getOrDefault(NAME, "").trim();
         // The fname the administrator typed, or else one made from the name
         final String typed = parameters.getOrDefault(FNAME, "").trim();
         final String fname = typed.isEmpty() ? TenantFnames.fromName(name) : typed;
