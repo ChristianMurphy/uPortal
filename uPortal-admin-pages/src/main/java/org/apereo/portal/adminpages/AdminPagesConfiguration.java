@@ -39,7 +39,7 @@ import org.thymeleaf.templatemode.TemplateMode;
  * page's controller in the packages below this one, so a new page doesn't need a change here.
  */
 @Configuration
-@ComponentScan
+@ComponentScan(nameGenerator = AdminPageBeanNames.class)
 public class AdminPagesConfiguration extends WebMvcConfigurationSupport {
 
     /** Templates are {@code admin-pages/<page>/<view>.html} on the class path. */
