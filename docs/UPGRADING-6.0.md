@@ -1995,6 +1995,14 @@ in the database.
 If your site has its own `IUserLayoutStore`, an export stores these profiles until the store
 overrides `readUserProfileByFname`.
 
+## An imported profile no longer stops users without a layout from signing in
+
+In 5.17, a user who had no saved layout, but whose `*.profile.xml` file was imported, got error 500 at
+sign-in. Exports of 5.17 write such a file for every user whose `default` profile they stored, so an
+import of a complete export could shut out many users. Those users now sign in with the default layout,
+and their first change is saved. This includes users whose profiles were imported before the upgrade.
+You don't need to change the database.
+
 ## Layout actions on a node the layout no longer has answer 400
 
 A user who is signed in twice can change the layout from both sessions. Each session saves its
