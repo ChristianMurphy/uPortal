@@ -2070,6 +2070,14 @@ and the portlets on the user's own tabs had no match. Importing such a file then
 preferences. Exports now list both, and their import restores both. Files exported from 5.17
 still lack the preferences of the user's own portlets.
 
+## A portlet parameter without a value no longer causes error 500
+
+A portlet definition may have a `<parameter>` without a `<value>`. In 5.17, the save of a layout with
+such a portlet failed, sometimes already at the user's sign-in. If the parameter was `iconUrl`,
+`/api/portletList` and `/api/v4-3/dlm/portletRegistry.json` failed for everyone who could browse that
+portlet. Such a parameter now works like one with an empty value. You don't need to change your
+definitions.
+
 ## Layout actions on a node the layout no longer has answer 400
 
 A user who is signed in twice can change the layout from both sessions. Each session saves its
