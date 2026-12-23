@@ -23,7 +23,7 @@ portlet could lose its category, and nothing gave it back.
 * A read skips a member without a portlet.
 * `PortletDefinitionImporterExporter.deleteData`, the delete of the REST API, left the category, the
   permissions and the ratings. It now removes them in the same way as Portlet Administration. A
-  portlet with a rating couldn't be deleted through the API before. On the same portal, such a delete now works.
+  portlet with a rating couldn't be deleted through the API before.
 * A delete changes the categories under the same lock as an import.
 
 ## Evidence
@@ -39,17 +39,23 @@ portlet could lose its category, and nothing gave it back.
 | Before | 730 | 130 | 856 of 8438 |
 | After | 734 | 0 | 0 of 6722 |
 
+A review ran the same kind of load on landing 30's own code: 4 of 765 imported portlets had no
+category before, and 0 of 1040 after. No call blocked for more than 0.4 seconds when
+the same portlet was imported and deleted at once.
+
 The answers with 500 are the fault that `fix/list-portlets-while-one-is-deleted` fixes. The specs of
 Portlet Administration, the marketplace, the entity picker and import and export pass on the same build.
 
 ## Open
 
-* A database can have members of categories that the API left in the past. They aren't shown
-  anywhere, and nothing removes them now. A read writes a debug message for each.
+* A database can have members of categories whose portlet doesn't exist. Earlier deletes through the
+  API left them, and a failed import leaves them too, because its category and permissions are
+  already stored. They stay in the database, and a read writes a debug message for each. The lists of
+  portlets skip them. `/api/entities/category/<key>.json` lists them with the name `null`.
+* A delete that fails at its last step, the portlet itself, answers 500. The portlet then stays
+  without its category and permissions. Portlet Administration deletes in the same order.
 * A delete leaves permissions of the owner `UP_PORTLET_PUBLISH` on the portlet, such as the one for its
   configuration mode, as Portlet Administration does. The id of a deleted portlet isn't used again.
-* The local portal ran on the code of `-r2`, because a build of landing 30 didn't start with the
-  older uPortal-start that I have here.
 
 ## LOG rows
 
