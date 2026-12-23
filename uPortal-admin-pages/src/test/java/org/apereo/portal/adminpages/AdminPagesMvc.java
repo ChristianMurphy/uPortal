@@ -190,6 +190,11 @@ public final class AdminPagesMvc {
         return this;
     }
 
+    /** The mock that a page grants and removes permissions with. */
+    public IAuthorizationService authorizationService() {
+        return authorizationService;
+    }
+
     /** Takes every permission for this target away from the administrator. */
     public AdminPagesMvc denying(String target) {
         denied.add(target);
