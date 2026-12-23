@@ -83,6 +83,7 @@ public abstract class PermissionEditorController extends CustomGroupController {
             @RequestParam MultiValueMap<String, String> parameters,
             AdminPageFrame page,
             HttpSession session,
+            Model model,
             RedirectAttributes redirectAttributes) {
         final PermissionReference permission = getPermission(parameters);
         final Map<String, Assignment.Type> changes = new LinkedHashMap<>();
@@ -95,6 +96,16 @@ public abstract class PermissionEditorController extends CustomGroupController {
                 }
                 changes.put(parts[1], toType(parts[0]));
             }
+        }
+        final PermissionEditor.Loss loss = editor.findLoss(permission, changes, page.getPerson());
+        if (loss != null && !parameters.containsKey("confirmed")) {
+            final String shown = parameters.getFirst("shown");
+            model.addAttribute("loss", loss);
+            model.addAttribute("changes", parameters.getOrDefault("change", List.of()));
+            model.addAttribute("editor", editor.view(permission, shown, session, page.getPerson()));
+            model.addAttribute(
+                    "cancel", permission.getUrl(page, shown).substring(page.getPath().length()));
+            return "permission-editor/confirm";
         }
         editor.assign(permission, changes, page.getPerson());
         Notice.success(redirectAttributes, "admin.permission-editor.saved");

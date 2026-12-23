@@ -24,7 +24,7 @@
     <nav th:replace="~{permissions-administration/breadcrumbs :: trail(${owner}, ${activity})}"></nav>
     <h3 th:text="#{remove.permission}">Remove Permission</h3>
     <p th:text="#{remove.permission.confirmation(#{${assignment.typeKey}}, ${activity.name}, ${assignment.targetName}, ${assignment.principalName})}">You are about to remove it.</p>
-    <p th:if="${removesAll}" class="alert theme-warning" th:text="#{admin.permissions-administration.removes.all}">It gives every permission.</p>
+    <p th:if="${removesAll}" class="alert theme-warning" th:text="#{admin.permission-editor.removes.all}">It gives every permission.</p>
     <p th:if="${removesOwn}" class="alert theme-danger" th:text="#{admin.permissions-administration.removes.own}">You lose it too.</p>
     <form method="post" th:action="@{|${adminPage.path}/activity/delete|}" class="buttons">
         <input type="hidden" name="owner" th:value="${owner.fname}">
