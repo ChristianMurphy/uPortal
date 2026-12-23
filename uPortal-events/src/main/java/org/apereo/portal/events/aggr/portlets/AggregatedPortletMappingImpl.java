@@ -17,18 +17,19 @@ package org.apereo.portal.events.aggr.portlets;
 import java.io.Serializable;
 import javax.persistence.Cacheable;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.Transient;
+import org.apereo.portal.dao.usertype.FunctionalNameColumnConverter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.NaturalId;
 import org.hibernate.annotations.NaturalIdCache;
-import org.hibernate.annotations.Type;
 
 @Entity
 @Table(name = "UP_AGGR_PORTLET_MAPPING")
@@ -54,7 +55,7 @@ public final class AggregatedPortletMappingImpl implements AggregatedPortletMapp
 
     @NaturalId
     @Column(name = "PORTLET_FNAME", length = 255, nullable = false)
-    @Type(type = "fname")
+    @Convert(converter = FunctionalNameColumnConverter.class)
     private final String fname;
 
     @Transient private int hashCode = 0;

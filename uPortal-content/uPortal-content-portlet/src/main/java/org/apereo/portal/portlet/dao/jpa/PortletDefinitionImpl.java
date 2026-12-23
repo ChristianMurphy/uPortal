@@ -27,6 +27,7 @@ import javax.persistence.Cacheable;
 import javax.persistence.CascadeType;
 import javax.persistence.CollectionTable;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.ElementCollection;
 import javax.persistence.Embedded;
 import javax.persistence.Entity;
@@ -52,6 +53,7 @@ import javax.persistence.Version;
 import org.apache.commons.lang.Validate;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.dao.usertype.FunctionalNameColumnConverter;
 import org.apereo.portal.portlet.marketplace.IMarketplaceRating;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
@@ -69,7 +71,6 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.NaturalId;
 import org.hibernate.annotations.NaturalIdCache;
-import org.hibernate.annotations.Type;
 import org.springframework.util.StringUtils;
 
 /** Concrete JPA-managed implementation of {@link IPortletDefinition} . */
@@ -136,7 +137,7 @@ public class PortletDefinitionImpl implements IPortletDefinition {
     /** The "fName" of a portlet is its human-assigned unique identifier. */
     @NaturalId(mutable = true)
     @Column(name = "PORTLET_FNAME", length = 255, nullable = false)
-    @Type(type = "fname")
+    @Convert(converter = FunctionalNameColumnConverter.class)
     private String fname;
 
     @Column(name = "PORTLET_TITLE", length = 128, nullable = false)

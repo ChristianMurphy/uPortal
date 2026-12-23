@@ -24,6 +24,7 @@ import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.ParameterExpression;
 import javax.persistence.criteria.Root;
+import org.apereo.portal.dao.usertype.FunctionalNameType;
 import org.apereo.portal.jpa.BasePortalJpaDao;
 import org.springframework.stereotype.Repository;
 
@@ -100,14 +101,22 @@ import org.springframework.stereotype.Repository;
 
     @Override
     public ITenant getTenantByFName(String fname) {
+        // A query with an invalid fname fails with a PersistenceException. No tenant can have one,
+        // so the answer is the same as for an fname that no tenant has.
+        if (!FunctionalNameType.isValid(fname)) {
+            throw tenantNotFound(fname);
+        }
         final TypedQuery<JpaTenant> query = createCachedQuery(tenantByFNameQuery);
         query.setParameter(fnameParameter, fname);
         final List<JpaTenant> list = query.getResultList();
         if (list.size() == 0) {
-            final String msg = "Tenant not found with fname:  " + fname;
-            throw new IllegalArgumentException(msg);
+            throw tenantNotFound(fname);
         }
         return list.get(0);
+    }
+
+    private static IllegalArgumentException tenantNotFound(String fname) {
+        return new IllegalArgumentException("Tenant not found with fname:  " + fname);
     }
 
     @Override
