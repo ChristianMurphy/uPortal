@@ -28,10 +28,17 @@ It replaces the branch `feat/admin-permissions`. It converts the flow `permissio
 * `PermissionsAdministrationTest` has 10 tests. They cover each step for a student and a guest, a user
   without `VIEW_PERMISSIONS`, one without `EDIT_PERMISSIONS`, deleted principals and targets, a
   person with the name of a group, and 120 assignments on three pages.
+* A browser granted a permission on one group, on one category, on all groups and on all
+  categories. Each time the user could do what was granted, and no more.
 * axe with the WCAG 2.1 A and AA rules finds nothing in 8 views, and the checks of MOD-D52 find nothing at
   six widths.
 
 Nobody has looked at the page in Firefox, in Safari or with a screen reader.
+
+## Depends on
+
+`feat/admin-shared-pickers` has the fixes "find the name of a target in a fixed order" and "give a category
+the type category". The first one was in `feat/admin-permissions` before.
 
 ## Open
 
