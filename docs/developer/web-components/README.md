@@ -292,7 +292,8 @@ Consequences:
   `up-favorites { --primary-bg: #8c1d40; }`; tokens set only on the page's `:root` do not reach
   them.
 * Components follow the page's `color-scheme` rather than Bootstrap's `light dark` default, so a
-  component does not turn dark inside a light portal page.
+  component does not turn dark inside a light portal page. This needs the browser's own
+  `light-dark()`: Chrome or Edge 123, Firefox 120, or Safari 17.5.
 * Components draw their own small SVG icons; icon fonts (Font Awesome) do not reach into shadow
   roots.
 * Add a partial to `bootstrap.scss` only when a component needs it: the sheet is shared, but

@@ -20,12 +20,12 @@ import static org.junit.Assert.assertTrue;
 import java.io.File;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import javax.portlet.GenericPortlet;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import org.apereo.portal.adminpages.AdminPagePortlet;
 import org.apereo.portal.portlets.webcomponent.WebComponentPortlet;
 import org.apereo.portal.spring.web.portlet.DispatcherPortlet;
 import org.junit.Test;
@@ -44,11 +44,12 @@ public class FrameworkPortletClassesTest {
     private static final File PORTLET_XML = new File("src/main/webapp/WEB-INF/portlet.xml");
 
     /**
-     * Portlets that are deliberately not Spring dispatcher portlets: the framework portlet that
-     * anchors web-component channels in the portlet registry and never renders (MOD-D18).
+     * Portlets that are deliberately not Spring dispatcher portlets and never render: the one that
+     * anchors web-component channels in the portlet registry (MOD-D18), and the class of the
+     * portlets that became admin pages (ADR 0012).
      */
     private static final Set<Class<? extends GenericPortlet>> OTHER_PORTLETS =
-            Collections.singleton(WebComponentPortlet.class);
+            Set.of(AdminPagePortlet.class, WebComponentPortlet.class);
 
     @Test
     public void portletClassesAreDispatcherPortlets() throws Exception {

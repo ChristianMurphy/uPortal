@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.portlet.rendering.channel;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.Map;
@@ -125,6 +126,9 @@ public class PortalChannelRenderExecutionWorker implements IPortletRenderExecuti
         return result;
     }
 
+    @SuppressFBWarnings(
+            value = "XSS_SERVLET",
+            justification = "PortalChannelRenderer.render returns markup with its values escaped")
     private void writeExclusiveOutput(String output) throws IOException {
         if (response.getContentType() == null) {
             response.setContentType("text/html;charset=UTF-8");

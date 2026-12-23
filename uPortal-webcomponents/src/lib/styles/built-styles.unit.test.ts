@@ -1,8 +1,8 @@
 import { build } from 'vite-plus';
 import { describe, expect, it } from 'vite-plus/test';
 
-/** The JavaScript and CSS that `vp build` writes, read in memory. */
-async function builtCode(): Promise<string> {
+/** The JavaScript and CSS that `vp build` writes in the matching files, read in memory. */
+async function builtCode(files = /./): Promise<string> {
     const result = await build({
         configFile: 'vite.config.ts',
         logLevel: 'silent',
@@ -14,7 +14,7 @@ async function builtCode(): Promise<string> {
         if (!('output' in output)) {
             throw new TypeError('expected a finished build, not a watcher');
         }
-        for (const file of output.output) {
+        for (const file of output.output.filter(({ fileName }) => files.test(fileName))) {
             code.push(file.type === 'chunk' ? file.code : String(file.source));
         }
     }
@@ -37,5 +37,12 @@ describe('the built stylesheets', () => {
         const code = await builtCode();
         expect(code).toContain('light-dark(');
         expect(code).not.toContain('--lightningcss-');
+    }, 60_000);
+
+    // The admin pages link their stylesheet as a file, so nothing scales it in the browser
+    it('scale every rem of the admin pages', async () => {
+        const css = await builtCode(/up-admin-pages.*\.css$/);
+        expect(css).toContain('var(--up-rem)');
+        expect(css.match(/[\d.]+rem\b(?! \* var\(--up-rem-scale)/g) ?? []).toEqual([]);
     }, 60_000);
 });

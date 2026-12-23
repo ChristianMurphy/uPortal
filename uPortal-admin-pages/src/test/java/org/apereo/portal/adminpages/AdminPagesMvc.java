@@ -1,0 +1,254 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.adminpages;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.Locale;
+import javax.servlet.http.HttpServletRequest;
+import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.i18n.ILocaleStore;
+import org.apereo.portal.i18n.LocaleManager;
+import org.apereo.portal.portlet.om.IPortletDefinition;
+import org.apereo.portal.portlet.om.IPortletDefinitionId;
+import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
+import org.apereo.portal.portlet.rendering.adminpage.AdminPageChannelRenderer;
+import org.apereo.portal.portlet.rendering.adminpage.AdminPageRegistry;
+import org.apereo.portal.portlet.rendering.webcomponent.WebComponentModuleResolver;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IAuthorizationService;
+import org.apereo.portal.security.IPerson;
+import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.csrf.PortalCsrfSecurityRequestMatcher;
+import org.apereo.portal.url.LoginRefUrlEncoder;
+import org.apereo.portal.user.IUserInstance;
+import org.apereo.portal.user.IUserInstanceManager;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.springframework.context.MessageSource;
+import org.springframework.context.support.ReloadableResourceBundleMessageSource;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.servlet.support.csrf.CsrfRequestDataValueProcessor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
+import org.springframework.web.context.support.GenericWebApplicationContext;
+
+/**
+ * The admin servlet for tests: the real {@link AdminPagesConfiguration} with every page's
+ * controller, the portal's Messages bundles and Spring Security's CSRF filter. The portal's
+ * services are mocks. The page under test is published as one portlet definition that {@link
+ * #ADMIN} may see and {@link #STUDENT} may not.
+ *
+ * <p>{@link #withBean} adds the services that the page's controller needs. The controllers of the
+ * other pages are created only when a request reaches them, so their services can be left out.
+ */
+public final class AdminPagesMvc {
+
+    public static final String ADMIN = "admin";
+    public static final String STUDENT = "student";
+    public static final String GUEST = "guest";
+
+    public static final String STYLESHEET = "/uPortal/webcomponents/assets/up-admin-pages-1.css";
+    public static final String LOGIN_URL = "/uPortal/p/login?refUrl=";
+
+    private static final String CONTEXT_PATH = "/uPortal";
+    private static final String SERVLET_PATH = "/admin";
+    private static final String DEFINITION_ID = "42";
+
+    private final String page;
+    private final GenericWebApplicationContext root;
+    private final IPersonManager personManager = mock(IPersonManager.class);
+    private final IUserInstance userInstance = mock(IUserInstance.class);
+    private final IAuthorizationService authorizationService = mock(IAuthorizationService.class);
+    private final AdminPageRegistry adminPageRegistry = mock(AdminPageRegistry.class);
+    private final IPortletDefinitionRegistry definitionRegistry =
+            mock(IPortletDefinitionRegistry.class);
+    private final MockServletContext servletContext = new MockServletContext();
+    private final MockHttpSession session = new MockHttpSession();
+    private final HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
+    private final CsrfToken csrfToken;
+    private MockMvc mockMvc;
+
+    /**
+     * @param page the page's path under {@code /admin/}
+     */
+    public AdminPagesMvc(String page) throws IOException {
+        this.page = page;
+        root = new GenericWebApplicationContext(servletContext);
+        withBean("personManager", IPersonManager.class, personManager);
+        withBean("authorizationService", IAuthorizationService.class, authorizationService);
+        withBean("adminPageRegistry", AdminPageRegistry.class, adminPageRegistry);
+        withBean("definitionRegistry", IPortletDefinitionRegistry.class, definitionRegistry);
+        withBean("localeStore", ILocaleStore.class, mock(ILocaleStore.class));
+        withBean("messageSource", MessageSource.class, portalMessages());
+        withBean(
+                "requestDataValueProcessor",
+                CsrfRequestDataValueProcessor.class,
+                new CsrfRequestDataValueProcessor());
+
+        final IUserInstanceManager userInstanceManager = mock(IUserInstanceManager.class);
+        when(userInstanceManager.getUserInstance(any())).thenReturn(userInstance);
+        withBean("userInstanceManager", IUserInstanceManager.class, userInstanceManager);
+
+        final LoginRefUrlEncoder loginRefUrlEncoder = mock(LoginRefUrlEncoder.class);
+        when(loginRefUrlEncoder.encodeLoginAndRefUrl(any()))
+                .thenAnswer(
+                        call ->
+                                LOGIN_URL
+                                        + call.getArgument(0, HttpServletRequest.class)
+                                                .getRequestURI());
+        withBean("loginRefUrlEncoder", LoginRefUrlEncoder.class, loginRefUrlEncoder);
+
+        final WebComponentModuleResolver moduleResolver = mock(WebComponentModuleResolver.class);
+        when(moduleResolver.resolve(any(), eq(AdminPageFrame.STYLESHEET))).thenReturn(STYLESHEET);
+        withBean("moduleResolver", WebComponentModuleResolver.class, moduleResolver);
+
+        publish(page);
+        locale(Locale.ENGLISH);
+
+        final MockHttpServletRequest pageRequest = new MockHttpServletRequest();
+        pageRequest.setSession(session);
+        csrfToken = csrfTokens.generateToken(pageRequest);
+        csrfTokens.saveToken(csrfToken, pageRequest, new MockHttpServletResponse());
+    }
+
+    /** Adds a service, usually a mock, that the page's controller asks for. */
+    public <T> AdminPagesMvc withBean(Class<T> type, T bean) {
+        return withBean(type.getName(), type, bean);
+    }
+
+    private <T> AdminPagesMvc withBean(String name, Class<T> type, T bean) {
+        root.registerBean(name, type, () -> bean);
+        return this;
+    }
+
+    /** Renders the pages in this locale, as if the user had chosen it in the portal. */
+    public AdminPagesMvc locale(Locale locale) {
+        final LocaleManager localeManager = mock(LocaleManager.class);
+        when(localeManager.getLocales()).thenReturn(List.of(locale));
+        when(userInstance.getLocaleManager()).thenReturn(localeManager);
+        return this;
+    }
+
+    /** Sends a request with the user's session. */
+    public ResultActions perform(String user, MockHttpServletRequestBuilder request)
+            throws Exception {
+        final IPerson person = mock(IPerson.class);
+        when(person.getUserName()).thenReturn(user);
+        when(person.isGuest()).thenReturn(GUEST.equals(user));
+        when(person.getEntityIdentifier()).thenReturn(new EntityIdentifier(user, IPerson.class));
+        when(personManager.getPerson(any())).thenReturn(person);
+        when(userInstance.getPerson()).thenReturn(person);
+
+        final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
+        when(principal.canRender(anyString())).thenReturn(ADMIN.equals(user));
+        when(authorizationService.newPrincipal(user, IPerson.class)).thenReturn(principal);
+
+        return mockMvc()
+                .perform(
+                        request.contextPath(CONTEXT_PATH)
+                                .servletPath(SERVLET_PATH)
+                                .session(session));
+    }
+
+    /** Sends a form post with the CSRF token that the pages' forms carry. */
+    public ResultActions performWithCsrf(String user, MockHttpServletRequestBuilder request)
+            throws Exception {
+        return perform(user, request.param(csrfToken.getParameterName(), csrfToken.getToken()));
+    }
+
+    /**
+     * What the page put into its channel, inside its shadow root. jsoup keeps the content of a
+     * {@code template} element in the tree, so selectors find it.
+     */
+    public Document content(MvcResult result) {
+        return Jsoup.parseBodyFragment(
+                AdminPageChannelRenderer.getContent(result.getRequest(), page), "http://localhost");
+    }
+
+    /** The value of the hidden field that a form of the page has to have. */
+    public String csrfToken() {
+        return csrfToken.getToken();
+    }
+
+    /** Where the servlet forwards to, to get the portal page around the content. */
+    public String portalPage() {
+        return "/p/" + page + "/max/render.uP";
+    }
+
+    private void publish(String fname) {
+        final IPortletDefinitionId id = mock(IPortletDefinitionId.class);
+        when(id.getStringId()).thenReturn(DEFINITION_ID);
+        final IPortletDefinition definition = mock(IPortletDefinition.class);
+        when(definition.getFName()).thenReturn(fname);
+        when(definition.getPortletDefinitionId()).thenReturn(id);
+        when(adminPageRegistry.getPage(definition)).thenReturn(page);
+        when(definitionRegistry.getAllPortletDefinitions()).thenReturn(List.of(definition));
+    }
+
+    private MockMvc mockMvc() {
+        if (mockMvc == null) {
+            root.refresh();
+            final AnnotationConfigWebApplicationContext context =
+                    new AnnotationConfigWebApplicationContext();
+            context.setParent(root);
+            context.setServletContext(servletContext);
+            context.register(AdminPagesConfiguration.class);
+            context.addBeanFactoryPostProcessor(
+                    factory -> {
+                        for (final String name : factory.getBeanNamesForType(Object.class)) {
+                            if (factory.containsBeanDefinition(name)) {
+                                factory.getBeanDefinition(name).setLazyInit(true);
+                            }
+                        }
+                    });
+            context.refresh();
+
+            final PortalCsrfSecurityRequestMatcher matcher = new PortalCsrfSecurityRequestMatcher();
+            matcher.init();
+            final CsrfFilter csrfFilter = new CsrfFilter(csrfTokens);
+            csrfFilter.setRequireCsrfProtectionMatcher(matcher);
+            mockMvc = MockMvcBuilders.webAppContextSetup(context).addFilters(csrfFilter).build();
+        }
+        return mockMvc;
+    }
+
+    /** The bundles that the portal serves, read the way mvcContext.xml does. */
+    static ReloadableResourceBundleMessageSource portalMessages() {
+        final ReloadableResourceBundleMessageSource messages =
+                new ReloadableResourceBundleMessageSource();
+        messages.setBasename("file:../uPortal-webapp/src/main/resources/properties/i18n/Messages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setAlwaysUseMessageFormat(true);
+        messages.setFallbackToSystemLocale(false);
+        return messages;
+    }
+}
