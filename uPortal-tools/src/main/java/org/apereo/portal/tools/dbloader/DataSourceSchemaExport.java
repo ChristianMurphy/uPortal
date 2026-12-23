@@ -38,8 +38,8 @@ import org.hibernate.engine.jdbc.internal.FormatStyle;
 import org.hibernate.engine.jdbc.internal.Formatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -150,7 +150,10 @@ public class DataSourceSchemaExport implements ISchemaExport, HibernateConfigura
 
     private void handleSqlException(boolean failFast, String sqlCommand, Exception e) {
         if (failFast) {
-            logger.error("Failed to execute: {}\n\t{}", sqlCommand, NestedExceptionUtils.getMostSpecificCause(e).getMessage());
+            logger.error(
+                    "Failed to execute: {}\n\t{}",
+                    sqlCommand,
+                    NestedExceptionUtils.getMostSpecificCause(e).getMessage());
             throw new RuntimeException("Failed to execute: " + sqlCommand, e);
         } else {
             logger.debug(

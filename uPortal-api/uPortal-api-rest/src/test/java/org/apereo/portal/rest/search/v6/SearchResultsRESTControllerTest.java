@@ -70,7 +70,8 @@ public class SearchResultsRESTControllerTest {
         events = mock(IPortalSearchEventFactory.class);
         final PortalCsrfSecurityRequestMatcher csrfMatcher = new PortalCsrfSecurityRequestMatcher();
         csrfMatcher.init();
-        final CsrfFilter csrfFilter = new CsrfFilter(new HttpSessionCsrfTokenRepository());        csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
+        final CsrfFilter csrfFilter = new CsrfFilter(new HttpSessionCsrfTokenRepository());
+        csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
         csrfFilter.setRequireCsrfProtectionMatcher(csrfMatcher);
         mockMvc =
                 MockMvcBuilders.standaloneSetup(new SearchResultsRESTController(service, events))

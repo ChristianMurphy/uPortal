@@ -93,7 +93,8 @@ public class PopularPortletsController {
     @Autowired
     public void setPortletLayoutDao(
             PortletLayoutAggregationDao<? extends PortletLayoutAggregation> portletLayoutDao) {
-        this.portletLayoutDao = (PortletLayoutAggregationDao<PortletLayoutAggregation>) portletLayoutDao;
+        this.portletLayoutDao =
+                (PortletLayoutAggregationDao<PortletLayoutAggregation>) portletLayoutDao;
     }
 
     @RenderMapping

@@ -86,7 +86,8 @@ public class SelfEditAccountRESTControllerTest {
         tokenRepository = new HttpSessionCsrfTokenRepository();
         final PortalCsrfSecurityRequestMatcher csrfMatcher = new PortalCsrfSecurityRequestMatcher();
         csrfMatcher.init();
-        final CsrfFilter csrfFilter = new CsrfFilter(tokenRepository);        csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
+        final CsrfFilter csrfFilter = new CsrfFilter(tokenRepository);
+        csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
         csrfFilter.setRequireCsrfProtectionMatcher(csrfMatcher);
         mockMvc =
                 MockMvcBuilders.standaloneSetup(new SelfEditAccountRESTController(service))

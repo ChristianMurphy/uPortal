@@ -127,7 +127,8 @@ public class JavaManagementServerListener implements ServletContextListener {
     }
 
     /**
-     * @see jakarta.servlet.ServletContextListener#contextDestroyed(jakarta.servlet.ServletContextEvent)
+     * @see
+     *     jakarta.servlet.ServletContextListener#contextDestroyed(jakarta.servlet.ServletContextEvent)
      */
     @Override
     public void contextDestroyed(ServletContextEvent event) {

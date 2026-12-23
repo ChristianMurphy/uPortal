@@ -80,7 +80,8 @@ public class PortalCsrfSecurityRequestMatcherTest {
         matcher.init();
         // As securityContext.xml configures it:  <security:csrf request-matcher-ref=.../>
         tokens = new HttpSessionCsrfTokenRepository();
-        csrfFilter = new CsrfFilter(tokens);        csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
+        csrfFilter = new CsrfFilter(tokens);
+        csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
         csrfFilter.setRequireCsrfProtectionMatcher(matcher);
     }
 

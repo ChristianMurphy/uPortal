@@ -59,7 +59,8 @@ public class PopularPortletsService {
             AggregatedGroupLookupDao aggregatedGroupLookupDao,
             IPortletDefinitionDao portletDefinitionDao,
             IAuthorizationService authorizationService) {
-        this.portletLayoutDao = (PortletLayoutAggregationDao<PortletLayoutAggregation>) portletLayoutDao;
+        this.portletLayoutDao =
+                (PortletLayoutAggregationDao<PortletLayoutAggregation>) portletLayoutDao;
         this.aggregatedGroupLookupDao = aggregatedGroupLookupDao;
         this.portletDefinitionDao = portletDefinitionDao;
         this.authorizationService = authorizationService;

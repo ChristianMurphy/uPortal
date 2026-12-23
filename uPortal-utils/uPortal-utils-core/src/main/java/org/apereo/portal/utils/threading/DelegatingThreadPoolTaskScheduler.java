@@ -185,7 +185,8 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
     }
 
     @Override
-    public ScheduledFuture<?> scheduleAtFixedRate(Runnable task, Instant startTime, Duration period) {
+    public ScheduledFuture<?> scheduleAtFixedRate(
+            Runnable task, Instant startTime, Duration period) {
         task = wrapRunnable(task);
         startTime = getDelayedStartDate(startTime); // Add scheduled task delay
         startTime = startTime.plus(period); // Add period to inital run time
@@ -217,7 +218,8 @@ public class DelegatingThreadPoolTaskScheduler extends ThreadPoolTaskScheduler
     }
 
     @Override
-    public ScheduledFuture<?> scheduleWithFixedDelay(Runnable task, Instant startTime, Duration delay) {
+    public ScheduledFuture<?> scheduleWithFixedDelay(
+            Runnable task, Instant startTime, Duration delay) {
         task = wrapRunnable(task);
         startTime = getDelayedStartDate(startTime); // Add scheduled task delay
         startTime = startTime.plus(delay); // Add period to inital run time

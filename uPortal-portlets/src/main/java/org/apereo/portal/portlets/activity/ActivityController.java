@@ -80,18 +80,24 @@ public class ActivityController {
 
     @Autowired
     public void setSearchRequestAggregationDao(
-            SearchRequestAggregationDao<? extends SearchRequestAggregation> searchRequestAggregationDao) {
-        this.searchRequestAggregationDao = (SearchRequestAggregationDao<SearchRequestAggregation>) searchRequestAggregationDao;
+            SearchRequestAggregationDao<? extends SearchRequestAggregation>
+                    searchRequestAggregationDao) {
+        this.searchRequestAggregationDao =
+                (SearchRequestAggregationDao<SearchRequestAggregation>) searchRequestAggregationDao;
     }
 
     @Autowired
     public void setConcurrentUserAggregationDao(
-            ConcurrentUserAggregationDao<? extends ConcurrentUserAggregation> concurrentUserAggregationDao) {
-        this.concurrentUserAggregationDao = (ConcurrentUserAggregationDao<ConcurrentUserAggregation>) concurrentUserAggregationDao;
+            ConcurrentUserAggregationDao<? extends ConcurrentUserAggregation>
+                    concurrentUserAggregationDao) {
+        this.concurrentUserAggregationDao =
+                (ConcurrentUserAggregationDao<ConcurrentUserAggregation>)
+                        concurrentUserAggregationDao;
     }
 
     @Autowired
-    public void setLoginAggregationDao(LoginAggregationDao<? extends LoginAggregation> loginAggregationDao) {
+    public void setLoginAggregationDao(
+            LoginAggregationDao<? extends LoginAggregation> loginAggregationDao) {
         this.loginAggregationDao = (LoginAggregationDao<LoginAggregation>) loginAggregationDao;
     }
 

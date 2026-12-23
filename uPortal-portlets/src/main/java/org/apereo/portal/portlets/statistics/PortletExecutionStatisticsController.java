@@ -67,7 +67,8 @@ public class PortletExecutionStatisticsController
 
     @Autowired
     @Qualifier(value = "jpaPortletExecutionAggregationDao")
-    private PortletExecutionAggregationDao<? extends PortletExecutionAggregation> portletExecutionDao;
+    private PortletExecutionAggregationDao<? extends PortletExecutionAggregation>
+            portletExecutionDao;
 
     @Autowired private AggregatedGroupLookupDao aggregatedGroupLookupDao;
 

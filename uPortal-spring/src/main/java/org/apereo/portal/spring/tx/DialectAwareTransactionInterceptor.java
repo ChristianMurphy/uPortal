@@ -41,8 +41,7 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.StringUtils;
 
-public class DialectAwareTransactionInterceptor
-        extends TransactionInterceptor
+public class DialectAwareTransactionInterceptor extends TransactionInterceptor
         implements HibernateConfigurationAware {
     private static final Logger LOGGER =
             LoggerFactory.getLogger(DialectAwareTransactionInterceptor.class);
