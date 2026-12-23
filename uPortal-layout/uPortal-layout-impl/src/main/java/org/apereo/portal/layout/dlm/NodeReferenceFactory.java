@@ -230,16 +230,10 @@ public final class NodeReferenceFactory {
                 return null;
             }
 
-            // The owner's layout is missing, and the system's is here in its place. An export
-            // without
-            // the path could not be imported again. The layout id 0 is the system's layout.
+            // The owner has no layout, and this is the system's. A node of it with the same id is
+            // another node. The layout id 0 is the system's layout.
             if (userLayoutInfo.second.isFragmentMissing() && !"0".equals(dlmNodeMatcher.group(2))) {
-                throw new IllegalStateException(
-                        "The layout of '"
-                                + layoutOwnerUsername
-                                + "' has changes to the layout of '"
-                                + userName
-                                + "', who has no layout now. Import that one first");
+                return null;
             }
 
             final Document fragmentLayout = userLayoutInfo.second.getLayout();

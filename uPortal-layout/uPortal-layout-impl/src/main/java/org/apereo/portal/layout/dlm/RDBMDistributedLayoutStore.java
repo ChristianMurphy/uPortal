@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.lang.StringUtils;
 import org.apereo.portal.*;
@@ -376,6 +377,13 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         return struct_count == 0 ? false : true;
     }
 
+    private static final Pattern FRAGMENT_NODE_ID =
+            Pattern.compile(
+                    Constants.FRAGMENT_ID_USER_PREFIX
+                            + "([0-9]+)"
+                            + Constants.FRAGMENT_ID_LAYOUT_PREFIX
+                            + "[0-9]+[ns][0-9]+");
+
     @Override
     public org.dom4j.Element exportLayout(IPerson person, IUserProfile profile) {
         org.dom4j.Element layout = getExportLayoutDom(person, profile);
@@ -553,6 +561,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
 
         // (4) Convert internal DLM noderefs to external form (pathrefs)...
+        final Set<String> ownersOfMissingNodes = new LinkedHashSet<>();
         for (final Iterator<org.dom4j.Attribute> origins =
                         (Iterator<org.dom4j.Attribute>)
                                 (Iterator<?>) layoutDoc.selectNodes("//@dlm:origin").iterator();
@@ -574,6 +583,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             person.getAttribute(IPerson.USERNAME),
                             org.getValue());
                 }
+                this.addOwnerOf(org.getValue(), ownersOfMissingNodes);
             }
         }
         for (final Iterator<org.dom4j.Attribute> it =
@@ -597,6 +607,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             person.getAttribute(IPerson.USERNAME),
                             target.getValue());
                 }
+                this.addOwnerOf(target.getValue(), ownersOfMissingNodes);
             }
         }
         for (final Iterator<org.dom4j.Attribute> names =
@@ -630,10 +641,28 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             person.getAttribute(IPerson.USERNAME),
                             n.getValue());
                 }
+                this.addOwnerOf(n.getValue(), ownersOfMissingNodes);
             }
+        }
+        if (!ownersOfMissingNodes.isEmpty()) {
+            logger.warn(
+                    "The exported layout of user '{}' is damaged. Its import fails or loses changes."
+                            + " It has changes to nodes that the layouts of these users don't have"
+                            + " now: {}",
+                    person.getUserName(),
+                    ownersOfMissingNodes);
         }
 
         return layoutDoc.getRootElement();
+    }
+
+    private void addOwnerOf(final String nodeId, final Set<String> owners) {
+        final Matcher fragmentNode = FRAGMENT_NODE_ID.matcher(nodeId);
+        if (fragmentNode.matches()) {
+            final int ownerId = Integer.parseInt(fragmentNode.group(1));
+            final String owner = this.userIdentityStore.getPortalUserName(ownerId);
+            owners.add(owner != null ? owner : "id " + ownerId);
+        }
     }
 
     /**
@@ -1245,7 +1274,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             key = new Tuple<>(person.getUserName(), name);
             layoutDoc = layoutCache.getIfPresent(key);
             if (layoutDoc != null) {
-                return copyOf(layoutDoc);
+                return (Document) layoutDoc.cloneNode(true);
             }
         }
 
@@ -1253,19 +1282,13 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         Element layout = layoutDoc.getDocumentElement();
         layout.setAttribute(Constants.NS_DECL, Constants.NS_URI);
 
-        if (layoutCache != null && key != null) {
-            layoutCache.put(key, copyOf(layoutDoc));
+        // The user can get a layout at any time, and the cache lives as long as the portal. A copy
+        // wouldn't have the mark either.
+        if (layoutCache != null && key != null && !isSystemLayout(layoutDoc)) {
+            layoutCache.put(key, (Document) layoutDoc.cloneNode(true));
         }
 
         return layoutDoc;
-    }
-
-    private static Document copyOf(final Document layout) {
-        final Document copy = (Document) layout.cloneNode(true);
-        if (isSystemLayout(layout)) {
-            markSystemLayout(copy);
-        }
-        return copy;
     }
 
     /**
@@ -1331,7 +1354,6 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             fragmentMissing =
                     this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale);
             // The merge drops changes to nodes that it doesn't find. Those to a missing fragment
-            // must
             // stay in the user's own layout, in this session and in the database.
             final Document mergedPLF = fragmentMissing ? (Document) PLF.cloneNode(true) : PLF;
             ILF = this.createCompositeILF(person, mergedPLF, applicableLayouts, integrationResult);

@@ -31,6 +31,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -120,6 +122,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -718,19 +721,74 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(page, outline(signInAsZoe().getLayout()));
     }
 
-    /** The file would have node ids in place of paths, and couldn't be imported again */
+    /**
+     * The file has node ids in place of paths, so it can't be imported. The export says so once,
+     * and doesn't fail, because a full export would skip every later type.
+     */
     @Test
-    public void exportOfASubscriberAfterAResetOfTheFragmentOwnerFails() {
+    public void exportOfASubscriberAfterAResetOfTheFragmentOwnerWarns() {
         importAll();
         signInAsZoe();
-        final org.dom4j.Element welcome = export("welcome-lo");
         resetFragmentOwner();
 
-        final RuntimeException refused =
-                assertThrows(RuntimeException.class, () -> export("fixture-zoe"));
-        final String message = String.valueOf(rootCause(refused).getMessage());
-        assertTrue(message, message.contains("'fixture-lo', who has no layout"));
-        assertEquals(welcome.asXML(), export("welcome-lo").asXML());
+        final List<String> warnings = new ArrayList<>();
+        final org.dom4j.Element exported = exportWithWarnings("fixture-zoe", warnings);
+
+        assertEquals("u10l1s7", exported.valueOf("//@dlm:origin"));
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("user 'fixture-zoe' is damaged"));
+        assertTrue(warnings.get(0), warnings.get(0).endsWith("[fixture-lo]"));
+
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE USER_ID = ?", FIXTURE_LO);
+        clearFragments();
+        store.importLayout(exported);
+        assertTrue(
+                "the change to the owner's tab is lost",
+                stored(ZOE).toString().contains("dlm:origin=## DLM: ORPHANED DATA ##"));
+        importFixture("fixture-zoe.layout.xml");
+        warnings.clear();
+        exportWithWarnings("fixture-zoe", warnings);
+        assertEquals(Collections.emptyList(), warnings);
+    }
+
+    /**
+     * One exporter lives as long as the portal, and must not keep the system's layout as the
+     * owner's
+     */
+    @Test
+    public void exporterSeesTheOwnersLayoutOnceItIsBack() {
+        importAll();
+        signInAsZoe();
+        final String file = export("fixture-zoe").asXML();
+        jdbc.update("DELETE FROM UP_LAYOUT_PARAM WHERE USER_ID = ?", FIXTURE_LO);
+        jdbc.update("DELETE FROM UP_LAYOUT_STRUCT WHERE USER_ID = ?", FIXTURE_LO);
+        clearFragments();
+        final LayoutExporter exporter = exporter();
+        assertNotEquals(file, exporter.exportData("fixture-zoe").second.asXML());
+
+        importFixture("fixture-lo.fragment-layout.xml");
+        clearFragments();
+
+        assertEquals(file, exporter.exportData("fixture-zoe").second.asXML());
+    }
+
+    private org.dom4j.Element exportWithWarnings(String userName, List<String> warnings) {
+        final ch.qos.logback.classic.Logger log =
+                (ch.qos.logback.classic.Logger)
+                        LoggerFactory.getLogger(RDBMDistributedLayoutStore.class);
+        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        log.addAppender(appender);
+        try {
+            return export(userName);
+        } finally {
+            log.detachAppender(appender);
+            for (final ILoggingEvent event : appender.list) {
+                if (event.getMessage().startsWith("The exported layout")) {
+                    warnings.add(event.getFormattedMessage());
+                }
+            }
+        }
     }
 
     /** Only the users with changes to the missing fragment are kept from changing their layouts */
@@ -1210,8 +1268,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         saveTheLayoutUnderAnotherProfile(FIXTURE_LO);
         final LayoutExporter exporter = exporter();
 
-        // It has changes to the owner's layout, which the fragment doesn't show
-        assertThrows(RuntimeException.class, () -> exporter.exportData("fixture-zoe"));
+        exporter.exportData("fixture-zoe");
 
         assertEquals(own, outline(dom(exporter.exportData("fixture-lo").second)));
     }

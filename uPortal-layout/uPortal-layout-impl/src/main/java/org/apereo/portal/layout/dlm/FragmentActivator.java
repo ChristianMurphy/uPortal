@@ -350,9 +350,8 @@ public class FragmentActivator {
                             owner, Collections.singletonList(locale));
             profile.setLocaleManager(localeManager);
 
-            // The owner's own profile, also if it has no stylesheets: the layout needs none, and
-            // the
-            // owner has no layout under the system's profile
+            // The owner's own profile, also if it has no stylesheets. The layout doesn't need them,
+            // and the owner doesn't have a layout under the system's profile.
             view.setProfileId(profile.getProfileId());
             view.setLayoutId(profile.getLayoutId());
 
