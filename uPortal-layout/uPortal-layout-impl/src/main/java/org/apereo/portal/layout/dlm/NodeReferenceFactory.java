@@ -42,7 +42,7 @@ public final class NodeReferenceFactory {
 
     private static final Pattern DLM_PATH_REF_DELIM = Pattern.compile("\\:");
     private static final Pattern USER_NODE_PATTERN = Pattern.compile("\\A([a-zA-Z]\\d*)\\z");
-    private static final Pattern DLM_NODE_PATTERN = Pattern.compile("u(\\d+)l\\d+([ns]\\d+)");
+    private static final Pattern DLM_NODE_PATTERN = Pattern.compile("u(\\d+)l(\\d+)([ns]\\d+)");
     private static final int LAYOUT_ID_FIRST_NODE = 1;
     private final Log log = LogFactory.getLog(getClass());
 
@@ -214,7 +214,7 @@ public final class NodeReferenceFactory {
         final Matcher dlmNodeMatcher = DLM_NODE_PATTERN.matcher(dlmNoderef);
         if (dlmNodeMatcher.matches()) {
             final int userId = Integer.valueOf(dlmNodeMatcher.group(1));
-            final String nodeId = dlmNodeMatcher.group(2);
+            final String nodeId = dlmNodeMatcher.group(3);
 
             final String userName = this.userIdentityStore.getPortalUserName(userId);
             final Tuple<String, DistributedUserLayout> userLayoutInfo =
@@ -228,6 +228,18 @@ public final class NodeReferenceFactory {
                                 + dlmNoderef
                                 + " cannot be resolved.");
                 return null;
+            }
+
+            // The owner's layout is missing, and the system's is here in its place. An export
+            // without
+            // the path could not be imported again. The layout id 0 is the system's layout.
+            if (userLayoutInfo.second.isFragmentMissing() && !"0".equals(dlmNodeMatcher.group(2))) {
+                throw new IllegalStateException(
+                        "The layout of '"
+                                + layoutOwnerUsername
+                                + "' has changes to the layout of '"
+                                + userName
+                                + "', who has no layout now. Import that one first");
             }
 
             final Document fragmentLayout = userLayoutInfo.second.getLayout();

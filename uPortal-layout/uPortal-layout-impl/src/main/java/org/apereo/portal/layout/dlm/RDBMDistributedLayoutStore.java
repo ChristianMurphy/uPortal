@@ -1245,7 +1245,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             key = new Tuple<>(person.getUserName(), name);
             layoutDoc = layoutCache.getIfPresent(key);
             if (layoutDoc != null) {
-                return (Document) layoutDoc.cloneNode(true);
+                return copyOf(layoutDoc);
             }
         }
 
@@ -1254,10 +1254,18 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         layout.setAttribute(Constants.NS_DECL, Constants.NS_URI);
 
         if (layoutCache != null && key != null) {
-            layoutCache.put(key, (Document) layoutDoc.cloneNode(true));
+            layoutCache.put(key, copyOf(layoutDoc));
         }
 
         return layoutDoc;
+    }
+
+    private static Document copyOf(final Document layout) {
+        final Document copy = (Document) layout.cloneNode(true);
+        if (isSystemLayout(layout)) {
+            markSystemLayout(copy);
+        }
+        return copy;
     }
 
     /**
@@ -1322,9 +1330,9 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final IntegrationResult integrationResult = new IntegrationResult();
             fragmentMissing =
                     this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale);
-            // The merge drops the changes to nodes that it doesn't find. Those of a missing
-            // fragment
-            // must stay in the user's own layout, here and in the database.
+            // The merge drops changes to nodes that it doesn't find. Those to a missing fragment
+            // must
+            // stay in the user's own layout, in this session and in the database.
             final Document mergedPLF = fragmentMissing ? (Document) PLF.cloneNode(true) : PLF;
             ILF = this.createCompositeILF(person, mergedPLF, applicableLayouts, integrationResult);
             // push optimizations made during merge back into db.
@@ -1345,8 +1353,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
     /**
      * Whether the user's own layout names nodes of a fragment that has no layout now: the owner's
-     * layout can't be read, or the owner hasn't saved one, as after a reset. In the second case the
-     * fragment shows the system's layout under the layout id 0. Changes to that one don't count.
+     * layout can't be read, or the system's was read in its place, as after a reset. That one has
+     * the layout id 0 in a fragment (see FragmentActivator). Changes to it don't count.
      */
     private boolean hasChangesToMissingFragment(
             final Document plf, final List<FragmentDefinition> fragments, final Locale locale) {
@@ -1989,8 +1997,16 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                 this.getReadOnlyProfile(person, UserProfile.DEFAULT_PROFILE_FNAME);
         requireImportedLayout(person, profile);
         final DistributedUserLayout userLayout = this.getUserLayout(person, profile);
+        final boolean ownerWithoutLayout =
+                this.isFragmentOwner(userName) && isSystemLayout(getPLF(person));
 
-        return new Tuple<>(userName, userLayout);
+        return new Tuple<>(
+                userName,
+                new DistributedUserLayout(
+                        userLayout.getLayout(),
+                        userLayout.getDistributedStructureStylesheetUserPreferences(),
+                        userLayout.getDistributedThemeStylesheetUserPreferences(),
+                        ownerWithoutLayout));
     }
 
     private static final List<FormOfLayoutCorruption> KNOWN_FORMS_OF_LAYOUT_CORRUPTION =
