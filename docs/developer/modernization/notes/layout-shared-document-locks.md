@@ -82,12 +82,12 @@ common case it doesn't keep the document locked while it waits for a row (MOD-I3
 * `getPreviousSiblingId` steps with `getNextSibling` when it skips a node that isn't an element. The
   layout has only elements there, so it doesn't matter today.
 
-## Proposed LOG rows
+## LOG rows
 
 | Row | Status |
 | --- | --- |
 | MOD-I569 | **Fixed** on `fix/layout-shared-document-locks`: a render reads the document's events under the lock and then works from that list. Test `aRenderDoesNotSeeAnotherSessionsLaterChange`. |
 | MOD-I570 | **Fixed** on `fix/layout-shared-document-locks`. Test `readsAndUpdatesWaitWhileAnotherSessionHoldsTheSharedLayout`. |
 | MOD-I406 | **Open**, add: since `fix/layout-shared-document-locks`, `updateNode` and `setUserPreference` keep the shared document locked during database calls. A hang through `updateNode` then blocks all of the user's sessions and not only one. |
-| MOD-I? | Layout. `LayoutRESTController` and `PortletMarketplaceController` merge into the session's PLF through `userLayoutStore.getUserLayout`, and may save it, without the layout manager's monitor. Older than `fix/layout-shared-document-locks`. **Open.** |
-| MOD-I? | Layout. `addNode`, `moveNode`, `deleteNode` and `setUserPreference` change the session's PLF without the layout manager's monitor, which only `updateNode` takes. A forced reload in the same session during `addNode` gave a `NullPointerException` in `HandlerUtils.getPLFNode`, called from `DistributedLayoutManager.addNode`. Older than `fix/layout-shared-document-locks`. **Open.** |
+| MOD-I573 | Layout. `LayoutRESTController` and `PortletMarketplaceController` merge into the session's PLF through `userLayoutStore.getUserLayout`, and may save it, without the layout manager's monitor. Older than `fix/layout-shared-document-locks`. **Open.** |
+| MOD-I574 | Layout. `addNode`, `moveNode`, `deleteNode` and `setUserPreference` change the session's PLF without the layout manager's monitor, which only `updateNode` takes. A forced reload in the same session during `addNode` gave a `NullPointerException` in `HandlerUtils.getPLFNode`, called from `DistributedLayoutManager.addNode`. Older than `fix/layout-shared-document-locks`. **Open.** |
