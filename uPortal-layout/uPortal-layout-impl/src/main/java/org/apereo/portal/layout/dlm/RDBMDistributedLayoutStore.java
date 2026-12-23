@@ -1383,7 +1383,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
      */
     @Override
     public Document getFragmentLayout(IPerson person, IUserProfile profile) {
-
+        requireImportedLayout(person, profile);
         return this._safeGetUserLayout(person, profile);
     }
 
@@ -1917,6 +1917,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         // FragmentActivator reads the layout of this profile too, so its layout id must be the same
         final IUserProfile profile =
                 this.getReadOnlyProfile(person, UserProfile.DEFAULT_PROFILE_FNAME);
+        requireImportedLayout(person, profile);
         final DistributedUserLayout userLayout = this.getUserLayout(person, profile);
 
         return new Tuple<>(userName, userLayout);
