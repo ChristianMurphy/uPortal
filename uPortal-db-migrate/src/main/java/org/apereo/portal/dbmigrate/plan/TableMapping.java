@@ -17,6 +17,7 @@ package org.apereo.portal.dbmigrate.plan;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import org.apereo.portal.dbmigrate.schema.ForeignKey;
 import org.apereo.portal.dbmigrate.schema.Names;
 import org.apereo.portal.dbmigrate.schema.Table;
@@ -29,6 +30,8 @@ public final class TableMapping {
     private final List<ColumnMapping> columns;
     private final List<ForeignKey> deferredForeignKeys = new ArrayList<>();
     private final List<String> notes = new ArrayList<>();
+    private final List<Object[]> addedRows = new ArrayList<>();
+    private UnaryOperator<Object[]> rowEdit = UnaryOperator.identity();
     private String sourceFilter;
     private long sourceRows = -1;
     private long targetRows = -1;
@@ -104,6 +107,24 @@ public final class TableMapping {
 
     public void sourceFilter(String filter) {
         this.sourceFilter = filter;
+    }
+
+    /** Changes each source row after it is read; the values are those of the sourced columns. */
+    public void editRows(UnaryOperator<Object[]> edit) {
+        this.rowEdit = edit;
+    }
+
+    public Object[] edit(Object[] sourceRow) {
+        return rowEdit.apply(sourceRow);
+    }
+
+    /** Copies a row that the source doesn't have: a value for each sourced column. */
+    public void addRow(Object[] sourceRow) {
+        addedRows.add(sourceRow);
+    }
+
+    public List<Object[]> addedRows() {
+        return Collections.unmodifiableList(addedRows);
     }
 
     public List<String> notes() {

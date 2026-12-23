@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
@@ -22,6 +23,7 @@ import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.batch.infrastructure.item.database.JdbcBatchItemWriter;
 import org.springframework.batch.infrastructure.item.database.JdbcCursorItemReader;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
@@ -113,7 +115,7 @@ public final class TableCopier {
     }
 
     /** A source row: the sourced columns' values, read the vendor-neutral way. */
-    static Object[] readRow(ResultSet rs, List<ColumnMapping> sourced) throws SQLException {
+    public static Object[] readRow(ResultSet rs, List<ColumnMapping> sourced) throws SQLException {
         Object[] values = new Object[sourced.size()];
         for (int i = 0; i < sourced.size(); i++) {
             ColumnMapping c = sourced.get(i);
@@ -124,8 +126,26 @@ public final class TableCopier {
 
     private JdbcCursorItemReader<Object[]> reader(String name, String sql, List<ColumnMapping> cols)
             throws Exception {
+        return reader(name, sql, (rs, n) -> readRow(rs, cols), List.of());
+    }
+
+    /** Reads the rows of the query, then the added ones. */
+    JdbcCursorItemReader<Object[]> reader(
+            String name, String sql, RowMapper<Object[]> rows, List<Object[]> added)
+            throws Exception {
+        Iterator<Object[]> more = added.iterator();
         JdbcCursorItemReader<Object[]> reader =
-                new JdbcCursorItemReader<>(source, sql, (rs, n) -> readRow(rs, cols));
+                new JdbcCursorItemReader<>(source, sql, rows) {
+                    // A driver may refuse next() after the last row, so it isn't called again
+                    private boolean sourceEnded;
+
+                    @Override
+                    protected Object[] doRead() throws Exception {
+                        Object[] row = sourceEnded ? null : super.doRead();
+                        sourceEnded = row == null;
+                        return sourceEnded && more.hasNext() ? more.next() : row;
+                    }
+                };
         reader.setName(name);
         reader.setFetchSize(sourceDialect.streamingFetchSize(fetchSize));
         // PostgreSQL only streams inside a transaction; MySQL streaming result sets have no row
@@ -204,9 +224,15 @@ public final class TableCopier {
 
     /** The chunk-oriented step that copies one table. */
     public Step copyStep(TableMapping m) throws Exception {
+        List<ColumnMapping> sourced = m.sourcedColumns();
         return new StepBuilder(copyStepName(m), jobRepository)
                 .<Object[], Object[]>chunk(batchSize)
-                .reader(reader("read:" + m.key(), selectSql(m, sourceDialect), m.sourcedColumns()))
+                .reader(
+                        reader(
+                                "read:" + m.key(),
+                                selectSql(m, sourceDialect),
+                                (rs, n) -> m.edit(readRow(rs, sourced)),
+                                m.addedRows()))
                 .processor(processor(m))
                 .writer(writer(m))
                 .transactionManager(targetTransactions)
