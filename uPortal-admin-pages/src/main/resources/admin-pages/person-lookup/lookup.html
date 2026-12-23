@@ -27,7 +27,8 @@
 <html xmlns:th="http://www.thymeleaf.org">
 <body>
 <div th:fragment="lookup(path, select)" class="person-lookup">
-    <form method="get" th:action="@{|${adminPage.path}${path}|}" role="search" class="person-search">
+    <form method="get" th:action="@{|${adminPage.path}${path}|}" role="search" class="person-search"
+          th:aria-label="#{search.for.users}">
         <select name="attribute" class="form-control" th:aria-label="#{type}">
             <option value="" th:text="#{default.directory.attributes}">Default (directory attributes)</option>
             <option th:each="name : ${lookup.attributes}" th:value="${name}" th:selected="${name == lookup.attribute}"
