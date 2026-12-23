@@ -14,22 +14,17 @@
  */
 package org.apereo.portal.security;
 
-import org.jasypt.encryption.pbe.PBEStringEncryptor;
+import org.apereo.portal.soffit.service.PasswordBasedTextEncryptor;
 
 /**
- * JasyptPBEStringEncryptionServiceImpl is an implementation of IStringEncryptionService that uses a
- * configurable Jasypt PBEStringEncryptor to perform string encryption and decryption.
+ * An {@link IStringEncryptionService} that encrypts with a password. Values that uPortal 5
+ * encrypted with jasypt can be read.
  */
-public class JasyptPBEStringEncryptionServiceImpl implements IStringEncryptionService {
+public class PasswordBasedStringEncryptionService implements IStringEncryptionService {
 
-    PBEStringEncryptor encryptor = null;
+    private PasswordBasedTextEncryptor encryptor;
 
-    /**
-     * Set the PBEStringEncryptor to be used
-     *
-     * @param encryptor
-     */
-    public void setStringEncryptor(PBEStringEncryptor encryptor) {
+    public void setStringEncryptor(PasswordBasedTextEncryptor encryptor) {
         this.encryptor = encryptor;
     }
 
@@ -41,7 +36,7 @@ public class JasyptPBEStringEncryptionServiceImpl implements IStringEncryptionSe
 
     /** {@inheritDoc} */
     @Override
-    public String decrypt(String cryptotet) {
-        return this.encryptor.decrypt(cryptotet);
+    public String decrypt(String cryptotext) {
+        return this.encryptor.decrypt(cryptotext);
     }
 }

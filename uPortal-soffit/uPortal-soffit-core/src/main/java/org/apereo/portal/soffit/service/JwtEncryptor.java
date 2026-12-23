@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
 import javax.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.jasypt.util.text.BasicTextEncryptor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -51,13 +50,10 @@ public class JwtEncryptor {
     private boolean encryptJwtYN;
 
     /*
-     * NOTE:  There is also a StrongTextEncryptor, but it requires each deployment
-     * to download and install the "Java Cryptography Extension (JCE) Unlimited
-     * Strength Jurisdiction Policy Files," which sounds like a tremendous PITA.
-     * The BasicTextEncryptor supports "normal-strength encryption of texts,"
-     * which should be satisfactory for our needs.
+     * NOTE:  Soffits read the tokens with the version of uPortal they were built with, so
+     * the algorithm and the format can't change on this side alone.
      */
-    final BasicTextEncryptor textEncryptor = new BasicTextEncryptor();
+    final PasswordBasedTextEncryptor textEncryptor = new PasswordBasedTextEncryptor();
 
     @PostConstruct
     public void init() {

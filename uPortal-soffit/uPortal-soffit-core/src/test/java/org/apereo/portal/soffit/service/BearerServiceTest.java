@@ -83,8 +83,7 @@ public class BearerServiceTest {
     }
 
     private BearerService newBearerService(String signatureKey, String signatureAlgorithm) {
-        // Pass-through encryptor; constructing the real one requires jasypt + commons-logging,
-        // which are not on this module's test runtime classpath.
+        // Pass-through encryptor
         final JwtEncryptor encryptor = mock(JwtEncryptor.class);
         when(encryptor.encryptIfConfigured(ArgumentMatchers.anyString()))
                 .thenAnswer(invocation -> invocation.getArgument(0));

@@ -9,7 +9,6 @@ dependencies {
     implementation "commons-codec:commons-codec:${commonsCodecVersion}"
     implementation "commons-lang:commons-lang:${commonsLangVersion}"
     implementation "net.oauth.core:oauth:${oauthVersion}"
-    implementation "org.jasypt:jasypt:${jasyptVersion}"
     implementation "org.slf4j:slf4j-api:${slf4jVersion}"
     implementation "org.springframework:spring-web:${springVersion}"
     implementation "org.springframework:spring-webmvc:${springVersion}"
