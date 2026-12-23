@@ -32,7 +32,8 @@ and reports each such column, the number of rows, and the key and the first such
 of them. You can then do one of these:
 
 * Replace those characters in the 5.17 database, and copy again. The portal shows the new text.
-* Copy to PostgreSQL, MySQL, MariaDB or Oracle, which store every character.
+* Copy to a database with a Unicode character set, such as PostgreSQL, MySQL, MariaDB or Oracle
+  with UTF-8 (`utf8mb4` on MySQL and MariaDB, `AL32UTF8` on Oracle).
 * Wait until uPortal creates `nvarchar` columns on SQL Server (MOD-D44).
 
 A text value can also hold half of a character, an unpaired UTF-16 surrogate. HSQLDB and SQL

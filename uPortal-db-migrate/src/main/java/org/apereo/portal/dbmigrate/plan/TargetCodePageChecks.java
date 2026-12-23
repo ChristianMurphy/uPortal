@@ -130,11 +130,11 @@ public final class TargetCodePageChecks {
     static String advice(Vendor target) {
         String advice =
                 "To copy this data, replace those characters in the source and copy again, or copy"
-                        + " to a database that stores every character";
+                        + " to a database with a Unicode character set";
         return target == Vendor.SQLSERVER
                 ? advice
-                        + " (PostgreSQL, MySQL, MariaDB or Oracle), or wait until uPortal creates"
-                        + " nvarchar columns on SQL Server"
+                        + ", such as PostgreSQL, MySQL, MariaDB or Oracle with UTF-8, or wait until"
+                        + " uPortal creates nvarchar columns on SQL Server"
                 : advice;
     }
 

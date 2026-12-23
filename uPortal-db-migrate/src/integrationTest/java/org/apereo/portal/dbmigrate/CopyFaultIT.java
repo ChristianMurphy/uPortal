@@ -921,10 +921,8 @@ public class CopyFaultIT {
                 "UP_THING.TITLE holds windows-1252 only, but 1 source rows of UP_THING.TITLE have"
                         + " other characters: the one with THING_ID = 9 has U+1F331. To copy this"
                         + " data, replace those characters in the source and copy again, or copy to"
-                        + " a database that stores every character"
-                        + (kind == Kind.SQLSERVER
-                                ? " (PostgreSQL, MySQL, MariaDB or Oracle)"
-                                : ""));
+                        + " a database with a Unicode character set"
+                        + (kind == Kind.SQLSERVER ? ", such as PostgreSQL, MySQL, MariaDB" : ""));
     }
 
     @Test
