@@ -1703,6 +1703,21 @@ keeps its old value until it expires (6 hours for portlet definitions), as in uP
 uPortal logs at INFO when no JGroups stack has the protocol. The setting
 `org.apereo.portal.cache.clearCachesOnMerge` (default `true`) switches the clear off.
 
+## A portlet's new category shows at once
+
+After another category was chosen for a published portlet, 5.x showed the old one for up to 10
+minutes. The portal caches the groups that a portlet or another member belongs to, and it kept
+those entries when the groups changed. uPortal 6.0 removes them with each change, on every node.
+
+A portal with its own `ehcache.xml` needs the JGroups replicator on both of these caches:
+
+* `org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntity`
+* `org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntityGroup`
+
+Set `replicateAsynchronously=true, replicatePuts=false, replicateUpdates=false,
+replicateRemovals=true`, as in uPortal's copy. Without it, the other nodes of a cluster can show the
+old groups until their entries expire. A portal with one server doesn't need it.
+
 ## Deep links and failed logins with local login
 
 The new setting `login.refUrlEncoder` (in `security.properties`) says how uPortal sends a guest
