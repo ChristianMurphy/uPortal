@@ -39,7 +39,7 @@ public class PersonFormValidator {
 
     public void validateEditLocalAccount(PersonForm person, MessageContext context) {
 
-        if (person.getId() < 0 && StringUtils.isBlank(person.getUsername())) {
+        if (person.getId() < 0 && looksBlank(person.getUsername())) {
             context.addMessage(
                     new MessageBuilder()
                             .error()
@@ -107,5 +107,12 @@ public class PersonFormValidator {
                                 .build());
             }
         }
+    }
+
+    /** Whether a name shows nothing, also when it has only no-break spaces. */
+    private static boolean looksBlank(String name) {
+        return name == null
+                || name.codePoints()
+                        .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
 }

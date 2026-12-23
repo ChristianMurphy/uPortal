@@ -143,7 +143,7 @@ public class PersonFormValidatorTest {
 
     @Test
     public void userAdministrationNeedsANameForANewAccount() {
-        for (String blank : new String[] {null, "", " "}) {
+        for (String blank : new String[] {null, "", " ", "\u00a0"}) {
             final PersonForm form = form(-1L, "", "", null);
             form.setUsername(blank);
             assertEquals(
