@@ -47,7 +47,7 @@ public class HibernateRegionClusterTest {
     private static final String NATURAL_ID = "Thing##NaturalId";
 
     private final String cluster = "hibernate-test-" + UUID.randomUUID();
-    private final String database = "jdbc:hsqldb:mem:" + UUID.randomUUID();
+    private final String database = "jdbc:hsqldb:mem:" + UUID.randomUUID() + ";hsqldb.tx=mvcc";
     private final List<AutoCloseable> closeables = new ArrayList<>();
 
     @After
@@ -249,6 +249,41 @@ public class HibernateRegionClusterTest {
         try (Session session = onA.openSession()) {
             final Transaction tx = session.beginTransaction();
             session.get(Counter.class, 1L).increment();
+            tx.commit();
+        }
+
+        await("B reads the new count", () -> count(onB, 1L) == 1);
+        assertEquals(0, b.channel.getGaps());
+    }
+
+    /**
+     * A late removal from node B takes node A's lock away while A changes the row, and B caches the
+     * old row again. When A commits, Hibernate finds no lock and puts a new one, over nothing.
+     */
+    @Test
+    public void aCommitReachesTheOtherNodeWhenItsLockWasRemoved() throws Exception {
+        final TestNode a = node("A", regions("Counter"));
+        final TestNode b = node("B", regions("Counter"));
+        awaitView(a, b);
+        final SessionFactory onA = sessionFactory(a, true, "", Counter.class);
+        final SessionFactory onB = sessionFactory(b, false, "", Counter.class);
+        try (Session session = onA.openSession()) {
+            final Transaction tx = session.beginTransaction();
+            session.persist(new Counter(1L));
+            tx.commit();
+        }
+        assertEquals(0, count(onA, 1L));
+        final Object key = a.cache("Counter").getNativeCache().asMap().keySet().iterator().next();
+
+        try (Session session = onA.openSession()) {
+            final Transaction tx = session.beginTransaction();
+            session.get(Counter.class, 1L).increment();
+            session.flush();
+            assertTrue("A holds its lock", a.holds("Counter", key));
+            b.cache("Counter").evict(key);
+            await("B's removal took A's lock", () -> !a.holds("Counter", key));
+            assertEquals("B reads the row before A's commit", 0, count(onB, 1L));
+            assertTrue("B cached the old row", b.holds("Counter", key));
             tx.commit();
         }
 
