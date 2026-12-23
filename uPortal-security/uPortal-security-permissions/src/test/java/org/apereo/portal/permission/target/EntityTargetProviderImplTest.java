@@ -23,7 +23,12 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
@@ -101,6 +106,21 @@ public class EntityTargetProviderImplTest {
             assertTarget("Demonstration", TargetType.CATEGORY, provider, "local.25");
             assertTarget("Faculty", TargetType.GROUP, provider, "local.35");
         }
+    }
+
+    @Test
+    public void findsTheTargetsForAllOfAType() {
+        final EntityTargetProviderImpl provider = provider("group", "category");
+        for (final String key : Arrays.asList("ALL_GROUPS", "ALL_CATEGORIES", "ALL_PORTLETS")) {
+            for (final String term : Arrays.asList(key, key.toLowerCase(Locale.ROOT))) {
+                assertEquals(Collections.singleton(key), keys(provider.searchTargets(term)));
+            }
+        }
+        assertEquals(3, provider.searchTargets("all_").size());
+    }
+
+    private static Set<String> keys(Collection<IPermissionTarget> targets) {
+        return targets.stream().map(IPermissionTarget::getKey).collect(Collectors.toSet());
     }
 
     @Test
