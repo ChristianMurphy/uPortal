@@ -2225,6 +2225,24 @@ such a portlet failed, sometimes already at the user's sign-in. If the parameter
 portlet. Such a parameter now works like one with an empty value. You don't need to change your
 definitions.
 
+## An imported profile no longer stops users without a layout from signing in
+
+In 5.17, a user who had no saved layout, but whose `*.profile.xml` file was imported, got error 500 at
+sign-in. Exports of 5.17 write such a file for every user whose `default` profile they stored, so an
+import of a complete export could shut out many users. Those users now sign in with the default layout,
+and their first change is saved. This includes users whose profiles were imported before the upgrade.
+
+Owners of fragments are an exception. While an owner has an imported profile and no layout, the users
+of the fragment still can't sign in, as in 5.17. The portal would otherwise drop their changes to the
+fragment. Import the owner's `*.fragment-layout.xml`. This keeps the users' changes. After an import
+from the command line, restart the portal or wait until its cache of fragments expires. If the owner
+never had a layout, let the owner sign in and save one. The users then lose any changes that they had
+made to an earlier layout of that owner.
+
+Import the layouts of the owners before those of other users. An import of a complete directory does
+that. If an owner's layout is missing, the import or export of a user with changes to that fragment
+fails, and the error now gives the owner's name.
+
 ## Layout actions on a node the layout no longer has answer 400
 
 A user who is signed in twice can change the layout from both sessions. Each session saves its
