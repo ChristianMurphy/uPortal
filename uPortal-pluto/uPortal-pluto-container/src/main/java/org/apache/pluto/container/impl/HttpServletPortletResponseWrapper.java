@@ -16,7 +16,7 @@
  */
 /*
  * Changed by uPortal (see uPortal-pluto/README.md): implements isReady and setWriteListener, which
- * Servlet 3.1 added to ServletOutputStream.
+ * Servlet 3.1 added to ServletOutputStream, and guards setContentLengthLong like setContentLength.
  */
 package org.apache.pluto.container.impl;
 
@@ -327,6 +327,16 @@ public class HttpServletPortletResponseWrapper extends HttpServletResponseWrappe
         if (forwarded && !included && PortletRequest.RESOURCE_PHASE.equals(lifecyclePhase))
         {
             ((ResourceResponse)portletResponse).setContentLength(len);
+        }
+    }
+
+    @Override
+    public void setContentLengthLong(long len)
+    {
+        // ResourceResponse takes an int. A longer response goes out without its length.
+        if (len <= Integer.MAX_VALUE)
+        {
+            setContentLength((int)len);
         }
     }
 
