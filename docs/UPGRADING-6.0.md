@@ -1707,8 +1707,10 @@ for each group between the person and the group with the permission.
 
 **A search for a group shows a change at once.** A search kept its result for 300 s, also when a
 group in it was deleted. After an import that made a new group of the same name, the search in the
-REST API answered 500 until then. The results are now removed whenever a group is saved or deleted.
-In a cluster with your own `ehcache.xml`, add the JGroups replicator to
+REST API answered 500 until then. The results are now removed whenever a group is saved, imported
+or deleted. A script of your own that writes to `UP_GROUP` has to call
+`RDBMEntityGroupStore.forgetSearches()` after its commit. In a cluster with your own `ehcache.xml`,
+add the JGroups replicator to
 `org.apereo.portal.groups.RDBMEntityGroupStore.search`, with the settings of the two caches above.
 
 An import from the command line runs in its own JVM. With `ehcache-no-jgroups.xml` a running portal

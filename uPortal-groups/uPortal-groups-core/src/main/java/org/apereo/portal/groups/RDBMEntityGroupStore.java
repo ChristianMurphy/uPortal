@@ -351,6 +351,14 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         initialize();
     }
 
+    /** For the import of groups, which writes to UP_GROUP itself. Call it after the commit. */
+    public static void forgetSearches() {
+        final CacheManager cacheManager =
+                ApplicationContextLocator.getApplicationContext().getBean(CacheManager.class);
+        ParentGroupsCacheGuard.changed(
+                EhcacheDefaultCaches.getOrCreate(cacheManager, SEARCH_CACHE_NAME)::clear);
+    }
+
     /**
      * Get the node separator character from the GroupServiceConfiguration. Default it to
      * IGroupConstants.DEFAULT_NODE_SEPARATOR.
