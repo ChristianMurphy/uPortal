@@ -110,6 +110,11 @@
   CLOB columns to `text` so that new databases keep matching existing
   ones, and `PortletPreferenceImpl`'s `PREF_NAME`/`PREF_VALUE` (long
   VARCHAR columns) are no longer annotated `@Lob`.
+- **User Administration is a server-rendered page** at
+  `/uPortal/admin/user-administration` in place of a Web Flow portlet.
+  Links to the portlet lead to it. See "User Administration is an admin
+  page" in [UPGRADING-6.0.md](UPGRADING-6.0.md) for the permission that
+  each action needs and for what a site that changed the JSPs has to do.
 
 ## v5.17.3
 

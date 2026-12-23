@@ -592,8 +592,8 @@ place. For a definition with another fname, make these changes and keep everythi
   `webComponent.moduleUrl=up-self-edit-account`.
 
 The `SelfEditAccount` portlet, its `self-edit-account` flow and `SelfEditAccount-portlet.xml` will
-be removed in a later release. `UserAccountHelper` stays, because the API, the User
-Administration, forgot-password and reset-password flows and the tenant manager use it.
+be removed in a later release. `UserAccountHelper` stays, because the API, User Administration,
+the forgot-password and reset-password flows and the tenant manager use it.
 
 ## Reset My Layout is a web component
 
@@ -625,9 +625,8 @@ with the `WebComponent` framework portlet, and two parameters are added, `webCom
 and `webComponent.moduleUrl`, both `up-reset-my-layout`. The ResetMyLayout portlet, its context
 and its flow will be removed in a later release.
 
-Administrators still reset other users' layouts in User Administration. That flow,
-`reset-user-layout`, is unchanged, except that the user's sessions also show the default layout
-at their next page load.
+Administrators still reset other users' layouts in User Administration. The user's sessions then
+also show the default layout at their next page load.
 
 ## Background Preference is a web component
 
@@ -2014,3 +2013,65 @@ The calls `/api/assignments/principal/{principal}.json`, `/api/assignments/{enti
 
 They need the same permission as before. A permission that belongs to a deleted person or group is left
 out.
+
+## User Administration is an admin page
+
+The User Administration portlet (`user-administration`) is now a server-rendered page at
+`/uPortal/admin/user-administration`. As for Toggle Resources Aggregation above, the portlet
+definition, its permissions and its links stay as they are. The page works without JavaScript.
+
+Each action needs a permission of the owner `UP_USERS` and the permission for the portlet. Portal
+administrators have all of them. If you let other people use the tool, check that they have what
+they need:
+
+| Action | Permission | Target |
+| --- | --- | --- |
+| Find a user and see the details | `VIEW_USER` | the user |
+| See an attribute | `VIEW_USER_ATTRIBUTE` | the attribute |
+| Create a local account | `EDIT_USER` | the new user name |
+| Change a local account and its password | `EDIT_USER` | the user, or `SELF` for the own account |
+| Change an attribute of a local account | `EDIT_USER_ATTRIBUTE` | the attribute |
+| Delete a local account | `DELETE_USER` | the user, who can't be the administrator |
+| Reset a user's layout | `EDIT_USER` | the user, or `SELF` for the own layout |
+| Sign in as a user | `IMPERSONATE` | the user |
+
+The list of a user's permissions needs `VIEW_PERMISSIONS` of the owner `UP_PERMISSIONS`, and a change
+in it `EDIT_PERMISSIONS`. The page shows only the groups for which the administrator has `VIEW_GROUP`.
+Users of an LDAP server or CAS have no local account, so they can't be changed or deleted here.
+
+The page has these rules for local accounts:
+
+* A new account needs a name that is new to the portal. The page refuses a name that the person
+  directory knows, such as one from LDAP, and the name of anybody who has signed in before, also after
+  their local account was deleted. When an attribute source of your site answers for every name, only
+  the portal's own users count.
+* The page also refuses the names in `org.apereo.portal.security.PersonFactory.guest_user_names`, a
+  space at the start or the end of a name, and a name that differs from another account's only in
+  upper and lower case.
+* Deleting an account removes the account with its password and attributes. The user's permissions,
+  group memberships and layout stay in the portal. The page says so before the deletion, and links to
+  the places where an administrator can remove them.
+
+These things work differently:
+
+* The form doesn't have the section "Custom Attributes" any more. Changes in it were never stored.
+  To let administrators edit another attribute, add it to `accountEditAttributes` in
+  `userContext.xml`.
+* An attribute with several values keeps them when the field of its first value isn't changed.
+* The permissions that a user has are above the ones that others have on the user, and both tables
+  show every entry. The permission editor has a Save button.
+* The profile for signing in as a user is chosen from a list next to the button.
+* Somebody who is signed in as another user has to return to their own account before they sign in as
+  a third one.
+
+The flows `WEB-INF/flows/user-manager/` and `WEB-INF/flows/edit-account/`, the context
+`UserAdministration-portlet.xml` and the class `MultiOutcomeParamaterizableFlowHandler` are gone. A
+flow of your own can use `ParamaterizableFlowHandler`, which redirects to one address at the end of a
+flow. Gone are also the messages `add.attribute`, `custom.attributes` and `remove.user.confirmation`.
+A site that changed one of the JSPs moves its change to a copy of the template in
+`admin-pages/user-manager/`.
+The flow `reset-user-layout` stays for the Reset My Layout portlet.
+
+`UserAccountHelper.updateAccount` changes only an account that exists. Code of your own that creates
+one calls `UserAccountHelper.createAccount`, which has the same rules for the name. If you
+have your own `ILocalAccountDao`, add the new method `existsIgnoringCase` to it.
