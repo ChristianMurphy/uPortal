@@ -63,7 +63,6 @@
          The edit-account flow calls its model accountForm. -->
     <alias name="personValidator" alias="accountFormValidator"/>
 
-    <bean id="groupValidator" class="org.apereo.portal.portlets.groupadmin.GroupFormValidator"/>
 
     <bean id="portalConversionService"
         class="org.apereo.portal.utils.web.flow.PortalConversionService"/>
