@@ -31,6 +31,8 @@
             <a th:if="${canOpenGroups}" th:href="@{/p/groupsmanager}" th:text="#{admin.user-manager.open-groups}">Groups Administration</a></li>
         <li th:text="#{admin.user-manager.delete-layout}">The layout and the settings of the user</li>
     </ul>
+    <p th:text="#{admin.user-manager.delete-session}">An open session goes on.</p>
+    <p th:text="#{admin.user-manager.delete-name}">The name stays taken.</p>
     <form method="post" th:action="@{|${adminPage.path}/user/delete|(username=${username})}" class="buttons">
         <button type="submit" class="btn-solid theme-danger" th:text="#{remove}">Remove</button>
         <a class="btn-text theme-secondary" th:href="@{|${adminPage.path}/user|(username=${username})}" th:text="#{cancel}">Cancel</a>
