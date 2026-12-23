@@ -56,7 +56,7 @@
     </bean>
 
 
-    <bean id="AggrEventsDbEntityManagerFactory" class="org.apereo.portal.jpa.EventingLocalContainerEntityManagerFactoryBean" depends-on="cacheManager">
+    <bean id="AggrEventsDbEntityManagerFactory" class="org.apereo.portal.jpa.EventingLocalContainerEntityManagerFactoryBean">
         <qualifier value="AggrEventsDb"/>
         <property name="dataSource" ref="AggrEventsDb" />
         <property name="jpaVendorAdapter" ref="jpaVendorAdapter" />
@@ -65,11 +65,19 @@
         </property>
         <property name="jpaProperties">
             <props>
-                <prop key="hibernate.cache.region.factory_class">org.hibernate.cache.ehcache.SpringBeanEhCacheRegionFactory</prop>
                 <prop key="hibernate.cache.region_prefix">AggrEvents</prop>
-                <prop key="org.apereo.portal.cache.CacheManagerName">uPortal.cacheManager</prop>
                 <prop key="persistenceUnitName">#{T(org.apereo.portal.jpa.BaseAggrEventsJpaDao).PERSISTENCE_UNIT_NAME}</prop>
             </props>
+        </property>
+        <!-- An instance, because the regions are the caches of this cache manager -->
+        <property name="jpaPropertyMap">
+            <map>
+                <entry key="hibernate.cache.region.factory_class">
+                    <bean class="org.apereo.portal.cache.hibernate.InvalidatingRegionFactory">
+                        <constructor-arg ref="cacheManager" />
+                    </bean>
+                </entry>
+            </map>
         </property>
     </bean>
     <bean id="aggrEventsTransactionManager" class="org.springframework.orm.jpa.JpaTransactionManager">

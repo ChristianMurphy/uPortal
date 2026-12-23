@@ -54,8 +54,8 @@ import org.junit.Test;
  * .github/scripts/check-freeze-store.py} fails when a rule records more uses than before, so new
  * code has to use the modern API instead.
  *
- * <p>Type names are given as strings, so the rules compile whichever Hibernate or Ehcache version
- * is on the classpath, and without Joda-Time. The rules read the main classes of every uPortal
+ * <p>Type names are given as strings, so the rules compile whichever Hibernate version is on the
+ * classpath, and without Ehcache 2 and Joda-Time. The rules read the main classes of every uPortal
  * module this module depends on (they are on its test classpath as jars); test classes are not
  * checked.
  */
@@ -209,22 +209,21 @@ public class MigrationFreezeRulesTest {
                 .check(portalClasses);
     }
 
-    /** Ehcache 2 → JCache (JSR-107). */
+    /** Ehcache 2 is gone: the portal's caches are in uPortal-utils-cache. */
     @Test
-    public void noNewEhcache2() {
-        final ArchRule rule =
-                noClasses()
-                        .should()
-                        .dependOnClassesThat()
-                        .resideInAnyPackage(
-                                "net.sf.ehcache..",
-                                "org.springframework.cache.ehcache..",
-                                "org.hibernate.cache.ehcache..")
-                        .as("no new Ehcache 2 (net.sf.ehcache) usage")
-                        .because(
-                                "Ehcache 2 is being replaced by JCache; Spring 6 and Hibernate 6"
-                                        + " dropped their Ehcache 2 integrations (MOD-D29)");
-        freeze(rule).check(portalClasses);
+    public void noEhcache2() {
+        noClasses()
+                .should()
+                .dependOnClassesThat()
+                .resideInAnyPackage(
+                        "net.sf.ehcache..",
+                        "org.springframework.cache.ehcache..",
+                        "org.hibernate.cache.ehcache..")
+                .as("no Ehcache 2 (net.sf.ehcache) usage")
+                .because(
+                        "uPortal's caches are Caffeine caches behind Spring's cache API, and Spring 6"
+                                + " and Hibernate 6 have no Ehcache 2 integration (MOD-D29)")
+                .check(portalClasses);
     }
 
     /** The legacy Hibernate Criteria API was deprecated in 5.2 and removed in 6.0. */

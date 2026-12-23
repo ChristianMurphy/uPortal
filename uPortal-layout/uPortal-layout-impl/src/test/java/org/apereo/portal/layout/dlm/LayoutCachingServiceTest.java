@@ -20,52 +20,49 @@ import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.UUID;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.Ehcache;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
+import java.util.Collections;
 import org.apereo.portal.IUserProfile;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.security.IPerson;
-import org.apereo.portal.utils.cache.TagTrackingCacheEventListener;
+import org.apereo.portal.utils.cache.RegionTaggedCacheEntryPurger;
 import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.springframework.cache.ehcache.EhCacheCacheManager;
 
 /**
- * Behaviour of the layout cache on a real Ehcache, with the tag listener ehcache.xml attaches to
- * it: hits keyed by username and profile, eviction when a layout changes, and the logout purge.
+ * Behaviour of the layout cache with the tags cache-regions.properties gives it: hits keyed by
+ * username and profile, eviction when a layout changes, and the logout purge.
  */
 public class LayoutCachingServiceTest {
 
-    private CacheManager ehcacheManager;
-    private Ehcache ehcache;
-    private TagTrackingCacheEventListener tagTracker;
+    private InvalidatingCacheManager cacheManager;
+    private InvalidatingCache cache;
+    private final RegionTaggedCacheEntryPurger purger = new RegionTaggedCacheEntryPurger();
     private LayoutCachingService service;
 
     @Before
     public void setUp() {
-        ehcacheManager =
-                new CacheManager(
-                        new Configuration().name("LayoutCachingServiceTest-" + UUID.randomUUID()));
-        ehcacheManager.addCache(
-                new net.sf.ehcache.Cache(
-                        new CacheConfiguration(LayoutCachingService.LAYOUT_CACHE_NAME, 100)));
-        ehcache = ehcacheManager.getEhcache(LayoutCachingService.LAYOUT_CACHE_NAME);
-        tagTracker = new TagTrackingCacheEventListener();
-        ehcache.getCacheEventNotificationService().registerListener(tagTracker);
+        cacheManager =
+                new InvalidatingCacheManager(
+                        Collections.singletonList(
+                                CacheRegion.named(LayoutCachingService.LAYOUT_CACHE_NAME)
+                                        .maximumSize(100)
+                                        .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
+                                        .build()),
+                        null);
+        cache = cacheManager.getCache(LayoutCachingService.LAYOUT_CACHE_NAME);
+        purger.setCacheManager(cacheManager);
 
-        final EhCacheCacheManager springCacheManager = new EhCacheCacheManager(ehcacheManager);
-        springCacheManager.afterPropertiesSet();
         service = new LayoutCachingService();
-        service.setCacheManager(springCacheManager);
+        service.setCacheManager(cacheManager);
     }
 
     @After
     public void tearDown() {
-        ehcacheManager.shutdown();
+        cacheManager.close();
     }
 
     private static IPerson person(String userName) {
@@ -98,7 +95,7 @@ public class LayoutCachingServiceTest {
         service.removeCachedLayout(person("student"), profile(1));
 
         assertNull(service.getCachedLayout(person("student"), profile(1)));
-        assertEquals(1, ehcache.getSize());
+        assertEquals(1, cache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -109,7 +106,7 @@ public class LayoutCachingServiceTest {
         service.cacheLayout(person("staff"), profile(1), staffLayout);
 
         final int purged =
-                tagTracker.purgeCacheEntries(
+                purger.purgeCacheEntries(
                         UsernameTaggedCacheEntryPurger.createCacheEntryTag("student"));
 
         assertEquals(2, purged);
@@ -119,18 +116,7 @@ public class LayoutCachingServiceTest {
 
     @Test(expected = IllegalStateException.class)
     public void missingLayoutCacheFailsFast() {
-        final EhCacheCacheManager empty =
-                new EhCacheCacheManager(
-                        new CacheManager(
-                                new Configuration()
-                                        .name(
-                                                "LayoutCachingServiceTest-empty-"
-                                                        + UUID.randomUUID())));
-        empty.afterPropertiesSet();
-        try {
-            new LayoutCachingService().setCacheManager(empty);
-        } finally {
-            empty.getCacheManager().shutdown();
-        }
+        new LayoutCachingService()
+                .setCacheManager(new InvalidatingCacheManager(Collections.emptyList(), null));
     }
 }

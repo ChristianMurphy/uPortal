@@ -167,7 +167,7 @@
 
 
     <bean class="org.apereo.portal.jpa.cache.EntityManagerCacheImpl">
-        <!-- Every lookup misses, as the Ehcache mock used here before did -->
+        <!-- Every lookup misses -->
         <property name="cacheManager">
             <bean class="org.springframework.cache.support.NoOpCacheManager" />
         </property>

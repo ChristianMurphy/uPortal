@@ -35,12 +35,8 @@ STORE = 'uPortal-webapp/src/test/resources/archunit_store'
 
 # Classes that may gain store entries: each wraps a retired API behind a uPortal interface, and the
 # migration away from that API replaces the class (MOD-D43, notes/cache-api.md).
-ADAPTERS = {
-    'org.apereo.portal.groups.pags.dao.EhcacheSearchMembershipCachePurger',
-    'org.apereo.portal.utils.cache.EhcacheDefaultCaches',
-    'org.apereo.portal.utils.cache.EhcacheEntryExpiry',
-    'org.apereo.portal.utils.cache.EhcacheStatisticsProvider',
-}
+# None is left: the adapters over Ehcache 2 went with it.
+ADAPTERS = set()
 
 
 def origin_class(entry):

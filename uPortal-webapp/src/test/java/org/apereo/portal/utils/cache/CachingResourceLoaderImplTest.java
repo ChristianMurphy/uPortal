@@ -34,6 +34,9 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.io.IOUtils;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.utils.cache.resource.CachedResource;
 import org.apereo.portal.utils.cache.resource.CachingResourceLoaderImpl;
 import org.apereo.portal.utils.cache.resource.LoadedResource;
@@ -41,53 +44,37 @@ import org.apereo.portal.utils.cache.resource.LoadedResourceImpl;
 import org.apereo.portal.utils.cache.resource.Loader;
 import org.apereo.portal.utils.web.resource.ResourcesElementsProvider;
 import org.apereo.portal.utils.web.resource.om.Included;
-import org.junit.After;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.springframework.cache.Cache;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
-import org.springframework.cache.ehcache.EhCacheCache;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 
 /**
- * Each case runs on a {@code ConcurrentMapCache} and on a real Ehcache 2 cache behind Spring's
- * {@code EhCacheCache}, whose {@code get(key, loader)} locks the key and looks up again before it
- * loads.
+ * Each case runs on Spring's {@code ConcurrentMapCache} and on the portal's own {@link
+ * InvalidatingCache}.
  */
 @RunWith(Parameterized.class)
 public class CachingResourceLoaderImplTest {
     @Parameterized.Parameters(name = "{0}")
     public static Collection<Object[]> providers() {
-        return Arrays.asList(new Object[][] {{"ConcurrentMapCache"}, {"EhCacheCache"}});
+        return Arrays.asList(new Object[][] {{"ConcurrentMapCache"}, {"InvalidatingCache"}});
     }
 
     @Parameterized.Parameter public String provider;
 
-    private net.sf.ehcache.CacheManager ehcacheManager;
-
     private Cache newCache() {
-        if ("EhCacheCache".equals(provider)) {
-            ehcacheManager =
-                    new net.sf.ehcache.CacheManager(
-                            new net.sf.ehcache.config.Configuration()
-                                    .name("CachingResourceLoaderImplTest")
-                                    .defaultCache(
-                                            new net.sf.ehcache.config.CacheConfiguration(
-                                                    "default", 10)));
-            ehcacheManager.addCache("resources");
-            return new EhCacheCache(ehcacheManager.getEhcache("resources"));
+        if ("InvalidatingCache".equals(provider)) {
+            return new InvalidatingCacheManager(
+                            Collections.singletonList(
+                                    CacheRegion.named("resources").maximumSize(10).build()),
+                            null)
+                    .getCache("resources");
         }
         return new ConcurrentMapCache("resources");
-    }
-
-    @After
-    public void shutDownEhcache() {
-        if (ehcacheManager != null) {
-            ehcacheManager.shutdown();
-        }
     }
 
     private static File doc1;

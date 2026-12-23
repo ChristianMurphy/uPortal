@@ -31,7 +31,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 
-/** Uses an {@link Ehcache} to handle caching of the resources. */
+/** Keeps the loaded resources in a cache. */
 @Service
 public class CachingResourceLoaderImpl implements CachingResourceLoader {
     protected final Logger logger = LoggerFactory.getLogger(this.getClass());

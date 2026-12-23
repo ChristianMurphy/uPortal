@@ -25,13 +25,12 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 /**
- * This service supports custom {@link net.sf.ehcache.event.CacheEventListener} objects that
- * recognize when "something bad" is happening with a uPortal cache. Those listeners quickly contact
- * this service with the details. Periodically this service produces a report on bad things that are
- * occurring, if any, and writes it to the log.
+ * This service hears from the caches when "something bad" is happening, such as a cache that is too
+ * small. Periodically this service produces a report on bad things that are occurring, if any, and
+ * writes it to the log.
  *
- * <p>The service only takes cache names, so it does not depend on the cache provider; the
- * provider-specific listeners (InsufficientSizeCacheEventListener for Ehcache 2) report to it.
+ * <p>The caches with {@code report-when-full} in cache-regions.properties report to it ({@link
+ * PortalCacheManagerFactoryBean}).
  */
 @Service("cacheHealthReporterService")
 public class CacheHealthReporterService {
@@ -54,7 +53,7 @@ public class CacheHealthReporterService {
                         counts.put(cacheName, newCount);
                     }
                     report.append(
-                            "The following cache(s) have insufficient maxElementsInMemory;  "
+                            "The following cache(s) have a size that is too small (org.apereo.portal.cache.region.<name>);  "
                                     + "there must be room in the cache to hold every object of "
                                     + "the corresponding type in the portal:");
                     for (Map.Entry<String, Integer> y : counts.entrySet()) {

@@ -33,7 +33,6 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.events.StartElement;
 import javax.xml.stream.events.XMLEvent;
-import net.sf.ehcache.Ehcache;
 import org.apereo.portal.character.stream.CharacterEventReader;
 import org.apereo.portal.character.stream.CharacterEventSource;
 import org.apereo.portal.character.stream.PortletContentPlaceholderEventSource;
@@ -67,7 +66,6 @@ public class StAXSerializingComponentTest {
     private StAXSerializingComponent staxSerializingComponent = new StAXSerializingComponent();
 
     @Mock private XmlUtilities xmlUtilities;
-    @Mock private Ehcache stringCache;
 
     @Test
     public void testSerializing() throws Exception {

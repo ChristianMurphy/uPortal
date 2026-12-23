@@ -56,9 +56,6 @@
     <Match><Class name="org.apereo.portal.utils.ResourceLoader"/><Method name="setResourceUrlNotFoundCache"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
     <Match><Class name="org.apereo.portal.utils.cache.CacheManagementHelper"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.utils.cache.CacheProviderFactory"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.utils.cache.EhcacheManagerBeanConfigurer"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.utils.cache.SpringCacheEventListenerFactory"/><Method name="destroy"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
-    <Match><Class name="org.apereo.portal.utils.cache.SpringCacheEventListenerFactory"/><Method name="setCacheEventListeners"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
     <Match><Class name="org.apereo.portal.utils.cache.resource.TemplatesBuilder"/><Method name="loadResource"/><Bug pattern="XXE_DTD_TRANSFORM_FACTORY"/></Match>
     <Match><Class name="org.apereo.portal.utils.cache.resource.TemplatesBuilder"/><Method name="loadResource"/><Bug pattern="XXE_XSLT_TRANSFORM_FACTORY"/></Match>
     <Match><Class name="org.apereo.portal.utils.jsp.Util"/><Method name="isValidUrl"/><Bug pattern="URLCONNECTION_SSRF_FD"/></Match>

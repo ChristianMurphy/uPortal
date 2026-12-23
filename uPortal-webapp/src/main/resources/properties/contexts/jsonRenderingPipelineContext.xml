@@ -76,7 +76,7 @@
         <property name="wrappedComponent" ref="jsonPostStructureTransformLogger" />
         <property name="cache">
             <bean class="org.apereo.portal.utils.cache.CacheLookup" factory-method="requireCache">
-                <constructor-arg ref="ehCacheManager" />
+                <constructor-arg ref="cacheManager" />
                 <constructor-arg value="org.apereo.portal.rendering.STRUCTURE_TRANSFORM" />
             </bean>
         </property>
@@ -197,7 +197,7 @@
         <property name="wrappedComponent" ref="jsonWrapperFilteringCharacterPipelineComponent" />
         <property name="cache">
             <bean class="org.apereo.portal.utils.cache.CacheLookup" factory-method="requireCache">
-                <constructor-arg ref="ehCacheManager" />
+                <constructor-arg ref="cacheManager" />
                 <constructor-arg value="org.apereo.portal.rendering.THEME_TRANSFORM" />
             </bean>
         </property>

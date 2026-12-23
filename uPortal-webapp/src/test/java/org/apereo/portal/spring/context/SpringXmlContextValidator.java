@@ -81,7 +81,7 @@ public final class SpringXmlContextValidator {
          * Parse and register the bean definitions, then run the post-processors that change
          * definitions: those that register beans ({@code @Configuration} classes) and the property
          * placeholder configurers. Other post-processors are left out, because they can create
-         * beans (EhcacheManagerBeanConfigurer starts the cache manager, for example).
+         * beans.
          */
         public void loadDefinitions() {
             prepareRefresh();

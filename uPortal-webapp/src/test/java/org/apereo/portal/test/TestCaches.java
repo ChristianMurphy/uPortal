@@ -12,25 +12,24 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apereo.portal.groups.pags.dao;
+package org.apereo.portal.test;
 
-import net.sf.ehcache.Element;
-import net.sf.ehcache.search.attribute.AttributeExtractor;
-import net.sf.ehcache.search.attribute.AttributeExtractorException;
-import org.apereo.portal.EntityIdentifier;
+import java.util.ArrayList;
+import java.util.List;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 
-/**
- * Used within Ehcache to find keys that reference the specified username.
- *
- * @since 5.0
- */
-public class EhcacheMemberIdAttributeExtractor implements AttributeExtractor {
+/** The portal's own cache manager for test contexts that need only a few caches. */
+public final class TestCaches {
 
-    @Override
-    public Object attributeFor(Element element, String attributeName)
-            throws AttributeExtractorException {
-        final MembershipCacheKey membershipCacheKey = (MembershipCacheKey) element.getObjectKey();
-        final EntityIdentifier ei = membershipCacheKey.getMemberId();
-        return ei.getKey();
+    private TestCaches() {}
+
+    /** Caches that never expire an entry, on a server without a cluster. */
+    public static InvalidatingCacheManager cacheManager(List<String> names) {
+        final List<CacheRegion> regions = new ArrayList<>();
+        for (String name : names) {
+            regions.add(CacheRegion.named(name).maximumSize(10_000).build());
+        }
+        return new InvalidatingCacheManager(regions, null);
     }
 }

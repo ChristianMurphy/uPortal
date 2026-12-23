@@ -29,11 +29,10 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import javax.persistence.EntityManagerFactory;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
-import net.sf.ehcache.config.ConfigurationFactory;
-import net.sf.ehcache.config.FactoryConfiguration;
+import org.apereo.portal.cache.hibernate.InvalidatingRegionFactory;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.cache.invalidation.ReplicationMode;
+import org.apereo.portal.cache.invalidation.TwoLinkedServers;
 import org.apereo.portal.dao.portletlist.IPortletListDao;
 import org.apereo.portal.events.aggr.dao.DateDimensionDao;
 import org.apereo.portal.events.aggr.dao.IEventAggregationManagementDao;
@@ -60,7 +59,6 @@ import org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.tenants.ITenant;
 import org.apereo.portal.test.golden.PersistenceUnits;
-import org.hibernate.cache.ehcache.SpringBeanEhCacheRegionFactory;
 import org.junit.Test;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.support.GenericXmlApplicationContext;
@@ -70,17 +68,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 /**
  * Every key that a replicated Hibernate region holds can be serialized.
  *
- * <p>JGroupsCachePeer serializes the changes it has queued, from every cache, as one message. A key
- * that can't be serialized loses the whole message, with the removals of the other caches in it,
- * and leaves one line in the log. The key of a cached query holds the Hibernate type of each of the
- * query's parameters, and the type of an attribute with a JPA converter can't be serialized.
+ * <p>A removal whose key can't be serialized is sent as a clear, so it empties the whole cache on
+ * the other servers. The key of a cached query holds the Hibernate type of each of the query's
+ * parameters, and the type of an attribute with a JPA converter can't be serialized.
  *
- * <p>The portal's DAOs run here with the query cache on, on the caches of ehcache.xml. JGroups is
- * taken out.
+ * <p>The portal's DAOs run here with the query cache on, on the caches of cache-regions.properties
+ * on one server.
  */
 public class ReplicatedKeySerializationTest {
-
-    private static final String MANAGER = "ReplicatedKeySerializationTest";
 
     /** Entity manager factory bean -> hibernate.cache.region_prefix */
     private static final Map<String, String> UNITS = new HashMap<>();
@@ -115,11 +110,10 @@ public class ReplicatedKeySerializationTest {
                 new TreeSet<String>(),
                 unused);
 
-        notSerializable.keySet().retainAll(takeOutJGroups(ehcacheXml()));
         assertEquals(
-                "Replicated caches with a key that can't be serialized. One such key loses a whole"
-                        + " message to the other nodes. Take the replicator out of the cache's"
-                        + " entry in ehcache.xml, or make the key serializable",
+                "Replicated caches with a key that can't be serialized. A removal of such a key"
+                        + " empties the cache on the other servers. Set cluster=local in"
+                        + " cache-regions.properties, or make the key serializable",
                 "",
                 String.join("\n", notSerializable.values()));
     }
@@ -249,19 +243,17 @@ public class ReplicatedKeySerializationTest {
     }
 
     /**
-     * Runs the queries in the context, on the caches of ehcache.xml, and tries to serialize every
-     * key they left. The keys are read before the context closes, because a session factory removes
-     * its caches when it closes.
+     * Runs the queries in the context, on the portal's caches, and tries to serialize every key
+     * they left. The keys are read before the context closes, because a session factory removes its
+     * caches when it closes.
      */
     private void run(String context, String entityManagerFactory, Queries queries) {
-        final Configuration configuration = ehcacheXml();
-        takeOutJGroups(configuration);
-        configuration.setName(MANAGER);
-        final CacheManager cacheManager = CacheManager.newInstance(configuration);
+        final InvalidatingCacheManager cacheManager = TwoLinkedServers.singleServer();
         try (GenericXmlApplicationContext ctx = new GenericXmlApplicationContext()) {
             ctx.load("classpath:" + context);
             ctx.addBeanFactoryPostProcessor(
-                    beanFactory -> beanFactory.addBeanPostProcessor(new SecondLevelCacheOn()));
+                    beanFactory ->
+                            beanFactory.addBeanPostProcessor(new SecondLevelCacheOn(cacheManager)));
             ctx.refresh();
             final EntityManagerFactory emf =
                     ctx.getBean(entityManagerFactory, EntityManagerFactory.class);
@@ -273,30 +265,35 @@ public class ReplicatedKeySerializationTest {
                 PersistenceUnits.deleteAll(emf);
             }
         } finally {
-            cacheManager.shutdown();
+            cacheManager.close();
         }
     }
 
-    private void serializeKeys(CacheManager cacheManager) {
+    private void serializeKeys(InvalidatingCacheManager cacheManager) {
         for (final String name : cacheManager.getCacheNames()) {
-            for (final Object key : cacheManager.getCache(name).getKeys()) {
+            for (final Object key : cacheManager.getCache(name).getNativeCache().asMap().keySet()) {
                 withKeys.add(name);
                 try (ObjectOutputStream out = new ObjectOutputStream(new ByteArrayOutputStream())) {
                     out.writeObject(key);
                 } catch (IOException e) {
+                    if (cacheManager.getCache(name).getRegion().getReplication()
+                            == ReplicationMode.LOCAL) {
+                        continue;
+                    }
                     notSerializable.put(name, name + ": " + e + " in " + key);
                 }
             }
         }
     }
 
-    private Configuration ehcacheXml() {
-        return ConfigurationFactory.parseConfiguration(
-                getClass().getResource("/properties/ehcache.xml"));
-    }
-
     /** The cache settings of persistenceContext.xml and eventPersistenceContext.xml. */
     private static final class SecondLevelCacheOn implements BeanPostProcessor {
+        private final InvalidatingCacheManager cacheManager;
+
+        SecondLevelCacheOn(InvalidatingCacheManager cacheManager) {
+            this.cacheManager = cacheManager;
+        }
+
         @Override
         public Object postProcessBeforeInitialization(Object bean, String name) {
             final String prefix = UNITS.get(name);
@@ -307,28 +304,10 @@ public class ReplicatedKeySerializationTest {
                 properties.put("hibernate.cache.use_query_cache", "true");
                 properties.put(
                         "hibernate.cache.region.factory_class",
-                        SpringBeanEhCacheRegionFactory.class.getName());
-                properties.put(SpringBeanEhCacheRegionFactory.CACHE_MANAGER_NAME, MANAGER);
+                        new InvalidatingRegionFactory(cacheManager));
                 properties.put("hibernate.cache.region_prefix", prefix);
             }
             return bean;
         }
-    }
-
-    /** Removes the peer provider and the replicators, and returns the caches that had one. */
-    private static Set<String> takeOutJGroups(Configuration configuration) {
-        configuration.getCacheManagerPeerProviderFactoryConfiguration().clear();
-        final Set<String> replicated = new TreeSet<>();
-        for (final CacheConfiguration cache : configuration.getCacheConfigurations().values()) {
-            if (cache.getCacheEventListenerConfigurations()
-                    .removeIf(
-                            listener ->
-                                    ((FactoryConfiguration<?>) listener)
-                                            .getFullyQualifiedClassPath()
-                                            .contains(".jgroups."))) {
-                replicated.add(cache.getName());
-            }
-        }
-        return replicated;
     }
 }
