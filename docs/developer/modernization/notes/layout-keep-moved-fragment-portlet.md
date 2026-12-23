@@ -76,7 +76,7 @@ code in 5.17.9 as this branch's base, apart from one blank line.
 
 ## Upstream
 
-The change to `DeleteManager` and `PLFIntegrator` applies to upstream `master` as it is. It doesn't
+The change to `DeleteManager`, `PLFIntegrator` and `TabColumnPrefsHandler` applies to upstream `master` as it is. It doesn't
 need another change of this project. The tests are in a class that upstream doesn't have, and an
 upstream pull request would need a test of its own.
 
@@ -107,9 +107,9 @@ at the next sign-in. A trial on HSQLDB showed it on both the old and the new cod
 `TabColumnPrefsHandler.deleteNode` records deletions for the fragment portlets in a fragment's
 column, and not for those in the user's own column.
 
-## Proposed LOG rows
+## LOG rows
 
 | Row | Status |
 | --- | --- |
-| MOD-I? | DLM. A fragment's portlet that the user moved to another column was gone at the next sign-in after the user removed the column it came from, since 2.5. **Fixed** on `fix/gallery-fewer-columns-r3`. |
-| MOD-I? | DLM. A fragment's portlet that the user moved to a column of their own comes back to its original column after the user removes their own column. **Open.** |
+| MOD-I663 | DLM. A fragment's portlet that the user moved to another column was gone at the next sign-in after the user removed the column it came from, since 2.5. **Fixed** on `fix/gallery-fewer-columns-r3`. |
+| MOD-I664 | DLM. A fragment's portlet that the user moved to a column of their own comes back to its original column after the user removes their own column. **Open.** |
