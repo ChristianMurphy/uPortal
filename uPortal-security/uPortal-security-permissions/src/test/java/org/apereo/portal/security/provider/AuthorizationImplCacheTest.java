@@ -16,14 +16,20 @@ package org.apereo.portal.security.provider;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import net.sf.ehcache.CacheManager;
 import net.sf.ehcache.Ehcache;
@@ -61,8 +67,10 @@ public class AuthorizationImplCacheTest {
     private CacheManager ehcacheManager;
     private Ehcache permissionCache;
     private Ehcache unblockedGrantCache;
+    private Ehcache markerCache;
     private TagTrackingCacheEventListener tagTracker;
     private AuthorizationImpl authorization;
+    private IPermissionStore store;
     private IPermissionPolicy policy;
     private IAuthorizationPrincipal student;
 
@@ -77,7 +85,8 @@ public class AuthorizationImplCacheTest {
                     CacheFactory.PRINCIPAL_CACHE,
                     CacheFactory.ENTITY_PARENTS_CACHE,
                     AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME,
-                    AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME
+                    AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME,
+                    DecisionCacheMarker.CACHE_NAME
                 }) {
             ehcacheManager.addCache(new net.sf.ehcache.Cache(new CacheConfiguration(name, 100)));
         }
@@ -86,6 +95,7 @@ public class AuthorizationImplCacheTest {
         unblockedGrantCache =
                 ehcacheManager.getEhcache(
                         AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME);
+        markerCache = ehcacheManager.getEhcache(DecisionCacheMarker.CACHE_NAME);
         tagTracker = new TagTrackingCacheEventListener();
         permissionCache.getCacheEventNotificationService().registerListener(tagTracker);
         final EhCacheCacheManager springCacheManager = new EhCacheCacheManager(ehcacheManager);
@@ -93,7 +103,8 @@ public class AuthorizationImplCacheTest {
 
         authorization = new AuthorizationImpl();
         authorization.setCacheManager(springCacheManager);
-        authorization.setPermissionStore(mock(IPermissionStore.class));
+        store = mock(IPermissionStore.class);
+        authorization.setPermissionStore(store);
         // The permission-set cache needs the portal's entity caching service
         authorization.setCachePermissions(false);
 
@@ -220,13 +231,50 @@ public class AuthorizationImplCacheTest {
     @Test
     public void checksAreCachedAgainOnceTheMarkerIsGone() {
         check(student, "target1");
-        // As when the marker expires with the cache's TTL
-        unblockedGrantCache.remove(DecisionCacheMarker.KEY);
+        // As when the cache pushed the marker out
+        markerCache.remove(DecisionCacheMarker.KEY);
 
-        check(student, "target2");
-        check(student, "target2");
+        check(student, "target1");
+        check(student, "target1");
 
         verifyPolicyCalls(2);
+    }
+
+    @Test
+    public void removingTheMarkerIsEnoughToForgetADecision() {
+        when(policy.doesPrincipalHavePermission(any(), any(), any(), any(), any()))
+                .thenReturn(true, false);
+        assertTrue(check(student, "target1"));
+
+        // All that another node has to receive of a change
+        markerCache.remove(DecisionCacheMarker.KEY);
+
+        assertEquals("the old entry is still there", 1, permissionCache.getSize());
+        assertFalse(check(student, "target1"));
+    }
+
+    @Test
+    public void aChangeThatFailsInTheStoreForgetsTheDecisionsToo() {
+        // The store may have written some of the permissions before it failed
+        final IPermission[] permissions = changed();
+        final RuntimeException failure = new IllegalStateException("the store failed");
+        doThrow(failure).when(store).add(permissions);
+        doThrow(failure).when(store).delete(permissions);
+        doThrow(failure).when(store).update(permissions);
+        final List<Runnable> changes =
+                Arrays.asList(
+                        () -> authorization.addPermissions(permissions),
+                        () -> authorization.removePermissions(permissions),
+                        () -> authorization.updatePermissions(permissions));
+        int policyCalls = 0;
+        for (Runnable change : changes) {
+            check(student, "target1");
+            verifyPolicyCalls(++policyCalls);
+
+            assertSame(failure, assertThrows(IllegalStateException.class, change::run));
+
+            assertNull(markerCache.get(DecisionCacheMarker.KEY));
+        }
     }
 
     @Test

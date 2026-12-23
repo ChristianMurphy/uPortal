@@ -1674,26 +1674,26 @@ with `replicatePuts=false, replicateUpdates=false, replicateRemovals=true` (see 
 copy). Each permission change now costs a round of fresh permission checks, on every
 node.
 
-A permission check that runs while a permission changes doesn't cache its result, on any node.
-`HAS_UNBLOCKED_GRANT` stores one marker entry that `AuthorizationImpl` removes before each step of
-a change, and a check stores its result only if the marker it read when it started is still there.
-While a node empties one of the caches, an old answer can still be cached in these cases: a
-member's answer computed from a parent group's old answer in `HAS_UNBLOCKED_GRANT`, and the
-administrator decision that `AuthorizationImpl` reads from `PRINCIPAL_HAS_PERMISSION` for an
-activity the database doesn't define. Such an entry keeps the old answer until it expires, after
-300 s or 180 s.
+An answer from before a permission change isn't used after it, on any node. The new cache
+`org.apereo.portal.security.provider.DecisionCacheMarker` has one entry, a random marker. A check
+reads the marker first, and caches its result together with it. A cached result is used only while
+the same marker is in the cache. When a permission changes, the marker goes on every node, and no
+result or permission set cached before is used any more. This also holds for a check that is still
+running during the change and caches its result later.
 
 In your own `ehcache.xml`:
 
-* Keep `replicateRemovals=true`, `replicateAsynchronously=true` and one
-  `asynchronousReplicationIntervalMillis` on `org.apereo.portal.security.IPermissionSet`,
-  `HAS_UNBLOCKED_GRANT` and `PRINCIPAL_HAS_PERMISSION`, as uPortal's copy does, or make all three
-  synchronous. The other nodes must apply the removals of the three caches in the order they were
-  made. ehcache-jgroups sends asynchronous events through one queue for each interval, and a
-  synchronous event at once, ahead of the queue. With a synchronous replicator on
-  `IPermissionSet` alone, another node can cache an old permission set for 6 hours.
-* Don't shrink `HAS_UNBLOCKED_GRANT` to a few entries or disable it. `PRINCIPAL_HAS_PERMISSION`
-  and `IPermissionSet` store an entry only while the marker is in it.
+* Add the cache `org.apereo.portal.security.provider.DecisionCacheMarker` from uPortal's copy. The
+  portal doesn't start without it. Keep it `eternal`, and in a cluster keep its JGroups replicator
+  with `replicateRemovals=true`. Without that replicator the other nodes keep their old permissions
+  until the entries expire. If the marker expires, every permission decision and permission set is
+  computed again.
+* Set `replicateUpdates=false` on `org.apereo.portal.security.IPermissionSet`. A node now replaces
+  an old permission set when it reads it. Sent to the other nodes as an update, that would remove
+  their permission sets too.
+
+After a permission change, each node reads the permission set of each principal again when it is
+next needed. uPortal 5 read only those of the principals in the change.
 
 **Portal events are written from the start.** A node used to queue its portal events in memory
 for the first 120 s after it started, with its other scheduled tasks. Another node's aggregator
