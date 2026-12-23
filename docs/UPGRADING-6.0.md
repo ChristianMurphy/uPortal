@@ -1691,6 +1691,13 @@ and the class `PermissionImporter` with its property for the beans `permissionSe
 method does nothing. An `IAuthorizationService` of your own that caches permissions needs its own
 version of it, and one that wraps uPortal's has to pass the call on.
 
+**Changes of group members take effect at once too.** When members are added to a local group or
+removed from it, or a local group is deleted, the cached permission answers are refreshed in the same
+way, on every node. Before, they followed when they expired, after some minutes. Each change of a
+group now costs a round of fresh permission checks. PAGS, LDAP and Grouper groups aren't covered:
+their changes apply when the caches expire, as before. Code of your own can listen for
+`GroupMembersChangedEvent`, which comes once for each change.
+
 An import from the command line runs in its own JVM. With `ehcache-no-jgroups.xml` a running portal
 isn't told about it, so restart the portal after you import permissions. With uPortal's `ehcache.xml`
 the import joins the JGroups cluster and sends its removals to the running nodes, if it uses the same
