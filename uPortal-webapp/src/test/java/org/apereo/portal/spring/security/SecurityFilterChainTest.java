@@ -14,10 +14,13 @@
  */
 package org.apereo.portal.spring.security;
 
+import static java.util.stream.Collectors.toList;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
@@ -26,11 +29,13 @@ import static org.mockito.Mockito.when;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.portlet.PortletRequest;
 import javax.portlet.PortletSession;
+import javax.servlet.DispatcherType;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
 import javax.servlet.http.HttpServletRequest;
@@ -61,6 +66,9 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.access.intercept.FilterSecurityInterceptor;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
@@ -218,6 +226,23 @@ public class SecurityFilterChainTest {
         send(get("/api/session.json", sessionThatCounts(reads, CSRF_TOKEN_KEY)));
 
         assertEquals("reads of the token", 0, reads.get());
+    }
+
+    /** As in Spring Security 6, in place of the deprecated FilterSecurityInterceptor. */
+    @Test
+    public void authorizationFilterLetsEveryRequestThrough() throws Exception {
+        final List<Class<?>> filters =
+                ((FilterChainProxy) chain)
+                        .getFilters("/").stream().map(Object::getClass).collect(toList());
+        assertTrue(filters.toString(), filters.contains(AuthorizationFilter.class));
+        assertFalse(filters.toString(), filters.contains(FilterSecurityInterceptor.class));
+
+        assertEquals("without a session", 200, send(get("/index.jsp", null)).getStatus());
+        for (final DispatcherType type : DispatcherType.values()) {
+            final MockHttpServletRequest request = get("/f/welcome/normal/render.uP", null);
+            request.setDispatcherType(type);
+            assertEquals(type.name(), 200, send(request).getStatus());
+        }
     }
 
     @Test

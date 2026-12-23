@@ -33,10 +33,14 @@
 
     <!-- Spring Security pre-authentication -->
     <security:http auto-config='true'
+                   use-authorization-manager="true"
+                   filter-all-dispatcher-types="true"
                    security-context-explicit-save="true"
                    security-context-repository-ref="securityContextRepository">
         <security:custom-filter position="PRE_AUTH_FILTER" ref="portalPreAuthenticationFilter" />
-        <security:intercept-url pattern="**" />
+        <!-- The portal's own permissions decide who may do what, not the URL.  AuthorizationFilter
+             refuses a URL without a rule to a user who isn't signed in. -->
+        <security:intercept-url pattern="**" access="permitAll" />
         <!-- A filter that authenticates a user calls the session strategy itself.  /Login starts a new
              session, and portalPreAuthenticationFilter changes the session id for a bearer token. -->
         <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy"
