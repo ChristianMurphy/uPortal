@@ -1982,7 +1982,9 @@ still lack the preferences of the user's own portlets.
 
 An export of the layouts used to store a `default` profile for every user without one, as a copy of
 the system user's. It added a row to `UP_USER_PROFILE` for each, and a later export of the profiles
-wrote a file for each. An export now writes nothing to these tables.
+wrote a file for each. An export no longer does that, with one exception. If an exported layout
+refers to a fragment that was removed, the export can still store a `default` profile for the owner of
+another fragment.
 
 Those stored profiles have the layout id 0. If a user with such a profile first saved a layout under
 another profile, such as `respondr`, an export wrote the system's layout in place of the user's. It
