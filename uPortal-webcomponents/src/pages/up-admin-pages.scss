@@ -217,8 +217,10 @@
         }
     }
 
-    // Words such as "Published" don't fit into a column of a phone
-    .portlet-table {
+    // Words such as "Published" don't fit into a column of a phone. The headers keep theirs whole,
+    // and in a language with long ones the table scrolls sideways
+    .portlet-table td {
+        overflow-wrap: anywhere;
         hyphens: auto;
     }
 

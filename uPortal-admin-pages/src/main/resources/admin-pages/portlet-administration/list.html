@@ -63,31 +63,33 @@
     <p th:if="${list.rows.isEmpty()}" class="alert theme-info" role="status" th:text="#{admin.portlet-administration.none}">No portlets</p>
     <th:block th:unless="${list.rows.isEmpty()}">
         <p role="status" th:text="#{admin.portlet-administration.shown(${list.first}, ${list.last}, ${list.total})}">Portlets 1 to 10 of 90</p>
-        <table class="table portlet-table">
-            <thead>
-                <tr>
-                    <th:block th:each="column : ${ {'name', 'type', 'state'} }"
-                              th:with="current=${query.sort == column}">
-                        <th scope="col" th:aria-sort="${!current ? null : query.descending ? 'descending' : 'ascending'}">
-                            <a th:href="@{${adminPage.path}(q=${query.q},state=${query.state},category=${query.category},size=${query.size},sort=${column},descending=${current and !query.descending})}"
-                               th:text="${#messages.msg(column)}">Name</a>
-                        </th>
-                    </th:block>
-                    <th scope="col" th:text="#{actions}">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="portlet : ${list.rows}">
-                    <td th:text="${portlet.name}">Calendar</td>
-                    <td th:text="${portlet.type}">Portlet</td>
-                    <td th:text="${portlet.stateName}">Published</td>
-                    <td class="portlet-actions">
-                        <a th:if="${portlet.editable}" th:href="@{|${adminPage.path}/portlet/edit|(id=${portlet.id})}" th:text="#{edit}">Edit</a>
-                        <a th:if="${portlet.deletable}" th:href="@{|${adminPage.path}/portlet/delete|(id=${portlet.id})}" th:text="#{delete}">Delete</a>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+        <div class="table-responsive">
+            <table class="table portlet-table">
+                <thead>
+                    <tr>
+                        <th:block th:each="column : ${ {'name', 'type', 'state'} }"
+                                  th:with="current=${query.sort == column}">
+                            <th scope="col" th:aria-sort="${!current ? null : query.descending ? 'descending' : 'ascending'}">
+                                <a th:href="@{${adminPage.path}(q=${query.q},state=${query.state},category=${query.category},size=${query.size},sort=${column},descending=${current and !query.descending})}"
+                                   th:text="${#messages.msg(column)}">Name</a>
+                            </th>
+                        </th:block>
+                        <th scope="col" th:text="#{actions}">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="portlet : ${list.rows}">
+                        <td th:text="${portlet.name}">Calendar</td>
+                        <td th:text="${portlet.type}">Portlet</td>
+                        <td th:text="${portlet.stateName}">Published</td>
+                        <td class="portlet-actions">
+                            <a th:if="${portlet.editable}" th:href="@{|${adminPage.path}/portlet/edit|(id=${portlet.id})}" th:text="#{edit}">Edit</a>
+                            <a th:if="${portlet.deletable}" th:href="@{|${adminPage.path}/portlet/delete|(id=${portlet.id})}" th:text="#{delete}">Delete</a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
         <nav th:if="${list.pages > 1}" class="buttons" th:aria-label="#{admin.portlet-administration.pages}">
             <a th:if="${list.page > 1}" class="btn-outline theme-secondary" rel="prev"
                th:href="@{${adminPage.path}(q=${query.q},state=${query.state},category=${query.category},size=${query.size},sort=${query.sort},descending=${query.descending},page=${list.page - 1})}"
