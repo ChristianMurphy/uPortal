@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -43,6 +44,7 @@ import org.apereo.portal.layout.IUserLayout;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.layout.PortletSubscribeIdResolver;
+import org.apereo.portal.layout.dlm.Constants;
 import org.apereo.portal.layout.dlm.MissingPortletDefinition;
 import org.apereo.portal.layout.dlm.UserPrefsHandler;
 import org.apereo.portal.layout.node.IUserLayoutChannelDescription;
@@ -497,11 +499,12 @@ public class UpdatePreferencesServlet {
     /**
      * Change the number of columns on a specified tab. In the event that the user is decreasing the
      * number of columns, extra columns will be stripped from the right-hand side. Any channels in
-     * these columns will be moved to the bottom of the last preserved column.
+     * these columns will be moved to the bottom of the last preserved column. If one of them can't
+     * go, the answer is 403 and nothing changes.
      *
      * @param widths array of column widths
-     * @param deleted array of deleted column IDs
-     * @param acceptor not sure what this is
+     * @param deleted IDs of the columns to delete. Without it, the last ones that can go are chosen
+     * @param acceptor ID of the column that gets their content. Without it, the last one that stays
      * @param request HttpRequest
      * @param response HttpResponse
      * @throws IOException
@@ -537,7 +540,7 @@ public class UpdatePreferencesServlet {
         final UserPreferencesManager upm = (UserPreferencesManager) ui.getPreferencesManager();
         final IUserLayoutManager ulm = upm.getUserLayoutManager();
 
-        if (hasInvalidWidth(widths)) {
+        if (widths.length == 0 || hasInvalidWidth(widths)) {
             return invalidWidths(response);
         }
         if (isMissing(ulm, tabId)) {
@@ -584,21 +587,32 @@ public class UpdatePreferencesServlet {
             }
 
             // if the new layout has fewer columns
-            else if (deleted != null && deleted.length > 0) {
+            else {
+                // An explicit list and target come from the client. Otherwise choose them here.
+                final List<String> surplus =
+                        deleted != null && deleted.length > 0
+                                ? Arrays.asList(deleted)
+                                : findSurplusColumns(
+                                        ulm, columnList, oldColumnCount - newColumnCount);
+                if (surplus == null) {
+                    return columnsNotRemovable(request, response);
+                }
+                columnList.removeAll(surplus);
+                final List<String> acceptors =
+                        StringUtils.isNotBlank(acceptor) && !surplus.contains(acceptor)
+                                ? Collections.singletonList(acceptor)
+                                : lastFirst(columnList);
 
-                for (String columnId : deleted) {
-
-                    // move all channels in the current column to the last valid column
-                    final Enumeration channels = ulm.getChildIds(columnId);
-                    while (channels.hasMoreElements()) {
-                        ulm.addNode(ulm.getNode((String) channels.nextElement()), acceptor, null);
+                for (String columnId : surplus) {
+                    for (String childId : Collections.list(ulm.getChildIds(columnId))) {
+                        if (!moveToFirstAcceptor(ulm, childId, columnId, acceptors)) {
+                            return columnsNotRemovable(request, response);
+                        }
                     }
-
-                    // delete the column from the user's layout
-                    ulm.deleteNode(columnId);
+                    if (!ulm.deleteNode(columnId)) {
+                        return columnsNotRemovable(request, response);
+                    }
                     deletedHere.add(columnId);
-
-                    columnList.remove(columnId);
                 }
             }
         } catch (RuntimeException e) {
@@ -1475,6 +1489,86 @@ public class UpdatePreferencesServlet {
         }
 
         return new ModelAndView("jsonView", Collections.emptyMap());
+    }
+
+    /**
+     * The columns to remove when the request doesn't name them: the last ones that the user may
+     * delete, and whose content may move to another column. They come in the order of the page, so
+     * that their portlets keep it.
+     *
+     * @return null when the tab doesn't have enough of them
+     */
+    private static List<String> findSurplusColumns(
+            IUserLayoutManager ulm, List<String> columnIds, int count) {
+        final LinkedList<String> surplus = new LinkedList<>();
+        for (String columnId : lastFirst(columnIds)) {
+            if (surplus.size() == count) {
+                break;
+            }
+            if (ulm.canDeleteNode(columnId)
+                    && Collections.list(ulm.getChildIds(columnId)).stream()
+                            .allMatch(childId -> canLeave(ulm, childId, columnId, columnIds))) {
+                surplus.addFirst(columnId);
+            }
+        }
+        return surplus.size() == count ? surplus : null;
+    }
+
+    private static List<String> lastFirst(List<String> columnIds) {
+        final List<String> reversed = new ArrayList<>(columnIds);
+        Collections.reverse(reversed);
+        return reversed;
+    }
+
+    private static boolean canLeave(
+            IUserLayoutManager ulm, String nodeId, String columnId, List<String> columnIds) {
+        return columnIds.stream()
+                .anyMatch(other -> !other.equals(columnId) && ulm.canMoveNode(nodeId, other, null));
+    }
+
+    /**
+     * Moves a node out of a column that is about to be deleted, to the first of the other columns
+     * that takes it.
+     *
+     * <p>When the layout is loaded again, the deletion of a fragment's column comes first, and
+     * takes the fragment's own portlets in it along. A move would come too late for them, and they
+     * would be gone. The user gets a copy instead.
+     */
+    private static boolean moveToFirstAcceptor(
+            IUserLayoutManager ulm, String nodeId, String fromColumnId, List<String> columnIds) {
+        final boolean copy = isFromFragment(fromColumnId) && isFromFragment(nodeId);
+        for (String columnId : columnIds) {
+            if (!copy) {
+                if (ulm.moveNode(nodeId, columnId, null)) {
+                    return true;
+                }
+            } else if (ulm.canMoveNode(nodeId, columnId, null)) {
+                final IUserLayoutNodeDescription node = ulm.getNode(nodeId);
+                // The copy of a folder would be empty
+                return node instanceof IUserLayoutChannelDescription
+                        && ulm.addNode(node, columnId, null) != null;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isFromFragment(String nodeId) {
+        return nodeId.startsWith(Constants.FRAGMENT_ID_USER_PREFIX);
+    }
+
+    /** What was moved or deleted before this is taken back: see changeLayout */
+    private ModelAndView columnsNotRemovable(
+            HttpServletRequest request, HttpServletResponse response) {
+        logger.warn("A layout action asked to remove columns that the user can't remove");
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        return new ModelAndView(
+                "jsonView",
+                Collections.singletonMap(
+                        "error",
+                        getMessage(
+                                "error.element.update",
+                                "Unable to update element",
+                                RequestContextUtils.getLocale(request))));
     }
 
     private void resetColumnStylesheetUserPreferences(

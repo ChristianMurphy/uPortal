@@ -52,6 +52,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
@@ -69,12 +70,14 @@ import org.apereo.portal.UserPreferencesManager;
 import org.apereo.portal.events.IPortalLayoutEventFactory;
 import org.apereo.portal.i18n.ILocaleStore;
 import org.apereo.portal.jdbc.IDatabaseMetadata;
+import org.apereo.portal.layout.IStylesheetUserPreferencesService;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.layout.PortletSubscribeIdResolver;
 import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.dlm.remoting.UpdatePreferencesServlet;
+import org.apereo.portal.layout.node.IUserLayoutChannelDescription;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
 import org.apereo.portal.layout.node.IUserLayoutNodeDescription;
 import org.apereo.portal.layout.node.UserLayoutChannelDescription;
@@ -1469,32 +1472,132 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         manager.saveUserLayout();
         final List<String> stored = rows(ZOE);
 
-        final MockHttpServletRequest request = new MockHttpServletRequest();
-        final MockHttpServletResponse response = new MockHttpServletResponse();
-        final EntityManager entityManager = entityManagerFactory.createEntityManager();
-        TransactionSynchronizationManager.bindResource(
-                entityManagerFactory, new EntityManagerHolder(entityManager));
-        try {
-            servlet(request, manager)
-                    .changeColumns(
-                            request,
-                            response,
-                            tabId,
-                            new String[] {"100"},
-                            new String[] {deleted, "s9999"},
-                            keep);
-        } finally {
-            TransactionSynchronizationManager.unbindResource(entityManagerFactory);
-            entityManager.close();
-        }
-
-        assertEquals(400, response.getStatus());
+        assertEquals(
+                400,
+                changeColumns(
+                        manager,
+                        tabId,
+                        new String[] {"100"},
+                        new String[] {deleted, "s9999"},
+                        keep));
         assertEquals(
                 "the session's columns",
                 Arrays.asList(keep, deleted),
                 Collections.list(manager.getChildIds(tabId)));
         manager.saveUserLayout();
         assertEquals("rows after the next save", stored, rows(ZOE));
+    }
+
+    /** The gallery sends only the widths. The last column goes, and its portlets stay in order. */
+    @Test
+    public void fewerWidthsRemoveTheLastColumnsAndKeepTheirPortlets() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager manager = signIn(profile);
+        final String tabId = addTab(manager, "Columns");
+        final String first = addColumn(manager, tabId);
+        final String second = addColumn(manager, tabId);
+        final String third = addColumn(manager, tabId);
+        final String inFirst = addPortlet(manager, first);
+        final String inSecond = addPortlet(manager, second);
+        final String inThird = addPortlet(manager, third);
+        final String alsoInThird = addPortlet(manager, third);
+        manager.saveUserLayout();
+
+        assertEquals(200, changeColumns(manager, tabId, "50", "50"));
+
+        DistributedLayoutManager stored = signIn(profile);
+        assertEquals(Arrays.asList(first, second), children(stored, tabId));
+        assertEquals(Collections.singletonList(inFirst), children(stored, first));
+        assertEquals(Arrays.asList(inSecond, inThird, alsoInThird), children(stored, second));
+
+        assertEquals(200, changeColumns(manager, tabId, "100"));
+
+        stored = signIn(profile);
+        assertEquals(Collections.singletonList(first), children(stored, tabId));
+        assertEquals(
+                Arrays.asList(inFirst, inSecond, inThird, alsoInThird), children(stored, first));
+    }
+
+    @Test
+    public void threeColumnsToOneKeepTheOrderOfTheirPortlets() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager manager = signIn(profile);
+        final String tabId = addTab(manager, "Columns");
+        final List<String> portlets = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            portlets.add(addPortlet(manager, addColumn(manager, tabId)));
+        }
+        manager.saveUserLayout();
+
+        assertEquals(200, changeColumns(manager, tabId, "100"));
+
+        final DistributedLayoutManager stored = signIn(profile);
+        final List<String> columns = children(stored, tabId);
+        assertEquals(1, columns.size());
+        assertEquals(portlets, children(stored, columns.get(0)));
+    }
+
+    /**
+     * On the fragment's first tab, Word of the Day may not leave the second column. The first
+     * column goes in its place. Its portlets come from the fragment too, and a move of them would
+     * be lost with their column at the next load, so the user gets copies.
+     */
+    @Test
+    public void aColumnWithAPortletThatMayNotMoveStays() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+        final String tabId = fragmentTab(manager);
+        final List<String> columns = children(manager, tabId);
+        assertEquals(
+                Arrays.asList("fixture-rich-content", "xkcd"), fnames(manager, columns.get(0)));
+
+        assertEquals(200, changeColumns(manager, tabId, "100"));
+
+        final DistributedLayoutManager stored = signIn(person("newbie", NEWBIE), profile);
+        assertEquals(columns.subList(1, 2), children(stored, tabId));
+        assertEquals(
+                Arrays.asList("phd-comics", "word-of-the-day", "fixture-rich-content", "xkcd"),
+                fnames(stored, columns.get(1)));
+    }
+
+    /** With a request that names the locked column, nothing changes. */
+    @Test
+    public void aNamedColumnWithAPortletThatMayNotMoveIsRefused() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+        final String tabId = fragmentTab(manager);
+        final List<String> columns = children(manager, tabId);
+        final List<String> locked = children(manager, columns.get(1));
+
+        assertEquals(
+                403,
+                changeColumns(
+                        manager,
+                        tabId,
+                        new String[] {"100"},
+                        new String[] {columns.get(1)},
+                        columns.get(0)));
+
+        assertEquals(columns, children(manager, tabId));
+        assertEquals(locked, children(manager, columns.get(1)));
+        manager.saveUserLayout();
+        assertEquals(locked, children(signIn(person("newbie", NEWBIE), profile), columns.get(1)));
+    }
+
+    /** The id of the fixture fragment's first tab in the user's layout. */
+    private static String fragmentTab(DistributedLayoutManager manager) {
+        return children(manager, manager.getRootFolderId()).stream()
+                .filter(id -> manager.getNode(id).getName().startsWith("\u00dcn\u00efc\u00f8d"))
+                .findFirst()
+                .orElseThrow(AssertionError::new);
+    }
+
+    private static List<String> children(DistributedLayoutManager manager, String nodeId) {
+        return Collections.list(manager.getChildIds(nodeId));
     }
 
     /**
@@ -1516,6 +1619,56 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
         final List<String> tabs = tabNames(signIn(profile).getUserLayoutDOM());
         assertFalse(tabs.toString(), tabs.contains("Deleted"));
+    }
+
+    private static List<String> fnames(DistributedLayoutManager manager, String columnId) {
+        return children(manager, columnId).stream()
+                .map(id -> (IUserLayoutChannelDescription) manager.getNode(id))
+                .map(IUserLayoutChannelDescription::getFunctionalName)
+                .collect(Collectors.toList());
+    }
+
+    /** Changes the columns as the gallery does, and returns the answer's status. */
+    private int changeColumns(DistributedLayoutManager manager, String tabId, String... widths)
+            throws Exception {
+        return changeColumns(manager, tabId, widths, null, null);
+    }
+
+    private int changeColumns(
+            DistributedLayoutManager manager,
+            String tabId,
+            String[] widths,
+            String[] deleted,
+            String acceptor)
+            throws Exception {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final EntityManager entityManager = entityManagerFactory.createEntityManager();
+        TransactionSynchronizationManager.bindResource(
+                entityManagerFactory, new EntityManagerHolder(entityManager));
+        try {
+            final UpdatePreferencesServlet servlet = servlet(request, manager);
+            servlet.setStylesheetUserPreferencesService(
+                    mock(IStylesheetUserPreferencesService.class));
+            servlet.changeColumns(request, response, tabId, widths, deleted, acceptor);
+        } finally {
+            TransactionSynchronizationManager.unbindResource(entityManagerFactory);
+            entityManager.close();
+        }
+        return response.getStatus();
+    }
+
+    /** Adds Bookmarks at the end of the column, and returns its id. */
+    private String addPortlet(DistributedLayoutManager manager, String columnId) {
+        final UserLayoutChannelDescription portlet = new UserLayoutChannelDescription();
+        portlet.setId("tbd");
+        portlet.setName("Bookmarks");
+        portlet.setTitle("Bookmarks");
+        portlet.setFunctionalName("bookmarks");
+        portlet.setChannelPublishId(
+                portlets.get("bookmarks").getPortletDefinitionId().getStringId());
+        portlet.setChannelTypeId("1");
+        return manager.addNode(portlet, columnId, null).getId();
     }
 
     private static String addColumn(DistributedLayoutManager manager, String tabId) {
@@ -1702,8 +1855,11 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
     /** A new session of zoe: a layout manager wired as the portal's prototype bean, signed in */
     private DistributedLayoutManager signIn(IUserProfile profile) throws Exception {
-        final DistributedLayoutManager manager =
-                new DistributedLayoutManager(person("fixture-zoe", ZOE), profile);
+        return signIn(person("fixture-zoe", ZOE), profile);
+    }
+
+    private DistributedLayoutManager signIn(IPerson person, IUserProfile profile) throws Exception {
+        final DistributedLayoutManager manager = new DistributedLayoutManager(person, profile);
         manager.setAuthorizationService(authorizationService);
         manager.setUserIdentityStore(userIdentityStore);
         manager.setXpathOperations(xPathOperations);
