@@ -53,7 +53,6 @@ import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 import javax.xml.parsers.DocumentBuilderFactory;
-import net.sf.ehcache.Ehcache;
 import org.apereo.portal.AuthorizationException;
 import org.apereo.portal.ICounterStore;
 import org.apereo.portal.IUserIdentityStore;
@@ -101,6 +100,7 @@ import org.junit.runner.RunWith;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.context.MessageSource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -198,17 +198,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
     @Autowired private IPortletEntityRegistry portletEntityRegistry;
 
-    @Autowired
-    @Qualifier("org.apereo.portal.layout.dlm.FragmentActivator.userViews")
-    private Ehcache userViews;
-
-    @Autowired
-    @Qualifier("org.apereo.portal.layout.dlm.FragmentActivator.userViewErrors")
-    private Ehcache userViewErrors;
-
-    @Autowired
-    @Qualifier("org.apereo.portal.layout.dlm.RDBMDistributedLayoutStore.fragmentNodeInfoCache")
-    private Ehcache fragmentNodeInfoCache;
+    @Autowired private CacheManager cacheManager;
 
     private JdbcTemplate jdbc;
     private boolean caseSensitiveNames;
@@ -253,9 +243,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         ((InitializingBean) databaseMetadata).afterPropertiesSet();
         ((InitializingBean) AopTestUtils.getTargetObject(store)).afterPropertiesSet();
         assertTrue(vendor.id() + " supports outer joins", databaseMetadata.supportsOuterJoins());
-        for (final Ehcache cache :
-                new Ehcache[] {userViews, userViewErrors, fragmentNodeInfoCache}) {
-            cache.removeAll();
+        for (final String cache : cacheManager.getCacheNames()) {
+            cacheManager.getCache(cache).clear();
         }
 
         addUser(SYSTEM, "system");

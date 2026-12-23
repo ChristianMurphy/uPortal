@@ -18,41 +18,27 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import net.sf.ehcache.Cache;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.Element;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
-import org.junit.After;
-import org.junit.Before;
+import java.util.Collections;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.junit.Test;
 
-/** The Ehcache 2 statistics behind the Cache Manager portlet. */
-public class EhcacheStatisticsProviderTest {
+/** The statistics behind the Cache Manager portlet. */
+public class RegionCacheStatisticsProviderTest {
 
-    private CacheManager cacheManager;
-    private final EhcacheStatisticsProvider provider = new EhcacheStatisticsProvider();
-
-    @Before
-    public void setUp() {
-        cacheManager =
-                new CacheManager(
-                        new Configuration()
-                                .name("EhcacheStatisticsProviderTest")
-                                .defaultCache(new CacheConfiguration("default", 10)));
-        cacheManager.addCache(new Cache(new CacheConfiguration("counted", 10).statistics(true)));
-        provider.setCacheManager(cacheManager);
-    }
-
-    @After
-    public void tearDown() {
-        cacheManager.shutdown();
-    }
+    private final InvalidatingCacheManager cacheManager =
+            new InvalidatingCacheManager(
+                    Collections.singletonList(
+                            CacheRegion.named("counted").maximumSize(10).build()),
+                    null);
+    private final RegionCacheStatisticsProvider provider = new RegionCacheStatisticsProvider();
 
     @Test
     public void countsHitsMissesAndSize() {
-        final Cache cache = cacheManager.getCache("counted");
-        cache.put(new Element("a", "1"));
+        provider.setCacheManager(cacheManager);
+        final InvalidatingCache cache = cacheManager.getCache("counted");
+        cache.put("a", "1");
         cache.get("a");
         cache.get("b");
 
@@ -71,6 +57,7 @@ public class EhcacheStatisticsProviderTest {
 
     @Test
     public void unknownCacheHasNoStatistics() {
+        provider.setCacheManager(cacheManager);
         assertNull(provider.getStatistics("unknown"));
         assertNull(provider.getDetails("unknown"));
     }

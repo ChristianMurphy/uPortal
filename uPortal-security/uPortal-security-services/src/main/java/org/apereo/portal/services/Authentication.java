@@ -154,7 +154,7 @@ public class Authentication {
              *
              * There seem to be 2 systems in place for this information:
              *   - The old system based on EntityCachingService
-             *   - The new system based on ehcache
+             *   - The new system based on the portal's caches
              *
              * For uPortal 5, we should work to remove the old system.
              */

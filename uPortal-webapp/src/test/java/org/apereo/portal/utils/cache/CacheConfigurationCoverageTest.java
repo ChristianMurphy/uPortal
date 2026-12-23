@@ -15,6 +15,7 @@
 package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -32,29 +33,25 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.xml.parsers.DocumentBuilderFactory;
+import org.apereo.portal.cache.invalidation.TwoLinkedServers;
 import org.junit.BeforeClass;
 import org.junit.Test;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
 
 /**
- * Every cache name that uPortal's own code asks for must be configured in both ehcache.xml and
- * ehcache-no-jgroups.xml. This is the spirit of Hibernate's {@code missing_cache_strategy=fail} for
- * the application caches: a name with no configuration would otherwise fail at startup
- * (CacheLookup) or silently get the defaultCache settings (CacheFactory).
+ * Every cache name that uPortal's own code asks for must be in cache-regions.properties. A name
+ * that isn't there would otherwise fail at startup (CacheLookup) or get the default settings with
+ * only a warning (CacheFactory).
  *
  * <p>The names are collected from the main sources of every module: {@code
  * CacheLookup.requireCache(...)} arguments (string literals or constants), {@code @Qualifier} or
- * {@code @Resource} on Ehcache or Spring Cache injection points, {@code getCache("...")} calls,
+ * {@code @Resource} on Spring Cache injection points, {@code getCache("...")} calls,
  * Spring {@code @Cacheable}/{@code @CachePut}/{@code @CacheEvict} cache names, and {@code
  * cacheName} properties in Spring XML. Hibernate second-level cache regions are not covered here.
  */
 public class CacheConfigurationCoverageTest {
 
     /**
-     * Names that are knowingly left to the defaultCache, with the reason. Adding to this list is a
+     * Names that are knowingly left to the default settings, with the reason. Adding to this list is a
      * decision that belongs in the cache inventory (docs/developer/modernization/notes).
      */
     private static final Map<String, String> ALLOWED_UNCONFIGURED = new HashMap<>();
@@ -62,7 +59,7 @@ public class CacheConfigurationCoverageTest {
     static {
         ALLOWED_UNCONFIGURED.put(
                 CacheFactory.DEFAULT,
-                "CacheFactory.getCache() without a name; uses the defaultCache by design");
+                "CacheFactory.getCache() without a name; uses the default settings by design");
     }
 
     private static final Pattern REQUIRE_CACHE =
@@ -71,7 +68,7 @@ public class CacheConfigurationCoverageTest {
             Pattern.compile(
                     "@(?:Qualifier|Resource)\\(\\s*(?:value\\s*=\\s*|name\\s*=\\s*)?\"([^\"]+)\"\\s*\\)\\s*"
                             + "(?:public\\s+void\\s+\\w+\\(\\s*)?(?:final\\s+)?(?:private\\s+)?"
-                            + "(?:net\\.sf\\.ehcache\\.)?(?:Ehcache|Cache)\\s");
+                            + "Cache\\s");
     private static final Pattern GET_CACHE = Pattern.compile("getCache\\(\\s*\"([^\"]+)\"\\s*\\)");
     private static final Pattern SPRING_CACHE_ANNOTATION =
             Pattern.compile("@(?:Cacheable|CachePut|CacheEvict)\\(([^)]*)\\)", Pattern.DOTALL);
@@ -196,42 +193,24 @@ public class CacheConfigurationCoverageTest {
         throw new AssertionError("Cannot resolve the cache name constant " + reference);
     }
 
-    private static Set<String> configuredCacheNames(String file) throws Exception {
-        final Path config = root.resolve("uPortal-webapp/src/main/resources/properties/" + file);
-        final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        final Document document = factory.newDocumentBuilder().parse(config.toFile());
-        final NodeList caches = document.getElementsByTagName("cache");
-        final Set<String> names = new TreeSet<>();
-        for (int i = 0; i < caches.getLength(); i++) {
-            names.add(((Element) caches.item(i)).getAttribute("name"));
-        }
-        return names;
-    }
-
     @Test
-    public void everyUsedCacheNameIsConfigured() throws Exception {
+    public void everyUsedCacheNameIsConfigured() {
         final Map<String, Set<String>> used = usedCacheNames();
         // Guard against a scan that silently finds nothing (e.g. a changed source layout)
         assertTrue("Found only " + used.size() + " cache names: " + used, used.size() >= 30);
 
-        for (String file : new String[] {"ehcache.xml", "ehcache-no-jgroups.xml"}) {
-            final Set<String> configured = configuredCacheNames(file);
-            final Map<String, Set<String>> missing = new TreeMap<>(used);
-            missing.keySet().removeAll(configured);
-            missing.keySet().removeAll(ALLOWED_UNCONFIGURED.keySet());
-            assertTrue(
-                    "Cache names used in code but not configured in "
-                            + file
-                            + " (name=[files]): "
-                            + missing,
-                    missing.isEmpty());
-        }
+        final Map<String, Set<String>> missing = new TreeMap<>(used);
+        missing.keySet().removeAll(TwoLinkedServers.regionList().getNames());
+        missing.keySet().removeAll(ALLOWED_UNCONFIGURED.keySet());
+        assertTrue(
+                "Cache names used in code but not in cache-regions.properties (name=[files]): "
+                        + missing,
+                missing.isEmpty());
     }
 
     @Test
-    public void allowedUnconfiguredNamesAreStillUnconfigured() throws Exception {
-        final Set<String> configured = configuredCacheNames("ehcache.xml");
+    public void allowedUnconfiguredNamesAreStillUnconfigured() {
+        final Set<String> configured = TwoLinkedServers.regionList().getNames();
         assertTrue(
                 "Remove configured names from ALLOWED_UNCONFIGURED",
                 Collections.disjoint(configured, ALLOWED_UNCONFIGURED.keySet()));

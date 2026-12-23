@@ -14,38 +14,36 @@
  */
 package org.apereo.portal.utils.cache;
 
-import net.sf.ehcache.Ehcache;
-import net.sf.ehcache.Element;
+import java.time.Duration;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.springframework.cache.Cache;
 import org.springframework.stereotype.Service;
 
 /**
- * Per-entry expiry on Ehcache 2: the element's own time to live. It goes when the cache provider
- * changes.
+ * Per-entry expiry on the portal's own caches, for those with {@code entry-ttl} in
+ * cache-regions.properties.
  *
  * @since 6.0
  */
 @Service
-public class EhcacheEntryExpiry implements CacheEntryExpiry {
+public class RegionCacheEntryExpiry implements CacheEntryExpiry {
 
     @Override
     public long getTimeToLiveSeconds(Cache cache) {
-        return ehcache(cache).getCacheConfiguration().getTimeToLiveSeconds();
+        final Duration timeToLive = portalCache(cache).getRegion().getTimeToLive();
+        return timeToLive == null ? 0 : timeToLive.getSeconds();
     }
 
     @Override
     public void putWithTimeToLive(Cache cache, Object key, Object value, int timeToLiveSeconds) {
-        final Element element = new Element(key, value);
-        element.setTimeToLive(timeToLiveSeconds);
-        ehcache(cache).put(element);
+        portalCache(cache).put(key, value, Duration.ofSeconds(timeToLiveSeconds));
     }
 
-    private static Ehcache ehcache(Cache cache) {
-        final Object nativeCache = cache.getNativeCache();
-        if (!(nativeCache instanceof Ehcache)) {
+    private static InvalidatingCache portalCache(Cache cache) {
+        if (!(cache instanceof InvalidatingCache)) {
             throw new IllegalArgumentException(
-                    "Cache '" + cache.getName() + "' is not an Ehcache 2 cache: " + nativeCache);
+                    "Cache '" + cache.getName() + "' has no per-entry expiry: " + cache.getClass());
         }
-        return (Ehcache) nativeCache;
+        return (InvalidatingCache) cache;
     }
 }

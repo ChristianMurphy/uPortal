@@ -108,7 +108,7 @@ public abstract class BaseJpaDao implements InitializingBean, ApplicationContext
     }
 
     /**
-     * Important common logic for creating and configuring JPA queries cached in EhCache. This step
+     * Important common logic for creating and configuring cached JPA queries. This step
      * is important for the sake of scalability.
      *
      * @param criteriaQuery The criteria to create a cached query from

@@ -16,8 +16,7 @@ package org.apereo.portal.groups.pags.dao;
 
 /**
  * Removes the cached PAGS membership decisions of one person, so they are evaluated again when the
- * person signs in. The cache provider decides how the entries are found: Ehcache 2 searches the
- * cache by member, and a later provider can tag each entry with the person.
+ * person signs in.
  *
  * @since 6.0
  */

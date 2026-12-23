@@ -17,55 +17,55 @@ package org.apereo.portal.utils.cache;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
-import org.junit.After;
-import org.junit.Before;
+import java.time.Duration;
+import java.util.Collections;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.junit.Test;
-import org.springframework.cache.Cache;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
-import org.springframework.cache.ehcache.EhCacheCache;
 
-/** Per-entry expiry on Ehcache 2, behind Spring's cache API. */
-public class EhcacheEntryExpiryTest {
+/** Per-entry expiry in the portal's own caches, through Spring's cache API. */
+public class RegionCacheEntryExpiryTest {
 
-    private CacheManager cacheManager;
-    private Cache cache;
-    private final EhcacheEntryExpiry expiry = new EhcacheEntryExpiry();
+    private final InvalidatingCacheManager cacheManager =
+            new InvalidatingCacheManager(Collections.emptyList(), null);
+    private final RegionCacheEntryExpiry expiry = new RegionCacheEntryExpiry();
 
-    @Before
-    public void setUp() {
-        cacheManager =
-                new CacheManager(
-                        new Configuration()
-                                .name("EhcacheEntryExpiryTest")
-                                .defaultCache(new CacheConfiguration("default", 10)));
-        cacheManager.addCache(
-                new net.sf.ehcache.Cache(
-                        new CacheConfiguration("expiring", 10).timeToLiveSeconds(600)));
-        cache = new EhCacheCache(cacheManager.getEhcache("expiring"));
-    }
-
-    @After
-    public void tearDown() {
-        cacheManager.shutdown();
+    private InvalidatingCache expiring() {
+        return cacheManager.addIfAbsent(
+                CacheRegion.named("expiring")
+                        .maximumSize(10)
+                        .timeToLive(Duration.ofSeconds(600))
+                        .perEntryExpiry()
+                        .build());
     }
 
     @Test
     public void readsTheCachesTimeToLive() {
-        assertEquals(600, expiry.getTimeToLiveSeconds(cache));
+        assertEquals(600, expiry.getTimeToLiveSeconds(expiring()));
+    }
+
+    @Test
+    public void aCacheWithoutATimeToLiveHasZero() {
+        assertEquals(
+                0,
+                expiry.getTimeToLiveSeconds(
+                        cacheManager.addIfAbsent(
+                                CacheRegion.named("lasting")
+                                        .maximumSize(10)
+                                        .perEntryExpiry()
+                                        .build())));
     }
 
     @Test
     public void entryExpiresAfterItsOwnTimeToLive() throws Exception {
+        final InvalidatingCache cache = expiring();
         expiry.putWithTimeToLive(cache, "short", "value", 1);
         cache.put("long", "value");
-
-        assertEquals(1, cacheManager.getEhcache("expiring").getQuiet("short").getTimeToLive());
         assertEquals("value", cache.get("short", String.class));
 
-        Thread.sleep(2100);
+        Thread.sleep(1100);
         assertNull(cache.get("short"));
         assertEquals("value", cache.get("long", String.class));
     }

@@ -15,13 +15,18 @@
 package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -36,26 +41,33 @@ import java.util.stream.Stream;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 import javax.persistence.Persistence;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.config.Configuration;
-import net.sf.ehcache.config.ConfigurationFactory;
+import org.apereo.portal.cache.hibernate.InvalidatingRegionFactory;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.CacheRegionList;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.cache.invalidation.ReplicationMode;
+import org.apereo.portal.cache.invalidation.TwoLinkedServers;
+import org.hibernate.Session;
 import org.hibernate.cache.CacheException;
-import org.hibernate.cache.ehcache.SpringBeanEhCacheRegionFactory;
+import org.hibernate.cache.spi.access.CollectionDataAccess;
+import org.hibernate.cache.spi.access.EntityDataAccess;
+import org.hibernate.cache.spi.access.NaturalIdDataAccess;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.hibernate.persister.collection.CollectionPersister;
+import org.hibernate.persister.entity.EntityPersister;
+import org.hibernate.type.Type;
 import org.junit.Test;
 
 /**
- * Every second-level cache region of the two cached persistence units must have its own entry in
- * ehcache.xml and in ehcache-no-jgroups.xml.
- *
- * <p>A region without an entry is built from the defaultCache: 1000 entries, ten minutes, and no
- * replication, so other nodes of a cluster keep what they cached. The portal only warns about it
- * (HHH90001006, {@code hibernate.cache.ehcache.missing_cache_strategy=create-warn}). This test
- * boots both units with {@code fail}, as every test JVM runs, so a missing entry stops the build.
+ * Every second-level cache region of the two cached persistence units must be in
+ * cache-regions.properties. The portal doesn't start without a region that Hibernate builds at
+ * startup. This test boots both units with the portal's region factory, so that a missing region
+ * stops the build, and also asks for the regions of the cached queries, which Hibernate builds when
+ * the query runs.
  */
 public class HibernateCacheRegionsTest {
-
-    private static final String[] FILES = {"ehcache.xml", "ehcache-no-jgroups.xml"};
 
     /** Persistence unit -> hibernate.cache.region_prefix, as the persistence contexts set it */
     private static final Map<String, String> UNITS = new TreeMap<>();
@@ -77,119 +89,108 @@ public class HibernateCacheRegionsTest {
 
     private static final Pattern QUERY_ROOT =
             Pattern.compile("\\.from\\(\\s*(\\w+)\\.class\\s*\\)");
-    private static final Pattern EXCLUDED_CACHE_NAME = Pattern.compile("<value>([^<]+)</value>");
 
     @Test
-    public void everyRegionHasAnEntry() throws IOException {
+    public void everyRegionIsInTheList() throws IOException {
         final Set<String> queryRoots = rootsOfCachedQueries();
-        for (final String file : FILES) {
-            final CacheManager cacheManager = cacheManager(file);
+        final InvalidatingCacheManager cacheManager = TwoLinkedServers.singleServer();
+        final Set<String> queryRegions = new TreeSet<>();
+        final Set<String> missing = new TreeSet<>();
+        for (final Map.Entry<String, String> unit : UNITS.entrySet()) {
+            // Fails here for an entity, collection or natural-id region that isn't in the list
+            final EntityManagerFactory entityManagerFactory =
+                    boot(unit.getKey(), unit.getValue(), cacheManager);
             try {
-                final Set<String> queryRegions = new TreeSet<>();
-                final Set<String> missing = new TreeSet<>();
-                for (final Map.Entry<String, String> unit : UNITS.entrySet()) {
-                    // Fails here for an entity, collection or natural-id region without an entry
-                    final EntityManagerFactory entityManagerFactory;
-                    try {
-                        entityManagerFactory = boot(unit.getKey(), unit.getValue(), cacheManager);
-                    } catch (RuntimeException e) {
-                        throw new AssertionError(
-                                unit.getKey()
-                                        + " doesn't start with the caches of "
-                                        + file
-                                        + ". Give the region its own <cache> entry in both"
-                                        + " Ehcache files: "
-                                        + rootMessage(e),
-                                e);
+                final SessionFactoryImplementor sessionFactory =
+                        entityManagerFactory.unwrap(SessionFactoryImplementor.class);
+                for (final String entity :
+                        sessionFactory.getMetamodel().entityPersisters().keySet()) {
+                    if (!queryRoots.contains(entity.substring(entity.lastIndexOf('.') + 1))) {
+                        continue;
                     }
+                    // BaseJpaDao.createCachedQuery names the region after the query's root
+                    final String region = entity + ".Query";
+                    queryRegions.add(region);
                     try {
-                        final SessionFactoryImplementor sessionFactory =
-                                entityManagerFactory.unwrap(SessionFactoryImplementor.class);
-                        for (final String entity :
-                                sessionFactory.getMetamodel().entityPersisters().keySet()) {
-                            if (!queryRoots.contains(
-                                    entity.substring(entity.lastIndexOf('.') + 1))) {
-                                continue;
-                            }
-                            // BaseJpaDao.createCachedQuery names the region after the query's root
-                            final String region = entity + ".Query";
-                            queryRegions.add(region);
-                            try {
-                                sessionFactory.getCache().getQueryResultsCache(region);
-                            } catch (CacheException e) {
-                                missing.add(qualified(unit.getValue(), region));
-                            }
-                        }
-                    } finally {
-                        entityManagerFactory.close();
+                        sessionFactory.getCache().getQueryResultsCache(region);
+                    } catch (CacheException e) {
+                        missing.add(qualified(unit.getValue(), region));
                     }
                 }
-                assertEquals(
-                        "Cached queries read these regions, and "
-                                + file
-                                + " has no <cache> entry for them",
-                        new TreeSet<String>(),
-                        missing);
-                // Guard against a scan that finds nothing, such as after a changed source layout
-                assertTrue(
-                        "Found only these query regions: " + queryRegions,
-                        queryRegions.size() >= 20);
             } finally {
-                cacheManager.shutdown();
+                entityManagerFactory.close();
             }
+        }
+        assertEquals(
+                "Cached queries read these regions, and cache-regions.properties lacks them",
+                new TreeSet<String>(),
+                missing);
+        // Guard against a scan that finds nothing, such as after a changed source layout
+        assertTrue(
+                "Found only these query regions: " + queryRegions, queryRegions.size() >= 20);
+    }
+
+    @Test
+    public void aUnitDoesNotStartWithoutOneOfItsRegions() {
+        final String region = "org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.parameters";
+        final CacheRegionList list = TwoLinkedServers.regionList();
+        final List<CacheRegion> regions =
+                list.toRegions((r, key, value) -> {}, RegionTaggedCacheEntryPurger::tagsOf);
+        assertTrue(regions.removeIf(r -> region.equals(r.getName())));
+        try {
+            boot(
+                            "PortalDb",
+                            "",
+                            new InvalidatingCacheManager(regions, null, list.getKeptOnClearAll()))
+                    .close();
+            fail("PortalDb started without " + region);
+        } catch (RuntimeException expected) {
+            assertTrue(rootMessage(expected), rootMessage(expected).contains(region));
         }
     }
 
     /**
      * A cached query of the aggregation unit stores its result in the region with the unit's prefix
-     * once. Hibernate 5.2 also built regions with the prefix twice, AggrEvents.AggrEvents.*, from
-     * the defaultCache.
+     * once.
      */
     @Test
     public void aCachedAggregationQueryUsesItsOwnRegion() {
         final String region = "org.apereo.portal.events.aggr.dao.jpa.QuarterDetailImpl.Query";
-        final CacheManager cacheManager = cacheManager("ehcache.xml");
+        final InvalidatingCacheManager cacheManager = TwoLinkedServers.singleServer();
+        final Map<String, Object> schema = new HashMap<>();
+        schema.put("hibernate.hbm2ddl.auto", "create-drop");
+        final EntityManagerFactory entityManagerFactory =
+                boot("AggrEventsDb", "AggrEvents", cacheManager, schema);
         try {
-            final Map<String, Object> schema = new HashMap<>();
-            schema.put("hibernate.hbm2ddl.auto", "create-drop");
-            final EntityManagerFactory entityManagerFactory =
-                    boot("AggrEventsDb", "AggrEvents", cacheManager, schema);
-            try {
-                // Twice: Hibernate stores the result on the first run and reads it on the second
-                for (int i = 0; i < 2; i++) {
-                    final EntityManager entityManager = entityManagerFactory.createEntityManager();
-                    try {
-                        // The hints of BaseJpaDao.createCachedQuery
-                        entityManager
-                                .createQuery("select q from QuarterDetailImpl q")
-                                .setHint("org.hibernate.cacheable", true)
-                                .setHint("org.hibernate.cacheRegion", region)
-                                .getResultList();
-                    } finally {
-                        entityManager.close();
-                    }
+            // Twice: Hibernate stores the result on the first run and reads it on the second
+            for (int i = 0; i < 2; i++) {
+                final EntityManager entityManager = entityManagerFactory.createEntityManager();
+                try {
+                    // The hints of BaseJpaDao.createCachedQuery
+                    entityManager
+                            .createQuery("select q from QuarterDetailImpl q")
+                            .setHint("org.hibernate.cacheable", true)
+                            .setHint("org.hibernate.cacheRegion", region)
+                            .getResultList();
+                } finally {
+                    entityManager.close();
                 }
-                assertEquals(
-                        "Query results in AggrEvents." + region,
-                        1,
-                        cacheManager.getCache("AggrEvents." + region).getSize());
-                final Set<String> doubled = new TreeSet<>();
-                for (final String name : cacheManager.getCacheNames()) {
-                    if (name.startsWith("AggrEvents.AggrEvents.")) {
-                        doubled.add(name);
-                    }
-                }
-                assertEquals("Regions with the prefix twice", new TreeSet<String>(), doubled);
-            } finally {
-                entityManagerFactory.close();
             }
+            assertEquals(
+                    "Query results in AggrEvents." + region,
+                    1,
+                    cacheManager
+.getCache("AggrEvents." + region)
+.getNativeCache()
+.asMap()
+.size());
         } finally {
-            cacheManager.shutdown();
+            entityManagerFactory.close();
         }
     }
 
     @Test
-    public void theDefaultRegionsUseTheCurrentNames() throws IOException {
+    public void theDefaultRegionsUseTheCurrentNames() {
         final Set<String> expected = new TreeSet<>();
         final Set<String> legacy = new TreeSet<>();
         for (final String prefix : UNITS.values()) {
@@ -201,45 +202,141 @@ public class HibernateCacheRegionsTest {
             }
         }
 
-        for (final String file : FILES) {
-            final Set<String> configured =
-                    new TreeSet<>(
-                            Arrays.asList(
-                                    configuration(file)
-                                            .getCacheConfigurationsKeySet()
-                                            .toArray(new String[0])));
-            final Set<String> absent = new TreeSet<>(expected);
-            absent.removeAll(configured);
-            assertEquals(file + " lacks default regions", new TreeSet<String>(), absent);
-            configured.retainAll(legacy);
-            assertEquals(
-                    file + " still has default regions under their Hibernate 4 names",
-                    new TreeSet<String>(),
-                    configured);
-        }
+        final Set<String> configured = TwoLinkedServers.regionList().getNames();
+        final Set<String> absent = new TreeSet<>(expected);
+        absent.removeAll(configured);
+        assertEquals("Default regions that the list lacks", new TreeSet<String>(), absent);
+        legacy.retainAll(configured);
+        assertEquals("Default regions under Hibernate 4 names", new TreeSet<String>(), legacy);
     }
 
     /**
-     * MergeViewCacheClearer must leave the timestamps regions alone. Without a timestamp, Hibernate
-     * takes a cached query result for current.
+     * The timestamps regions copy every change to the other servers, never move back, and are kept
+     * when a server empties its caches after a merge. Without the newest timestamp, Hibernate takes
+     * an outdated query result for current.
      */
     @Test
-    public void aMergeKeepsTheTimestampsRegions() throws IOException {
-        final String context =
-                read(
-                        root().resolve(
-                                        "uPortal-webapp/src/main/resources/properties/contexts/cacheContext.xml"));
-        final Set<String> excluded = new TreeSet<>();
-        final Matcher m = EXCLUDED_CACHE_NAME.matcher(context);
-        while (m.find()) {
-            excluded.add(m.group(1).trim());
-        }
+    public void theTimestampsRegionsAreCopiedAndKept() {
+        final InvalidatingCacheManager cacheManager = TwoLinkedServers.singleServer();
+        final Set<String> timestamps = new TreeSet<>();
         for (final String prefix : UNITS.values()) {
-            final String region = qualified(prefix, "default-update-timestamps-region");
-            assertTrue(
-                    "cacheContext.xml must list " + region + " in excludedCacheNames: " + excluded,
-                    excluded.contains(region));
+            final String name = qualified(prefix, "default-update-timestamps-region");
+            timestamps.add(name);
+            final CacheRegion region = cacheManager.getCache(name).getRegion();
+            assertEquals(name, ReplicationMode.COPY, region.getReplication());
+            assertTrue(name, region.isForwardOnly());
         }
+        final Set<String> kept = new TreeSet<>(TwoLinkedServers.regionList().getKeptOnClearAll());
+        timestamps.add("org.apereo.portal.RDBMUserIdentityStore.userLockCache");
+        assertEquals(timestamps, kept);
+    }
+
+    /**
+     * The channel reads only the key classes it knows (InvalidationChannel's key filter). A removal
+     * whose key it refuses would leave the old entry on the other server.
+     */
+    @Test
+    public void theKeysOfEverySentRegionReachTheOtherServer() {
+        try (TwoLinkedServers servers = new TwoLinkedServers()) {
+            final Set<String> checked = new TreeSet<>();
+            for (final Map.Entry<String, String> unit : UNITS.entrySet()) {
+                final EntityManagerFactory entityManagerFactory =
+                        boot(unit.getKey(), unit.getValue(), servers.a());
+                try {
+                    sampleKeys(entityManagerFactory.unwrap(SessionFactoryImplementor.class))
+                            .forEach(
+                                    (region, key) -> {
+                                        final String name = qualified(unit.getValue(), region);
+                                        if (servers.a().getCache(name).getRegion().getReplication()
+                                                != ReplicationMode.LOCAL) {
+                                            checked.add(name);
+                                            assertRemovedOnB(servers, name, key);
+                                        }
+                                    });
+                } finally {
+                    entityManagerFactory.close();
+                }
+            }
+            assertTrue("Checked only these: " + checked, checked.size() >= 60);
+        }
+    }
+
+    private static void assertRemovedOnB(TwoLinkedServers servers, String name, Object key) {
+        final InvalidatingCache b = servers.b().getCache(name);
+        b.put(key, "old");
+        b.put("another entry", "kept");
+        servers.a().getCache(name).evict(key);
+        servers.deliver();
+        assertNull(name + " removes " + key, b.get(key));
+        // An emptied cache would hide a key that the other server could not read
+        assertNotNull(name + " was emptied for " + key, b.get("another entry"));
+    }
+
+    /** Region -> a key as Hibernate builds it, for entities, collections and natural ids. */
+    private static Map<String, Object> sampleKeys(SessionFactoryImplementor sessionFactory) {
+        final Map<String, Object> keys = new TreeMap<>();
+        try (Session session = sessionFactory.openSession()) {
+            for (final EntityPersister entity :
+                    sessionFactory.getMetamodel().entityPersisters().values()) {
+                if (entity.canReadFromCache()) {
+                    final EntityDataAccess access = entity.getCacheAccessStrategy();
+                    keys.put(
+                            access.getRegion().getName(),
+                            access.generateCacheKey(
+                                    sample(entity.getIdentifierType()),
+                                    entity,
+                                    sessionFactory,
+                                    null));
+                }
+                if (entity.hasNaturalIdCache()) {
+                    final NaturalIdDataAccess access = entity.getNaturalIdCacheAccessStrategy();
+                    keys.put(
+                            access.getRegion().getName(),
+                            access.generateCacheKey(
+                                    Arrays.stream(entity.getNaturalIdentifierProperties())
+                                            .mapToObj(i -> sample(entity.getPropertyTypes()[i]))
+                                            .toArray(),
+                                    entity,
+                                    (SharedSessionContractImplementor) session));
+                }
+            }
+            for (final CollectionPersister collection :
+                    sessionFactory.getMetamodel().collectionPersisters().values()) {
+                if (collection.hasCache()) {
+                    final CollectionDataAccess access = collection.getCacheAccessStrategy();
+                    keys.put(
+                            access.getRegion().getName(),
+                            access.generateCacheKey(
+                                    sample(collection.getKeyType()),
+                                    collection,
+                                    sessionFactory,
+                                    null));
+                }
+            }
+        }
+        return keys;
+    }
+
+    private static Object sample(Type type) {
+        final Class<?> java = type.getReturnedClass();
+        if (type.isEntityType()) {
+            return null;
+        } else if (java == String.class) {
+            return "key";
+        } else if (java == Long.class || java == long.class) {
+            return 1L;
+        } else if (java == Integer.class || java == int.class) {
+            return 1;
+        } else if (java == LocalDate.class) {
+            return LocalDate.of(2026, 1, 2);
+        } else if (java == LocalTime.class) {
+            return LocalTime.of(3, 4);
+        } else if (java == Class.class) {
+            return String.class;
+        } else if (java.isEnum()) {
+            return java.getEnumConstants()[0];
+        }
+        throw new AssertionError("No sample for " + java);
     }
 
     private static String qualified(String prefix, String region) {
@@ -253,29 +350,13 @@ public class HibernateCacheRegionsTest {
         return t.getMessage();
     }
 
-    private Configuration configuration(String file) {
-        return ConfigurationFactory.parseConfiguration(
-                getClass().getResource("/properties/" + file));
-    }
-
-    /**
-     * The caches of the file, each with its own settings and listeners. The peer provider is left
-     * out, so the test doesn't open a JGroups channel.
-     */
-    private CacheManager cacheManager(String file) {
-        final Configuration configuration = configuration(file);
-        configuration.getCacheManagerPeerProviderFactoryConfiguration().clear();
-        configuration.setName("HibernateCacheRegionsTest." + file);
-        return CacheManager.newInstance(configuration);
-    }
-
     private static EntityManagerFactory boot(
-            String unit, String prefix, CacheManager cacheManager) {
+            String unit, String prefix, InvalidatingCacheManager cacheManager) {
         return boot(unit, prefix, cacheManager, new HashMap<String, Object>());
     }
 
     private static EntityManagerFactory boot(
-            String unit, String prefix, CacheManager cacheManager, Map<String, Object> extra) {
+            String unit, String prefix, InvalidatingCacheManager cacheManager, Map<String, Object> extra) {
         final Map<String, Object> properties = new HashMap<>();
         properties.put("javax.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
         properties.put("javax.persistence.jdbc.url", "jdbc:hsqldb:mem:HibernateCacheRegionsTest");
@@ -283,10 +364,8 @@ public class HibernateCacheRegionsTest {
         properties.put("javax.persistence.jdbc.password", "");
         properties.put(
                 "hibernate.cache.region.factory_class",
-                SpringBeanEhCacheRegionFactory.class.getName());
-        properties.put(SpringBeanEhCacheRegionFactory.CACHE_MANAGER_NAME, cacheManager.getName());
+                new InvalidatingRegionFactory(cacheManager));
         properties.put("hibernate.cache.region_prefix", prefix);
-        properties.put("hibernate.cache.ehcache.missing_cache_strategy", "fail");
         properties.putAll(extra);
         return Persistence.createEntityManagerFactory(unit, properties);
     }

@@ -101,17 +101,14 @@
         <constructor-arg value="org.apereo.portal.portlet.dao.IPortletDefinitionDao" />
     </bean>
     <!--
-     | The Spring CacheManager JpaAggregatedTabLookupDao takes its layout node name cache from, backed
-     | by a real Ehcache as in the portal (as in jpaAggrEventsTestContext.xml)
+     | The cache manager JpaAggregatedTabLookupDao takes its layout node name cache from, the portal's
+     | own (as in jpaAggrEventsTestContext.xml)
      +-->
-    <bean id="goldenEhcacheManager" class="org.springframework.cache.ehcache.EhCacheManagerFactoryBean">
-        <property name="cacheManagerName" value="goldenAggregationTestContext-#{T(java.util.UUID).randomUUID()}" />
-    </bean>
-    <bean id="goldenLayoutNodeIdNameResolverCache" class="org.springframework.cache.ehcache.EhCacheFactoryBean">
-        <property name="cacheManager" ref="goldenEhcacheManager" />
-        <property name="cacheName" value="org.apereo.portal.events.aggr.tabrender.TabRenderAggregator.layoutNodeIdNameResolver" />
-    </bean>
-    <bean id="ehCacheManager" class="org.springframework.cache.ehcache.EhCacheCacheManager" depends-on="goldenLayoutNodeIdNameResolverCache">
-        <property name="cacheManager" ref="goldenEhcacheManager" />
+    <bean id="cacheManager" class="org.apereo.portal.test.TestCaches" factory-method="cacheManager">
+        <constructor-arg>
+            <list>
+                <value>org.apereo.portal.events.aggr.tabrender.TabRenderAggregator.layoutNodeIdNameResolver</value>
+            </list>
+        </constructor-arg>
     </bean>
 </beans>

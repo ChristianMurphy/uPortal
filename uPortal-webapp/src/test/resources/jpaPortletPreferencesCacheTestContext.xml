@@ -25,29 +25,33 @@
     <!--
      | The JPA test context with the portal's second-level cache turned on: the Hibernate cache
      | settings of properties/db/hibernate.cfg.xml and the cache regions of
-     | properties/ehcache-no-jgroups.xml (ehcache.xml without the JGroups replication).
+     | properties/cache-regions.properties, without a cluster.
      +-->
     <import resource="classpath:jpaPortalTestApplicationContext.xml"/>
 
-    <!-- Its own name, so it does not clash with a cache manager of another cached test context -->
-    <bean id="cacheManager" class="org.springframework.cache.ehcache.EhCacheManagerFactoryBean"
-          p:configLocation="classpath:/properties/ehcache-no-jgroups.xml"
-          p:cacheManagerName="portletPreferencesCacheTest.cacheManager"
-          xmlns:p="http://www.springframework.org/schema/p" />
+    <bean id="cacheManager" class="org.apereo.portal.cache.invalidation.TwoLinkedServers"
+          factory-method="singleServer" />
 
     <bean id="factoryBean" class="org.apereo.portal.jpa.EventingLocalContainerEntityManagerFactoryBean" depends-on="cacheManager" autowire="byType">
         <property name="jpaVendorAdapter" ref="jpaVendorAdapter" />
         <property name="persistenceUnitName" value="${persistenceUnitName}" />
         <property name="jpaProperties">
             <props>
-                <prop key="hibernate.cache.region.factory_class">org.hibernate.cache.ehcache.SpringBeanEhCacheRegionFactory</prop>
-                <prop key="org.apereo.portal.cache.CacheManagerName">portletPreferencesCacheTest.cacheManager</prop>
                 <prop key="hibernate.cache.use_second_level_cache">true</prop>
                 <prop key="hibernate.cache.use_query_cache">true</prop>
                 <prop key="hibernate.cache.use_minimal_puts">true</prop>
                 <prop key="hibernate.dialect">${hibernate.dialect}</prop>
                 <prop key="persistenceUnitName">${persistenceUnitName}</prop>
             </props>
+        </property>
+        <property name="jpaPropertyMap">
+            <map>
+                <entry key="hibernate.cache.region.factory_class">
+                    <bean class="org.apereo.portal.cache.hibernate.InvalidatingRegionFactory">
+                        <constructor-arg ref="cacheManager" />
+                    </bean>
+                </entry>
+            </map>
         </property>
     </bean>
 </beans>

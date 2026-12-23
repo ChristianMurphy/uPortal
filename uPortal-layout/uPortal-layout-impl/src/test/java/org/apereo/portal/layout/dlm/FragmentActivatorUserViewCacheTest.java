@@ -27,9 +27,9 @@ import java.lang.reflect.Constructor;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Locale;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
-import org.junit.After;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -37,21 +37,19 @@ import org.junit.runners.Parameterized;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
-import org.springframework.cache.ehcache.EhCacheCacheManager;
 
 /**
- * The user view cache of {@link FragmentActivator}, which Ehcache 2's SelfPopulatingCache filled
- * before: a view is loaded once, a fragment without a view isn't cached, and a failure is
- * remembered in the error cache and thrown again without a new load. Each case runs on a {@code
- * ConcurrentMapCache} and on a real Ehcache 2 cache behind Spring's {@code EhCacheCache}, whose
- * {@code get(key, loader)} locks the key and looks up again before it loads.
+ * The user view cache of {@link FragmentActivator}: a view is loaded once, a fragment without a view
+ * isn't cached, and a failure is remembered in the error cache and thrown again without a new load.
+ * Each case runs on Spring's {@code ConcurrentMapCache} and on the portal's own {@link
+ * InvalidatingCache}.
  */
 @RunWith(Parameterized.class)
 public class FragmentActivatorUserViewCacheTest {
 
     @Parameterized.Parameters(name = "{0}")
     public static Collection<Object[]> providers() {
-        return Arrays.asList(new Object[][] {{"ConcurrentMapCache"}, {"EhCacheCache"}});
+        return Arrays.asList(new Object[][] {{"ConcurrentMapCache"}, {"InvalidatingCache"}});
     }
 
     @Parameterized.Parameter public String provider;
@@ -62,24 +60,19 @@ public class FragmentActivatorUserViewCacheTest {
             "org.apereo.portal.layout.dlm.FragmentActivator.userViewErrors";
 
     private CacheManager cacheManager;
-    private net.sf.ehcache.CacheManager ehcacheManager;
     private final ConfigurationLoader configurationLoader = mock(ConfigurationLoader.class);
     private final FragmentDefinition fragment = mock(FragmentDefinition.class);
     private final FragmentActivator activator = new FragmentActivator();
 
     @Before
     public void setUp() {
-        if ("EhCacheCache".equals(provider)) {
-            ehcacheManager =
-                    new net.sf.ehcache.CacheManager(
-                            new Configuration()
-                                    .name("FragmentActivatorUserViewCacheTest")
-                                    .defaultCache(new CacheConfiguration("default", 10)));
-            ehcacheManager.addCache(USER_VIEWS);
-            ehcacheManager.addCache(USER_VIEW_ERRORS);
-            final EhCacheCacheManager ehCacheCacheManager = new EhCacheCacheManager(ehcacheManager);
-            ehCacheCacheManager.afterPropertiesSet();
-            cacheManager = ehCacheCacheManager;
+        if ("InvalidatingCache".equals(provider)) {
+            cacheManager =
+                    new InvalidatingCacheManager(
+                            Arrays.asList(
+                                    CacheRegion.named(USER_VIEWS).maximumSize(10).build(),
+                                    CacheRegion.named(USER_VIEW_ERRORS).maximumSize(10).build()),
+                            null);
         } else {
             cacheManager = new ConcurrentMapCacheManager(USER_VIEWS, USER_VIEW_ERRORS);
         }
@@ -87,13 +80,6 @@ public class FragmentActivatorUserViewCacheTest {
         activator.setConfigurationLoader(configurationLoader);
         when(fragment.getOwnerId()).thenReturn("fragment-owner");
         when(fragment.getName()).thenReturn("Fragment");
-    }
-
-    @After
-    public void tearDown() {
-        if (ehcacheManager != null) {
-            ehcacheManager.shutdown();
-        }
     }
 
     @Test

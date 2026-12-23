@@ -220,8 +220,8 @@ public class FragmentActivator {
             // get with a loader blocks other requests for the same key while one loads it
             return this.userViews.get(userViewKey, () -> loadUserView(userViewKey));
         } catch (Cache.ValueRetrievalException e) {
-            // Ehcache's SelfPopulatingCache removed the key after a failed or empty load. The
-            // cache replicates removals, so the other servers dropped their copy of the view too.
+            // The cache sends removals, so the other servers drop their copy of the view after a
+            // failed or empty load too.
             this.userViews.evict(userViewKey);
             if (e.getCause() instanceof NoUserView) {
                 return null;
@@ -245,7 +245,7 @@ public class FragmentActivator {
             throw e;
         }
         if (view == null) {
-            // Not cached, so the next request tries again, as with Ehcache's SelfPopulatingCache
+            // Not cached, so the next request tries again
             throw new NoUserView();
         }
         return view;

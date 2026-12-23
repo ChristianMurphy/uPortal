@@ -260,8 +260,7 @@ public class RequestCacheAspect implements InitializingBean {
 
     /**
      * Replaces the characters that have a meaning in a JMX object name value (comma, colon, equals
-     * sign and line feed) with a period, as Ehcache 2's {@code
-     * EhcacheHibernateMbeanNames.mbeanSafe} did.
+     * sign and line feed) with a period.
      */
     static String mbeanSafe(String name) {
         return name == null ? "" : name.replaceAll(",|:|=|\n", ".");

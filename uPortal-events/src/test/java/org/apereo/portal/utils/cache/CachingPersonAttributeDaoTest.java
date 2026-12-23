@@ -29,11 +29,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.Ehcache;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributeDaoFilter;
 import org.apereo.services.persondir.IPersonAttributes;
@@ -44,12 +42,11 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
-import org.springframework.cache.ehcache.EhCacheCache;
 
 /**
  * Behaviour of the user attribute cache: hits and misses, key equality, cached null results,
- * eviction by seed and purging by username tag. Runs on a real Ehcache with the {@link
- * TagTrackingCacheEventListener} attached, as configured in ehcache.xml.
+ * eviction by seed and purging by username tag. Runs on the portal's own cache with
+ * the tags, as configured in cache-regions.properties.
  */
 public class CachingPersonAttributeDaoTest {
 
@@ -58,23 +55,25 @@ public class CachingPersonAttributeDaoTest {
     @Mock private IPersonAttributeDao delegate;
     @Mock private IPersonAttributeDaoFilter filter;
 
-    private CacheManager ehcacheManager;
-    private Ehcache ehcache;
-    private TagTrackingCacheEventListener tagTracker;
+    private InvalidatingCacheManager cacheManager;
+    private InvalidatingCache cache;
+    private final RegionTaggedCacheEntryPurger purger = new RegionTaggedCacheEntryPurger();
     private PersonDirectoryCacheKeyGenerator keyGenerator;
     private CachingPersonAttributeDao dao;
 
     @Before
     public void setUp() {
         MockitoAnnotations.initMocks(this);
-        ehcacheManager =
-                new CacheManager(
-                        new Configuration()
-                                .name("CachingPersonAttributeDaoTest-" + UUID.randomUUID()));
-        ehcacheManager.addCache(new net.sf.ehcache.Cache(new CacheConfiguration(CACHE_NAME, 100)));
-        ehcache = ehcacheManager.getEhcache(CACHE_NAME);
-        tagTracker = new TagTrackingCacheEventListener();
-        ehcache.getCacheEventNotificationService().registerListener(tagTracker);
+        cacheManager =
+                new InvalidatingCacheManager(
+                        Collections.singletonList(
+                                CacheRegion.named(CACHE_NAME)
+                                        .maximumSize(100)
+                                        .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
+                                        .build()),
+                        null);
+        cache = cacheManager.getCache(CACHE_NAME);
+        purger.setCacheManager(cacheManager);
 
         final SimpleUsernameAttributeProvider usernameAttributeProvider =
                 new SimpleUsernameAttributeProvider("username");
@@ -86,7 +85,7 @@ public class CachingPersonAttributeDaoTest {
         dao.setUsernameAttributeProvider(usernameAttributeProvider);
         dao.setCacheNullResults(true);
         dao.setCacheKeyGenerator(keyGenerator);
-        dao.setUserInfoCache(new EhCacheCache(ehcache));
+        dao.setUserInfoCache(cache);
         dao.setCachedPersonAttributesDao(delegate);
 
         when(delegate.getPeopleWithMultivaluedAttributes(any(), any()))
@@ -108,7 +107,7 @@ public class CachingPersonAttributeDaoTest {
 
     @After
     public void tearDown() {
-        ehcacheManager.shutdown();
+        cacheManager.close();
     }
 
     private static Map<String, List<Object>> seed(String username) {
@@ -127,7 +126,7 @@ public class CachingPersonAttributeDaoTest {
         assertEquals("student", first.iterator().next().getName());
         assertSame(first, second);
         verify(delegate, times(1)).getPeopleWithMultivaluedAttributes(any(), any());
-        assertEquals(1, ehcache.getSize());
+        assertEquals(1, cache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -137,7 +136,7 @@ public class CachingPersonAttributeDaoTest {
         dao.getPeopleWithMultivaluedAttributes(seed("staff"), filter);
 
         verify(delegate, times(2)).getPeopleWithMultivaluedAttributes(any(), any());
-        assertEquals(2, ehcache.getSize());
+        assertEquals(2, cache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -146,7 +145,7 @@ public class CachingPersonAttributeDaoTest {
         assertNull(dao.getPeopleWithMultivaluedAttributes(seed("unknown1"), filter));
 
         verify(delegate, times(1)).getPeopleWithMultivaluedAttributes(any(), any());
-        assertEquals(1, ehcache.getSize());
+        assertEquals(1, cache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -156,7 +155,7 @@ public class CachingPersonAttributeDaoTest {
         assertNull(dao.getPeopleWithMultivaluedAttributes(seed("unknown1"), filter));
 
         verify(delegate, times(2)).getPeopleWithMultivaluedAttributes(any(), any());
-        assertEquals(0, ehcache.getSize());
+        assertEquals(0, cache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -165,7 +164,7 @@ public class CachingPersonAttributeDaoTest {
         dao.getPeopleWithMultivaluedAttributes(new HashMap<>(), filter);
 
         verify(delegate, times(2)).getPeopleWithMultivaluedAttributes(any(), any());
-        assertEquals(0, ehcache.getSize());
+        assertEquals(0, cache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -187,11 +186,11 @@ public class CachingPersonAttributeDaoTest {
         dao.getPeopleWithMultivaluedAttributes(seed("staff"), filter);
 
         final int purged =
-                tagTracker.purgeCacheEntries(
+                purger.purgeCacheEntries(
                         UsernameTaggedCacheEntryPurger.createCacheEntryTag("student"));
 
         assertEquals(1, purged);
-        assertEquals(1, ehcache.getSize());
+        assertEquals(1, cache.getNativeCache().asMap().size());
         dao.getPeopleWithMultivaluedAttributes(seed("student"), filter);
         dao.getPeopleWithMultivaluedAttributes(seed("staff"), filter);
         verify(delegate, times(3)).getPeopleWithMultivaluedAttributes(any(), any());
