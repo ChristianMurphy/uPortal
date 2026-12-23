@@ -2451,6 +2451,11 @@ There is one more difference from a copy. If the user signs in while they don't 
 to see a moved portlet, and its original column is gone, the portlet is lost. It doesn't come back
 with the permission, even after a short outage. The user has to add it again.
 
+## Errors of the attribute group API are JSON
+
+The errors of `/api/v4-3/pags/` were `{ 'error': 'Not found' }`, which isn't JSON. They are
+`{"error":"Not found"}` now. A client that looks for the old text needs a change.
+
 ## The first version of layout.json works again
 
 `/uPortal/api/v1/dlm/layout.json` and `/uPortal/layout.json`, which redirects to it, answer with JSON
