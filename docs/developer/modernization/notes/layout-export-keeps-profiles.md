@@ -37,8 +37,8 @@ export and a subscriber's lookup of the same owner can need different layouts.
 * The export has the style preferences of `default` only, such as column widths. A user or owner whose
   layout is under another profile loses them in the file. It was so before.
 * A layout node can come from a fragment that was removed since. For its former owner, the lookup
-  merges the layouts of the other fragments, and `FragmentActivator` can still store a `default` profile for an owner
-  without one. This comes from reading the code. It wasn't tested.
+  merges the layouts of the other fragments, and `FragmentActivator` can still store a `default`
+  profile for an owner without one. This comes from reading the code. It wasn't tested.
 * An export that runs during a user's very first save can hold the system's layout: the layout rows and
   the profile's layout id are read one after the other.
 
@@ -46,7 +46,7 @@ export and a subscriber's lookup of the same owner can need different layouts.
 
 | Check | Result |
 | --- | --- |
-| `RDBMDistributedLayoutStoreCharacterizationTest`: a user with no layout, with no `default`, with no profile at all or with an empty `default`; an owner with no `default`, and one with an empty `default` after a subscriber | the rows are the same before and after. The exported layout is the user's own where the user has one. Each test fails without its fix |
+| `RDBMDistributedLayoutStoreCharacterizationTest`, for users and owners whose `default` profile is missing or empty | the rows are the same before and after. The exported layout is the user's own where a profile has one. Each test fails without its fix |
 | Import of the layout of a user who had only another profile | the page is the same, apart from the numbers of the user's own nodes, which every import assigns again |
 | `dataExport` of all 14 types on a database that 5.17.9 had created and filled (HSQLDB) | no row and no sequence of its 90 tables changes. As a control, the build without the fix adds eight rows to `UP_USER_PROFILE` and moves its counter |
 | The same on a database after 5.17.9's exports, with eight `default` profiles of layout id 0, a user whose layout is under `respondr` only, and an owner without `default` | no row and no sequence changes, and that user's file has the user's own layout. As a control, the first version of this fix exports another layout and changes `NEXT_STRUCT_ID` |
