@@ -2104,6 +2104,74 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(locked, children(signIn(person("newbie", NEWBIE), profile), columns.get(1)));
     }
 
+    /** The first column takes no portlets, so the second one stays and takes them. */
+    @Test
+    public void aColumnThatTakesNoPortletsGoesBeforeTheOneThatDoes() throws Exception {
+        importAll();
+        final org.dom4j.Element fragment = fragmentWithoutMoveLock();
+        node(fragment, "s8")
+                .addAttribute(
+                        org.dom4j.QName.get("addChildAllowed", "dlm", Constants.NS_URI), "false");
+        store.importLayout(fragment);
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+        final String tabId = fragmentTab(manager);
+        final String second = children(manager, tabId).get(1);
+        addPortlet(manager, addColumn(manager, tabId));
+
+        assertEquals(200, changeColumns(manager, tabId, "100"));
+
+        final DistributedLayoutManager stored = signIn(person("newbie", NEWBIE), profile);
+        assertEquals(Collections.singletonList(second), children(stored, tabId));
+        assertEquals(
+                Arrays.asList(
+                        "phd-comics",
+                        "word-of-the-day",
+                        "fixture-rich-content",
+                        "xkcd",
+                        "bookmarks"),
+                fnames(stored, second));
+    }
+
+    /** A fragment's folder can't be copied out of its column, so the other column goes. */
+    @Test
+    public void aColumnWithAFragmentsFolderStays() throws Exception {
+        importAll();
+        final org.dom4j.Element fragment = fragmentWithoutMoveLock();
+        node(fragment, "s11")
+                .addElement("folder")
+                .addAttribute("ID", "s20")
+                .addAttribute("name", "Nested")
+                .addAttribute("type", "regular")
+                .addAttribute("hidden", "false")
+                .addAttribute("immutable", "false")
+                .addAttribute("unremovable", "false");
+        store.importLayout(fragment);
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+        final String tabId = fragmentTab(manager);
+        final List<String> columns = children(manager, tabId);
+        assertEquals(3, children(manager, columns.get(1)).size());
+
+        assertEquals(200, changeColumns(manager, tabId, "100"));
+
+        final DistributedLayoutManager stored = signIn(person("newbie", NEWBIE), profile);
+        assertEquals(columns.subList(1, 2), children(stored, tabId));
+        assertEquals(5, children(stored, columns.get(1)).size());
+    }
+
+    /** The fixture fragment, with a Word of the Day that may leave its column */
+    private static org.dom4j.Element fragmentWithoutMoveLock() {
+        final org.dom4j.Element fragment = read(fixture("fixture-lo.fragment-layout.xml"));
+        final org.dom4j.Element portlet = node(fragment, "n13");
+        portlet.remove(portlet.attribute("moveAllowed"));
+        return fragment;
+    }
+
+    private static org.dom4j.Element node(org.dom4j.Element layout, String id) {
+        return (org.dom4j.Element) layout.selectSingleNode("//*[@ID='" + id + "']");
+    }
+
     /** The id of the fixture fragment's first tab in the user's layout. */
     private static String fragmentTab(DistributedLayoutManager manager) {
         return children(manager, manager.getRootFolderId()).stream()
