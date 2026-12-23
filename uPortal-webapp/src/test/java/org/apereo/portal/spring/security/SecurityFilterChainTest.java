@@ -272,7 +272,7 @@ public class SecurityFilterChainTest {
     public void theSecurityHeadersKeepTheirValues() throws Exception {
         final MockHttpServletResponse response = send(get("/index.jsp", null));
 
-        assertEquals("1; mode=block", response.getHeader("X-XSS-Protection"));
+        assertEquals("0", response.getHeader("X-XSS-Protection"));
         assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
         assertEquals("DENY", response.getHeader("X-Frame-Options"));
         assertEquals(
