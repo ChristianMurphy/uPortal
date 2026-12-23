@@ -35,7 +35,7 @@ changed line. The 26 flows needed none. ADR 0012 doesn't have to come before the
 | Step | Result |
 | --- | --- |
 | `compileJava`, all modules | passes |
-| `test`, all modules, JDK 21 | 2,760 results, 0 failures, 101 skipped. `uPortal-webcomponents:vpTest` can't start here, because Chromium 1248 is missing (MOD-I373) |
+| `test`, all modules, JDK 21 | 2,186 tests, 0 failures, 51 skipped. The unchanged `javax` branch runs 2,200 and skips the same 51. The other 14 are in the 3 classes I deleted. `uPortal-webcomponents:vpTest` can't start here, because Chromium 1248 is missing (MOD-I373) |
 | `:uPortal-webapp:war` | passes |
 | Schema creation through `PortalShell` | passes, three persistence units |
 | Data import through `PortalShell` | passes. Cernunnos 1.4.0 ran its scripts for groups, entity types, permission sets and profiles |
@@ -62,7 +62,7 @@ The browser steps below gave the same result on both portals.
 
 | Class | Count | Shows | Cause and fix |
 | --- | --- | --- | --- |
-| `determineTransactionManager` | 1 cause, 193 failed tests | first DAO call | Spring 6.2 calls a new method with the target class, and the old one returns null. uPortal overrides the old one, so it compiles and every DAO call throws `NullPointerException`. Override the new method, and delete the caching parent class |
+| `determineTransactionManager` | 1 cause, 98 of the 128 failed tests | first DAO call | Spring 6.2 calls a new method with the target class, and the old one returns null. uPortal overrides the old one, so it compiles and every DAO call throws `NullPointerException`. Override the new method, and delete the caching parent class |
 | CSRF token | 1 cause, 26 failed tests | first POST | Security 6 expects a masked token. Set `CsrfTokenRequestAttributeHandler` |
 | `intercept-url` without `access` | 1 line | boot | Security 6 refuses it. Say `access="permitAll"` |
 | Injection by generic type | 10 places in 8 files. 1 failed, and I found the others by reading | first request to the REST servlet, or first use of the portlet | Spring 6.2 matches type arguments strictly. The beans are typed `LoginAggregationDao<LoginAggregationImpl>`, and the callers ask for `LoginAggregationDao<LoginAggregation>`. Ask for `<? extends LoginAggregation>` |
