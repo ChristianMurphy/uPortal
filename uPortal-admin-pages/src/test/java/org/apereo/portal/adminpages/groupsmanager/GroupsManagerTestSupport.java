@@ -107,7 +107,7 @@ final class GroupsManagerTestSupport {
         return entity;
     }
 
-    private void publish(JsonEntityBean group) {
+    void publish(JsonEntityBean group) {
         // A new form each time, as the helper makes one
         doAnswer(
                         call -> {
@@ -116,7 +116,7 @@ final class GroupsManagerTestSupport {
                             form.setName(group.getName());
                             form.setDescription("About " + group.getName());
                             form.setCreatorId("system");
-                            form.setType("group");
+                            form.setType(group.getEntityType().toString());
                             group.getChildren().forEach(form::addMember);
                             return form;
                         })
