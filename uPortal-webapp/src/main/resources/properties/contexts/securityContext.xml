@@ -37,8 +37,11 @@
         <security:intercept-url pattern="**" />
         <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy" />
         <!-- Apply Spring Security's baked-in CSRF solution to most non-GET, non-HEAD requests -->
-        <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher"/>
+        <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher" request-handler-ref="csrfTokenRequestHandler"/>
     </security:http>
+
+    <!-- Security 6 masks the token by default and then refuses the plain one -->
+    <bean id="csrfTokenRequestHandler" class="org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler" />
 
     <bean id="sessionAuthenticationStrategy" class="org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy" />
 
