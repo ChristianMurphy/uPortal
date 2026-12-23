@@ -208,6 +208,9 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                         fragmentDefinition.getName());
                 continue;
             }
+            if (userView.getLayout() == null) {
+                continue;
+            }
             final Node copy = layout.importNode(userView.getLayout().getDocumentElement(), true);
             layout.appendChild(copy);
             layouts.put(fragmentDefinition.getOwnerId(), layout);
@@ -1275,6 +1278,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
         final Document ILF;
         final Document PLF = this.getPLF(person, profile);
+        boolean fragmentMissing = false;
 
         // If this user is an owner then ownedFragment will be non null. For
         // fragment owners and owners of any default layout from which a
@@ -1316,9 +1320,15 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     this.fragmentUtils.getFragmentDefinitionUserViewLayouts(
                             applicableFragmentDefinitions, locale);
             final IntegrationResult integrationResult = new IntegrationResult();
-            ILF = this.createCompositeILF(person, PLF, applicableLayouts, integrationResult);
+            fragmentMissing =
+                    this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale);
+            // The merge drops the changes to nodes that it doesn't find. Those of a missing
+            // fragment
+            // must stay in the user's own layout, here and in the database.
+            final Document mergedPLF = fragmentMissing ? (Document) PLF.cloneNode(true) : PLF;
+            ILF = this.createCompositeILF(person, mergedPLF, applicableLayouts, integrationResult);
             // push optimizations made during merge back into db.
-            if (integrationResult.isChangedPLF() && !isReadOnly(profile)) {
+            if (integrationResult.isChangedPLF() && !fragmentMissing && !isReadOnly(profile)) {
                 if (logger.isDebugEnabled()) {
                     logger.debug(
                             "Saving PLF for {} due to changes during merge.",
@@ -1329,7 +1339,47 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             fragmentNames.addAll(
                     this.fragmentUtils.getFragmentNames(applicableFragmentDefinitions));
         }
-        return this.createDistributedUserLayout(person, profile, ILF, fragmentNames);
+        return this.createDistributedUserLayout(
+                person, profile, ILF, fragmentNames, fragmentMissing);
+    }
+
+    /**
+     * Whether the user's own layout names nodes of a fragment that has no layout now: the owner's
+     * layout can't be read, or the owner hasn't saved one, as after a reset. In the second case the
+     * fragment shows the system's layout under the layout id 0. Changes to that one don't count.
+     */
+    private boolean hasChangesToMissingFragment(
+            final Document plf, final List<FragmentDefinition> fragments, final Locale locale) {
+        for (final UserView userView :
+                this.fragmentUtils.getFragmentDefinitionUserViews(fragments, locale)) {
+            if (userView.getLayout() == null || userView.getLayoutId() == 0) {
+                final Pattern nodeId =
+                        Pattern.compile(
+                                Constants.FRAGMENT_ID_USER_PREFIX
+                                        + userView.getUserId()
+                                        + Constants.FRAGMENT_ID_LAYOUT_PREFIX
+                                        + "[1-9][0-9]*[a-z][0-9]+");
+                if (hasAttributeValue(plf.getDocumentElement(), nodeId)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasAttributeValue(final Element element, final Pattern value) {
+        final NamedNodeMap attributes = element.getAttributes();
+        for (int i = 0; i < attributes.getLength(); i++) {
+            if (value.matcher(attributes.item(i).getNodeValue()).matches()) {
+                return true;
+            }
+        }
+        for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element && hasAttributeValue((Element) child, value)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Document getPLF(final IPerson person, final IUserProfile profile) {
@@ -1375,7 +1425,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final IPerson person,
             final IUserProfile profile,
             final Document ILF,
-            final Set<String> fragmentNames) {
+            final Set<String> fragmentNames,
+            final boolean fragmentMissing) {
         final int structureStylesheetId = profile.getStructureStylesheetId();
         final IStylesheetUserPreferences distributedStructureStylesheetUserPreferences =
                 this.loadDistributedStylesheetUserPreferences(
@@ -1389,7 +1440,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         return new DistributedUserLayout(
                 ILF,
                 distributedStructureStylesheetUserPreferences,
-                distributedThemeStylesheetUserPreferences);
+                distributedThemeStylesheetUserPreferences,
+                fragmentMissing);
     }
 
     /**
@@ -1562,6 +1614,9 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     logger.warn(
                             "No UserView is present for fragment {} it will be skipped when fragment node information",
                             fragmentDefinition.getName());
+                    continue;
+                }
+                if (userView.getLayout() == null) {
                     continue;
                 }
 

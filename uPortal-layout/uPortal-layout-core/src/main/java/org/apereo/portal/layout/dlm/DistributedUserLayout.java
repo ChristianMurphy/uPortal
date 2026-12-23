@@ -22,6 +22,7 @@ public class DistributedUserLayout {
     private final Document layout;
     private final IStylesheetUserPreferences distributedStructureStylesheetUserPreferences;
     private final IStylesheetUserPreferences distributedThemeStylesheetUserPreferences;
+    private final boolean fragmentMissing;
 
     /**
      * This constructor seems to be used with fragment owners.
@@ -32,6 +33,7 @@ public class DistributedUserLayout {
         this.layout = layout;
         this.distributedStructureStylesheetUserPreferences = null;
         this.distributedThemeStylesheetUserPreferences = null;
+        this.fragmentMissing = false;
     }
 
     /**
@@ -43,10 +45,27 @@ public class DistributedUserLayout {
             Document layout,
             IStylesheetUserPreferences distributedStructureStylesheetUserPreferences,
             IStylesheetUserPreferences distributedThemeStylesheetUserPreferences) {
+        this(
+                layout,
+                distributedStructureStylesheetUserPreferences,
+                distributedThemeStylesheetUserPreferences,
+                false);
+    }
+
+    /**
+     * @param fragmentMissing whether the user has changes to a fragment that couldn't be read. They
+     *     are in the user's stored layout and not in this one, so this one must not be changed.
+     */
+    public DistributedUserLayout(
+            Document layout,
+            IStylesheetUserPreferences distributedStructureStylesheetUserPreferences,
+            IStylesheetUserPreferences distributedThemeStylesheetUserPreferences,
+            boolean fragmentMissing) {
         this.layout = layout;
         this.distributedStructureStylesheetUserPreferences =
                 distributedStructureStylesheetUserPreferences;
         this.distributedThemeStylesheetUserPreferences = distributedThemeStylesheetUserPreferences;
+        this.fragmentMissing = fragmentMissing;
     }
 
     /**
@@ -54,6 +73,10 @@ public class DistributedUserLayout {
      */
     public Document getLayout() {
         return this.layout;
+    }
+
+    public boolean isFragmentMissing() {
+        return this.fragmentMissing;
     }
 
     public IStylesheetUserPreferences getDistributedStructureStylesheetUserPreferences() {

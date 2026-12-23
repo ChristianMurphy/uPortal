@@ -212,6 +212,31 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         return userLayout.getLayout();
     }
 
+    /**
+     * The document, for a change. The change also goes into the session's PLF. With a fragment
+     * missing here, a new order of a folder's nodes would drop those of the fragment from the PLF.
+     */
+    private Document getChangeableLayoutDOM() {
+        final DistributedUserLayout userLayout = getDistributedUserLayout();
+        if (userLayout.isFragmentMissing()) {
+            throw new PortalException(
+                    "The layout of "
+                            + owner.getUserName()
+                            + " has changes to a fragment that is missing, so it can't be changed");
+        }
+        return userLayout.getLayout();
+    }
+
+    @Override
+    public synchronized boolean isFragmentMissing() throws PortalException {
+        if (!getDistributedUserLayout().isFragmentMissing()) {
+            return false;
+        }
+        // The fragment may be back since the layout was cached
+        this.loadUserLayout(true);
+        return getDistributedUserLayout().isFragmentMissing();
+    }
+
     /*
      * Synchronized: the requests of one session share the owner's PLF, and a reload merges into
      * it in place (MOD-I363).
@@ -448,7 +473,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
             IUserLayoutNodeDescription node, String parentId, String nextSiblingId)
             throws PortalException {
         final boolean isChannel = node instanceof IUserLayoutChannelDescription;
-        final Document uld = this.getUserLayoutDOM();
+        final Document uld = this.getChangeableLayoutDOM();
         synchronized (uld) {
             if (!canAddNode(uld, node, getNode(uld, parentId), nextSiblingId)) {
                 return null;
@@ -522,7 +547,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         final IUserLayoutNodeDescription parent;
         final IUserLayoutNodeDescription node;
         final String oldParentNodeId;
-        final Document uld = this.getUserLayoutDOM();
+        final Document uld = this.getChangeableLayoutDOM();
         // The document is shared by the user's sessions: see addNode
         synchronized (uld) {
             parent = getNode(uld, parentId);
@@ -565,7 +590,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     public boolean deleteNode(String nodeId) throws PortalException {
         final IUserLayoutNodeDescription nodeDescription;
         final String parentNodeId;
-        final Document uld = this.getUserLayoutDOM();
+        final Document uld = this.getChangeableLayoutDOM();
         // The document is shared by the user's sessions: see addNode
         synchronized (uld) {
             nodeDescription = getNode(uld, nodeId);
@@ -623,7 +648,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
      */
     @Override
     public boolean updateNode(IUserLayoutNodeDescription node) throws PortalException {
-        final Document uld = this.getUserLayoutDOM();
+        final Document uld = this.getChangeableLayoutDOM();
         // The document is shared by the user's sessions: see addNode. The monitor keeps a reload in
         // another request of this session away from the PLF. The document must come first: see
         // getUserLayoutDOM.
