@@ -29,15 +29,18 @@ import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
+import javax.servlet.http.HttpServletResponseWrapper;
 import org.apereo.portal.utils.web.resource.om.Included;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.web.util.OnCommittedResponseWrapper;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.GenericFilterBean;
 
 /**
  * Sets Expires and Cache-Control "public, max-age" headers on resources based on their paths. Uses
- * {@link AntPathMatcher} to match paths.
+ * {@link AntPathMatcher} to match paths. An error (a status of 400 or above) doesn't get them: a
+ * proxy could otherwise keep the 404 for a file that a rolling deployment hasn't brought yet.
  *
  * @author Eric Dalquist
  * @version $Revision$
@@ -115,33 +118,102 @@ public class PathBasedCacheExpirationFilter extends GenericFilterBean {
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
             throws IOException, ServletException {
 
-        // add the cache expiration time to the response
-        if (response instanceof HttpServletResponse && request instanceof HttpServletRequest) {
-            final HttpServletRequest httpServletRequest = (HttpServletRequest) request;
-            final Included includedType =
-                    this.resourcesElementsProvider.getIncludedType(httpServletRequest);
-            if (includedType == Included.AGGREGATED) {
-                final HttpServletResponse httpResponse = (HttpServletResponse) response;
+        final Long maxAge =
+                response instanceof HttpServletResponse && request instanceof HttpServletRequest
+                        ? getMaxAge((HttpServletRequest) request)
+                        : null;
+        if (maxAge == null) {
+            chain.doFilter(request, response);
+            return;
+        }
 
-                final String path = ((HttpServletRequest) request).getServletPath();
+        final ExpirationResponse expirationResponse =
+                new ExpirationResponse((HttpServletResponse) response, maxAge);
+        chain.doFilter(request, new ErrorAwareResponse(expirationResponse));
 
-                for (final Entry<String, Long> entry : this.cacheMaxAges.entrySet()) {
+        // A short response, or one without a body, isn't committed yet. An asynchronous one isn't
+        // finished, and gets the headers when it is committed.
+        if (!request.isAsyncStarted()) {
+            expirationResponse.setExpirationHeaders();
+        }
+    }
 
-                    if (this.pathMatcher.match(entry.getKey(), path)) {
-
-                        final Long maxAge = entry.getValue();
-
-                        httpResponse.setDateHeader("Expires", System.currentTimeMillis() + maxAge);
-                        httpResponse.setHeader(
-                                "Cache-Control", this.cachedControlStrings.get(maxAge));
-
-                        break;
-                    }
+    /** The lifetime for the request's path in milliseconds, or null if it has none. */
+    private Long getMaxAge(HttpServletRequest request) {
+        if (this.resourcesElementsProvider.getIncludedType(request) == Included.AGGREGATED) {
+            final String path = request.getServletPath();
+            for (final Entry<String, Long> entry : this.cacheMaxAges.entrySet()) {
+                if (this.pathMatcher.match(entry.getKey(), path)) {
+                    return entry.getValue();
                 }
             }
         }
+        return null;
+    }
 
-        // continue
-        chain.doFilter(request, response);
+    /**
+     * Sets the headers just before the response is committed, when its status is known. A header
+     * can't be taken back from a response, so setting them earlier would leave them on an error.
+     */
+    private final class ExpirationResponse extends OnCommittedResponseWrapper {
+        private final Long maxAge;
+
+        ExpirationResponse(HttpServletResponse response, Long maxAge) {
+            super(response);
+            this.maxAge = maxAge;
+        }
+
+        @Override
+        protected void onResponseCommitted() {
+            setExpirationHeaders();
+        }
+
+        void skipExpirationHeaders() {
+            disableOnResponseCommitted();
+        }
+
+        /** Leaves an error alone, and any header that the resource set itself. */
+        void setExpirationHeaders() {
+            if (isDisableOnResponseCommitted() || isCommitted() || getStatus() >= 400) {
+                return;
+            }
+            if (!containsHeader("Expires")) {
+                setDateHeader("Expires", System.currentTimeMillis() + this.maxAge);
+            }
+            if (!containsHeader("Cache-Control")) {
+                setHeader("Cache-Control", cachedControlStrings.get(this.maxAge));
+            }
+        }
+    }
+
+    /**
+     * {@link OnCommittedResponseWrapper} reports a commit before it passes on the status of <code>
+     * sendError</code>, and its methods are final. This wrapper sees the status first.
+     */
+    private static final class ErrorAwareResponse extends HttpServletResponseWrapper {
+        private final ExpirationResponse expirationResponse;
+
+        ErrorAwareResponse(ExpirationResponse expirationResponse) {
+            super(expirationResponse);
+            this.expirationResponse = expirationResponse;
+        }
+
+        @Override
+        public void sendError(int status) throws IOException {
+            skipExpirationHeadersOnError(status);
+            super.sendError(status);
+        }
+
+        @Override
+        public void sendError(int status, String message) throws IOException {
+            skipExpirationHeadersOnError(status);
+            super.sendError(status, message);
+        }
+
+        private void skipExpirationHeadersOnError(int status) {
+            if (status >= 400) {
+                this.expirationResponse.skipExpirationHeaders();
+            }
+        }
     }
 }

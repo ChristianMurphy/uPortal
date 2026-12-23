@@ -501,6 +501,10 @@ libraries under `/webjars/` and `/rs/`, keeps its name when it changes. These st
 `max-age=0`, now as `public, max-age=0`, so browsers check them on each use as before. With
 aggregation turned off, uPortal sends no `Cache-Control` for any of them, as before.
 
+An error for one of these addresses no longer gets the long lifetime. The 404 for a missing
+aggregated file now says `no-store`, so a proxy or CDN can't keep it while you update your
+servers one by one.
+
 ## Fixes made after uPortal 5.17.9
 
 * The portal's analytics script (`scripts/portal-analytics.js`) no longer stops Bootstrap drop-down
