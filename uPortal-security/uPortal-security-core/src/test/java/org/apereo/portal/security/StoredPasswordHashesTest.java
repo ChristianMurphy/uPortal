@@ -22,10 +22,14 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
 import org.junit.Test;
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 
 /** Reads the password hashes that uPortal 5 stored, made with jasypt 1.9.3. */
 public class StoredPasswordHashesTest {
@@ -128,8 +132,7 @@ public class StoredPasswordHashesTest {
 
     @Test
     public void theHashOfUPortal5CanBeKept() {
-        final PortalPasswordServiceImpl likeUPortal5 = new PortalPasswordServiceImpl();
-        likeUPortal5.setPasswordHash("sha256");
+        final IPortalPasswordService likeUPortal5 = new PortalPasswordServiceImpl("sha256");
 
         final String hash = likeUPortal5.encryptPassword("Zoe\u0308");
         assertTrue(hash.startsWith("(SHA256)"));
@@ -144,14 +147,44 @@ public class StoredPasswordHashesTest {
                 likeUPortal5.validatePassword("secret", service.encryptPassword("secret")));
     }
 
+    /** Starts a context with the setting, or without it, and returns a new hash. */
+    private static String hashInAContext(String setting) {
+        try (AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext()) {
+            if (setting != null) {
+                context.getEnvironment()
+                        .getPropertySources()
+                        .addFirst(
+                                new MapPropertySource(
+                                        "portal.properties",
+                                        Collections.singletonMap(
+                                                "org.apereo.portal.security.passwordHash",
+                                                setting)));
+            }
+            context.register(PortalPasswordServiceImpl.class);
+            context.refresh();
+            return context.getBean("portalPasswordService", IPortalPasswordService.class)
+                    .encryptPassword("secret");
+        }
+    }
+
     @Test
-    public void anotherValueOfTheSettingIsRefused() {
-        final IllegalArgumentException e =
-                assertThrows(
-                        IllegalArgumentException.class,
-                        () -> new PortalPasswordServiceImpl().setPasswordHash("md5"));
-        assertTrue(
-                e.getMessage(), e.getMessage().contains("org.apereo.portal.security.passwordHash"));
+    public void theSettingChoosesTheHash() {
+        assertTrue(hashInAContext(null).startsWith("{pbkdf2-sha256-600000}"));
+        assertTrue(hashInAContext("pbkdf2").startsWith("{pbkdf2-sha256-600000}"));
+        assertTrue(hashInAContext("sha256").startsWith("(SHA256)"));
+        assertTrue(hashInAContext(" SHA256 ").startsWith("(SHA256)"));
+    }
+
+    @Test
+    public void anotherValueOfTheSettingStopsTheStart() {
+        final BeanCreationException e =
+                assertThrows(BeanCreationException.class, () -> hashInAContext("md5"));
+        final String message = e.getMostSpecificCause().getMessage();
+        assertEquals(
+                "org.apereo.portal.security.passwordHash must be pbkdf2 or sha256, but is md5",
+                message);
+        assertTrue(e.getMessage(), e.getMessage().contains(message));
     }
 
     @Test

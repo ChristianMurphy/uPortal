@@ -1537,6 +1537,9 @@ org.apereo.portal.security.passwordHash=sha256
 
 Then a sign-in replaces no hash, and new and changed passwords get an `(SHA256)` hash as in uPortal
 5, which that CAS server reads. These hashes are weaker. The portal logs a warning at the start.
+If some users already have a new hash, a wrong password for them is refused about 0.2 s later than
+for the others. The time of the answer then tells an attacker which accounts have a new hash. New
+passwords for those users end this, and so does removing the setting.
 Move CAS to a user store of its own, or change the other program to read the new format. Remove the
 setting after that. The new format is the prefix and then, in hexadecimal, a salt of 16 bytes and the 32 bytes
 of PBKDF2 with HMAC-SHA-256. The password is in Unicode normal form C and UTF-8.
