@@ -1253,10 +1253,12 @@ Ehcache built a missing cache from `defaultCache`. Now:
   `ref="<cache name>"` and `@Resource(name = "<cache name>")` don't resolve. Use
   `CacheLookup.requireCache(cacheManager, name)`.
 * A `Cache` holds entries in memory as objects, as before. Keys sent to other servers are
-  serialized, and a server reads only the key classes it knows: the JDK's own value classes,
-  Hibernate's and uPortal's. A cache of your own with another key class and a `cluster` setting
-  other than `local` is emptied on the other servers in place of removing the one entry, with a
-  warning in the log.
+  serialized, and a server reads only the key classes it knows: classes of `java.lang`,
+  `java.util`, `java.time` and `java.math`, Spring's `SimpleKey`, and the keys of Hibernate's and
+  uPortal's own caches, such as `CacheKey` and `EntityIdentifier`. A key can hold a `Class`, such
+  as an entity type, when that is an interface or isn't serializable. A cache of your own with
+  another key class and a `cluster` setting other than `local` is emptied on the other servers in
+  place of removing the one entry, with a warning in the log. A `String` key always works.
 * These classes are gone: `SpringBeanEhCacheRegionFactory`, `EhcacheManagerBeanConfigurer`,
   `SpringCacheEventListenerFactory`, `TagTrackingCacheEventListener`,
   `InsufficientSizeCacheEventListener`, `ExpiredElementEvictor`, `MergeViewCacheClearer` and
