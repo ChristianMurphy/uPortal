@@ -35,7 +35,10 @@
     <security:http auto-config='true'>
         <security:custom-filter position="PRE_AUTH_FILTER" ref="portalPreAuthenticationFilter" />
         <security:intercept-url pattern="**" />
-        <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy" />
+        <!-- A filter that authenticates a user calls the session strategy itself.  /Login starts a new
+             session, and portalPreAuthenticationFilter changes the session id for a bearer token. -->
+        <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy"
+                                     authentication-strategy-explicit-invocation="true" />
         <!-- Apply Spring Security's baked-in CSRF solution to most non-GET, non-HEAD requests -->
         <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher"/>
     </security:http>

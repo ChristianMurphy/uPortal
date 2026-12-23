@@ -27,6 +27,7 @@ import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.portal.layout.profile.ProfileSelectionEvent;
@@ -49,6 +50,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 
 /**
  * PortalPreAuthenticatedProcessingFilter enables Spring Security pre-authentication in uPortal by
@@ -90,6 +93,10 @@ public class PortalPreAuthenticatedProcessingFilter
     private IdTokenFactory idTokenFactory;
 
     private ReplacedSessionIds replacedSessionIds;
+
+    /** Gives the session a new id when a bearer token adds a user to it. */
+    private final SessionAuthenticationStrategy bearerTokenSessionStrategy =
+            new ChangeSessionIdAuthenticationStrategy();
 
     @Autowired
     public void setIdentitySwapperManager(IdentitySwapperManager identitySwapperManager) {
@@ -216,6 +223,22 @@ public class PortalPreAuthenticatedProcessingFilter
                     httpServletRequest.getRequestURI(),
                     Long.toString(System.currentTimeMillis() - timestamp));
         }
+    }
+
+    /**
+     * A user from the session keeps the session id: {@code /Login} has just started that session. A
+     * user from a bearer token can be new to the session the request came with.
+     */
+    @Override
+    protected void successfulAuthentication(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            org.springframework.security.core.Authentication authResult)
+            throws IOException, ServletException {
+        if (StringUtils.isNotBlank(idTokenFactory.getBearerToken(request))) {
+            bearerTokenSessionStrategy.onAuthentication(authResult, request, response);
+        }
+        super.successfulAuthentication(request, response, authResult);
     }
 
     @Override
