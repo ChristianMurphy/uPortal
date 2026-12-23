@@ -33,7 +33,7 @@ public class AjaxSuccessControllerTest {
     public void testSendJsonSuccess() {
 
         String body = ajaxSuccessController.sendJsonSuccess(null, null);
-        String expectedResponse = "{ 'success': 'true' }";
+        String expectedResponse = "{\"success\":\"true\"}";
         assertEquals(expectedResponse, body);
     }
 }
