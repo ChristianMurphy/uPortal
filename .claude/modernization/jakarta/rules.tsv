@@ -25,14 +25,14 @@
 # javax.portlet, javax.ccpp, the JDK's own (javax.sql, naming, crypto, script, management, security,
 # rmi, xml apart from bind, transaction.xa, annotation.processing), javax.cache, and the JSR-305
 # annotations in javax.annotation (Nullable, Nonnull, concurrent, meta).
-\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql)$|/archunit_store/	(?<![\w.])javax([./])(servlet|persistence|mail|activation|el|websocket|ejb|jms|inject|validation|interceptor|enterprise|faces|json|batch)\b	jakarta$1$2
-\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql)$|/archunit_store/	(?<![\w.])javax([./])(ws[./]rs|xml[./]bind|xml[./]soap|xml[./]ws|security[./]auth[./]message)\b	jakarta$1$2
-\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql)$|/archunit_store/	(?<![\w.])javax([./])transaction\b(?![./]xa)	jakarta$1transaction
-\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql)$|/archunit_store/	(?<![\w.])javax([./])annotation([./])(PostConstruct|PreDestroy|Resources?|Generated|ManagedBean|Priority|security|sql)\b	jakarta$1annotation$2$3
+\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql|txt)$|/archunit_store/	(?<![\w.])javax([./])(servlet|persistence|mail|activation|el|websocket|ejb|jms|inject|validation|interceptor|enterprise|faces|json|batch)\b	jakarta$1$2
+\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql|txt)$|/archunit_store/	(?<![\w.])javax([./])(ws[./]rs|xml[./]bind|xml[./]soap|xml[./]ws|security[./]auth[./]message)\b	jakarta$1$2
+\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql|txt)$|/archunit_store/	(?<![\w.])javax([./])transaction\b(?![./]xa)	jakarta$1transaction
+\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql|txt)$|/archunit_store/	(?<![\w.])javax([./])annotation([./])(PostConstruct|PreDestroy|Resources?|Generated|ManagedBean|Priority|security|sql)\b	jakarta$1annotation$2$3
 
 # Libraries whose own packages moved in their first Jakarta release
-\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql)$|/archunit_store/	\borg\.jasig\.cas\.client\b	org.apereo.cas.client
-\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql)$|/archunit_store/	\borg\.jvnet\.jaxb2_commons\b	org.jvnet.jaxb
+\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql|txt)$|/archunit_store/	\borg\.jasig\.cas\.client\b	org.apereo.cas.client
+\.(java|groovy|xml|jsp|jspf|tag|tagf|tld|properties|crn|xsl|xjb|html|sql|txt)$|/archunit_store/	\borg\.jvnet\.jaxb2_commons\b	org.jvnet.jaxb
 
 # XML namespaces. The portlet namespaces and the JSTL URIs stay: Jakarta Tags 3.0 still has the old URIs.
 (^|/)web\.xml$|\.tld$	http://(?:java\.sun\.com|xmlns\.jcp\.org)/xml/ns/javaee/web-app_\d_\d\.xsd	https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd
