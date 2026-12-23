@@ -77,9 +77,12 @@ class ModernLayoutPreferencesPersistence {
                 const failure = new Error(
                     `HTTP ${response.status}: ${response.statusText}\n${errorText}`
                 );
-                // The layout can't be changed for now, and a reload wouldn't help
+                // The layout can't be changed for now, and the page can already show the change
                 if (response.status === 409) {
-                    failure.userMessage = JSON.parse(errorText).error;
+                    ModernLayoutPreferencesPersistence.reloadWithMessage(
+                        JSON.parse(errorText).error
+                    );
+                    failure.reloading = true;
                 }
                 throw failure;
             }
@@ -89,8 +92,8 @@ class ModernLayoutPreferencesPersistence {
             // Fire error events
             this.fireEvent('onError', this, null, error.message, error);
 
-            if (this.options.showErrors) {
-                this.showErrorMessage(error.userMessage);
+            if (this.options.showErrors && !error.reloading) {
+                this.showErrorMessage();
             }
 
             throw error;
@@ -184,6 +187,23 @@ ModernLayoutPreferencesPersistence.messages = {
     error: "Your change to the page wasn't saved. Reload the page to see your saved layout.",
     close: 'Close',
 };
+
+/** Shows the user's saved layout again, and then why the change isn't in it */
+ModernLayoutPreferencesPersistence.reloadWithMessage = (message) => {
+    sessionStorage.setItem('up-layout-message', message);
+    window.location.reload();
+};
+
+// After the page has set the messages in the user's language
+window.addEventListener('load', () => {
+    const message = sessionStorage.getItem('up-layout-message');
+    if (message) {
+        sessionStorage.removeItem('up-layout-message');
+        new ModernLayoutPreferencesPersistence(document.body).showErrorMessage(
+            message
+        );
+    }
+});
 
 // Make class available globally for modern-layout-preferences.js to use
 window.ModernLayoutPreferencesPersistence = ModernLayoutPreferencesPersistence;
