@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
 import javax.annotation.PostConstruct;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
+import org.apache.commons.lang3.SerializationUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.apereo.portal.events.IPortalTenantEventFactory;
@@ -187,8 +188,15 @@ public class TenantService {
         return result;
     }
 
+    /**
+     * The tenant has the new attributes in the database only when no listener aborts. The listeners
+     * therefore get a copy: the persistence context would store a change to the tenant itself with
+     * the next transaction of any listener.
+     *
+     * @return the copy with the new attributes
+     */
     public ITenant updateTenant(
-            final ITenant tenant,
+            final ITenant storedTenant,
             final Map<String, String> attributes,
             final List<TenantOperationResponse> responses) {
 
@@ -199,6 +207,7 @@ public class TenantService {
          * ITenantOperationsListener objects.
          */
 
+        final ITenant tenant = SerializationUtils.clone(storedTenant);
         for (Map.Entry<String, String> y : attributes.entrySet()) {
             tenant.setAttribute(y.getKey(), y.getValue());
         }

@@ -39,6 +39,7 @@
     <bean id="portletEntityDao" class="org.apereo.portal.portlet.dao.jpa.JpaPortletEntityDao" />
     <bean id="stylesheetDescriptorDao" class="org.apereo.portal.layout.dao.jpa.JpaStylesheetDescriptorDao" />
     <bean id="stylesheetUserPreferencesDao" class="org.apereo.portal.layout.dao.jpa.JpaStylesheetUserPreferencesDao" />
+    <bean id="tenantDao" class="org.apereo.portal.tenants.JpaTenantDao" />
     <bean id="versionDao" class="org.apereo.portal.version.dao.jpa.JpaVersionDao" />
     <bean id="marketplaceRatingDAO" class="org.apereo.portal.portlet.dao.jpa.JpaMarketplaceRatingDao"/>
     <bean id="authDao" class="org.apereo.portal.jgroups.auth.JdbcAuthDao">
