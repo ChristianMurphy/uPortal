@@ -17,6 +17,7 @@ package org.apereo.portal.portlet.dao.jpa;
 import com.google.common.base.Function;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import javax.persistence.EntityManager;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
@@ -32,6 +33,8 @@ import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
 import org.apereo.portal.spring.tx.DialectAwareTransactional;
+import org.hibernate.CacheMode;
+import org.hibernate.Session;
 import org.hibernate.dialect.PostgreSQL81Dialect;
 import org.hibernate.dialect.SQLServerDialect;
 import org.slf4j.Logger;
@@ -43,6 +46,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JpaPortletDefinitionDao extends BasePortalJpaDao
         implements IPortletDefinitionDao, HibernateConfigurationAware {
+
+    static final int DEFINITIONS_PER_STATEMENT = 100;
 
     private CriteriaQuery<Long> findAllPortletDefinitionIds;
     private CriteriaQuery<PortletDefinitionImpl> findDefinitionByNameQuery;
@@ -320,16 +325,20 @@ public class JpaPortletDefinitionDao extends BasePortalJpaDao
     @OpenEntityManager(unitName = PERSISTENCE_UNIT_NAME)
     public List<IPortletDefinition> getPortletDefinitions() {
         // A query for the definitions fails when one of them is deleted before it was read as a
-        // whole, or when the cached result still has it
-        final List<IPortletDefinition> portletDefinitions = new ArrayList<>();
-        for (final Long id :
-                this.createCachedQuery(this.findAllPortletDefinitionIds).getResultList()) {
-            final IPortletDefinition portletDefinition =
-                    this.getEntityManager().find(PortletDefinitionImpl.class, id);
-            if (portletDefinition != null) {
-                portletDefinitions.add(portletDefinition);
-            }
-        }
+        // whole, or when the cached result still has it. This reads the session and the cache
+        // first, then several definitions at a time, and gives null for one that is gone.
+        final List<Long> ids =
+                this.createCachedQuery(this.findAllPortletDefinitionIds).getResultList();
+        final List<IPortletDefinition> portletDefinitions =
+                new ArrayList<>(
+                        this.getEntityManager()
+                                .unwrap(Session.class)
+                                .byMultipleIds(PortletDefinitionImpl.class)
+                                .enableSessionCheck(true)
+                                .with(CacheMode.NORMAL)
+                                .withBatchSize(DEFINITIONS_PER_STATEMENT)
+                                .multiLoad(ids));
+        portletDefinitions.removeIf(Objects::isNull);
         return portletDefinitions;
     }
 
