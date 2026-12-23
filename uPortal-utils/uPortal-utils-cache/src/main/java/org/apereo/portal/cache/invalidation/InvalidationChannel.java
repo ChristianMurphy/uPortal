@@ -61,6 +61,7 @@ public final class InvalidationChannel implements AutoCloseable {
     public static final String DEFAULT_KEY_FILTER =
             "maxdepth=20;maxbytes=1048576;maxarray=10000;maxrefs=10000;"
                     + "java.lang.*;java.util.*;java.time.*;java.math.*;"
+                    + "java.sql.Date;java.sql.Time;java.sql.Timestamp;"
                     + "org.apereo.portal.EntityIdentifier;"
                     + "org.apereo.portal.layout.dlm.FragmentActivator$UserViewKey;"
                     + "org.apereo.portal.utils.cache.CacheKey;"
