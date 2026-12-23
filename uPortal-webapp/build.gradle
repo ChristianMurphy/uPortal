@@ -92,8 +92,9 @@ dependencies {
     testImplementation "org.apache.groovy:groovy-test:${groovyTestVersion}"
     testImplementation "org.spockframework:spock-core:${spockVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
-    testImplementation "${servletApiDependency}"
+    // First, as in Tomcat, for its own Servlet 4.0 API, which a forward in Tomcat needs
     testImplementation "org.apache.tomcat.embed:tomcat-embed-core:${tomcatEmbedVersion}"
+    testImplementation "${servletApiDependency}"
     // The originals, for CopiedResourceServerClassesTest only
     testImplementation("org.jasig.resourceserver:resource-server-utils:${resourceServerVersion}") {
         exclude group: 'org.springframework'
