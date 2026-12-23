@@ -1317,20 +1317,28 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         final List<IGroupMember> changed = new ArrayList<>();
         changed.addAll(group.getAddedMembers().values());
         changed.addAll(group.getRemovedMembers().values());
-        ParentGroupsCacheGuard.changed(() -> changed.forEach(this::evictParentGroups));
-    }
 
-    private void evictParentGroups(IGroupMember member) {
-        final Integer type =
-                EntityTypesLocator.getEntityTypes().getEntityIDFromType(member.getLeafType());
-        if (member.isGroup()) {
-            final IEntityGroup child = (IEntityGroup) member;
-            parentGroupEntityGroupCache.evict(
-                    parentGroupEntityGroupCacheKey(
-                            child.getLocalKey(), type, child.getServiceName().toString()));
-        } else {
-            parentGroupEntityCache.evict(parentGroupEntityCacheKey(member.getKey(), type));
+        // Before the guard's lock, because looking up a type can run a query
+        final List<String> entityKeys = new ArrayList<>();
+        final List<String> groupKeys = new ArrayList<>();
+        for (IGroupMember member : changed) {
+            final Integer type =
+                    EntityTypesLocator.getEntityTypes().getEntityIDFromType(member.getLeafType());
+            if (member.isGroup()) {
+                final IEntityGroup child = (IEntityGroup) member;
+                groupKeys.add(
+                        parentGroupEntityGroupCacheKey(
+                                child.getLocalKey(), type, child.getServiceName().toString()));
+            } else {
+                entityKeys.add(parentGroupEntityCacheKey(member.getKey(), type));
+            }
         }
+
+        ParentGroupsCacheGuard.changed(
+                () -> {
+                    entityKeys.forEach(parentGroupEntityCache::evict);
+                    groupKeys.forEach(parentGroupEntityGroupCache::evict);
+                });
     }
 
     /**
