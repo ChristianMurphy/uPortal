@@ -30,6 +30,7 @@ import org.apereo.portal.concurrency.LockingException;
 import org.apereo.portal.services.EntityCachingService;
 import org.apereo.portal.services.EntityLockService;
 import org.apereo.portal.services.GroupService;
+import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -82,6 +83,7 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
         if (cacheInUse()) {
             cacheRemove(group);
         }
+        publishMembersChanged(group);
     }
 
     /**
@@ -750,5 +752,15 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
                 cacheUpdate(gmi);
             }
         }
+
+        if (!egi.getAddedMembers().isEmpty() || !egi.getRemovedMembers().isEmpty()) {
+            publishMembersChanged(group);
+        }
+    }
+
+    /** Call it after the commit and after the caches of groups forgot the old members. */
+    private void publishMembersChanged(IEntityGroup group) {
+        ApplicationContextLocator.getApplicationContext()
+                .publishEvent(new GroupMembersChangedEvent(this, group.getKey()));
     }
 }

@@ -1053,7 +1053,9 @@ public class AuthorizationImpl implements IAuthorizationService {
 
         if (target != null) {
 
-            final Cache.ValueWrapper cachedGroups = this.entityParentsCache.get(target);
+            // With the marker in the key, the target's groups go out of use with the decisions
+            final List<String> cacheKey = Arrays.asList(this.decisionCacheMarker.current(), target);
+            final Cache.ValueWrapper cachedGroups = this.entityParentsCache.get(cacheKey);
             if (cachedGroups != null) {
                 containingGroups = (Set<String>) cachedGroups.get();
             } else {
@@ -1110,7 +1112,7 @@ public class AuthorizationImpl implements IAuthorizationService {
                     }
                 }
 
-                this.entityParentsCache.put(target, containingGroups);
+                this.entityParentsCache.put(cacheKey, containingGroups);
             }
 
         } else {
