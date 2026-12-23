@@ -12,7 +12,7 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apereo.portal.portlet.rendering.webcomponent;
+package org.apereo.portal.portlet.rendering.channel;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -28,22 +28,22 @@ import org.apereo.portal.portlet.rendering.worker.IPortletRenderExecutionWorker;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Renders a web-component channel for the portlet execution manager, without the portlet container
- * and without a worker thread.
+ * Renders a channel through its {@link PortalChannelRenderer} for the portlet execution manager,
+ * without the portlet container and without a worker thread.
  *
  * <p>The execution manager starts a worker for every channel while the page streams, then asks each
  * worker for its title and output as the channel's placeholders are reached. This worker does
  * nothing when submitted and renders on the first of those questions, on the request thread. That
- * keeps the rendering in page order, which {@link WebComponentChannelRenderer} relies on to emit
+ * keeps the rendering in page order, which a renderer may rely on. The web-component renderer emits
  * each module script only for the first channel that needs it.
  *
  * <p>The channel's title is its definition's title, and it reports no new items and no external
  * link. In the exclusive window state the portal writes no page around the channel, so the output
  * goes straight to the response, as the portlet container does for portlets.
  */
-public class WebComponentRenderExecutionWorker implements IPortletRenderExecutionWorker {
+public class PortalChannelRenderExecutionWorker implements IPortletRenderExecutionWorker {
 
-    private final WebComponentChannelRenderer renderer;
+    private final PortalChannelRenderer renderer;
     private final HttpServletRequest request;
     private final HttpServletResponse response;
     private final IPortletWindow portletWindow;
@@ -57,8 +57,8 @@ public class WebComponentRenderExecutionWorker implements IPortletRenderExecutio
     private @Nullable Rendered rendered;
     private @Nullable RuntimeException failure;
 
-    public WebComponentRenderExecutionWorker(
-            WebComponentChannelRenderer renderer,
+    public PortalChannelRenderExecutionWorker(
+            PortalChannelRenderer renderer,
             HttpServletRequest request,
             HttpServletResponse response,
             IPortletWindow portletWindow) {
@@ -223,7 +223,7 @@ public class WebComponentRenderExecutionWorker implements IPortletRenderExecutio
 
     @Override
     public String toString() {
-        return "WebComponentRenderExecutionWorker [portletWindowId="
+        return "PortalChannelRenderExecutionWorker [portletWindowId="
                 + portletWindow.getPortletWindowId()
                 + "]";
     }

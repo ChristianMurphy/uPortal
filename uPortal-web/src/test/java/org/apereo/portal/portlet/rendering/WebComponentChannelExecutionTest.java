@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import javax.portlet.WindowState;
@@ -105,7 +106,7 @@ public class WebComponentChannelExecutionTest {
 
         final PortletWorkerFactoryImpl workerFactory = new PortletWorkerFactoryImpl();
         workerFactory.setPortletWindowRegistry(windowRegistry);
-        workerFactory.setWebComponentChannelRenderer(channelRenderer);
+        workerFactory.setChannelRenderers(List.of(channelRenderer));
         workerFactory.setPortletThreadPool(mock(ExecutorService.class));
         workerFactory.setPortletRenderer(portletRenderer);
         workerFactory.setExecutionInterceptors(Collections.emptyList());

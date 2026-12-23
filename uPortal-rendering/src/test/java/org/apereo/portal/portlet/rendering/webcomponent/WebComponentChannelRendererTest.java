@@ -269,11 +269,10 @@ public class WebComponentChannelRendererTest {
 
     @Test
     public void recognisesWebComponentWindows() {
-        assertTrue(renderer.isWebComponent(window(favoritesParameters(), WindowState.NORMAL)));
+        assertTrue(renderer.supports(window(favoritesParameters(), WindowState.NORMAL)));
 
         final IPortletDefinition portlet = mock(IPortletDefinition.class);
         assertFalse(
-                renderer.isWebComponent(
-                        window(portlet, WindowState.NORMAL, Collections.emptyList())));
+                renderer.supports(window(portlet, WindowState.NORMAL, Collections.emptyList())));
     }
 }
