@@ -86,6 +86,15 @@ Hibernate's next allocations are taken from each target generator,
 sequence or one-row table, and the lowest and highest ids they hand out
 under POOLED and POOLED_LO are inserted. None may collide.
 
+### Nothing written to the source (`SourceUnchangedIT`)
+
+For each server of the run as the source, `--dry-run`, a copy and
+`--verify-only` run with a user who has only the rights that
+`UPGRADING-6.0.md` lists. A write by that user fails. The test compares the
+rows of every table, the next value of every sequence and PostgreSQL's large
+objects before and after each mode. The source is the small test schema, not
+uPortal's own.
+
 ### Fault injection (`CopyFaultIT`)
 
 Run for each target server of the run, with the 5.17-shaped fixture as

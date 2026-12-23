@@ -57,6 +57,14 @@ public final class TestDatabase implements AutoCloseable {
         return name;
     }
 
+    public String user() {
+        return user;
+    }
+
+    public String password() {
+        return password;
+    }
+
     public String url() {
         return url;
     }
@@ -94,6 +102,19 @@ public final class TestDatabase implements AutoCloseable {
             rs.next();
             return rs.getLong(1);
         }
+    }
+
+    /** The first column of a query's rows. */
+    public List<String> strings(String sql) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (Connection c = connect();
+                Statement st = c.createStatement();
+                ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                out.add(rs.getString(1));
+            }
+        }
+        return out;
     }
 
     /** Ends every session on this database (see {@link DbServer#killSessions}). */

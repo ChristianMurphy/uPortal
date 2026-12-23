@@ -270,6 +270,68 @@ public final class DbServer {
         }
     }
 
+    /**
+     * The database as a new user sees it who may only read what it holds now: each table, each
+     * sequence and, on PostgreSQL, each large object. On Oracle the data stays in the schema of its
+     * owner ({@code --source-schema}). The user stays on the server; close the database itself.
+     */
+    public TestDatabase readOnly(TestDatabase db) throws SQLException {
+        String user = db.name() + "_ro";
+        String password = "Read-only-1";
+        switch (kind) {
+            case HSQLDB:
+                db.execute("CREATE USER \"" + user + "\" PASSWORD '" + password + "'");
+                for (String table :
+                        db.strings(
+                                "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES"
+                                        + " WHERE TABLE_SCHEMA = 'PUBLIC'")) {
+                    db.execute("GRANT SELECT ON TABLE " + table + " TO \"" + user + "\"");
+                }
+                for (String sequence :
+                        db.strings(
+                                "SELECT SEQUENCE_NAME FROM INFORMATION_SCHEMA.SEQUENCES"
+                                        + " WHERE SEQUENCE_SCHEMA = 'PUBLIC'")) {
+                    db.execute("GRANT USAGE ON SEQUENCE " + sequence + " TO \"" + user + "\"");
+                }
+                break;
+            case POSTGRES:
+                db.execute(
+                        "CREATE USER " + user + " PASSWORD '" + password + "'",
+                        "GRANT SELECT ON ALL TABLES IN SCHEMA public TO " + user,
+                        "GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO " + user);
+                for (String oid : db.strings("SELECT oid FROM pg_largeobject_metadata")) {
+                    db.execute("GRANT SELECT ON LARGE OBJECT " + oid + " TO " + user);
+                }
+                break;
+            case MARIADB:
+            case MYSQL:
+                admin(
+                        "CREATE USER '" + user + "'@'%' IDENTIFIED BY '" + password + "'",
+                        "GRANT SELECT ON " + db.name() + ".* TO '" + user + "'@'%'");
+                break;
+            case SQLSERVER:
+                db.execute(
+                        "CREATE LOGIN " + user + " WITH PASSWORD = '" + password + "'",
+                        "CREATE USER " + user + " FOR LOGIN " + user,
+                        "GRANT SELECT TO " + user);
+                break;
+            case ORACLE:
+                admin(
+                        "CREATE USER " + user + " IDENTIFIED BY \"" + password + "\"",
+                        "GRANT CREATE SESSION TO " + user);
+                for (String object :
+                        db.strings(
+                                "SELECT OBJECT_NAME FROM USER_OBJECTS"
+                                        + " WHERE OBJECT_TYPE IN ('TABLE', 'SEQUENCE')")) {
+                    db.execute("GRANT SELECT ON " + object + " TO " + user);
+                }
+                break;
+            default:
+                throw new IllegalStateException(kind.toString());
+        }
+        return new TestDatabase(this, db.name(), db.url(), user, password);
+    }
+
     /** As uPortal-start connects: MariaDB reported as MySQL (Hibernate 4.3 needs that). */
     private static String mariadbParams() {
         return "?useMysqlMetadata=true";
