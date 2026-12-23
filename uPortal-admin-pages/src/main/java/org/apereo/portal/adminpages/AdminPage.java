@@ -37,8 +37,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @RequestMapping("/{" + AdminPage.FNAME + "}")
 public @interface AdminPage {
 
-    /** The path variable with the fname of the portlet definition. */
-    String FNAME = "fname";
+    /**
+     * The path variable with the fname of the portlet definition. Spring also binds path variables
+     * to the properties of a form, so no form may have a property with this name.
+     */
+    String FNAME = "adminPageFname";
 
     /** The page's name, which the init parameter {@code adminPage} in {@code portlet.xml} has. */
     String value();

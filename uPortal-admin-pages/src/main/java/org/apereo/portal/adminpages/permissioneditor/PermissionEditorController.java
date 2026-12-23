@@ -14,11 +14,15 @@
  */
 package org.apereo.portal.adminpages.permissioneditor;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import javax.servlet.http.HttpSession;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.adminpages.Notice;
+import org.apereo.portal.adminpages.customgroup.CustomGroupController;
+import org.apereo.portal.adminpages.entityselector.EntitySelection;
 import org.apereo.portal.adminpages.entityselector.EntitySelector;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.portlets.permissionsadmin.Assignment;
@@ -37,8 +41,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * The permission editor of an admin page, at {@value #PATH} below the page's own path. A page gets
  * it with a subclass that has the page's {@code @AdminPage} annotation and nothing else, and links
  * to {@link PermissionReference#getUrl(AdminPageFrame)}.
+ *
+ * <p>The step that chooses people and groups offers a custom group, so the editor contains the
+ * steps of the {@link CustomGroupController}. A page with the editor doesn't need a subclass of its
+ * own for them.
  */
-public abstract class PermissionEditorController {
+public abstract class PermissionEditorController extends CustomGroupController {
 
     static final String PATH = "/permission";
     static final String INHERIT = "INHERIT";
@@ -46,6 +54,7 @@ public abstract class PermissionEditorController {
     private final PermissionEditor editor;
 
     protected PermissionEditorController(PermissionEditor editor) {
+        super(editor.customGroups);
         this.editor = editor;
     }
 
@@ -53,42 +62,45 @@ public abstract class PermissionEditorController {
     public String showPermission(
             @RequestParam MultiValueMap<String, String> parameters,
             AdminPageFrame page,
+            HttpSession session,
             Model model) {
         model.addAttribute(
                 "editor",
                 editor.view(
                         getPermission(parameters),
-                        values(parameters, "principal"),
+                        parameters.getFirst("shown"),
+                        session,
                         page.getPerson()));
         return "permission-editor/show";
     }
 
     /**
-     * Saves every choice that the user has changed. The form sends each principal with what it had
-     * when the page was made and what it has now. A choice that wasn't touched is left alone, so it
-     * doesn't undo what someone else has done in the meantime.
+     * Saves every choice that the user has changed. A choice that wasn't touched is sent empty, so
+     * it doesn't undo what someone else has done in the meantime.
      */
     @PostMapping(PATH)
     public String savePermission(
             @RequestParam MultiValueMap<String, String> parameters,
             AdminPageFrame page,
+            HttpSession session,
             RedirectAttributes redirectAttributes) {
         final PermissionReference permission = getPermission(parameters);
-        final List<String> principals = values(parameters, "principal");
-        final List<String> before = values(parameters, "before");
-        final List<String> after = values(parameters, "after");
-        if (before.size() != principals.size() || after.size() != principals.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        }
-        editor.checkMayEdit(permission, page.getPerson());
-        for (int i = 0; i < principals.size(); i++) {
-            if (!before.get(i).equals(after.get(i))) {
-                editor.assign(
-                        permission, principals.get(i), toType(after.get(i)), page.getPerson());
+        final Map<String, Assignment.Type> changes = new LinkedHashMap<>();
+        // A List parameter would split a value at its commas
+        for (final String change : parameters.getOrDefault("change", List.of())) {
+            if (!change.isEmpty()) {
+                final String[] parts = change.split(":", 2);
+                if (parts.length < 2) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+                }
+                changes.put(parts[1], toType(parts[0]));
             }
         }
+        editor.assign(permission, changes, page.getPerson());
         Notice.success(redirectAttributes, "admin.permission-editor.saved");
-        return "redirect:" + permission.getUrl(page, principals);
+        return "redirect:"
+                + permission.getUrl(
+                        page, editor.show(changes.keySet(), parameters.getFirst("shown"), session));
     }
 
     @PostMapping(PATH + "/principals")
@@ -98,12 +110,10 @@ public abstract class PermissionEditorController {
             HttpSession session) {
         final PermissionReference permission = getPermission(parameters);
         editor.checkMayEdit(permission, page.getPerson());
-        final String draft =
-                editor.drafts.add(
-                        session,
-                        new PrincipalsDraft(
-                                permission, editor.newSelection(values(parameters, "principal"))));
-        return redirectToPrincipals(page, draft);
+        final EntitySelection principals =
+                editor.newSelection(permission, parameters.getFirst("shown"), session);
+        return redirectToPrincipals(
+                page, editor.drafts.add(session, new PrincipalsDraft(permission, principals)));
     }
 
     @GetMapping(PATH + "/principals/{draft}")
@@ -147,11 +157,15 @@ public abstract class PermissionEditorController {
             return redirectToPrincipals(page, draft);
         }
         final List<String> chosen =
-                editor.entitySelector.getSelected(principals.getPrincipals()).stream()
+                editor
+                        .entitySelector
+                        .getSelected(principals.getPrincipals(), page.getPerson())
+                        .stream()
                         .map(JsonEntityBean::getPrincipalString)
                         .collect(Collectors.toList());
         editor.drafts.remove(session, draft);
-        return "redirect:" + principals.getPermission().getUrl(page, chosen);
+        return "redirect:"
+                + principals.getPermission().getUrl(page, editor.show(chosen, null, session));
     }
 
     static boolean isOwn(Assignment.Type type) {
@@ -186,7 +200,7 @@ public abstract class PermissionEditorController {
     /** Only a path below the page's own. Anything else is left out, and Back leads to the page. */
     private static String getBack(MultiValueMap<String, String> parameters) {
         final String back = parameters.getFirst("back");
-        return back != null && back.startsWith("/") ? back : "";
+        return back != null && AdminPageFrame.isPathOfPage(back) ? back : "";
     }
 
     private static String required(MultiValueMap<String, String> parameters, String name) {
@@ -195,10 +209,5 @@ public abstract class PermissionEditorController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         }
         return value;
-    }
-
-    /** All values of the parameter. A List parameter would split a value at its commas. */
-    private static List<String> values(MultiValueMap<String, String> parameters, String name) {
-        return parameters.getOrDefault(name, List.of());
     }
 }

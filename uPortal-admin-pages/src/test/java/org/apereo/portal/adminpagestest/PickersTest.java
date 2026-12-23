@@ -15,6 +15,7 @@
 package org.apereo.portal.adminpagestest;
 
 import static org.apereo.portal.adminpages.AdminPagesMvc.ADMIN;
+import static org.apereo.portal.adminpages.AdminPagesMvc.GHOST;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -24,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.portlet.PortletPreferences;
 import javax.servlet.http.HttpSession;
 import org.apereo.portal.adminpages.AdminPage;
@@ -88,7 +91,10 @@ public class PickersTest {
         public String start(AdminPageFrame page, HttpSession session) {
             final EntitySelection selection =
                     new EntitySelection(
-                            List.of(EntityEnum.GROUP), true, groups.getRootEntity("group"));
+                            List.of(EntityEnum.GROUP, EntityEnum.PERSON),
+                            true,
+                            groups.getRootEntity("group"));
+            selection.addStored(groups.getEntity("group", "local.3", false));
             return "redirect:" + page.getPath() + "/groups/" + drafts.add(session, selection);
         }
 
@@ -127,6 +133,20 @@ public class PickersTest {
             return "redirect:" + page.getPath() + "/groups/" + draft;
         }
 
+        /** What a page would store. */
+        @GetMapping("/groups/{draft}/selected")
+        public ResponseEntity<String> selected(
+                @PathVariable String draft, AdminPageFrame page, HttpSession session) {
+            return ResponseEntity.ok(
+                    entitySelector
+                            .getSelected(
+                                    drafts.get(session, draft, EntitySelection.class),
+                                    page.getPerson())
+                            .stream()
+                            .map(JsonEntityBean::getId)
+                            .collect(Collectors.joining(",")));
+        }
+
         @GetMapping
         public String lookUp(
                 @RequestParam(required = false) String attribute,
@@ -154,6 +174,7 @@ public class PickersTest {
         final JsonEntityBean everyone = group("local.0", "Everyone");
         final JsonEntityBean students = group("local.1", "Students <b>");
         final JsonEntityBean staff = group("local.2", "Staff");
+        group("local.3", "Faculty");
         everyone.addChild(students);
         everyone.addChild(staff);
         when(groups.getRootEntity("group")).thenReturn(everyone);
@@ -196,7 +217,7 @@ public class PickersTest {
     public void addsAndRemovesWhatTheUserChooses() throws Exception {
         final String url = start();
         Document page = show(url);
-        assertEquals("Nothing Selected", basket(page));
+        assertEquals("Faculty Remove Faculty", basket(page));
         assertEquals(List.of("Staff", "Students <b>"), page.select(".member-list td a").eachText());
         for (final String form : page.select("form").eachAttr("action")) {
             assertEquals(url, form);
@@ -205,9 +226,12 @@ public class PickersTest {
         mvc.performWithCsrf(ADMIN, post(url).param("add", STUDENTS).param("q", "stu"))
                 .andExpect(redirectedUrl(url + "?q=stu"));
         page = show(url);
-        assertEquals("Students <b> Remove Students <b>", basket(page));
+        assertEquals("Faculty Remove Faculty Students <b> Remove Students <b>", basket(page));
 
         mvc.performWithCsrf(ADMIN, post(url).param("remove", STUDENTS));
+        assertEquals("Faculty Remove Faculty", basket(show(url)));
+        // Also what was stored before
+        mvc.performWithCsrf(ADMIN, post(url).param("remove", "group:local.3"));
         assertEquals("Nothing Selected", basket(show(url)));
     }
 
@@ -221,13 +245,46 @@ public class PickersTest {
                 show(url + "?q=stu").select(".search-list td:first-child").eachText());
         mvc.performWithCsrf(ADMIN, post(url).param("add", STAFF)).andExpect(status().isForbidden());
         mvc.perform(ADMIN, get(url + "?entity=" + STAFF)).andExpect(status().isForbidden());
-        assertEquals("Nothing Selected", basket(show(url)));
+        assertEquals(List.of("Students <b>"), show(url).select(".member-list td a").eachText());
+        assertEquals("Faculty Remove Faculty", basket(show(url)));
+    }
+
+    @Test
+    public void checksAgainWhatTheUserChoseAndKeepsWhatWasStored() throws Exception {
+        final String url = start();
+        mvc.performWithCsrf(ADMIN, post(url).param("add", STUDENTS));
+        mvc.performWithCsrf(ADMIN, post(url).param("add", STAFF));
+
+        mvc.denying("local.1").denying("local.3");
+
+        mvc.perform(ADMIN, get(url + "/selected")).andExpect(content().string("local.3,local.2"));
+        assertEquals(
+                "1 more that you may not view stay in the selection. Students <b> Remove"
+                        + " Students <b> Staff Remove Staff",
+                basket(show(url)));
+    }
+
+    @Test
+    public void refusesAPersonWhoDoesNotExist() throws Exception {
+        for (final String id : List.of(GHOST, "amy")) {
+            final JsonEntityBean person = new JsonEntityBean();
+            person.setEntityType(EntityEnum.PERSON);
+            person.setId(id);
+            person.setTargetString(id);
+            when(groups.getEntity("person", id, false)).thenReturn(person);
+        }
+        final String url = start();
+
+        mvc.performWithCsrf(ADMIN, post(url).param("add", "person:" + GHOST))
+                .andExpect(status().isBadRequest());
+        mvc.performWithCsrf(ADMIN, post(url).param("add", "person:amy"))
+                .andExpect(redirectedUrl(url));
     }
 
     @Test
     public void refusesATypeThatCannotBeChosen() throws Exception {
         final String url = start();
-        for (final String key : List.of("person:amy", "group:gone", "nonsense")) {
+        for (final String key : List.of("portlet:1", "group:gone", "nonsense")) {
             mvc.performWithCsrf(ADMIN, post(url).param("add", key))
                     .andExpect(status().isBadRequest());
         }

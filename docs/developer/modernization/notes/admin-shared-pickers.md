@@ -7,11 +7,33 @@ explains them in the section "Parts that pages share".
 
 | Flow | Part | Permission that it checks |
 | --- | --- | --- |
+| The dialog in `entity-selector` | `CustomGroupController`, `custom-group/*.html` | `CREATE_GROUP` on the parent, at the first and the last step |
 | `entity-selector` | `EntitySelector`, `EntitySelection`, `entity-selector/selector.html` | `VIEW_GROUP`, `VIEW_USER` or `SUBSCRIBE` on each entity that it shows or adds |
 | `person-lookup` | `PersonLookup`, `person-lookup/lookup.html` | `VIEW_USER` on each person, and `VIEW_USER_ATTRIBUTE` on each attribute, in `PersonLookupHelperImpl` |
 | `edit-permission` | `PermissionEditorController`, `PermissionEditor`, `permission-editor/*.html` | `VIEW_PERMISSIONS` to open it, and `EDIT_PERMISSIONS` for each change |
 
 The flows stay until the last portlet that uses them is a page.
+
+## Differences from the flows
+
+Entity selector:
+
+* It takes one entry where one is asked for. The flow took several.
+* "Next" without a choice shows a message. The flow failed with an exception.
+* "Remove" takes out an entry that was stored before as well. A name in the list of choices is not a
+  button, so a click on it does nothing.
+* An entry that was stored and that the user may not view is counted and not named. It stays in the
+  selection.
+* A person without an entry in the directory can't be chosen.
+
+Custom groups:
+
+* The steps are pages and not a dialog. "Next" leads from one to the other.
+* The portal writes the description. The dialog had a field for it.
+* A group needs at least one other group to include or to exclude.
+* The new group isn't chosen by itself, as before. The selector shows it among the members.
+
+Person lookup and permission editor: see the choices below.
 
 ## Choices for the owner to confirm
 
@@ -25,9 +47,9 @@ The flows stay until the last portlet that uses them is a page.
 
 ## Evidence
 
-* `PickersTest` has 7 tests and `PermissionEditorControllerTest` 8. They cover a user without
-  `VIEW_PERMISSIONS`, one without `EDIT_PERMISSIONS`, a group that the user may not view, a person whom
-  the user may not view, and parameters that a form of the page can't send. `PermissionAssignmentTreeTest`
+* `PickersTest` has 9 tests, `CustomGroupControllerTest` 6 and `PermissionEditorControllerTest` 11. They
+  cover a thousand changes in one form and a person who doesn't exist. Single missing permissions are
+  tested at each step, and so are parameters that a form of the page can't send. `PermissionAssignmentTreeTest`
   has 4 tests.
 * A demo page with the three parts ran on a local portal and isn't in a commit. A search found the
   student. A permission was granted to Faculty in the editor and taken back. axe with the WCAG 2.1 A and

@@ -47,19 +47,18 @@
     <input type="hidden" name="activity" th:value="${editor.permission.activity}">
     <input type="hidden" name="target" th:value="${editor.permission.target}">
     <input type="hidden" name="back" th:value="${editor.permission.back}">
+    <input type="hidden" name="shown" th:if="${editor.shown}" th:value="${editor.shown}">
 </th:block>
 
 <!--/* The name labels the choice. A principal in two groups is in the tree twice */-->
 <ul th:fragment="level(assignments)" class="assignments">
-    <li th:each="assignment : ${assignments}" th:with="own=${editor.own(assignment)}">
+    <li th:each="assignment : ${assignments}">
         <label th:if="${editor.editable}" class="assignment">
             <span class="principal-name" th:text="${assignment.principal.name}">Everyone</span>
-            <input type="hidden" name="principal" th:value="${assignment.principalId}">
-            <input type="hidden" name="before" th:value="${own}">
-            <select name="after" class="form-control">
-                <option value="INHERIT" th:selected="${own == 'INHERIT'}" th:text="${#messages.msg(assignment.type.name() == 'INHERIT_GRANT' ? 'inherit.grant' : assignment.type.name() == 'INHERIT_DENY' ? 'inherit.deny' : 'inherit')}">Inherit</option>
-                <option value="GRANT" th:selected="${own == 'GRANT'}" th:text="#{grant}">Grant</option>
-                <option value="DENY" th:selected="${own == 'DENY'}" th:text="#{deny}">Deny</option>
+            <select name="change" class="form-control">
+                <option th:value="${editor.change(assignment, 'INHERIT')}" th:selected="${editor.has(assignment, 'INHERIT')}" th:text="${#messages.msg(assignment.type.name() == 'INHERIT_GRANT' ? 'inherit.grant' : assignment.type.name() == 'INHERIT_DENY' ? 'inherit.deny' : 'inherit')}">Inherit</option>
+                <option th:value="${editor.change(assignment, 'GRANT')}" th:selected="${editor.has(assignment, 'GRANT')}" th:text="#{grant}">Grant</option>
+                <option th:value="${editor.change(assignment, 'DENY')}" th:selected="${editor.has(assignment, 'DENY')}" th:text="#{deny}">Deny</option>
             </select>
         </label>
         <span th:unless="${editor.editable}" class="assignment">
