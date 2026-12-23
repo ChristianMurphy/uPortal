@@ -53,6 +53,18 @@ JSON, such as a sign-in page, now counts as not saved.
 
 A portlet that can't be moved already has its own dialog, so that call turns the message off.
 
+### Values outside the layout
+
+Column widths are stylesheet preferences. They have their own rows, which a reload of the layout
+doesn't take back. `changeColumns` was the real case: it wrote the widths before the save, and
+didn't check them. With widths of 25 and 5000 digits it answered 500, and the first width was
+already stored. An invalid width now gets a 400, as in `addTab`. The widths are written after the save.
+It also answers 400 when a column has no width. The mark that a fragment's column has the user's own
+width is part of the layout, and is still set before the save.
+
+`renameTab` writes its value after the save, and `chooseSkin` has one write only. Neither needs a
+restore.
+
 ## Evidence
 
 * `changeColumnsThatFailsPartWayLeavesTheLayoutAsItWas` runs `changeColumns` against a real layout
@@ -72,8 +84,11 @@ A portlet that can't be moved already has its own dialog, so that call turns the
 
 ## Left
 
-* `renameTab` and `chooseSkin` also save values outside the layout (`setLayoutAttribute`), which a
-  failed layout save doesn't take back. Those rows are saved on their own, as before.
+* `updateAttributes` still writes its structure attributes before the save. From reading the code, not
+  tried.
+* `FavoritesService`, `FavoritesEditController` and `UserLocaleHelper` change the layout or load it
+  again outside the action lock. An action that fails at that moment can still drop their unsaved
+  change.
 * The scripts for favorites and ratings have their own messages, which disappear after five
   seconds and have no `role`.
 
@@ -84,4 +99,6 @@ A portlet that can't be moved already has its own dialog, so that call turns the
 | MOD-I534 | **Fixed** on `fix/layout-action-errors-r2` in both repositories. |
 | MOD-I535 | **Fixed** on `fix/layout-action-errors-r2`. |
 | MOD-I574 | Still **open**, add: two layout actions of one session no longer overlap (`fix/layout-action-errors-r2`). A render that loads the layout again during an action still can. |
+| MOD-I? | API. `FavoritesService`, `FavoritesEditController` and `UserLocaleHelper` change the layout outside the action lock of `UpdatePreferencesServlet`, and a failing action can drop their unsaved change. **Open.** |
+| MOD-I? | API. `updateAttributes` writes its structure attributes before the layout's save, and a failed save doesn't take them back. **Open.** |
 | MOD-I? | UI. `window.up.notify` shows a message for five seconds without a `role`, so a screen reader doesn't read it. **Open.** |
