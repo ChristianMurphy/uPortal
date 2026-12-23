@@ -1075,8 +1075,8 @@ The columns and their values stay the same, on every database and in every JVM t
 
 ### Hibernate types
 
-`global.hbm.xml` no longer defines the `dateTime`, `dateTimeTZ`, `localDate`, `localTime` and
-`monthDay` types, and `org.apereo.portal.dao.usertype.JvmZoneLocalTimeType` is gone. If an entity
+The `dateTime`, `dateTimeTZ`, `localDate`, `localTime` and `monthDay` types are no longer
+defined, and `org.apereo.portal.dao.usertype.JvmZoneLocalTimeType` is gone. If an entity
 in your overlay maps a Joda-Time field with one of them, change the field:
 
 | Type | Field now |
@@ -1087,8 +1087,8 @@ in your overlay maps a Joda-Time field with one of them, change the field:
 | `monthDay` | `MonthDay`, with `@Convert(converter = MonthDayColumnConverter.class)` |
 | `dateTimeTZ` | Two fields. Jadira's `PersistentDateTimeWithZone` mapped two columns, the UTC timestamp and the zone id. Map the first as an `Instant` and the second as a `String`, and build the `ZonedDateTime` from both |
 
-Jadira's `usertype.spi` stays in uPortal-core for the `fname`, `nullSafeString`, `qname`, `json`,
-`stats_json` and `windowState` types, which don't use Joda-Time.
+The other named types and Jadira itself are gone too. See
+[Jadira Usertype and uPortal's Hibernate type names are gone](#jadira-usertype-and-uportals-hibernate-type-names-are-gone).
 
 `portlet-ws-util` is no longer in the web application (see
 [The HTTP client beans are gone](#the-http-client-beans-are-gone)). An overlay that adds it back
@@ -1176,6 +1176,33 @@ in the JVM's default zone, as 5.17 did. What changed about that zone:
   from November 2026 for Cuba, Manitoba and Canada's Northwest Territories. Check the terms in
   the event aggregation configuration after such a change, and import the file again if a date
   moved. Importing it again wasn't tried against a running portal.
+
+## Jadira Usertype and uPortal's Hibernate type names are gone
+
+uPortal no longer contains Jadira Usertype, and `properties/db/global.hbm.xml` is gone. uPortal's
+own entities use JPA attribute converters in place of the types that file named. Every column keeps
+its type and its stored values. Change your overlay in these cases:
+
+* **It has its own copy of `hibernate.cfg.xml`, `hibernate-aggr-events.cfg.xml` or
+  `hibernate-raw-events.cfg.xml`.** Remove the mapping of
+  `properties/db/global.hbm.xml` from it, because the portal can't start when that file is
+  missing.
+* **It has an entity that uses one of the names in `@Type(type = "...")`.** Change the field:
+
+| Type | Field now |
+| --- | --- |
+| `fname` | `@Convert(converter = FunctionalNameColumnConverter.class)` |
+| `nullSafeString` | `@Convert(converter = NullSafeStringColumnConverter.class)`. On a map, add it once with `attributeName = "value"`, and once more with `attributeName = "key"` if the stored keys start with `_` |
+| `qname`, `json`, `stats_json`, `windowState` | No replacement, because uPortal didn't use them. Write a converter, or turn the class from uPortal 5.17 into an `AttributeConverter` |
+
+* **Its Java code uses a class of `org.apereo.portal.dao.usertype`.** Both converters are in this
+  package. The column mappers and the types are gone, except `FunctionalNameType`, which keeps its
+  static methods. `NullSafeStringColumnMapper.NOT_NULL_PREFIX` is now
+  `NullSafeStringColumnConverter.NOT_NULL_PREFIX`.
+* **It catches the exception for an invalid fname.** A query or a save with an fname that has other
+  characters than `A-Z`, `a-z`, `0-9`, `_` and `-` now fails with a
+  `javax.persistence.PersistenceException`. It was an `IllegalArgumentException`. The message is
+  the same.
 
 ## spring-modules-cache is gone; the user attribute cache uses Spring's cache API
 

@@ -15,10 +15,6 @@ dependencies {
     // class files up to Java 20, and the portal runs on newer JDKs. This is the version the
     // tests already run with, through Mockito.
     runtimeOnly "net.bytebuddy:byte-buddy:${byteBuddyVersion}"
-    // For the user types of the fname, nullSafeString, qname, json, stats_json and windowState
-    // typedefs, which are built on Jadira's SPI and don't use Joda-Time. Jadira has no Hibernate 6
-    // support: see the Jadira SPI row in docs/developer/modernization/notes/java-time-jpa.md
-    api "org.jadira.usertype:usertype.spi:${usertypeVersion}"
     implementation "org.slf4j:log4j-over-slf4j:${slf4jVersion}"
     implementation "org.slf4j:jcl-over-slf4j:${slf4jVersion}"
     implementation "org.slf4j:slf4j-api:${slf4jVersion}"
