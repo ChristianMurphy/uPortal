@@ -240,8 +240,7 @@ The CAS client jar `cas-client-support-distributed-ehcache` is gone, and with it
 `securityContext.xml` uses `ProxyGrantingTicketStorageImpl`, which keeps proxy-granting tickets in
 memory. If your overlay wired the Ehcache storage to share the tickets in a cluster, it no longer
 starts. Use `ProxyGrantingTicketStorageImpl` and route a user's CAS proxy callbacks to the node
-that holds the session, or bring the jar back in your overlay until the cache work replaces
-Ehcache.
+that holds the session. The portal no longer contains Ehcache 2, which the jar needs.
 
 ## The Swagger UI is gone
 
@@ -508,8 +507,7 @@ The other resource-server classes are gone from the portal:
   doesn't compile any more. Remove the declaration and the tags.
 * The page cache filter (`ConfigurablePageCachingFilter`). It kept every script and stylesheet
   response in memory when aggregation was on. Its cache,
-  `org.apereo.portal.utils.cache.ConfigurablePageCachingFilter.PAGE_CACHE`, is gone from
-  `ehcache.xml`. If you keep your own `ehcache.xml`, delete that entry.
+  `org.apereo.portal.utils.cache.ConfigurablePageCachingFilter.PAGE_CACHE`, is gone.
 
 ### Your own `web.xml`
 
@@ -1204,9 +1202,10 @@ If your overlay defines its own caching person attribute DAO:
 * Replace `org.apereo.services.persondir.support.CachingPersonAttributeDaoImpl` with
   `org.apereo.portal.utils.cache.CachingPersonAttributeDao`.
 * Its `userInfoCache` property now takes a Spring `org.springframework.cache.Cache`, not a `Map`.
-  Look it up from the `ehCacheManager` bean, as in
-  `<property name="userInfoCache" value="#{ehCacheManager.getCache('your.cache.name')}" />`,
-  and make sure the cache is defined in `ehcache.xml`.
+  Look it up from the `cacheManager` bean, as in
+  `<property name="userInfoCache" value="#{cacheManager.getCache('your.cache.name')}" />`,
+  and add the cache with a [property](#ehcache-2-is-gone). Give it `tagged`, or logging out doesn't
+  purge the user's entries.
 * The `userAttributeCacheKeyGenerator` bean is now a Spring
   `org.springframework.cache.interceptor.KeyGenerator`. It is no longer a spring-modules
   `CacheKeyGenerator`.
@@ -1240,17 +1239,139 @@ Person Directory classes. Person Directory 3 dropped them, and the 1.8.16 filter
 * The filter's log lines show a CR or LF in a request header, cookie or parameter value as `_`,
   so a value can't start a new log line. The attributes it stores keep the value as sent.
 
+## Ehcache 2 is gone
+
+uPortal's caches and Hibernate's second-level cache no longer use Ehcache 2. They are held in
+memory by Caffeine, and the servers of a cluster send each other their removals over JGroups with
+uPortal's own code. `ehcache.xml` and `ehcache-no-jgroups.xml` are gone. The caches keep the sizes
+and lifetimes of `ehcache.xml`. Compare these with uPortal 5.17:
+
+* `default-update-timestamps-region` and `AggrEvents.default-update-timestamps-region` copy every
+  value to the other servers. Without that a server could keep using a cached query result after
+  another server had changed the table, for up to six hours with portlet definitions. The clocks of
+  the servers have to agree, because each one compares a time from another server with its own.
+* The query regions, whose names end with `.Query`, no longer send removals to the other servers.
+  With the copied times each server finds out by itself that a result is old.
+* `org.jasig.cas.client.proxy.EhcacheBackedProxyGrantingTicketStorageImpl.cache` is gone with the
+  class that used it.
+
+A portal that never changed its cache configuration doesn't have to do anything.
+
+### Change a cache
+
+`cache-regions.properties` in `uPortal-webapp` lists every cache with its settings. Don't copy or
+change that file. Change a cache in `uPortal.properties` (or in an overlay's `portal.properties`)
+with a property whose name ends with the cache's name:
+
+```properties
+org.apereo.portal.cache.region.org.apereo.portal.groups.IEntityGroup=size=5000, ttl=3600
+```
+
+A setting that you give replaces the one in the list, and the others stay. A name that isn't in
+the list adds a cache, which needs at least a `size`. The portal logs each changed or added cache at INFO
+when it starts, and it doesn't start when a setting is wrong. Only property files are read for this, not the JVM's
+system properties.
+
+If you had your own `ehcache.xml`, compare it with the one of the uPortal version you come from,
+and write a property for each cache that differs:
+
+| In `ehcache.xml` | Setting |
+| --- | --- |
+| `maxElementsInMemory="500"` | `size=500` |
+| `maxElementsInMemory="0"` | `size=unlimited` |
+| `timeToLiveSeconds="300"` | `ttl=300` |
+| `timeToIdleSeconds="600"` | `tti=600` |
+| `0` for either of the two, or `eternal="true"` | `ttl=none`, `tti=none` |
+| No JGroups replicator | `cluster=local` |
+| A replicator with `replicateRemovals=true` alone | `cluster=removals` |
+| A replicator with `replicateRemovals=true`, `replicateUpdates=true` and `replicateUpdatesViaCopy=false` | `cluster=invalidate` |
+| A replicator that copies puts and updates | `cluster=copy` |
+| `tagTrackingCacheEventListener`, or `searchable` | `tagged` |
+| `insufficientSizeCacheEventListener` | `report-when-full` |
+| `overflowToDisk`, `diskPersistent`, `memoryStoreEvictionPolicy` | None. Caches are in memory only, and Caffeine chooses what to evict |
+| `defaultCache` | None. See below |
+
+Remove your `ehcache.xml` after that. The portal logs a warning at startup when it still finds
+one, and doesn't read it. There is no tool that converts the file.
+
+Hibernate's four default regions have new names since Hibernate 5.3. A property for one of the old
+names adds a cache that nothing uses:
+
+| Name in uPortal 5.17 | Name in uPortal 6.0 |
+| --- | --- |
+| `org.hibernate.cache.internal.StandardQueryCache` | `default-query-results-region` |
+| `org.hibernate.cache.spi.UpdateTimestampsCache` | `default-update-timestamps-region` |
+| `AggrEvents.org.hibernate.cache.internal.StandardQueryCache` | `AggrEvents.default-query-results-region` |
+| `AggrEvents.org.hibernate.cache.spi.UpdateTimestampsCache` | `AggrEvents.default-update-timestamps-region` |
+
+Don't change the `cluster` setting of the two timestamps regions, and don't give them a `ttl` or a
+`tti`. Keep each `.Query` region at `cluster=local`, whatever replicator your `ehcache.xml` had for
+it, and give a query region of your own `cluster=local` too. The key of a cached query can hold a
+type that can't be serialized, and a removal of such a key empties the region on the other servers.
+Keep `cluster` as it is on `org.apereo.portal.security.IPermissionSet`,
+`HAS_UNBLOCKED_GRANT` and `PRINCIPAL_HAS_PERMISSION` as well, because the other servers learn of a
+permission change only through the removals of these three.
+
+### Turn clustering off
+
+`org.apereo.portal.ehcache.filename=ehcache-no-jgroups.xml` turned JGroups off for a portal of one
+server. Use this property in its place:
+
+```properties
+org.apereo.portal.cache.cluster.enabled=false
+```
+
+The portal doesn't start while `org.apereo.portal.ehcache.filename` is still set, because it would
+then connect to JGroups without your knowledge. With clustering on, a server that can't start its
+JGroups channel doesn't start either.
+
+Stop every server of a cluster before you start the first one on 6.0. Servers of 5.17 and 6.0 don't understand each
+other's cache messages.
+
+### A cache that isn't configured
+
+Ehcache built a missing cache from `defaultCache`. Now:
+
+* A missing cache that a class looks up by name stops the portal at startup, or fails the groups
+  service (see [the next section](#uportals-caches-are-looked-up-through-springs-cache-manager)).
+* A missing region of an entity, a collection or a natural id stops the portal at startup, and a
+  cached query whose region is missing fails. This matters for an overlay with entities of its
+  own: add a property for each region. Hibernate names a region after the class,
+  `<class>.<property>` for a collection and `<class>-NaturalId` for a natural id. A query of
+  `BaseJpaDao.createCachedQuery` uses `<class>.Query`. The error message gives the missing name.
+* A name asked for through `CacheFactory.getCache(name)` gets a cache of 1000 entries that live
+  600 seconds on this server alone, as `defaultCache` was, and a warning in the log.
+
+### Changes for an overlay's code
+
+* The bean `ehCacheManager` is gone. `cacheManager` is now the Spring `CacheManager` itself, an
+  `InvalidatingCacheManager`, where it was Ehcache's own. The caches are no longer beans, so
+  `ref="<cache name>"` and `@Resource(name = "<cache name>")` don't resolve. Use
+  `CacheLookup.requireCache(cacheManager, name)`.
+* A `Cache` holds entries in memory as objects, as before. Keys sent to other servers are
+  serialized, and a server reads only the key classes it knows: the JDK's own value classes,
+  Hibernate's and uPortal's. A cache of your own with another key class and a `cluster` setting
+  other than `local` is emptied on the other servers in place of removing the one entry, with a
+  warning in the log.
+* These classes are gone: `SpringBeanEhCacheRegionFactory`, `EhcacheManagerBeanConfigurer`,
+  `SpringCacheEventListenerFactory`, `TagTrackingCacheEventListener`,
+  `InsufficientSizeCacheEventListener`, `ExpiredElementEvictor`, `MergeViewCacheClearer` and
+  `MergeViewNotifier`. If your `jgroups.xml` has the protocol
+  `<org.apereo.portal.utils.cache.MergeViewNotifier />`, remove the line, or the channel doesn't
+  start.
+* Ehcache's MBeans are gone from JMX. The Cache Manager portlet still shows each cache's hits,
+  misses and size.
+* A Soffit response with `Cache-Control: max-age=0` is no longer cached. Ehcache read a lifetime of
+  0 as "no limit" and kept it.
+* The jars `ehcache-core`, `hibernate-ehcache` and `ehcache-jgroups3replication` are gone from the
+  web application. Portlets with an Ehcache of their own aren't affected.
+
 ## uPortal's caches are looked up through Spring's cache manager
 
-uPortal is moving its own caching onto Spring's cache abstraction, so that a later release can
-switch the cache provider without changing code. The provider is still Ehcache 2, and
-`ehcache.xml` (or the file named by `org.apereo.portal.ehcache.filename`) still defines every
-cache. Cache names, sizes, expiry and JGroups replication are unchanged.
-
-What is different is how some classes find their caches. They no longer inject an Ehcache bean
-named after the cache. Instead they look the cache up by name in the `ehCacheManager` bean (the
-`EhCacheCacheManager` in `cacheContext.xml`). If `ehcache.xml` has no cache of that name, the
-portal fails to start. This applies to these classes and caches:
+uPortal's own classes no longer inject an Ehcache bean named after the cache. They look the cache
+up by name in Spring's cache manager, the `cacheManager` bean in `cacheContext.xml`. If neither
+`cache-regions.properties` nor a property of yours has a cache of that name, the portal fails to
+start. This applies to these classes and caches:
 
 | Class | Cache |
 | --- | --- |
@@ -1277,20 +1398,16 @@ portal fails to start. This applies to these classes and caches:
 | `CachingResourceLoaderImpl` | `org.apereo.portal.utils.cache.resource.CachingResourceLoader` |
 | `PortletCacheControlServiceImpl` | the six `...PortletCacheControlServiceImpl.*OutputCache` caches |
 | `SoffitConnectorController` | `org.apereo.portlet.soffit.connector.SoffitConnectorController.RESPONSE_CACHE` |
+| `RDBMEntityGroupStore` | `...RDBMEntityGroupStore.search`, `...parentGroupEntity`, `...parentGroupEntityGroup` |
 
 The groups classes in this table (`GroupMemberImpl`, `EntityGroupImpl`,
-`EntityPersonAttributesGroupStore` and `AdHocGroupTester`) look their caches up when the groups
+`EntityPersonAttributesGroupStore`, `RDBMEntityGroupStore` and `AdHocGroupTester`) look their caches up when the groups
 service first builds them, not when the portal starts. A missing cache there doesn't stop the
 portal from starting. Instead every call to the groups service fails with a `GroupsException`.
 Its message gives the missing cache's name, and the log gets an `ERROR` line for each call.
 
-`RDBMEntityGroupStore` still creates its three search caches from `defaultCache` when
-`ehcache.xml` has no entry for them, as in uPortal 5. It now logs a warning with the cache's name
-when it does.
-
-If your overlay has its own `ehcache.xml`, keep these cache names in it. If it replaced one of
-these caches by defining a bean with the cache's name, that bean is no longer used: configure
-the cache in `ehcache.xml` instead. In Java code, the `setXCache` setters of these classes now
+If your overlay replaced one of these caches by defining a bean with the cache's name, that bean
+is no longer used: change the cache with a [property](#change-a-cache) instead. In Java code, the `setXCache` setters of these classes now
 take an `org.springframework.cache.Cache`. The skin services'
 constructors take the Spring `CacheManager` instead of the failure cache.
 
@@ -1300,7 +1417,7 @@ now fails when the context starts, because the setter takes a Spring `Cache`. Lo
 with `CacheLookup.requireCache` as a factory method, as `jsonRenderingPipelineContext.xml` does.
 
 `SqlQueryPortletController` finds the cache named by its `cacheName` preference in the same
-`ehCacheManager` bean, in place of Ehcache's static `CacheManager.getInstance()`. An unknown name
+`cacheManager` bean, in place of Ehcache's static `CacheManager.getInstance()`. An unknown name
 still fails the request, and an empty name still turns caching off.
 
 Java changes for code that extends or calls these classes:
@@ -1313,8 +1430,7 @@ Java changes for code that extends or calls these classes:
 * `ThreadLocalCacheEntryFactory` is removed. It had no other use than `CachingResourceLoaderImpl`.
 * `CacheManagementHelper.getCacheStatistics` returns a `CacheDetails` with the same property names
   as Ehcache's `Statistics`. Its counts come from a `CacheStatisticsProvider` bean, and an entry's
-  own time to live is set through a `CacheEntryExpiry` bean. `EhcacheStatisticsProvider` and
-  `EhcacheEntryExpiry` are the Ehcache 2 versions of the two.
+  own time to live is set through a `CacheEntryExpiry` bean.
 
 `CacheHealthReporterService.reportCacheSizeNotLargeEnough` now takes the cache name instead of
 the Ehcache `Cache` and `Element`. This matters only if you wrote your own cache event listener
@@ -1355,8 +1471,8 @@ isn't Gregorian or Buddhist, such as `ar-SA` and `fa-IR`, dates are now Gregoria
 ## Hibernate 5.6
 
 uPortal now runs on Hibernate ORM 5.6.15 instead of 4.3.11. An existing database upgrades in
-place: no SQL needs to be run, and new rows keep the identifiers the old ones were given. The
-second-level cache still uses Ehcache 2.6 with `ehcache.xml` and JGroups replication.
+place: no SQL needs to be run, and new rows keep the identifiers the old ones were given. For the
+second-level cache, see [Ehcache 2 is gone](#ehcache-2-is-gone).
 
 uPortal keeps every database on the schema and identifier generation it had under Hibernate
 4.3. The settings that do this are in `hibernate.properties` (a "freeze block"), together with
@@ -1407,9 +1523,9 @@ If you customized any of the following, adapt it before you upgrade:
   does: the `Exporter` methods take a third argument, a `SqlStringGenerationContext`. The
   two-argument methods still compile and throw `IllegalStateException` when called.
 * **A custom region factory.** Hibernate 5.3 replaced the cache SPI
-  (`org.hibernate.cache.spi.support`). `SpringBeanEhCacheRegionFactory` keeps its name and its
-  `org.apereo.portal.cache.CacheManagerName` setting. `persistenceContext.xml` and
-  `eventPersistenceContext.xml` stay as they are.
+  (`org.hibernate.cache.spi.support`). uPortal's is now
+  `org.apereo.portal.cache.hibernate.InvalidatingRegionFactory`, which `persistenceContext.xml` and
+  `eventPersistenceContext.xml` pass to Hibernate as an object with the portal's cache manager.
 * **A data source of your own with a pool older than JDBC 4**, such as commons-dbcp 1.2 or 1.3.
   Hibernate 5.6 calls `Statement.isClosed()` on batched statements, and those pools fail with
   `IllegalAccessError`. uPortal's own data sources use the Tomcat JDBC pool and are not
@@ -1467,15 +1583,10 @@ that has access to its own sequences only.
   subclass with warning HHH000482 and doesn't cache that subclass at all, where Hibernate 4.3
   cached the whole hierarchy. uPortal's own subclasses (the DLM evaluators) no longer carry the
   annotations. Check the entity hierarchies of your overlay for that warning.
-* A second-level cache region without an entry in `ehcache.xml` is still created from
-  `defaultCache`. The warning is now HHH90001006 (it was HHH020003).
-  `hibernate.properties` sets `hibernate.cache.ehcache.missing_cache_strategy=create-warn`.
-  uPortal's own `ehcache.xml` now has an entry for every region. See "Your own `ehcache.xml`"
-  below.
+* A second-level cache region that isn't configured fails, at startup for most of them. See
+  [A cache that isn't configured](#a-cache-that-isnt-configured).
 * `PortletLifecycleEntryImpl` is marked `@Immutable`. It was already cached read-only and has no
   setter. Hibernate 5.6 warned about it at every start (HHH90001003).
-* The portal logs HHH020100 at startup, because Hibernate deprecated its Ehcache 2 module.
-  uPortal replaces the cache provider in a later step.
 * `SearchRequestAggregationImpl` is a final class, as the other aggregation entities are.
   Hibernate 5.6 refuses to build a lazy-loading proxy for a class with a final getter, and logged
   HHH000305 with a stack trace at every start.
@@ -1488,39 +1599,17 @@ its owner, and the owner's delete failed with ORA-02292. This hit a portlet enti
 window state, a layout attribute with an empty target element name, and a portlet definition with
 an empty localization. uPortal now deletes those rows with their owner.
 
-### Your own `ehcache.xml`
+### Regions that had no entry in uPortal 5.17
 
-This applies to a portal that replaces `ehcache.xml` or `ehcache-no-jgroups.xml`, or names its
-own file in `org.apereo.portal.ehcache.filename`. A portal that uses uPortal's files needs no
-change.
-
-**Rename the four default regions.** Hibernate 5.3 renamed the regions that every cached query
-uses. Keep each entry's settings and change only its name:
-
-| Name in uPortal 5.17 | Name in uPortal 6.0 |
-| --- | --- |
-| `org.hibernate.cache.internal.StandardQueryCache` | `default-query-results-region` |
-| `org.hibernate.cache.spi.UpdateTimestampsCache` | `default-update-timestamps-region` |
-| `AggrEvents.org.hibernate.cache.internal.StandardQueryCache` | `AggrEvents.default-query-results-region` |
-| `AggrEvents.org.hibernate.cache.spi.UpdateTimestampsCache` | `AggrEvents.default-update-timestamps-region` |
-
-Hibernate 5.6 still finds the old names and logs HHH90001007 for each. On a cluster the old
-names have a cost. When a split heals, each node empties its caches and leaves the two timestamps
-regions alone (`mergeViewCacheClearer` in `cacheContext.xml`), and that list now has the new
-names. With the old names in your file, a merge empties the timestamps too. A query result that
-is cached at that moment can then stay in use after its table has changed.
-
-**Add the regions that had no entry.** These twelve regions were built from `defaultCache` in
-uPortal 5.17, with 1000 entries and 600 seconds to live, and they weren't replicated. Copy their
-entries from uPortal's `ehcache.xml`. They keep that size and lifetime. The first eight, apart
-from `PortletList.Query`, now replicate their removals, as the regions beside them do. Another
-node then drops its copy when one of them changes.
+These twelve regions were built from `defaultCache` in uPortal 5.17, with 1000 entries and 600
+seconds to live, and they weren't replicated. They are in `cache-regions.properties` now with that
+size and lifetime. A change to one of the first eight, apart from `PortletList.Query`, now removes the
+old entry on the other servers too.
 
 * `org.apereo.portal.portlet.dao.jpa.PortletLifecycleEntryImpl`
 * `org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries`
 * `org.apereo.portal.layout.profile.dao.jpa.ProfileSelection`
-* `org.apereo.portal.layout.profile.dao.jpa.ProfileSelection-NaturalId` (in 5.17 Hibernate
-  called this region `ProfileSelection##NaturalId`)
+* `org.apereo.portal.layout.profile.dao.jpa.ProfileSelection-NaturalId`
 * `org.apereo.portal.dao.portletlist.jpa.PortletList`
 * `org.apereo.portal.dao.portletlist.jpa.PortletList.items`
 * `org.apereo.portal.dao.portletlist.jpa.PortletList.Query`
@@ -1530,46 +1619,8 @@ node then drops its copy when one of them changes.
 * `AggrEvents.org.apereo.portal.events.aggr.portletlayout.PortletLayoutAggregationImpl`
 * `AggrEvents.org.apereo.portal.events.aggr.portletlayout.PortletLayoutAggregationImpl-NaturalId`
 
-Without them the portal starts and runs as before. It logs HHH90001006 for each missing region
-and builds it from `defaultCache`.
-
-**Copy the timestamps of both units to the other nodes.** This matters on a cluster only. Hibernate
-keeps the time of the last change to each table in the two timestamps regions, and uses a cached
-query result only when none of its tables changed later. uPortal's `ehcache.xml` now copies each
-new time to the other nodes. Give both regions this replicator:
-
-```xml
-<cacheEventListenerFactory
-    class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
-    properties="replicateAsynchronously=true,
-        replicatePuts=true,
-        replicateUpdates=true, replicateUpdatesViaCopy=true,
-        replicateRemovals=true "/>
-```
-
-* `default-update-timestamps-region` had no replicator. A row that one node added or deleted
-  stayed unseen in the cached queries of the others until the query region expired, up to six hours
-  for portlet definitions.
-* `AggrEvents.default-update-timestamps-region` had `replicateUpdates=false`, so another node
-  learned of the first change to a table and of none after it. The queries for quarters, terms and
-  the group and interval settings never expire. After an import of those settings on one node, the
-  other nodes used the old ones until they restarted.
-
-Keep `replicateUpdatesViaCopy=true`: replicating by removal doesn't work for these regions. The
-clocks of the nodes have to agree, because each node compares a time from another node with its
-own.
-
-**Take the replicator out of every `.Query` region.** Do this together with the change above. The
-key of a cached query contains the Hibernate type of each query parameter. A type with an
-`AttributeConverter` can't be serialized, such as the day of `DateDimensionImpl`. Ehcache sends the
-changes of all caches to the other nodes together, and one such key loses them all. `portal.log`
-then has the line `Error serializing data, it will not be sent`. The other nodes keep old entries
-in caches that have nothing to do with the query. With the copied timestamps each node finds out
-by itself that a cached result is old, so the query regions don't need a replicator. If your own
-code adds a cached query, leave the replicator out of its region too.
-
-**Entries you can delete.** No persistence unit builds these regions, and uPortal's files no
-longer have them. The portal ignores them if you leave them in.
+These regions of uPortal 5.17 are gone, because Hibernate builds none of them. A property for one
+of them has no effect:
 
 * `org.apereo.portal.layout.dlm.providers.AllUsersEvaluatorFactory`, `AttributeEvaluator`,
   `GroupMembershipEvaluator`, `GuestUserEvaluatorFactory` and `ProfileEvaluator` in the same
@@ -1577,20 +1628,11 @@ longer have them. The portal ignores them if you leave them in.
 * `org.apereo.portal.layout.dlm.FragmentDefinition.evaluators` and
   `org.apereo.portal.layout.dlm.providers.Paren.evaluators`. The collection's region is
   `org.apereo.portal.layout.dlm.providers.EvaluatorGroup.evaluators`.
-* `org.apereo.portal.portlet.dao.jpa.MarketplaceRatingImpl`. Keep `MarketplaceRatingImpl.Query`.
+* `org.apereo.portal.portlet.dao.jpa.MarketplaceRatingImpl`. `MarketplaceRatingImpl.Query` stays.
 * `org.apereo.portal.portlet.dao.jpa.PortalCookieImpl.Query`.
 * In the aggregation unit, the `.Query` regions of `LoginAggregationImpl`,
   `ConcurrentUserAggregationImpl`, `TabRenderAggregationImpl`, `PortletExecutionAggregationImpl`
   and `EventSessionImpl`.
-
-**Check your file.** Start the portal and search `portal.log` for HHH90001006 and HHH90001007.
-Hibernate builds the entity, collection and natural-id regions at startup. It builds a query
-region when the first query uses it, so sign in and open the pages your users open before you
-read the log. On a test system you can also start the JVM with
-`-Dhibernate.cache.ehcache.missing_cache_strategy=fail`. The portal then stops at startup on a
-missing region, and a cached query whose region is missing fails. uPortal's own tests run with
-that setting. Production keeps `create-warn` in 6.0, and the step that replaces Ehcache 2 is
-planned to change it to `fail`.
 
 ### SQL Server: parallel inserts
 
@@ -1726,11 +1768,8 @@ decision on the node that made it, in `AuthorizationImpl.PRINCIPAL_HAS_PERMISSIO
 `AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT` (300 s), and kept it after a grant or a
 revocation. A revoked permission was still granted for up to 5 minutes to sessions that had
 already used it. uPortal 6.0 clears both caches whenever a permission is added, removed or
-updated. `ehcache.xml` now replicates their removals over JGroups, and the other nodes clear
-theirs too. A portal with its own `ehcache.xml` needs the JGroups replicator on both caches,
-with `replicatePuts=false, replicateUpdates=false, replicateRemovals=true` (see uPortal's
-copy). Each permission change now costs a round of fresh permission checks, on every
-node.
+updated, and the other nodes clear theirs too. Each permission change now costs a round of fresh
+permission checks, on every node.
 
 A permission check that runs while a permission changes doesn't cache its result, on any node.
 `HAS_UNBLOCKED_GRANT` stores one marker entry that `AuthorizationImpl` removes before each step of
@@ -1741,17 +1780,8 @@ administrator decision that `AuthorizationImpl` reads from `PRINCIPAL_HAS_PERMIS
 activity the database doesn't define. Such an entry keeps the old answer until it expires, after
 300 s or 180 s.
 
-In your own `ehcache.xml`:
-
-* Keep `replicateRemovals=true`, `replicateAsynchronously=true` and one
-  `asynchronousReplicationIntervalMillis` on `org.apereo.portal.security.IPermissionSet`,
-  `HAS_UNBLOCKED_GRANT` and `PRINCIPAL_HAS_PERMISSION`, as uPortal's copy does, or make all three
-  synchronous. The other nodes must apply the removals of the three caches in the order they were
-  made. ehcache-jgroups sends asynchronous events through one queue for each interval, and a
-  synchronous event at once, ahead of the queue. With a synchronous replicator on
-  `IPermissionSet` alone, another node can cache an old permission set for 6 hours.
-* Don't shrink `HAS_UNBLOCKED_GRANT` to a few entries or disable it. `PRINCIPAL_HAS_PERMISSION`
-  and `IPermissionSet` store an entry only while the marker is in it.
+Don't shrink `HAS_UNBLOCKED_GRANT` to a few entries. `PRINCIPAL_HAS_PERMISSION` and
+`IPermissionSet` store an entry only while the marker is in it.
 
 **Portal events are written from the start.** A node used to queue its portal events in memory
 for the first 120 s after it started, with its other scheduled tasks. Another node's aggregator
@@ -1779,24 +1809,15 @@ row, and the restarted server then starts at once.
 **Caches are emptied when a split heals.** Servers split by the network, or by a server that
 failed to join, drop each other's cache invalidations. JGroups doesn't resend them when the two
 sides merge again, and in uPortal 5 an entry read during the split kept its old value until it
-expired. In 6.0 the JGroups stack in `jgroups.xml` ends with a protocol that reports each
-MergeView, and `MergeViewCacheClearer` then empties the caches and logs one INFO line with the
-view and the number of caches. It leaves alone the caches that store the only copy of something,
-such as lock objects and CAS tickets (`excludedCacheNames` in `cacheContext.xml`). The servers read the entries again from
+expired. In 6.0 each server empties its caches when the two sides merge, and logs an INFO line. It
+leaves alone the caches with `keep-on-clear-all` in `cache-regions.properties`: the lock objects
+and Hibernate's update timestamps. A server also empties its caches when it finds that another
+server's removals were lost, as when it missed some while it joined. The servers read the entries again from
 the database, which costs a short burst of load right after the heal. A plain view change, such as
 a server joining or leaving, clears nothing.
 
-A portal with its own `jgroups.xml` must add this line as the last protocol, after
-`pbcast.STATE_TRANSFER`:
-
-```xml
-<org.apereo.portal.utils.cache.MergeViewNotifier />
-```
-
-Without it, the servers don't empty their caches after a heal, and an entry read during a split
-keeps its old value until it expires (6 hours for portlet definitions), as in uPortal 5. At start
-uPortal logs at INFO when no JGroups stack has the protocol. The setting
-`org.apereo.portal.cache.clearCachesOnMerge` (default `true`) switches the clear off.
+The setting `org.apereo.portal.cache.clearCachesOnMerge` (default `true`) switches this off for a
+merge.
 
 ## A portlet's new category shows at once
 
@@ -1804,14 +1825,10 @@ After another category was chosen for a published portlet, 5.x showed the old on
 minutes. The portal caches the groups that a portlet or another member belongs to, and it kept
 those entries when the groups changed. uPortal 6.0 removes them with each change, on every node.
 
-A portal with its own `ehcache.xml` needs the JGroups replicator on both of these caches:
+On a cluster, both caches of the group store now send their removals. Keep `cluster=removals` on them:
 
 * `org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntity`
 * `org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntityGroup`
-
-Set `replicateAsynchronously=true, replicatePuts=false, replicateUpdates=false,
-replicateRemovals=true`, as in uPortal's copy. Without it, the other nodes of a cluster can show the
-old groups until their entries expire. A portal with one server doesn't need it.
 
 ## Deep links and failed logins with local login
 
