@@ -171,8 +171,11 @@ public class PLFIntegrator {
 
             if (original == null) {
                 // not there anymore, discard from plf
-                plfParent.removeChild(plfChild);
-                result.setChangedPLF(true);
+                mergeMovedNodes(plfChild, ilfParent, result, tracker);
+                if (!plfChild.hasChildNodes()) {
+                    plfParent.removeChild(plfChild);
+                    result.setChangedPLF(true);
+                }
                 return;
             }
 
@@ -209,6 +212,33 @@ public class PLFIntegrator {
             applyChildChanges(plfChild, ilfChild, childChanges, tracker);
 
             if (childChanges.isChangedPLF()) result.setChangedPLF(true);
+        }
+    }
+
+    /**
+     * Merges what a folder that isn't there anymore holds for nodes that are still in the ilf. The
+     * user moved those out of the folder before it went, and older layouts keep the user's changes
+     * to them in the folder. Everything else goes with the folder.
+     */
+    private static void mergeMovedNodes(
+            Element plfFolder, Element ilfParent, IntegrationResult result, NodeInfoTracker tracker)
+            throws PortalException {
+        Element node = (Element) plfFolder.getFirstChild();
+        while (node != null) {
+            Element nextNode = (Element) node.getNextSibling();
+            boolean incorporated =
+                    node.getAttribute(Constants.ATT_ID)
+                            .startsWith(Constants.FRAGMENT_ID_USER_PREFIX);
+
+            if (incorporated && node.getNodeName().equals("folder"))
+                mergeFolder(node, plfFolder, ilfParent, result, tracker);
+            else if (incorporated && node.getNodeName().equals("channel"))
+                mergeChannel(node, plfFolder, ilfParent, result, tracker);
+            else {
+                plfFolder.removeChild(node);
+                result.setChangedPLF(true);
+            }
+            node = nextNode;
         }
     }
 

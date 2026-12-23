@@ -77,6 +77,7 @@ import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.dlm.remoting.UpdatePreferencesServlet;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
 import org.apereo.portal.layout.node.IUserLayoutNodeDescription;
+import org.apereo.portal.layout.node.UserLayoutChannelDescription;
 import org.apereo.portal.layout.node.UserLayoutFolderDescription;
 import org.apereo.portal.layout.om.IStylesheetDescriptor;
 import org.apereo.portal.layout.om.IStylesheetUserPreferences;
@@ -1036,6 +1037,77 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 columnsOf(signInAsZoe(), FIXTURE_OTHER_TAB));
     }
 
+    /**
+     * The user puts portlets into a column, a new one and another fragment's, moves the column to
+     * another tab, and then removes the old tab. The portlets were lost at the next sign-in.
+     */
+    @Test
+    public void portletsPutIntoAColumnBeforeItsMoveStayWhenItsOriginalTabIsRemoved()
+            throws Exception {
+        importFragments();
+        importFragment(fixtureWithTabToDelete());
+        change(m -> m.moveNode(FILES, FIXTURE_FIRST, null));
+        change(m -> addOwnPortlet(m, FIXTURE_FIRST) != null);
+        change(m -> m.moveNode(FIXTURE_FIRST, FIXTURE_OTHER_TAB, null));
+        change(m -> m.deleteNode(FIXTURE_TAB));
+
+        final List<String> expected =
+                List.of(
+                        FIXTURE_OTHER_COLUMN + " daily-business-cartoon",
+                        FIXTURE_FIRST + " fixture-rich-content xkcd esup-filemanager-demo snappy");
+        assertEquals(expected, columnsOf(signInAsZoe(), FIXTURE_OTHER_TAB));
+        assertEquals(expected, columnsOf(signInAsZoe(), FIXTURE_OTHER_TAB));
+
+        // What goes with the column later doesn't come back
+        change(m -> m.deleteNode(FIXTURE_FIRST));
+        assertEquals(expected.subList(0, 1), columnsOf(signInAsZoe(), FIXTURE_OTHER_TAB));
+        assertFalse(fnamesIn(signInAsZoe()).contains("esup-filemanager-demo"));
+        assertFalse(fnamesIn(signInAsZoe()).contains("snappy"));
+    }
+
+    /** The same with a tab of the user's own as the old tab */
+    @Test
+    public void portletsPutIntoAColumnStayWhenTheUsersOwnTabIsRemoved() throws Exception {
+        importFragments();
+        final DistributedLayoutManager manager = signInAsZoe();
+        final String tab = addTab(manager, "Mine");
+        assertTrue(manager.moveNode(FIXTURE_FIRST, tab, null));
+        addOwnPortlet(manager, FIXTURE_FIRST);
+        assertTrue(manager.moveNode(FIXTURE_FIRST, FIXTURE_OTHER_TAB, null));
+        assertTrue(manager.deleteNode(tab));
+        manager.saveUserLayout();
+
+        assertEquals(
+                List.of(
+                        FIXTURE_OTHER_COLUMN + " daily-business-cartoon",
+                        FIXTURE_FIRST + " fixture-rich-content xkcd snappy"),
+                columnsOf(signInAsZoe(), FIXTURE_OTHER_TAB));
+    }
+
+    /**
+     * A layout from before the portlets went along with the column's move: it has them under the
+     * old tab.
+     */
+    @Test
+    public void portletsStoredUnderTheRemovedOldTabStay() throws Exception {
+        importFragments();
+        importFragment(fixtureWithTabToDelete());
+        final DistributedLayoutManager manager = signInAsZoe();
+        addOwnPortlet(manager, FIXTURE_FIRST);
+        assertTrue(manager.moveNode(FIXTURE_FIRST, FIXTURE_OTHER_TAB, null));
+        final Document plf = (Document) manager.owner.getAttribute(Constants.PLF);
+        plf.getElementById(FIXTURE_TAB).appendChild(plf.getElementById(FIXTURE_FIRST));
+        assertTrue(manager.deleteNode(FIXTURE_TAB));
+        manager.saveUserLayout();
+
+        final List<String> expected =
+                List.of(
+                        FIXTURE_OTHER_COLUMN + " daily-business-cartoon",
+                        FIXTURE_FIRST + " fixture-rich-content xkcd snappy");
+        assertEquals(expected, columnsOf(signInAsZoe(), FIXTURE_OTHER_TAB));
+        assertEquals(expected, columnsOf(signInAsZoe(), FIXTURE_OTHER_TAB));
+    }
+
     /** Moved back before the column went: the portlet goes with its column */
     @Test
     public void aPortletMovedBackGoesWithItsColumn() throws Exception {
@@ -1295,6 +1367,18 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
             fnames.add(((Element) portlets.item(i)).getAttribute("fname"));
         }
         return fnames;
+    }
+
+    /** Adds snappy at the end of the column, and returns its id */
+    private String addOwnPortlet(DistributedLayoutManager manager, String columnId) {
+        final UserLayoutChannelDescription portlet = new UserLayoutChannelDescription();
+        portlet.setId("tbd");
+        portlet.setName("snappy");
+        portlet.setTitle("snappy");
+        portlet.setFunctionalName("snappy");
+        portlet.setChannelPublishId(portlets.get("snappy").getPortletDefinitionId().getStringId());
+        portlet.setChannelTypeId("1");
+        return manager.addNode(portlet, columnId, null).getId();
     }
 
     private static String addTabColumn(DistributedLayoutManager manager, String tabId) {

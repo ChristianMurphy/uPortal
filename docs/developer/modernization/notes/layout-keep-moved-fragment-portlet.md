@@ -27,6 +27,17 @@ The stored data and its format are unchanged. A deletion doesn't need to know wh
 came from, since the fragment's layout still shows it. I chose this over applying the deletions
 last, because the columns' position sets and locks would then have counted the deleted columns.
 
+### Portlets put into a column before its move
+
+The review found one more loss. A user puts a portlet into a fragment's column, moves the column to
+another tab, and then removes the old tab. The user's layout kept the portlet under the old tab's
+folder, and `PLFIntegrator.mergeFolder` discarded that folder with everything in it.
+
+* `TabColumnPrefsHandler.moveElement` now takes the user's changes to a node along when the node moves
+  to another folder. This also helps when the old tab is the user's own.
+* For layouts stored before that, `mergeFolder` keeps what a removed folder holds for nodes that are
+  still in the layout.
+
 ## Cases
 
 All run in `RDBMDistributedLayoutStoreCharacterizationTest` with the real store, and each result is
@@ -37,6 +48,7 @@ read in a new session.
 | The original column or tab is removed | the portlet stays, also at the second sign-in |
 | A second portlet was moved too | both stay, in the user's order |
 | A column was moved to another tab, and its original tab is removed | the column stays with its portlets |
+| Portlets were put into that column before its move | they stay too |
 | Moved back before the column is removed | goes with the column |
 | The user deletes the moved portlet, before or after the column | it doesn't come back |
 | The column that it was moved to is removed too | goes |
@@ -63,9 +75,16 @@ upstream pull request would need a test of its own.
 
 ## Evidence
 
-* `RDBMDistributedLayoutStoreCharacterizationTest`: all 42 tests pass on HSQLDB, 14 of them new. On
-  the old code, 12 of the new ones fail. The other two (moved back, and deleted in the same session)
-  pass on both, and guard against bringing back what the user deleted.
+* `RDBMDistributedLayoutStoreCharacterizationTest`: all 45 tests pass on HSQLDB, 17 of them new. On
+  the old code, 15 of the new ones fail. The other two (moved back, and deleted in the same session)
+  pass on both, and guard against bringing back what the user deleted. The tests for a column
+  with portlets put into it also fail on the first version of the repair (`7b72326617`).
+* A trial made 700 seeded sequences of moves, additions and deletions, about 8,500 changes, with
+  sign-ins in between. The code before the repair lost something in 127 of them. The first version
+  lost something in 12, and this one in none. In 24 sequences something came back that the user had
+  deleted, in the same 24 with the first version. Six of them have a portlet that the fragment's
+  owner locked against deletion. The other 18 have the fault under "Left". The trial isn't
+  part of the test class.
 * The tests of uPortal-layout-impl and its `spotbugsMain` pass.
 * On a local portal, with `fix/gallery-fewer-columns` added locally, a user moved Calendar to the
   first column of Welcome and chose the full-width layout in the Customize panel. Calendar kept its
