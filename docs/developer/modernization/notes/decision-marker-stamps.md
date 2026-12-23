@@ -2,7 +2,9 @@
 
 # Cached permission answers have the marker they were computed under (MOD-I405)
 
-Branch `fix/decision-marker-stamps` in uPortal. It replaces `fix/decision-marker-loops`, which
+Branch `fix/decision-marker-stamps` in uPortal, written for Ehcache 2. The commits are now in
+`fix/group-changes-refresh-decisions-r2`, on the Caffeine caches of `feat/cache-provider-caffeine-r3`.
+They replace `fix/decision-marker-loops`, which
 removed the marker and emptied each cache twice. That closed the two cases of MOD-I405 and left
 others open, so it isn't meant to land.
 
@@ -79,10 +81,8 @@ own changes.
   That was harmless while it only guarded the put. Now its end puts every answer out of use, also
   the permission sets, which live for 6 hours. Up to 1000 permission sets would be read from the
   database again every 5 minutes. Renewing the marker with a put isn't safe, because the put can
-  bring back a marker that a change just removed, and Ehcache refuses a compare-and-set on a
-  replicated cache (MOD-I404). The new cache is `eternal`. A site with its own `ehcache.xml` has to
-  add it, and the portal says so when it starts. The other way, a silent default without
-  replication, would leave the other nodes with old permissions.
+  bring back a marker that a change just removed. The new cache has no `ttl`. It is in
+  `cache-regions.properties` with `cluster=removals`, and a site doesn't have to add it.
 * **A marker that is lost** (the cache was emptied, or a node restarted) costs a round of misses. It
   can't make an old answer valid again, because each marker is a new random value.
 * **A removal from another node** arrives as before. The removal is sent even if the sender has no
@@ -90,8 +90,9 @@ own changes.
 * **A change that fails.** The marker is removed in a `finally`, because the store may have written
   something before it failed. Before, an exception in the store or while the permission sets were
   removed skipped the clears.
-* **`IPermissionSet` no longer replicates updates.** A node now replaces an old set in place. The
-  replicator sent such an update as a removal, and it would have removed the other nodes' new sets.
+* **`IPermissionSet` sends its removals only** (`cluster=removals`, before `invalidate`). A node now
+  replaces an old set in place. With `invalidate` that sends a removal, and it would remove the other
+  nodes' new sets.
 
 ## Cost
 
@@ -114,14 +115,15 @@ completely before, too.
 ## Evidence
 
 * `PermissionDecisionCacheRaceTest` runs 38 times (19 cases, grant and revocation) on two nodes
-  built from `ehcache.xml`. All pass. Compiled against the code of `feat/uportal-6`, without the
+  with the caches of `cache-regions.properties`. All pass. The version for Ehcache, compiled against the
+  code of `feat/uportal-6` without the
   parts that need the new cache, 26 of 36 runs fail. 12 of them are the runs written for the first two
   cases of MOD-I405. The other 14 cover three levels, late answers and permission sets, and the caches
   emptied in every order. Against `fix/decision-marker-loops` those 14 fail.
 * The tests no longer expect that a check during a loop sees the old answer. With the stamps it sees
   the new one.
-* `DecisionCacheMarkerChannelTest` checks the rule over the JGroups invalidation channel of P4-3,
-  with a sender that has no marker.
+* `DecisionCacheMarkerChannelTest` checks the rule on two nodes that talk over a real JGroups stack,
+  with a sender that has no marker. It shows that the other node gets the removal of the marker.
 * `AuthorizationImplCacheTest` checks that the marker's removal alone is enough, and that a change
   that fails in the store removes it.
 
@@ -139,7 +141,8 @@ completely before, too.
 * `ImportPermissionTargetsTest` also has an importer of a site that takes the authorization service
   directly, and checks that an administrator may import and export every type.
 
-Seeded faults, each in a copy of the code:
+Seeded faults, each in a copy of the code. The first one was run again on the Caffeine caches, and
+the same 26 runs fail. The others are from the version for Ehcache.
 
 | Fault | `PermissionDecisionCacheRaceTest` (38) | `AuthorizationImplCacheTest` (10) |
 | --- | --- | --- |
@@ -152,18 +155,15 @@ Seeded faults, each in a copy of the code:
 
 ## What is left
 
-* The Caffeine branch (`feat/cache-provider-caffeine`) has to add the region
-  `org.apereo.portal.security.provider.DecisionCacheMarker` with removals sent and no time to live.
-  `IPermissionSet` needs removals only. Its comments on the marker in `HAS_UNBLOCKED_GRANT` go.
 * This branch doesn't change the marketplace list per user. It depends on permissions and expires after
   300 s.
 * A bulk import of permissions removes the marker for each file. The permission sets are read from the
   database again as they are needed, and also between two files.
 * Group changes, and the target categories in `AuthorizationImpl.ENTITY_PARENTS_CACHE`, are covered by
-  `fix/group-changes-refresh-decisions` (`group-changes-refresh-decisions.md`).
+  `fix/group-changes-refresh-decisions-r2` (`group-changes-refresh-decisions.md`).
 
 ## Proposed LOG rows
 
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |
-| MOD-I405 | Security | (as it is) | **Fixed** (`fix/decision-marker-stamps`). Every cached decision, policy answer and permission set has the marker it was computed under. It is used only while that marker is in the marker's cache. A permission change removes the marker on every node. The marker has a cache of its own without a time to live, which a site's own `ehcache.xml` has to add. `PermissionDecisionCacheRaceTest` fails in 26 of 36 runs on the code before. |
+| MOD-I405 | Security | (as it is) | **Fixed** (`fix/decision-marker-stamps`). Every cached decision, policy answer and permission set has the marker it was computed under. It is used only while that marker is in the marker's cache. A permission change removes the marker on every node. The marker has a cache of its own without a time to live. `PermissionDecisionCacheRaceTest` fails in 26 of 36 runs on the code before. |
