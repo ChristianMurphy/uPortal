@@ -18,16 +18,23 @@ import org.apereo.portal.io.xml.crn.CernunnosDataImporter;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.utils.Tuple;
 import org.dom4j.Element;
+import org.springframework.beans.factory.ObjectFactory;
 
 /**
  * Runs an import script that writes to UP_PERMISSION in its own transaction. After the script, also
  * when it failed, the authorization service forgets its cached permission sets and answers.
  */
 public class PermissionImporter extends CernunnosDataImporter {
-    private IAuthorizationService authorizationService;
+    private ObjectFactory<IAuthorizationService> authorizationServiceFactory;
 
-    public void setAuthorizationService(IAuthorizationService authorizationService) {
-        this.authorizationService = authorizationService;
+    /**
+     * Takes a factory, because the importers must not create the authorization service. It reads
+     * the targets of the import permission from the service that collects the importers and
+     * exporters, and that service has an empty list until it has them all.
+     */
+    public void setAuthorizationServiceFactory(
+            ObjectFactory<IAuthorizationService> authorizationServiceFactory) {
+        this.authorizationServiceFactory = authorizationServiceFactory;
     }
 
     @Override
@@ -35,7 +42,7 @@ public class PermissionImporter extends CernunnosDataImporter {
         try {
             super.importDataElement(data);
         } finally {
-            this.authorizationService.forgetPermissionDecisions();
+            this.authorizationServiceFactory.getObject().forgetPermissionDecisions();
         }
     }
 }
