@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
@@ -132,6 +133,24 @@ public class EntitySelector {
             }
         }
         return result;
+    }
+
+    /**
+     * What the user added to what was stored before. With {@link #getRemoved}, a page can change
+     * only this in what is stored now, and keep what others have changed since.
+     */
+    public List<JsonEntityBean> getAdded(EntitySelection selection, IPerson person) {
+        return getSelected(selection, person).stream()
+                .filter(entity -> !selection.wasStored(EntitySelection.keyOf(entity)))
+                .collect(Collectors.toList());
+    }
+
+    /** What the user took out of what was stored before, without what was deleted since. */
+    public List<JsonEntityBean> getRemoved(EntitySelection selection) {
+        return selection.getRemovedKeys().stream()
+                .map(key -> find(key, false))
+                .filter(Objects::nonNull)
+                .collect(Collectors.toList());
     }
 
     /** The names of what the user chose and {@link #getSelected} leaves out. */

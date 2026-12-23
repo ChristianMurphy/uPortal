@@ -52,7 +52,7 @@ Person lookup and permission editor: see the choices below.
 
 ## Evidence
 
-* `PickersTest` has 9 tests, `CustomGroupControllerTest` 7 and `PermissionEditorControllerTest` 11. They
+* `PickersTest` has 10 tests, `CustomGroupControllerTest` 7 and `PermissionEditorControllerTest` 11. They
   cover a thousand changes in one form and a person who doesn't exist. Single missing permissions are
   tested at each step, and so are parameters that a form of the page can't send. `PermissionAssignmentTreeTest`
   has 4 tests.
