@@ -24,6 +24,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import org.apereo.portal.dbmigrate.convert.WebComponentConverter;
 import org.apereo.portal.dbmigrate.copy.CopyJob;
 import org.apereo.portal.dbmigrate.copy.DataSources;
 import org.apereo.portal.dbmigrate.copy.GeneratorPositioner;
@@ -149,6 +150,9 @@ public final class DbMigrate {
                 conversions != null && options.sourceZone() != null
                         ? conversions.merge(userRules)
                         : userRules;
+        if (conversions != null && conversions.convertsPortlets()) {
+            rules.convertPortlets(); // needs no zone
+        }
         // Rules for the target's own generators (e.g. portlet tables) also position them
         targetProfile.generators().addRules(rules);
         options.excludes().forEach(rules::exclude);
@@ -198,7 +202,7 @@ public final class DbMigrate {
         JdbcTemplate targetJdbc = new JdbcTemplate(targetDs);
         PlatformTransactionManager targetTransactions = CopyJob.transactions(targetDs);
         TransactionTemplate targetTx = new TransactionTemplate(targetTransactions);
-        checkWithDatabases(plan, sourceJdbc, targetJdbc);
+        checkWithDatabases(plan, rules, sourceJdbc, targetJdbc);
         planReport(plan);
         if (plan.hasErrors()) {
             log("The plan has errors; nothing was written.");
@@ -257,14 +261,20 @@ public final class DbMigrate {
      * Checks that need the databases: row counts, an empty target, and on a PostgreSQL source that
      * every large object reference resolves and no undeclared column holds OIDs.
      */
-    private void checkWithDatabases(MigrationPlan plan, JdbcTemplate s, JdbcTemplate t) {
+    private void checkWithDatabases(
+            MigrationPlan plan, RuleSet rules, JdbcTemplate s, JdbcTemplate t) {
         Dialect sd = plan.source().dialect();
         Dialect td = plan.target().dialect();
         if (plan.source().vendor() == Vendor.POSTGRESQL) {
             checkPostgresLobs(plan, s);
         }
+        if (rules.convertsPortlets()) {
+            WebComponentConverter.apply(plan, s);
+        }
         for (TableMapping m : plan.tables()) {
-            m.sourceRows(count(s, sd.qualify(m.source().name()), m.sourceFilter()));
+            m.sourceRows(
+                    count(s, sd.qualify(m.source().name()), m.sourceFilter())
+                            + m.addedRows().size());
             m.targetRows(count(t, td.qualify(m.target().name()), null));
             if (m.targetRows() > 0
                     && options.mode() == MigrationOptions.Mode.COPY

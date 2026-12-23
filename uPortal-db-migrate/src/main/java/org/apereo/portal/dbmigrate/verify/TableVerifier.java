@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import javax.sql.DataSource;
 import org.apereo.portal.dbmigrate.copy.TableCopier;
 import org.apereo.portal.dbmigrate.plan.ColumnMapping;
@@ -100,40 +101,34 @@ public final class TableVerifier {
         List<ColumnMapping> sourced = m.sourcedColumns();
         boolean rowMap = m.needsRowMap();
         RowHasher hasher = new RowHasher();
-        Object[] values = new Object[sourced.size()];
         byte[][] row = new byte[columns.size()][];
         Map<String, Object> map = rowMap ? new HashMap<>() : null;
+        Consumer<Object[]> add =
+                values -> {
+                    if (map != null) {
+                        for (int i = 0; i < sourced.size(); i++) {
+                            map.put(sourced.get(i).source().key(), values[i]);
+                        }
+                    }
+                    int s = 0;
+                    for (int i = 0; i < columns.size(); i++) {
+                        ColumnMapping cm = columns.get(i);
+                        Object v = cm.source() != null ? values[s++] : null;
+                        if (cm.transform() != null) {
+                            v = cm.transform().canonical(cm.transform().apply(v, map));
+                        }
+                        row[i] = ValueCodec.normalize(v, cm.pair());
+                    }
+                    hasher.add(row);
+                };
         source.readOnly.executeWithoutResult(
                 status ->
                         source.jdbc.query(
                                 TableCopier.selectSql(m, source.dialect),
                                 rs -> {
-                                    for (int i = 0; i < sourced.size(); i++) {
-                                        ColumnMapping cm = sourced.get(i);
-                                        values[i] =
-                                                ValueCodec.read(
-                                                        rs,
-                                                        i + 1,
-                                                        cm.pair().source(),
-                                                        TableCopier.readFamily(cm));
-                                        if (map != null) {
-                                            map.put(cm.source().key(), values[i]);
-                                        }
-                                    }
-                                    int s = 0;
-                                    for (int i = 0; i < columns.size(); i++) {
-                                        ColumnMapping cm = columns.get(i);
-                                        Object v = cm.source() != null ? values[s++] : null;
-                                        if (cm.transform() != null) {
-                                            v =
-                                                    cm.transform()
-                                                            .canonical(
-                                                                    cm.transform().apply(v, map));
-                                        }
-                                        row[i] = ValueCodec.normalize(v, cm.pair());
-                                    }
-                                    hasher.add(row);
+                                    add.accept(m.edit(TableCopier.readRow(rs, sourced)));
                                 }));
+        m.addedRows().forEach(add);
         return hasher;
     }
 

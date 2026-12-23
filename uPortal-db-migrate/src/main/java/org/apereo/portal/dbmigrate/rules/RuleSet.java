@@ -47,6 +47,7 @@ import org.apereo.portal.dbmigrate.schema.Names;
  * lob-oid          UP_RAW_EVENTS.EVENT_DATA   # PostgreSQL text column holding large-object OIDs
  * generator        HIBERNATE_SEQUENCE allocation=1 serves=T1.ID,T2.ID
  * rename-generator UP_FOO_SEQ UP_FOO_ID_SEQ
+ * convert-portlets                            # definitions of portlets that web components replaced
  * </pre>
  *
  * Anything a rule does not mention is mapped by name; anything that cannot be mapped fails the plan
@@ -63,6 +64,7 @@ public final class RuleSet {
     private final Map<String, TransformRule> derived = new TreeMap<>();
     private final List<GeneratorRule> generators = new ArrayList<>();
     private final Map<String, String> generatorRenames = new TreeMap<>();
+    private boolean convertsPortlets;
     private final List<String> sources = new ArrayList<>();
 
     public static RuleSet empty() {
@@ -174,6 +176,10 @@ public final class RuleSet {
                 expect(t, 3, "rename-generator <source> <target>");
                 generatorRenames.put(Names.key(t[1]), t[2]);
                 break;
+            case "convert-portlets":
+                expect(t, 1, "convert-portlets");
+                convertPortlets();
+                break;
             default:
                 throw new IllegalArgumentException("unknown rule '" + t[0] + "'");
         }
@@ -224,12 +230,18 @@ public final class RuleSet {
         derived.putAll(other.derived);
         generators.addAll(other.generators);
         generatorRenames.putAll(other.generatorRenames);
+        convertsPortlets |= other.convertsPortlets;
         sources.addAll(other.sources);
         return this;
     }
 
     public RuleSet exclude(String glob) {
         excludes.add(glob);
+        return this;
+    }
+
+    public RuleSet convertPortlets() {
+        convertsPortlets = true;
         return this;
     }
 
@@ -296,6 +308,11 @@ public final class RuleSet {
 
     public String targetGeneratorName(String sourceGenerator) {
         return generatorRenames.getOrDefault(Names.key(sourceGenerator), sourceGenerator);
+    }
+
+    /** Whether definitions of portlets that web components replaced are converted. */
+    public boolean convertsPortlets() {
+        return convertsPortlets;
     }
 
     public List<String> sources() {

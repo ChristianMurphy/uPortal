@@ -25,3 +25,7 @@ transform UP_MUTEX.LOCK_END                 local-time-to-utc zone=${source-zone
 transform UP_PERSON_DIR.LST_PSWD_CGH_DT     local-time-to-utc zone=${source-zone}
 transform UP_PORTLET_LIST.CREATED_ON        local-time-to-utc zone=${source-zone}
 transform UP_PORTLET_LIST.UPDATED_ON        local-time-to-utc zone=${source-zone}
+
+# Web components replaced some of the portal's own portlets (MOD-I133). A definition that names one
+# of them becomes a Web Component definition, with the rules of the portlet definition import.
+convert-portlets
