@@ -57,6 +57,9 @@ and the configuration mode, so the shared permission editor isn't used here.
 * **An unchanged portlet is stored as it was.** A list without a value has the choice "Not set
   (default)". The save doesn't add parameters that only repeat a default. It keeps the empty values that
   the form doesn't show. It adds an entry with the time and the user to the lifecycle, as before.
+* **An approved portlet can have a planned publication and a planned expiration.** An import can make
+  one. The form had a place for the publication only, and lost both dates at the next save.
+* **A preference with several values** has a field for each, also when its type describes one field.
 * **A portlet without a state** needs `MANAGE_CREATED`, as one in the state Created does. Nobody can
   browse or use it until it has a state.
 * **Someone with only `MANAGE_EXPIRED` or `MANAGE_MAINTENANCE`** can open and change a published portlet of
@@ -103,6 +106,8 @@ objects, such as a button in place of a link.
 
 ## Open
 
+* A portlet in the state Created with a planned publication, which only an import can make, still loses
+  that date at the next save. The form shows planned dates for the later states only.
 * A permission that was granted after a user signed in counts later, for the same reason as before
   (`fix/decision-marker-stamps`).
 * When two administrators change one portlet, the last one to save overwrites the other.
@@ -121,6 +126,7 @@ objects, such as a button in place of a link.
 | --- | --- | --- | --- |
 | MOD-I? | Portlets | A parameter that an administrator cleared in Portlet Administration kept its value. The code of December 2010, for uPortal 4.0, has the fault already. | **Fixed** ("fix(portlets): remove a parameter that an administrator clears"). |
 | MOD-I? | Portlets | A portlet planned for 00:30 was published at 12:30, and one for 12:30 a day later. | **Fixed** ("fix(portlets): keep noon and midnight in publishing dates"). |
+| MOD-I? | Portlets | An approved portlet with a planned publication and expiration lost both at the next save. The old form had the fault too. | **Fixed** ("fix(portlets): keep a planned publication with an expiration"). |
 | MOD-I? | Portlets | A new portlet with a planned maintenance had no lifecycle state. Saving a published one after its maintenance should have started failed. | **Fixed** ("fix(portlets): give a portlet with planned maintenance its state"). |
 | MOD-I? | Portlets | A maintenance could not be planned in a browser east of UTC, because the stored offset has no place for a minus. | **Fixed** by the page, which stores UTC. |
 | MOD-I? | API, Portlets | One portlet without a lifecycle state made `/api/portlets.json` and the admin list answer 500. It couldn't be saved or removed, and the planned maintenance of the portlets after it didn't start or end. | **Fixed** ("fix(api): list a portlet that has no lifecycle state" and "fix(portlets): save and remove a portlet without a lifecycle state"). |

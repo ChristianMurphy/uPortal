@@ -2643,6 +2643,7 @@ These things work differently:
 * An empty field removes the parameter. The old form kept the last value.
 * A list without a stored value shows "Not set (default)", and a save doesn't add one. The old form
   stored the first choice, such as `disableDynamicTitle=true`, at the next save.
+* An approved portlet can have a date for its expiration beside the one for its publication.
 * A portlet that has no lifecycle state yet is listed as "Unknown". `/api/portlets.json` lists it with
   `null` as its `lifecycleState`. Both answered 500 before.
 * The functional name and the name have to be unique when a portlet is changed too.
