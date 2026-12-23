@@ -66,6 +66,8 @@
         > .form-control {
             flex: 1 1 12rem;
             inline-size: auto;
+            // A list is as wide as its longest entry otherwise, which a phone can't show
+            min-inline-size: 0;
         }
     }
 
@@ -155,6 +157,8 @@
 
     // A wide table scrolls sideways on a phone and keeps its words whole
     .table-responsive {
+        // Keeps the hidden texts for screen readers inside the box that scrolls
+        position: relative;
         overflow-wrap: break-word;
 
         .form-control {
