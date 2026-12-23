@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -31,6 +32,7 @@ import java.util.Map;
 import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.PortalException;
 import org.apereo.portal.UserPreferencesManager;
+import org.apereo.portal.layout.IStylesheetUserPreferencesService;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
@@ -45,6 +47,7 @@ import org.apereo.portal.user.IUserInstanceManager;
 import org.apereo.portal.utils.personalize.IPersonalizer;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.InOrder;
 import org.springframework.context.MessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -276,6 +279,7 @@ public class UpdatePreferencesServletMissingNodeTest {
         servlet.removeElement(request, response);
 
         assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+        verifyRestored();
     }
 
     /**
@@ -293,6 +297,76 @@ public class UpdatePreferencesServletMissingNodeTest {
 
         servlet.changeColumns(
                 request, response, TAB, new String[] {"100"}, new String[] {"s41", "s42"}, COLUMN);
+    }
+
+    // ------------------------------------------- what a failed action changed doesn't stay behind
+
+    /** The session's layout was read from the database again, and not saved since. */
+    private void verifyRestored() {
+        final InOrder order = inOrder(ulm);
+        order.verify(ulm).loadUserLayout(true);
+        order.verify(ulm, never()).saveUserLayout();
+    }
+
+    /** The move adds a column to the empty tab first. */
+    @Test
+    public void moveToAnEmptyTabThatFailsTakesItsNewColumnBack() throws Exception {
+        final IUserLayoutNodeDescription column = mock(IUserLayoutNodeDescription.class);
+        when(column.getId()).thenReturn("s50");
+        when(ulm.addNode(any(), eq(TAB), any())).thenReturn(column);
+        when(ulm.moveNode(PORTLET, "s50", null)).thenReturn(false);
+
+        servlet.moveElement(request, response, PORTLET, "appendAfter", TAB);
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        verifyRestored();
+    }
+
+    @Test
+    public void moveWhoseSaveFailsIsTakenBack() throws Exception {
+        when(ulm.moveNode(any(), any(), any())).thenReturn(true);
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+
+        servlet.moveElement(request, response, PORTLET, "appendAfter", COLUMN);
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        verifyRestored();
+    }
+
+    /** It answered 200, and the page kept columns that the database didn't have. */
+    @Test
+    public void changeColumnsWhoseSaveFailsIsTakenBack() throws Exception {
+        servlet.setStylesheetUserPreferencesService(mock(IStylesheetUserPreferencesService.class));
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+
+        servlet.changeColumns(request, response, TAB, new String[] {}, null, null);
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+        verifyRestored();
+    }
+
+    @Test
+    public void anActionThatWorksKeepsTheSessionsLayout() throws Exception {
+        when(ulm.moveNode(any(), any(), any())).thenReturn(true);
+
+        servlet.moveElement(request, response, PORTLET, "appendAfter", COLUMN);
+
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        verify(ulm).saveUserLayout();
+        verify(ulm, never()).loadUserLayout(true);
+    }
+
+    /** A reload that fails too doesn't hide the action's own answer. */
+    @Test
+    public void aFailedReloadLeavesTheAnswerAsItIs() throws Exception {
+        when(ulm.deleteNode("s40")).thenReturn(true);
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+        doThrow(new PortalException("no database")).when(ulm).loadUserLayout(true);
+        request.setParameter("elementID", "s40");
+
+        servlet.removeElement(request, response);
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
     }
 
     private static Enumeration<String> enumeration(String... values) {

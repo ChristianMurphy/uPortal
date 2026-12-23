@@ -548,37 +548,43 @@ public class UpdatePreferencesServlet {
                     response, goneSinceCheck(request, e, nodeIds.toArray(new String[0])));
         }
 
-        /*
-         * Now that the number of columns is established, the appearance and behavior of the columns
-         * on the page is determined by Structure Stylesheet User Preferences.  "Classic" uPortal
-         * columns use a 'width' attribute, while the new(er) columns based on CSS Flex use a
-         * 'flexColumns' attribute.
-         */
-        resetColumnStylesheetUserPreferences(
-                request, person, ulm, columnList); // Clear previous selections
+        try {
+            /*
+             * Now that the number of columns is established, the appearance and behavior of the columns
+             * on the page is determined by Structure Stylesheet User Preferences.  "Classic" uPortal
+             * columns use a 'width' attribute, while the new(er) columns based on CSS Flex use a
+             * 'flexColumns' attribute.
+             */
+            resetColumnStylesheetUserPreferences(
+                    request, person, ulm, columnList); // Clear previous selections
 
-        // Choose a column layout strategy...
-        boolean useFlexStrategy = false; // default is "classic"
-        if (columnList.size() == 1) {
-            int firstColumnWidthAsInt = Integer.parseInt(widths[0]);
-            if (firstColumnWidthAsInt > 100) {
-                // A single column with a width parameter creater than 100(%)
-                // signals that we want the flexColumns strategy.
-                useFlexStrategy = true;
+            // Choose a column layout strategy...
+            boolean useFlexStrategy = false; // default is "classic"
+            if (columnList.size() == 1) {
+                int firstColumnWidthAsInt = Integer.parseInt(widths[0]);
+                if (firstColumnWidthAsInt > 100) {
+                    // A single column with a width parameter creater than 100(%)
+                    // signals that we want the flexColumns strategy.
+                    useFlexStrategy = true;
+                }
             }
-        }
 
-        // Update Structure Stylesheet User Preferences based on the selected strategy
-        if (useFlexStrategy) {
-            updateColumnStylesheetUserPreferencesFlex(request, person, ulm, columnList, widths);
-        } else {
-            updateColumnStylesheetUserPreferencesClassic(request, person, ulm, columnList, widths);
+            // Update Structure Stylesheet User Preferences based on the selected strategy
+            if (useFlexStrategy) {
+                updateColumnStylesheetUserPreferencesFlex(request, person, ulm, columnList, widths);
+            } else {
+                updateColumnStylesheetUserPreferencesClassic(
+                        request, person, ulm, columnList, widths);
+            }
+        } catch (RuntimeException e) {
+            restoreLayout(request);
+            throw e;
         }
 
         try {
             ulm.saveUserLayout();
         } catch (PortalException e) {
-            logger.warn("Error saving layout", e);
+            return handlePersistError(request, response, e);
         }
 
         return new ModelAndView("jsonView", model);
@@ -642,6 +648,7 @@ public class UpdatePreferencesServlet {
         } catch (PortalException e) {
             final String missing = missingNode(request, sourceId, destinationId);
             if (missing != null) {
+                restoreLayout(request);
                 return nodeNotFound(response, missing);
             }
             return handlePersistError(request, response, e);
@@ -698,9 +705,16 @@ public class UpdatePreferencesServlet {
             removeOrphanedFavoritesFromLayout(ulm);
 
             // add new favorite portlet to favorite tab
-            final IUserLayoutNodeDescription node = addNodeToTab(ulm, channel, favoriteTabNodeId);
+            final IUserLayoutNodeDescription node;
+            try {
+                node = addNodeToTab(ulm, channel, favoriteTabNodeId);
+            } catch (RuntimeException e) {
+                restoreLayout(request);
+                throw e;
+            }
 
             if (node == null) {
+                restoreLayout(request);
                 response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                 return new ModelAndView(
                         "jsonView",
@@ -796,6 +810,8 @@ public class UpdatePreferencesServlet {
                                             ? "unknown"
                                             : upm.getPerson().getID()));
 
+                            // The orphaned favorites were removed first
+                            restoreLayout(request);
                             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                             // load fail message
                             resp =
@@ -912,6 +928,7 @@ public class UpdatePreferencesServlet {
         }
 
         if (node == null) {
+            restoreLayout(request);
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             return new ModelAndView(
                     "jsonView",
@@ -1020,52 +1037,62 @@ public class UpdatePreferencesServlet {
         // get the id of the newly added tab
         String tabId = newTab.getId();
 
-        for (String width : widths) {
+        try {
+            for (String width : widths) {
 
-            // create new column element
-            IUserLayoutFolderDescription newColumn = new UserLayoutFolderDescription();
-            newColumn.setName("Column");
-            newColumn.setId("tbd");
-            newColumn.setFolderType(IUserLayoutFolderDescription.REGULAR_TYPE);
-            newColumn.setHidden(false);
-            newColumn.setUnremovable(false);
-            newColumn.setImmutable(false);
+                // create new column element
+                IUserLayoutFolderDescription newColumn = new UserLayoutFolderDescription();
+                newColumn.setName("Column");
+                newColumn.setId("tbd");
+                newColumn.setFolderType(IUserLayoutFolderDescription.REGULAR_TYPE);
+                newColumn.setHidden(false);
+                newColumn.setUnremovable(false);
+                newColumn.setImmutable(false);
 
-            // add the column to our layout
-            ulm.addNode(newColumn, tabId, null);
+                // add the column to our layout
+                ulm.addNode(newColumn, tabId, null);
 
-            this.stylesheetUserPreferencesService.setLayoutAttribute(
-                    request,
-                    PreferencesScope.STRUCTURE,
-                    newColumn.getId(),
-                    CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME,
-                    width + "%");
-            try {
-                // This sets the column attribute in memory but doesn't persist it.  Comment says
-                // saves changes "prior to persisting"
-                Element folder = ulm.getUserLayoutDOM().getElementById(newColumn.getId());
-                UserPrefsHandler.setUserPreference(
-                        folder, CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME, person);
-            } catch (Exception e) {
-                logger.error("Error saving new column widths", e);
-            }
-        }
-
-        // ## 'tabGroup' value (optional feature)
-        // Set the 'tabGroup' attribute on the folder element that describes
-        // this new tab;  use the currently active tabGroup.
-        if (request.getParameter(TAB_GROUP_PARAMETER) != null) {
-
-            String tabGroup = request.getParameter(TAB_GROUP_PARAMETER).trim();
-            if (logger.isDebugEnabled()) {
-                logger.debug(TAB_GROUP_PARAMETER + "=" + tabGroup);
-            }
-
-            if (!TAB_GROUP_DEFAULT.equals(tabGroup) && tabGroup.length() != 0) {
-                // Persists SSUP values to the database
                 this.stylesheetUserPreferencesService.setLayoutAttribute(
-                        request, PreferencesScope.STRUCTURE, tabId, TAB_GROUP_PARAMETER, tabGroup);
+                        request,
+                        PreferencesScope.STRUCTURE,
+                        newColumn.getId(),
+                        CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME,
+                        width + "%");
+                try {
+                    // This sets the column attribute in memory but doesn't persist it.  Comment
+                    // says
+                    // saves changes "prior to persisting"
+                    Element folder = ulm.getUserLayoutDOM().getElementById(newColumn.getId());
+                    UserPrefsHandler.setUserPreference(
+                            folder, CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME, person);
+                } catch (Exception e) {
+                    logger.error("Error saving new column widths", e);
+                }
             }
+
+            // ## 'tabGroup' value (optional feature)
+            // Set the 'tabGroup' attribute on the folder element that describes
+            // this new tab;  use the currently active tabGroup.
+            if (request.getParameter(TAB_GROUP_PARAMETER) != null) {
+
+                String tabGroup = request.getParameter(TAB_GROUP_PARAMETER).trim();
+                if (logger.isDebugEnabled()) {
+                    logger.debug(TAB_GROUP_PARAMETER + "=" + tabGroup);
+                }
+
+                if (!TAB_GROUP_DEFAULT.equals(tabGroup) && tabGroup.length() != 0) {
+                    // Persists SSUP values to the database
+                    this.stylesheetUserPreferencesService.setLayoutAttribute(
+                            request,
+                            PreferencesScope.STRUCTURE,
+                            tabId,
+                            TAB_GROUP_PARAMETER,
+                            tabGroup);
+                }
+            }
+        } catch (RuntimeException e) {
+            restoreLayout(request);
+            throw e;
         }
 
         try {
@@ -1539,6 +1566,7 @@ public class UpdatePreferencesServlet {
     private String goneSinceCheck(
             HttpServletRequest request, RuntimeException failure, String... nodeIds) {
         final String missing = missingNode(request, nodeIds);
+        restoreLayout(request);
         if (missing == null) {
             throw failure;
         }
@@ -1556,9 +1584,29 @@ public class UpdatePreferencesServlet {
                 Collections.singletonMap("error", "Unable to locate node with id: " + nodeId));
     }
 
+    /**
+     * After a layout action failed: reads the session's layout from the database again. Without
+     * this, the changes the action made before it failed would stay in the session, and the next
+     * action's save would write them.
+     */
+    private void restoreLayout(HttpServletRequest request) {
+        try {
+            userInstanceManager
+                    .getUserInstance(request)
+                    .getPreferencesManager()
+                    .getUserLayoutManager()
+                    .loadUserLayout(true);
+        } catch (RuntimeException e) {
+            // The answer is about the action's own failure. A reload that fails has emptied the
+            // cache first, so the next request reads the layout again.
+            logger.warn("Could not reload the layout after a failed layout action", e);
+        }
+    }
+
     private ModelAndView handlePersistError(
             HttpServletRequest request, HttpServletResponse response, Exception e) {
         logger.warn("Error saving layout", e);
+        restoreLayout(request);
         response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         return new ModelAndView(
                 "jsonView",
@@ -1765,7 +1813,11 @@ public class UpdatePreferencesServlet {
             }
         } catch (PortalException e) {
             logger.warn("Error saving layout", e);
-            return false;
+            success = false;
+        }
+        if (!success) {
+            // Such as a column added for an element that then couldn't move into it
+            restoreLayout(request);
         }
 
         return success;

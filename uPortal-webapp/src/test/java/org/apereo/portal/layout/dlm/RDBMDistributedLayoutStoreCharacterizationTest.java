@@ -989,6 +989,61 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
+     * changeColumns deletes its columns one after the other. When the second one is gone, the
+     * action answers 400, and the first must not stay deleted in the session: the next action's
+     * save would write that.
+     */
+    @Test
+    public void changeColumnsThatFailsPartWayLeavesTheLayoutAsItWas() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager manager = signIn(profile);
+        final String tabId = addTab(manager, "Columns");
+        final String keep = addColumn(manager, tabId);
+        final String deleted = addColumn(manager, tabId);
+        manager.saveUserLayout();
+        // A save after a load leaves out the positions that the layout has anyway
+        manager.loadUserLayout(true);
+        manager.saveUserLayout();
+        final List<String> stored = rows(ZOE);
+
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final EntityManager entityManager = entityManagerFactory.createEntityManager();
+        TransactionSynchronizationManager.bindResource(
+                entityManagerFactory, new EntityManagerHolder(entityManager));
+        try {
+            servlet(request, manager)
+                    .changeColumns(
+                            request,
+                            response,
+                            tabId,
+                            new String[] {"100"},
+                            new String[] {deleted, "s9999"},
+                            keep);
+        } finally {
+            TransactionSynchronizationManager.unbindResource(entityManagerFactory);
+            entityManager.close();
+        }
+
+        assertEquals(400, response.getStatus());
+        assertEquals(
+                "the session's columns",
+                Arrays.asList(keep, deleted),
+                Collections.list(manager.getChildIds(tabId)));
+        manager.saveUserLayout();
+        assertEquals("rows after the next save", stored, rows(ZOE));
+    }
+
+    private static String addColumn(DistributedLayoutManager manager, String tabId) {
+        final UserLayoutFolderDescription column = new UserLayoutFolderDescription();
+        column.setName("Column");
+        column.setId("tbd");
+        column.setFolderType(IUserLayoutFolderDescription.REGULAR_TYPE);
+        return manager.addNode(column, tabId, null).getId();
+    }
+
+    /**
      * Both sessions change the one cached layout document. A change waits while the document is
      * held, so that two sessions don't change it at once: concurrent adds to one folder could lose
      * a node from the folder's child list, and the next add under that node failed with a
@@ -1097,6 +1152,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         // The portal's UserLayoutManagerFactory wraps each session's layout manager
         when(preferencesManager.getUserLayoutManager())
                 .thenReturn(new TransientUserLayoutManagerWrapper(manager));
+        when(userInstance.getPerson()).thenReturn(manager.owner);
         final UpdatePreferencesServlet servlet = new UpdatePreferencesServlet();
         servlet.setUserInstanceManager(userInstanceManager);
         servlet.setMessageSource(mock(MessageSource.class));
