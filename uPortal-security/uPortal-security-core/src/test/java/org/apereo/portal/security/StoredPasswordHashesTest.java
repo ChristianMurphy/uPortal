@@ -103,9 +103,9 @@ public class StoredPasswordHashesTest {
         for (final String name : names()) {
             final String password = made.getProperty(name + ".password");
             final String hash = service.encryptPassword(password);
-            assertTrue(name, hash.startsWith("{pbkdf2@SpringSecurity_v5_8}"));
+            assertTrue(name, hash.startsWith("{pbkdf2-sha256-600000}"));
             // UP_PERSON_DIR.ENCRPTD_PSWD is a VARCHAR(256) in 5.17 and 6
-            assertEquals(name, 124, hash.length());
+            assertEquals(name, 118, hash.length());
             assertTrue(name, service.validatePassword(password, hash));
             assertFalse(name, service.validatePassword(password + "x", hash));
             assertNotEquals(name, hash, service.encryptPassword(password));
@@ -114,6 +114,15 @@ public class StoredPasswordHashesTest {
                 service.validatePassword(
                         made.getProperty("decomposed.password"),
                         service.encryptPassword(made.getProperty("accented.password"))));
+    }
+
+    /** The count is in the name, so that these hashes can be read when it is raised. */
+    @Test
+    public void aStoredNewHashIsRead() {
+        assertTrue(
+                service.validatePassword(
+                        "correct horse battery staple",
+                        "{pbkdf2-sha256-600000}00112233445566778899aabbccddeeff7c0123695eb46911838d4c16fa259d7280c59060c6031130b8269b624faacd02"));
     }
 
     @Test

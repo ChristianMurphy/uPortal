@@ -29,8 +29,8 @@ public class PortalPasswordServiceImplTest {
         String encrypted = passwordService.encryptPassword("admin");
 
         assertTrue(
-                "Expected encrypted password to start with '{pbkdf2@' but was [" + encrypted + "]",
-                encrypted.startsWith("{pbkdf2@"));
+                "Expected encrypted password to start with '{pbkdf2-' but was [" + encrypted + "]",
+                encrypted.startsWith("{pbkdf2-"));
         assertTrue(passwordService.validatePassword("admin", encrypted));
 
         assertFalse(passwordService.validatePassword("bob", encrypted));

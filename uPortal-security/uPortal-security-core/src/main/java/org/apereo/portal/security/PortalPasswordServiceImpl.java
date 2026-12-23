@@ -15,9 +15,12 @@
 package org.apereo.portal.security;
 
 import java.text.Normalizer;
-import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
+import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder.SecretKeyFactoryAlgorithm;
 import org.springframework.stereotype.Component;
 
 /**
@@ -28,17 +31,29 @@ import org.springframework.stereotype.Component;
 @Component("portalPasswordService")
 public class PortalPasswordServiceImpl implements IPortalPasswordService {
 
-    /** PBKDF2 takes a password of any length, where bcrypt stops at 72 bytes. */
-    private static final String ALGORITHM = "pbkdf2@SpringSecurity_v5_8";
+    private static final int ITERATIONS = 600_000;
+    private static final int SALT_BYTES = 16;
+
+    /**
+     * The name in front of a new hash. It has everything that is needed to check the hash. To raise
+     * the number of iterations, encode under a new name and keep this one for the stored hashes.
+     *
+     * <p>PBKDF2 takes a password of any length, where bcrypt stops at 72 bytes.
+     */
+    private static final String PBKDF2 = "pbkdf2-sha256-" + ITERATIONS;
 
     private final DelegatingPasswordEncoder encoder;
 
     public PortalPasswordServiceImpl() {
-        encoder =
-                new DelegatingPasswordEncoder(
-                        ALGORITHM,
-                        Collections.singletonMap(
-                                ALGORITHM, Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8()));
+        final Map<String, PasswordEncoder> encoders = new HashMap<>();
+        encoders.put(
+                PBKDF2,
+                new Pbkdf2PasswordEncoder(
+                        "",
+                        SALT_BYTES,
+                        ITERATIONS,
+                        SecretKeyFactoryAlgorithm.PBKDF2WithHmacSHA256));
+        encoder = new DelegatingPasswordEncoder(PBKDF2, encoders);
         encoder.setDefaultPasswordEncoderForMatches(new DigestPasswordEncoder());
     }
 
