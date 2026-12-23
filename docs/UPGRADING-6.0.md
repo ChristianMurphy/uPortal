@@ -2105,11 +2105,12 @@ user didn't see a message. The text is the key `error.persisting.layout.change`,
 French. A site that has its own text for that key should check that it still fits.
 
 The portal also reads the user's saved layout again after a failed action. Before, the part of the
-change that had worked stayed in the session, and the user's next change saved it.
-`changeColumns` now answers 500 when its save fails, where it answered 200. `addTab` and
-`changeColumns` answer 400 for a column width that isn't a number of up to four digits, with or
-without a fraction. `changeColumns` needs a width for every column. `addTab` saves the tab together
-with its columns.
+change that had worked stayed in the session, and the user's next change saved it. `changeColumns`
+now answers 500 when its save fails, where it answered 200. `addTab` and `changeColumns` answer 400
+for a column width that isn't a number of up to four digits, with or without a fraction. With fewer
+widths than columns and no `deleted[]`, `changeColumns` deletes the last columns and moves their
+portlets to the last one that stays. It answers 403 if the user may not delete or move enough of
+them. `addTab` saves the tab together with its columns.
 
 ## Portlet resources send Cache-Control
 
