@@ -85,6 +85,7 @@ This project includes:
   AspectJ runtime under Eclipse Public License - v 1.0
   AspectJ weaver under Eclipse Public License - v 1.0
   c3p0:JDBC DataSources/Resource Pools under GNU LESSER GENERAL PUBLIC LICENSE
+  Caffeine cache under Apache License, Version 2.0
   CC/PP API under Sun Microsystems, Inc. Binary Code License Agreement
   Cernunnos - Core under Apache 2
   cglib under Apache License, Version 2.0
@@ -99,8 +100,6 @@ This project includes:
   dom4j under BSD License
   Dough Lea's util.concurrent package under Public domain, Sun Microsoystems
   EasyMock under Apache 2
-  Ehcache Spring Annotations - Core under Apache 2
-  Ehcache Web Filters under The Apache Software License, Version 2.0
   ezmorph under The Apache Software License, Version 2.0
   furley_bg.png under Creative Commons Attribution-ShareAlike 3.0 Unported
   Groovy under The Apache Software License, Version 2.0
