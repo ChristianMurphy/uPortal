@@ -245,12 +245,24 @@ Ehcache.
 ## The first version of layout.json is gone
 
 uPortal 6.0 removes `/uPortal/api/v1/dlm/layout.json` and `/uPortal/layout.json`, which redirected
-to it. Both now answer 404. They have answered 500 since uPortal 5.0, which removed the mobile
-layout that they used.
+to it. Both now answer 404.
+
+With uPortal's default data, both have answered 500 since uPortal 5.0. It removed the stylesheet
+descriptor `DLMMobileColumns`, which they use, together with the mobile theme. They still work on
+a portal that has a descriptor of that name and its stylesheet, such as one that kept them from uPortal 4. To see
+whether yours does, open `/uPortal/api/v1/dlm/layout.json` before the upgrade. If it answers with JSON,
+move its callers.
 
 Use `/uPortal/api/v4-3/dlm/layout.json`. It has been there since uPortal 4.3, and the structure of its
-JSON is the same as in 5.17. The first version had another structure, so a client written for it
-needs changes.
+JSON is the same as in 5.17. A client of the first version has to read other fields:
+
+| | First version | v4-3 |
+| --- | --- | --- |
+| Tabs | `layout.folders[]`, with `id` and `title` | `layout.navigation.tabs[]`, with `ID` and `name` |
+| Portlets of a tab | `portlets[]` of the folder | `content[]` of the tab, inside the folders of its columns |
+| Fields of a portlet | `fname`, `title`, `description`, `url`, `iconUrl` | the same names and more, such as `parameters` |
+| `url` of a portlet | its page, such as `/uPortal/f/welcome/p/calendar.u19l1n13/detached/render.uP` | its content alone, such as `/uPortal/api/v4-3/portlet/calendar.html` |
+| Header and footer | `layout.header.portlets[]`, `layout.footer.portlets[]` | `layout.regions[]`, by `name` |
 
 * `web.xml` no longer has the servlet `JsonRenderingDispatcherServlet`, and its context
   `jsonRenderingServletContext.xml` is gone. If your overlay replaces `web.xml`, remove the servlet, its mapping and
