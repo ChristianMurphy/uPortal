@@ -218,7 +218,8 @@ public interface IUserLayoutStore {
      * DLM uses internally for fragments, and is created by FragmentActivator.fragmentizeLayout.
      * It's important that the version returned by this method matches what DLM uses internally
      * because it will be used to establish relationships between fragment layout nodes and user
-     * customizations of DLM fragments.
+     * customizations of DLM fragments. The stylesheet user preferences of the returned layout are
+     * empty.
      *
      * @param userName The username of the user for whom the layout is retrieved.
      * @param userId The unique identifier of the user.

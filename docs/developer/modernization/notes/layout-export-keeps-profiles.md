@@ -38,7 +38,8 @@ export and a subscriber's lookup of the same owner can need different layouts.
   layout is under another profile loses them in the file. It was so before.
 * A layout node can come from a fragment that was removed since. For its former owner, the lookup
   merges the layouts of the other fragments, and `FragmentActivator` can still store a `default`
-  profile for an owner without one. This comes from reading the code. It wasn't tested.
+  profile for an owner without one. A probe test showed it, and the review saw two
+  such rows. No test in the repository covers it.
 * An export that runs during a user's very first save can hold the system's layout: the layout rows and
   the profile's layout id are read one after the other.
 
@@ -70,4 +71,4 @@ The code commits are 8d0ea63d4, b545ff0aa and e8bb10796, to be applied in that o
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
-| MOD-I154 (update) | Data | The export of layouts stored a `default` profile for each user without one. | **Fixed**. Exports only read |
+| MOD-I154 (update) | Data | The export of layouts stored a `default` profile for each user without one. | **Fixed**. Open: an export can still store one for a fragment's owner when the exported layout refers to a removed fragment (`FragmentActivator`) |
