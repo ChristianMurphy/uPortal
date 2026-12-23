@@ -1202,18 +1202,6 @@ public final class PortletAdministrationHelper implements ServletContextAware {
 
         final PortletLifecycleState selectedLifecycleState = form.getLifecycleState();
 
-        /*
-         * Step One:  update the current lifecycle state, even if it isn't changing.
-         *
-         * NOTE 1:  forcing an update (even to the same state) will have the effect of
-         * clearing the publish/expire date if set previously (but not set in this submit).
-         *
-         * NOTE 2:  permissions for this step have already been checked in savePortletRegistration.
-         */
-        if (StringUtils.isBlank(form.getStopDate())) {
-            portletDef.updateLifecycleState(selectedLifecycleState, publisher);
-        }
-
         final Boolean stopImmediately = form.getStopImmediately();
         final Boolean restartManually = form.getRestartManually();
         Date now = Calendar.getInstance(TimeZone.getTimeZone("UTC")).getTime();
@@ -1254,6 +1242,24 @@ public final class PortletAdministrationHelper implements ServletContextAware {
                 form.getTimezoneOffsetInHours());
 
         /*
+         * Step One:  update the current lifecycle state, even if it isn't changing.
+         *
+         * NOTE 1:  forcing an update (even to the same state) will have the effect of
+         * clearing the publish/expire date if set previously (but not set in this submit).
+         *
+         * NOTE 2:  a portlet whose maintenance starts later is published until then.
+         *
+         * NOTE 3:  permissions for this step have already been checked in savePortletRegistration.
+         */
+        final boolean maintenanceStartsLater =
+                selectedLifecycleState == PortletLifecycleState.MAINTENANCE
+                        && stopDate != null
+                        && stopDate.after(now);
+        portletDef.updateLifecycleState(
+                maintenanceStartsLater ? PortletLifecycleState.PUBLISHED : selectedLifecycleState,
+                publisher);
+
+        /*
          * Step Two:  depending on which state was selected, we may have extra work to do.
          */
         switch (selectedLifecycleState) {
@@ -1279,10 +1285,7 @@ public final class PortletAdministrationHelper implements ServletContextAware {
                             PortletLifecycleState.EXPIRED, publisher, form.getExpirationDateTime());
                 }
                 if (isInMaintenanceRange(stopDate, restartDate, now)) {
-                    portletDef.updateLifecycleState(
-                            PortletLifecycleState.MAINTENANCE,
-                            publisher,
-                            form.getPublishDateTime());
+                    portletDef.updateLifecycleState(PortletLifecycleState.MAINTENANCE, publisher);
                 }
                 break;
             case MAINTENANCE:
@@ -1298,11 +1301,8 @@ public final class PortletAdministrationHelper implements ServletContextAware {
                     portletDef.removeParameter(
                             PortletLifecycleState.CUSTOM_MAINTENANCE_MESSAGE_PARAMETER_NAME);
                 }
-                if (stopDate != null || restartDate != null) {
-                    if (!isInMaintenanceRange(null, restartDate, now)) {
-                        portletDef.updateLifecycleState(
-                                PortletLifecycleState.PUBLISHED, publisher, now);
-                    }
+                if (restartDate != null && !isInMaintenanceRange(null, restartDate, now)) {
+                    portletDef.updateLifecycleState(PortletLifecycleState.PUBLISHED, publisher);
                 }
                 break;
             default:

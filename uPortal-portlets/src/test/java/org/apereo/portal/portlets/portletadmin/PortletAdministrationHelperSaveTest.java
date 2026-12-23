@@ -23,11 +23,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
+import java.util.Date;
+import java.util.List;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.io.xml.portlet.IPortletPublishingService;
 import org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl;
 import org.apereo.portal.portlet.dao.jpa.PortletTypeImpl;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
+import org.apereo.portal.portlet.om.IPortletLifecycleEntry;
 import org.apereo.portal.portlet.om.IPortletType;
 import org.apereo.portal.portlet.om.PortletLifecycleState;
 import org.apereo.portal.portlet.registry.IPortletCategoryRegistry;
@@ -94,7 +97,19 @@ public class PortletAdministrationHelperSaveTest {
         ReflectionTestUtils.setField(helper, "portletTypeRegistry", types);
         ReflectionTestUtils.setField(
                 helper, "portletPublishingService", mock(IPortletPublishingService.class));
-        definition.updateLifecycleState(PortletLifecycleState.PUBLISHED, admin);
+        setState(PortletLifecycleState.PUBLISHED);
+    }
+
+    private void setState(PortletLifecycleState state) {
+        definition.clearLifecycle();
+        definition.updateLifecycleState(
+                state, admin, new Date(System.currentTimeMillis() - 60_000));
+    }
+
+    /** The state that the save gave the portlet. It counts from the next millisecond on. */
+    private PortletLifecycleState lastState() {
+        final List<IPortletLifecycleEntry> entries = definition.getLifecycle();
+        return entries.get(entries.size() - 1).getLifecycleState();
     }
 
     private PortletDefinitionForm form() {
@@ -114,5 +129,40 @@ public class PortletAdministrationHelperSaveTest {
 
         assertNull(definition.getParameter("iconUrl"));
         assertEquals("3", definition.getParameter("quicklink").getValue());
+    }
+
+    private PortletLifecycleState saveMaintenance(String stopDate, String restartDate) {
+        setState(PortletLifecycleState.CREATED);
+        final PortletDefinitionForm form = form();
+        form.setLifecycleState(PortletLifecycleState.MAINTENANCE);
+        form.setStopImmediately(stopDate == null);
+        form.setStopDate(stopDate);
+        form.setStopTime("00:00");
+        form.setRestartManually(restartDate == null);
+        form.setRestartDate(restartDate);
+        form.setRestartTime("00:00");
+        helper.savePortletRegistration(admin, form);
+        return lastState();
+    }
+
+    @Test
+    public void publishesAPortletUntilItsMaintenanceStarts() {
+        assertEquals(PortletLifecycleState.PUBLISHED, saveMaintenance("1/2/2199", null));
+        assertEquals(PortletLifecycleState.PUBLISHED, saveMaintenance("1/2/2199", "1/3/2199"));
+        assertEquals(PortletLifecycleState.MAINTENANCE, saveMaintenance(null, "1/3/2199"));
+        assertEquals(PortletLifecycleState.MAINTENANCE, saveMaintenance(null, null));
+    }
+
+    @Test
+    public void takesAPortletOutOfServiceWhenItsMaintenanceHasStarted() {
+        final PortletDefinitionForm form = form();
+        form.setStopImmediately(false);
+        form.setStopDate("1/2/2001");
+        form.setStopTime("00:00");
+        form.setRestartManually(true);
+
+        helper.savePortletRegistration(admin, form);
+
+        assertEquals(PortletLifecycleState.MAINTENANCE, lastState());
     }
 }
