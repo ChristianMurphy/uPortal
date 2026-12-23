@@ -468,6 +468,76 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
+     * The import of a profile gives it the layout id 1, although the user may have no layout. The
+     * user signs in and saves a layout as a user without a profile does.
+     */
+    @Test
+    public void importedProfileOfAUserWithoutALayoutIsAFirstSignIn() {
+        importAll();
+        final List<String> page = outline(firstSignIn().getLayout());
+        final List<String> rows = rows(NEWBIE);
+        final IPerson newbie = person("newbie", NEWBIE);
+        final IUserProfile profile = profile(newbie);
+        layout(newbie, profile);
+        store.setUserLayout(newbie, profile, RDBMDistributedLayoutStore.getPLF(newbie), false);
+        final List<String> saved = rows(NEWBIE);
+        deleteLayout(NEWBIE);
+        jdbc.update("UPDATE UP_USER SET NEXT_STRUCT_ID = NULL WHERE USER_ID = ?", NEWBIE);
+        assertEquals("the imported profile", 1, profile(newbie).getLayoutId());
+
+        final IPerson again = person("newbie", NEWBIE);
+        final IUserProfile imported = profile(again);
+        assertEquals("page", page, outline(layout(again, imported).getLayout()));
+        assertEquals("next node id", rows.get(0), rows(NEWBIE).get(0));
+        store.setUserLayout(again, imported, RDBMDistributedLayoutStore.getPLF(again), false);
+        assertEquals("rows after the first save", saved, rows(NEWBIE));
+    }
+
+    /**
+     * The profiles are imported before the layout, which the import stores for "default". The other
+     * profile shows it too, because its layout id is 1 already.
+     */
+    @Test
+    public void layoutImportedAfterAnotherProfileIsShownThere() {
+        importAll();
+        final List<String> own =
+                outline(
+                        store.getFragmentLayout(
+                                person("fixture-zoe", ZOE), profile(ZOE, "default")));
+        deleteLayout(ZOE);
+        jdbc.update("UPDATE UP_USER_PROFILE SET PROFILE_FNAME = 'other' WHERE USER_ID = ?", ZOE);
+
+        importFixture("fixture-zoe.layout.xml");
+
+        assertEquals(
+                own,
+                outline(
+                        store.getFragmentLayout(
+                                person("fixture-zoe", ZOE), profile(ZOE, "other"))));
+    }
+
+    private DistributedUserLayout firstSignIn() {
+        final IPerson newbie = person("newbie", NEWBIE);
+        return layout(newbie, profile(newbie));
+    }
+
+    private IUserProfile profile(int userId, String fname) {
+        return store.getUserProfileByFname(person(userName(userId), userId), fname);
+    }
+
+    private String userName(int userId) {
+        return jdbc.queryForObject(
+                "SELECT USER_NAME FROM UP_USER WHERE USER_ID = ?", String.class, userId);
+    }
+
+    private void deleteLayout(int userId) {
+        for (final String table :
+                new String[] {"UP_LAYOUT_PARAM", "UP_LAYOUT_STRUCT", "UP_USER_LAYOUT"}) {
+            jdbc.update("DELETE FROM " + table + " WHERE USER_ID = ?", userId);
+        }
+    }
+
+    /**
      * The export of an imported layout gives back the file the portal ships, apart from the
      * differences pinned in the golden (comments and the order of attributes are not compared).
      */
