@@ -39,20 +39,22 @@ task xjc {
     outputs.dir generatedSourcesDir
 
     doLast {
-        System.setProperty('javax.xml.accessExternalSchema', 'all')
         mkdir generatedSourcesDir
-        ant.taskdef(
-            name: 'xjc',
-            classname: 'org.jvnet.jaxb.xjc.XJCTask',
-            classpath: configurations.jaxb.asPath
-        )
-        ant.xjc(
-            destdir: generatedSourcesDir,
-            extension: 'true'
+        // Run XJC in its own JVM. With JAXB 4, the Ant task finds the JAXB runtime of two class
+        // loaders and fails.
+        ant.java(
+            classname: 'com.sun.tools.xjc.XJCFacade',
+            classpath: configurations.jaxb.asPath,
+            fork: 'true',
+            failonerror: 'true'
         ) {
-            schema(dir: "${projectDir}/src/main/resources/xsd", includes: '**/*.xsd')
-            binding(dir: "${projectDir}/src/main/binding", includes: 'bindings.xjb')
-            classpath { path(path: configurations.jaxb.asPath) }
+            jvmarg(value: '-Djavax.xml.accessExternalSchema=all')
+            arg(value: '-extension')
+            arg(value: '-d')
+            arg(file: generatedSourcesDir)
+            arg(value: '-b')
+            arg(file: "${projectDir}/src/main/binding/bindings.xjb")
+            arg(file: "${projectDir}/src/main/resources/xsd")
         }
         // The skin.xml model, copied from resource-server 1.5.3. It is generated on its own
         // because the global bindings above would rename its properties. The arguments are
