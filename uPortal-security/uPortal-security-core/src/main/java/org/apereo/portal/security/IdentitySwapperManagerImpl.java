@@ -97,12 +97,18 @@ public class IdentitySwapperManagerImpl implements IdentitySwapperManager {
     @Override
     public void impersonateUser(
             HttpSession session, String currentUserName, String targetUsername) {
+        impersonateUser(session, currentUserName, targetUsername, DEFAULT_PROFILE);
+    }
+
+    @Override
+    public void impersonateUser(
+            HttpSession session, String currentUserName, String targetUsername, String profile) {
         if (!canImpersonateUser(currentUserName, targetUsername)) {
             throw new RuntimeAuthorizationException(
                     currentUserName, IPermission.IMPERSONATE_USER_ACTIVITY, targetUsername);
         }
         session.setAttribute(SWAP_TARGET_UID, targetUsername);
-        session.setAttribute(SWAP_TARGET_PROFILE, DEFAULT_PROFILE);
+        session.setAttribute(SWAP_TARGET_PROFILE, profile);
     }
 
     @Override

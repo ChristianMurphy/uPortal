@@ -55,10 +55,21 @@ public class IdentitySwapperManagerImplTest {
     }
 
     @Test
+    public void signsInWithTheChosenProfile() {
+        manager.impersonateUser(session, "amy", "staff-lo", "mobileDefault");
+
+        assertEquals("staff-lo", manager.getTargetUsername(session));
+        assertEquals("mobileDefault", manager.getTargetProfile(session));
+    }
+
+    @Test
     public void refusesATargetWithoutPermission() {
         assertThrows(
                 RuntimeAuthorizationException.class,
                 () -> manager.impersonateUser(session, "amy", "admin"));
+        assertThrows(
+                RuntimeAuthorizationException.class,
+                () -> manager.impersonateUser(session, "amy", "admin", "mobileDefault"));
 
         assertEquals(Collections.emptyList(), Collections.list(session.getAttributeNames()));
     }
