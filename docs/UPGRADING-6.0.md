@@ -2072,8 +2072,7 @@ Every POST, PUT, PATCH and DELETE under `/api` now needs Spring Security's CSRF 
 `/api/v6-0/` already did. 5.x exempted all of `/api`, although browsers call these endpoints with
 the session cookie, so another web site could make a signed-in user's browser change their
 layout, permissions or portal data. The endpoints concerned are `/api/layout`,
-`/api/marketplace/{fname}/rating/{rating}`, `/api/preferences/{fname}`,
-`/api/preferences/definition/{fname}`, `/api/portlet-list`, `/api/v4-3/pags/{group}.json`,
+`/api/marketplace/{fname}/rating/{rating}`, `/api/portlet-list`, `/api/v4-3/pags/{group}.json`,
 `/api/import`, `/api/entity/{type}/{id}`, `/api/deletePermission`, `/api/updatePermission`,
 `/api/v5-4/caches` and `/api/analytics`. Without a valid token they answer HTTP 403.
 
