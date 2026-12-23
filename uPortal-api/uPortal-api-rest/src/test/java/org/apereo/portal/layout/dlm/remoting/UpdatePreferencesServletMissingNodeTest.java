@@ -24,7 +24,9 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -39,6 +41,7 @@ import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.PortalException;
 import org.apereo.portal.UserPreferencesManager;
 import org.apereo.portal.layout.IStylesheetUserPreferencesService;
+import org.apereo.portal.layout.IStylesheetUserPreferencesService.PreferencesScope;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
@@ -350,6 +353,74 @@ public class UpdatePreferencesServletMissingNodeTest {
 
         assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
         verifyRestored();
+    }
+
+    /** The first width was stored before the second one failed. */
+    @Test
+    public void changeColumnsRefusesAWidthThatIsNoPercentage() throws Exception {
+        final IStylesheetUserPreferencesService preferences =
+                mock(IStylesheetUserPreferencesService.class);
+        servlet.setStylesheetUserPreferencesService(preferences);
+        final String tooLong = String.join("", Collections.nCopies(5000, "5"));
+        for (final String width : new String[] {tooLong, "5555555555555555555555555", "wide", ""}) {
+            when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41"));
+            final MockHttpServletResponse answer = new MockHttpServletResponse();
+
+            servlet.changeColumns(request, answer, TAB, new String[] {"25", width}, null, null);
+
+            assertEquals(HttpServletResponse.SC_BAD_REQUEST, answer.getStatus());
+        }
+        verifyNoInteractions(preferences);
+        verify(ulm, never()).saveUserLayout();
+    }
+
+    @Test
+    public void changeColumnsNeedsAWidthForEachColumn() throws Exception {
+        final IStylesheetUserPreferencesService preferences =
+                mock(IStylesheetUserPreferencesService.class);
+        servlet.setStylesheetUserPreferencesService(preferences);
+        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41"));
+
+        servlet.changeColumns(request, response, TAB, new String[] {"100"}, null, null);
+
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        verifyNoInteractions(preferences);
+        verify(ulm, never()).saveUserLayout();
+    }
+
+    /** The widths are stored apart from the layout, so a reload doesn't take them back. */
+    @Test
+    public void changeColumnsWhoseSaveFailsStoresNoWidths() throws Exception {
+        final IStylesheetUserPreferencesService preferences =
+                mock(IStylesheetUserPreferencesService.class);
+        servlet.setStylesheetUserPreferencesService(preferences);
+        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41"));
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+
+        servlet.changeColumns(request, response, TAB, new String[] {"25", "75"}, null, null);
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+        verifyNoInteractions(preferences);
+    }
+
+    /** The mark that a fragment's column has the user's own width is part of the saved layout. */
+    @Test
+    public void changeColumnsStoresTheWidthsAfterTheLayout() throws Exception {
+        final IStylesheetUserPreferencesService preferences =
+                mock(IStylesheetUserPreferencesService.class);
+        servlet.setStylesheetUserPreferencesService(preferences);
+        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41"));
+
+        servlet.changeColumns(request, response, TAB, new String[] {"33.3", "66.7"}, null, null);
+
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        final InOrder order = inOrder(ulm, preferences);
+        order.verify(ulm, times(2)).getUserLayoutDOM();
+        order.verify(ulm).saveUserLayout();
+        order.verify(preferences)
+                .setLayoutAttribute(request, PreferencesScope.STRUCTURE, COLUMN, "width", "33.3%");
+        order.verify(preferences)
+                .setLayoutAttribute(request, PreferencesScope.STRUCTURE, "s41", "width", "66.7%");
     }
 
     @Test
