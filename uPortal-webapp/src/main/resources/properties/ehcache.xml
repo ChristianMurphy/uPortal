@@ -459,11 +459,18 @@
     <!--
      | Caches search results from searchForGroups() in RDBMEntityGroupStore.
      | - 1 x search criteria
+     | - removals replicated - RDBMEntityGroupStore clears it when a group is saved or deleted
      +-->
     <cache name="org.apereo.portal.groups.RDBMEntityGroupStore.search"
         eternal="false" maxElementsInMemory="500" overflowToDisk="false" diskPersistent="false"
         timeToIdleSeconds="0" timeToLiveSeconds="300" memoryStoreEvictionPolicy="LRU" statistics="true" >
         <cacheEventListenerFactory class="org.apereo.portal.utils.cache.SpringCacheEventListenerFactory" properties="beanName=insufficientSizeCacheEventListener" listenFor="local" />
+        <cacheEventListenerFactory
+            class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
+            properties="replicateAsynchronously=true,
+                replicatePuts=false,
+                replicateUpdates=false,
+                replicateRemovals=true "/>
     </cache>
 
     <!--
