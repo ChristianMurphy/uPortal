@@ -17,7 +17,8 @@ actionlint=${ACTIONLINT:-actionlint}
 cd "$(dirname "$0")/../.." || exit 2
 
 found=$("$actionlint" -version 2> /dev/null | head -n 1)
-if [ "$found" != "v$version" ]; then
+# The release binaries print 1.7.12, and one that Go installed prints v1.7.12
+if [ "${found#v}" != "$version" ]; then
     echo "actionlint $version is needed (found: ${found:-none}). Install it with Go, from the Go module proxy:"
     echo "  GOBIN=\"\$HOME/.local/bin\" go install github.com/rhysd/actionlint/cmd/actionlint@v$version"
     echo "then put \$HOME/.local/bin on PATH, or set ACTIONLINT to the binary."
