@@ -39,6 +39,20 @@ The page now makes the link itself, for a user who may configure `dynamic-respon
 
 It follows separately. The portlet is unchanged here.
 
+## Uploads above 100 KB
+
+A request to `/api/*` or `/admin/*` may hold at most 100000 bytes (`multipart-config` in `web.xml`).
+The comment there says that uPortal 5 had the same limit. I haven't run 5.17 for this.
+
+| Where | Answer to a file of 150 KB | What the user sees |
+| --- | --- | --- |
+| The Import/Export portlet, which posts to `/api/import` (tried on `29f02cb`) | 500 | The portlet says that the upload of the file failed, without a reason |
+| A form with a file on an admin page, at `/uPortal/admin/<fname>` (tried on a local build) | 403 | Tomcat's own page with the status 403, in place of the portal |
+
+The second answer comes from the CSRF check. The form has its token in a field, and Tomcat doesn't
+read the fields of a request that is too large. No page on this branch has such a form. A page that
+gets one has to state the limit next to the field, and a better answer needs a change in the page base.
+
 ## SQL Query: not converted, a decision is needed
 
 It isn't a tool for administrators. A site publishes it for a group of users, and its query holds
@@ -78,6 +92,10 @@ Local portal on JDK 11 and HSQLDB, Chromium 1243, about 9 GB of memory available
   home page and Portlet Administration loaded after that.
 * The replay of 2387 requests found one difference, which is now registered. An administrator's
   `/p/cache-manager` redirects to the page. With the entries the replay passes.
+* "Layout at 320px, guest" fails here, with a `spill` at the `div` around the login form. It fails the
+  same way on `feat/uportal-6` alone (uPortal `29f02cb`, uPortal-start `835cb4c`), 2 of 2 times. In CI,
+  Integration run 47599658070 passed on that uPortal-start commit. Chromium is 1243 here, and
+  Playwright asks for 1248, which may be the reason. I haven't tried 1248.
 
 ## Next step
 
@@ -90,3 +108,4 @@ of the foundation up to `e5d5aed6a` as cherry-picks.
 | --- | --- | --- | --- |
 | MOD-I? | Portlets | ADR 0012 lists SQL Query as an admin page. It shows data to end users in tabs. | **Proposed.** It becomes a web component with a REST API, and its configuration an admin page. The owner decides. |
 | MOD-I? | Portlets | ADR 0012 leaves open whether Snooper is dropped. | **Proposed.** Drop it, with a note in UPGRADING-6.0 about `RequestDumperFilter`. The owner decides. |
+| MOD-I? | Layout | The login form is wider than its box at 320 pixels in local runs with Chromium 1243, also without this branch. The baseline records only the form, and the run finds the `div` around it too. | **Open.** CI passed. Look at it again if a CI run finds it. |
