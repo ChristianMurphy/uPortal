@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -114,7 +115,7 @@ public class AuthorizationImpl implements IAuthorizationService {
     /** AnyUnblockedGrantPermissionPolicy's cache of permission resolution. */
     private Cache hasUnblockedGrantCache;
 
-    /** Tells a permission check whether a permission changed while it ran. */
+    /** Tells whether a cached answer is from before the last permission change. */
     private DecisionCacheMarker decisionCacheMarker;
 
     /** The class representing the permission set type. */
@@ -158,6 +159,7 @@ public class AuthorizationImpl implements IAuthorizationService {
                 CacheLookup.requireCache(
                         cacheManager,
                         AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME));
+        this.decisionCacheMarker = DecisionCacheMarker.of(cacheManager);
     }
 
     public void setPrincipalCache(Cache principalCache) {
@@ -174,7 +176,6 @@ public class AuthorizationImpl implements IAuthorizationService {
 
     public void setHasUnblockedGrantCache(Cache hasUnblockedGrantCache) {
         this.hasUnblockedGrantCache = hasUnblockedGrantCache;
-        this.decisionCacheMarker = new DecisionCacheMarker(hasUnblockedGrantCache);
     }
 
     @Autowired
@@ -201,11 +202,11 @@ public class AuthorizationImpl implements IAuthorizationService {
     @Override
     public void addPermissions(IPermission[] permissions) throws AuthorizationException {
         if (permissions.length > 0) {
-            getPermissionStore().add(permissions);
-            if (this.cachePermissions) {
-                removeFromPermissionsCache(permissions);
+            try {
+                getPermissionStore().add(permissions);
+            } finally {
+                forgetPermissionDecisions();
             }
-            clearPermissionDecisions();
         }
     }
 
@@ -232,17 +233,6 @@ public class AuthorizationImpl implements IAuthorizationService {
         } catch (CachingException ce) {
             throw new AuthorizationException(
                     "Problem getting permissions for " + principal + " from cache", ce);
-        }
-    }
-
-    /** Removes the <code>IPermissionSet</code> for this principal from the entity cache. */
-    protected void cacheRemove(IAuthorizationPrincipal ap) throws AuthorizationException {
-        try {
-            EntityCachingService.getEntityCachingService()
-                    .remove(this.PERMISSION_SET_TYPE, ap.getPrincipalString());
-        } catch (CachingException ce) {
-            throw new AuthorizationException(
-                    "Problem removing permissions for " + ap + " from cache", ce);
         }
     }
 
@@ -578,13 +568,13 @@ public class AuthorizationImpl implements IAuthorizationService {
 
         final CacheKey key = cacheKeyBuilder.build();
 
-        final Boolean cachedResult = this.doesPrincipalHavePermissionCache.get(key, Boolean.class);
-        if (cachedResult != null) {
-            return cachedResult;
-        }
-        // Read before the policy reads anything: the result is cached only if no permission
-        // changed meanwhile
+        // Read before the cached result and before the policy reads anything
         final String marker = this.decisionCacheMarker.current();
+        final Optional<Boolean> cachedResult =
+                DecisionCacheMarker.get(this.doesPrincipalHavePermissionCache, key, marker);
+        if (cachedResult.isPresent()) {
+            return cachedResult.get();
+        }
 
         boolean result = false; // fail closed
 
@@ -644,11 +634,7 @@ public class AuthorizationImpl implements IAuthorizationService {
                             policy);
         }
 
-        final boolean decision = result;
-        this.decisionCacheMarker.store(
-                marker,
-                () -> this.doesPrincipalHavePermissionCache.put(key, decision),
-                () -> this.doesPrincipalHavePermissionCache.evict(key));
+        DecisionCacheMarker.put(this.doesPrincipalHavePermissionCache, key, marker, result);
 
         return result;
     }
@@ -998,25 +984,33 @@ public class AuthorizationImpl implements IAuthorizationService {
             return getUncachedPermissionsForPrincipal(principal, null, null, null);
         }
 
-        IPermissionSet ps = null;
         // Check the caching service for the Permissions first.
-        ps = cacheGet(principal);
-
-        if (ps == null)
+        IPermissionSet ps = cachedPermissionSet(principal, this.decisionCacheMarker.current());
+        if (ps == null) {
             synchronized (principal) {
-                ps = cacheGet(principal);
+                // Read again, because this thread may have waited for another one's load
+                final String marker = this.decisionCacheMarker.current();
+                ps = cachedPermissionSet(principal, marker);
                 if (ps == null) {
-                    // A change between this read and the put must keep the set out of the cache
-                    final String marker = this.decisionCacheMarker.current();
-                    IPermission[] permissions =
-                            getUncachedPermissionsForPrincipal(principal, null, null, null);
-                    final IPermissionSet loaded = new PermissionSetImpl(permissions, principal);
-                    this.decisionCacheMarker.store(
-                            marker, () -> cacheAdd(loaded), () -> cacheRemove(principal));
-                    ps = loaded;
+                    ps =
+                            new MarkedPermissionSet(
+                                    getUncachedPermissionsForPrincipal(principal, null, null, null),
+                                    principal,
+                                    marker);
+                    cacheAdd(ps);
                 }
-            } // end synchronized
+            }
+        }
         return ps.getPermissions();
+    }
+
+    /** The principal's cached permissions if they were read under this marker, or null. */
+    private IPermissionSet cachedPermissionSet(IAuthorizationPrincipal principal, String marker) {
+        final IPermissionSet cached = cacheGet(principal);
+        return cached instanceof MarkedPermissionSet
+                        && ((MarkedPermissionSet) cached).isMarked(marker)
+                ? cached
+                : null;
     }
 
     /**
@@ -1164,47 +1158,18 @@ public class AuthorizationImpl implements IAuthorizationService {
     }
 
     /**
-     * Removes <code>IPermissions</code> for the <code>IAuthorizationPrincipals</code> from the
-     * cache.
+     * Puts every cached permission decision and permission set out of use, on this node and on the
+     * others. A change reaches every member of the group it names, so this isn't limited to the
+     * principals in the changed permissions. It also runs when the store failed, because the change
+     * may be in the database all the same.
      *
-     * @param principals IAuthorizationPrincipal[]
+     * <p>Only the removal of the marker is needed for that, so it comes first. The clears free the
+     * memory of the old entries. An old permission set is replaced when it is read again.
      */
-    private void removeFromPermissionsCache(IAuthorizationPrincipal[] principals)
-            throws AuthorizationException {
-        for (int i = 0; i < principals.length; i++) {
-            cacheRemove(principals[i]);
-        }
-    }
-
-    /**
-     * Forgets every cached permission decision, on this node and, as both caches replicate
-     * removals, on the others. A change reaches every member of the group it names, so the entries
-     * of all principals go, not only those of the principals in the changed permissions.
-     *
-     * <p>Another node applies the two clears one after the other, while its checks go on.
-     * PRINCIPAL_HAS_PERMISSION is computed from HAS_UNBLOCKED_GRANT, so it is cleared last: a check
-     * between the two clears then finds no old entry to compute from. The marker goes before each
-     * clear, so that a check that read an old entry before a clear doesn't store what it computed
-     * from it after the clear.
-     */
-    private void clearPermissionDecisions() {
+    private void forgetPermissionDecisions() {
         this.decisionCacheMarker.remove();
         this.hasUnblockedGrantCache.clear();
-        this.decisionCacheMarker.remove();
         this.doesPrincipalHavePermissionCache.clear();
-    }
-
-    /**
-     * Removes <code>IPermissions</code> from the cache.
-     *
-     * @param permissions IPermission[]
-     */
-    private void removeFromPermissionsCache(IPermission[] permissions)
-            throws AuthorizationException {
-        IAuthorizationPrincipal[] principals = getPrincipalsFromPermissions(permissions);
-        // A load of these sets that read the store before the change must not cache them
-        this.decisionCacheMarker.remove();
-        removeFromPermissionsCache(principals);
     }
 
     /**
@@ -1216,11 +1181,11 @@ public class AuthorizationImpl implements IAuthorizationService {
     @Override
     public void removePermissions(IPermission[] permissions) throws AuthorizationException {
         if (permissions.length > 0) {
-            getPermissionStore().delete(permissions);
-            if (this.cachePermissions) {
-                removeFromPermissionsCache(permissions);
+            try {
+                getPermissionStore().delete(permissions);
+            } finally {
+                forgetPermissionDecisions();
             }
-            clearPermissionDecisions();
         }
     }
 
@@ -1233,11 +1198,11 @@ public class AuthorizationImpl implements IAuthorizationService {
     @Override
     public void updatePermissions(IPermission[] permissions) throws AuthorizationException {
         if (permissions.length > 0) {
-            getPermissionStore().update(permissions);
-            if (this.cachePermissions) {
-                removeFromPermissionsCache(permissions);
+            try {
+                getPermissionStore().update(permissions);
+            } finally {
+                forgetPermissionDecisions();
             }
-            clearPermissionDecisions();
         }
     }
 }

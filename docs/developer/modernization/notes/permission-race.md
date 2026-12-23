@@ -7,6 +7,10 @@ integration branch. The owner treats it as a cache bug, as with MOD-I310. It mad
 Cluster job fail once in 24 runs since the MOD-I212 clear (68125a343), so it is a fix for the red
 tip.
 
+Later: `decision-marker-stamps.md` replaces the marker described here. The marker now has a cache of
+its own, each cached answer has the marker it was computed under, and the open cases under "What it
+doesn't close" (MOD-I405) are fixed. The order of the clears no longer matters.
+
 ## What failed
 
 uPortal-start Integration run 42458398202, Cluster job 128662855202, built uPortal `425884690`,

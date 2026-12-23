@@ -201,17 +201,31 @@
      | 1 x principal x permission x target (potentially very large)
      | - removals replicated - AuthorizationImpl clears it when a permission changes, and every
      |   node must forget its decisions then, not only when they expire
-     | - also holds DecisionCacheMarker's entry, which AuthorizationImpl removes before each step
-     |   of a permission change; the other nodes must receive these removals in the same order
-     |   as those of PRINCIPAL_HAS_PERMISSION and IPermissionSet: keep all three asynchronous, with
-     |   one asynchronousReplicationIntervalMillis, and replicateRemovals=true
-     | - PRINCIPAL_HAS_PERMISSION and IPermissionSet are cached only while the marker is here: don't
-     |   shrink this cache to a few entries or disable it
      +-->
     <cache name="org.apereo.portal.security.provider.AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT"
         eternal="false" maxElementsInMemory="250000" overflowToDisk="false" diskPersistent="false"
         timeToIdleSeconds="0" timeToLiveSeconds="300" memoryStoreEvictionPolicy="LRU" statistics="true" >
         <cacheEventListenerFactory class="org.apereo.portal.utils.cache.SpringCacheEventListenerFactory" properties="beanName=tagTrackingCacheEventListener" listenFor="local" />
+        <cacheEventListenerFactory
+            class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
+            properties="replicateAsynchronously=true,
+                replicatePuts=false,
+                replicateUpdates=false,
+                replicateRemovals=true "/>
+    </cache>
+
+    <!--
+     | The marker that says which entries of PRINCIPAL_HAS_PERMISSION, HAS_UNBLOCKED_GRANT and
+     | IPermissionSet may still be used (DecisionCacheMarker)
+     | 1 x node
+     | - removals replicated - AuthorizationImpl removes the marker when a permission changes, and
+     |   the entries of every node are out of use then. Without these removals another node keeps
+     |   its old permissions until they expire
+     | - eternal - when the marker goes, all entries of the three caches are computed again
+     +-->
+    <cache name="org.apereo.portal.security.provider.DecisionCacheMarker"
+        eternal="true" maxElementsInMemory="10" overflowToDisk="false" diskPersistent="false"
+        memoryStoreEvictionPolicy="LRU" statistics="true" >
         <cacheEventListenerFactory
             class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
             properties="replicateAsynchronously=true,
@@ -475,7 +489,8 @@
     <!--
      | Caches IPermissionSet objects
      | - 1 x per permissions owner (channel manager, user, ...)
-     | - replicated by invalidation
+     | - removals replicated. Updates are not: a permission change removes the marker (see
+     |   DecisionCacheMarker), and each node then replaces its own old entries
      +-->
     <cache name="org.apereo.portal.security.IPermissionSet"
         eternal="false" maxElementsInMemory="1000" overflowToDisk="false" diskPersistent="false"
@@ -485,7 +500,7 @@
             class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
             properties="replicateAsynchronously=true,
                 replicatePuts=false,
-                replicateUpdates=true, replicateUpdatesViaCopy=false,
+                replicateUpdates=false,
                 replicateRemovals=true "/>
     </cache>
 

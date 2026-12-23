@@ -15,18 +15,16 @@
 package org.apereo.portal.security.provider;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import org.apereo.portal.cache.invalidation.CacheRegion;
@@ -48,10 +46,10 @@ import org.springframework.cache.Cache;
 
 /**
  * {@link DecisionCacheMarker} over the cache invalidation channel that replaces Ehcache's JGroups
- * replication (P4-3 step S6). Two nodes talk over a real JGroups stack, with the two decision
- * caches as regions that send removals and clears only, as in uPortal 5's {@code ehcache.xml}. Node
- * A changes a permission. A check on node B that read its inputs before the change must not keep
- * its result. Node A never puts a marker of its own, so its removal is of a key it doesn't hold.
+ * replication (P4-3 step S6). Two nodes talk over a real JGroups stack. The caches send removals
+ * and clears only, as in uPortal's {@code ehcache.xml}. Node A changes a permission, and node B
+ * must not use an answer from before the change. Node A never puts a marker of its own, so it
+ * removes a key it doesn't hold.
  */
 public class DecisionCacheMarkerChannelTest {
 
@@ -61,7 +59,6 @@ public class DecisionCacheMarkerChannelTest {
 
     private final String cluster = "decision-marker-" + UUID.randomUUID();
     private final List<InvalidatingCacheManager> managers = new ArrayList<>();
-    private final ExecutorService checks = Executors.newSingleThreadExecutor();
     private Node a;
     private Node b;
 
@@ -76,89 +73,68 @@ public class DecisionCacheMarkerChannelTest {
 
     @After
     public void stopNodes() {
-        checks.shutdownNow();
         for (InvalidatingCacheManager manager : managers) {
             manager.close();
         }
     }
 
-    /** The marker removals of one change, in AuthorizationImpl's order. */
-    private void changeOnA() {
-        a.marker.remove();
-        a.unblockedGrants.clear();
-        a.marker.remove();
-        a.decisions.clear();
-    }
-
     /**
-     * Makes the change on A and waits until B applied all of it. B may hold no marker before the
-     * change, so a marker missing on B doesn't show that the change arrived. The change ends with a
-     * clear of the decisions, and the channel applies A's steps on B in order, so a sentinel
-     * decision gone from B shows that every step was applied.
+     * Removes the marker on A, as a change does, and waits until B applied it. B may hold no marker
+     * then, so a missing marker doesn't show that the removal arrived. The channel applies A's
+     * removals in order, so B has applied it when the sentinel that A removes next is gone.
      */
     private void changeOnAAndAwaitItOnB() {
-        b.decisions.put(SENTINEL, true);
-        changeOnA();
-        await("B applied the whole change", () -> b.decisions.get(SENTINEL) == null);
+        b.sentinels.put(SENTINEL, true);
+        a.marker.remove();
+        a.sentinels.evict(SENTINEL);
+        await("B applied the change", () -> b.sentinels.get(SENTINEL) == null);
+    }
+
+    private Optional<Boolean> cachedOnB() {
+        return DecisionCacheMarker.get(b.decisions, DECISION, b.marker.current());
     }
 
     @Test
-    public void aCheckOnBThatReadItsInputsBeforeTheChangeDoesNotStoreItsResult() {
+    public void bUsesItsAnswerUntilAChanges() {
+        DecisionCacheMarker.put(b.decisions, DECISION, b.marker.current(), false);
+        assertEquals(Optional.of(false), cachedOnB());
+        assertNull("A holds no marker", a.markers.get(DecisionCacheMarker.KEY));
+
+        changeOnAAndAwaitItOnB();
+
+        assertEquals("B uses no old decision", Optional.empty(), cachedOnB());
+        assertNotNull("nothing but the marker was removed", b.decisions.get(DECISION));
+    }
+
+    @Test
+    public void anAnswerOnBWithInputsFromBeforeTheChangeIsNotUsed() {
         final String marker = b.marker.current();
-        assertNull("A holds no marker", a.unblockedGrants.get(DecisionCacheMarker.KEY));
 
         changeOnAAndAwaitItOnB();
-        // The change landed between the check's read of the marker and its store
-        b.marker.store(
-                marker, () -> b.decisions.put(DECISION, false), () -> b.decisions.evict(DECISION));
+        DecisionCacheMarker.put(b.decisions, DECISION, marker, false);
 
-        assertNull("B kept no old decision", b.decisions.get(DECISION));
+        assertEquals("B uses no old decision", Optional.empty(), cachedOnB());
     }
 
     @Test
-    public void aCheckOnBHeldInItsPutDuringTheChangeTakesItsResultOut() throws Exception {
-        final CountDownLatch inPut = new CountDownLatch(1);
-        final CountDownLatch changed = new CountDownLatch(1);
-        final List<String> seen = new ArrayList<>();
-        final Future<?> check =
-                checks.submit(
-                        () -> {
-                            final String marker = b.marker.current();
-                            b.marker.store(
-                                    marker,
-                                    () -> {
-                                        inPut.countDown();
-                                        await("the change", () -> changed.getCount() == 0);
-                                        // The change landed between the marker check and the put
-                                        seen.add(
-                                                "marker on B: "
-                                                        + b.unblockedGrants.get(
-                                                                DecisionCacheMarker.KEY));
-                                        b.decisions.put(DECISION, false);
-                                    },
-                                    () -> b.decisions.evict(DECISION));
-                            return null;
-                        });
-        assertTrue("the check reached its put", inPut.await(WAIT_SECONDS, TimeUnit.SECONDS));
-
+    public void anAnswerOnBFromAfterTheChangeIsUsed() {
         changeOnAAndAwaitItOnB();
-        changed.countDown();
-        check.get(WAIT_SECONDS, TimeUnit.SECONDS);
 
-        assertEquals(Arrays.asList("marker on B: null"), seen);
-        assertNull("B kept no old decision", b.decisions.get(DECISION));
+        DecisionCacheMarker.put(b.decisions, DECISION, b.marker.current(), true);
+
+        assertEquals(Optional.of(true), cachedOnB());
     }
 
     @Test
-    public void aCheckOnBAfterTheChangeStoresItsResult() {
-        changeOnAAndAwaitItOnB();
+    public void aMarkerPutOnBLeavesTheMarkerOfA() {
+        final String marker = a.marker.current();
+        a.sentinels.put(SENTINEL, true);
 
-        final String marker = b.marker.current();
-        b.marker.store(
-                marker, () -> b.decisions.put(DECISION, true), () -> b.decisions.evict(DECISION));
+        assertNotEquals(marker, b.marker.current());
+        b.sentinels.evict(SENTINEL);
+        await("A applied what B sent", () -> a.sentinels.get(SENTINEL) == null);
 
-        final Cache.ValueWrapper stored = b.decisions.get(DECISION);
-        assertEquals(true, stored == null ? null : stored.get());
+        assertEquals(marker, a.marker.current());
     }
 
     private static void await(String what, BooleanSupplier condition) {
@@ -178,8 +154,9 @@ public class DecisionCacheMarkerChannelTest {
 
     private final class Node {
         final JChannel jchannel;
-        final Cache unblockedGrants;
+        final Cache markers;
         final Cache decisions;
+        final Cache sentinels;
         final DecisionCacheMarker marker;
 
         Node(String name) throws Exception {
@@ -195,25 +172,25 @@ public class DecisionCacheMarkerChannelTest {
             final InvalidatingCacheManager manager =
                     new InvalidatingCacheManager(
                             Arrays.asList(
-                                    CacheRegion.named(
-                                                    AnyUnblockedGrantPermissionPolicy
-                                                            .HAS_UNBLOCKED_GRANT_CACHE_NAME)
+                                    CacheRegion.named(DecisionCacheMarker.CACHE_NAME)
                                             .replication(ReplicationMode.REMOVALS)
                                             .build(),
                                     CacheRegion.named(
                                                     AuthorizationImpl
                                                             .PRINCIPAL_HAS_PERMISSION_CACHE_NAME)
                                             .replication(ReplicationMode.REMOVALS)
+                                            .build(),
+                                    CacheRegion.named(SENTINEL)
+                                            .replication(ReplicationMode.REMOVALS)
                                             .build()),
                             new InvalidationChannel(
                                     new JGroupsInvalidationTransport(jchannel, cluster)),
                             Collections.emptySet());
             managers.add(manager);
-            unblockedGrants =
-                    manager.getCache(
-                            AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME);
+            markers = manager.getCache(DecisionCacheMarker.CACHE_NAME);
             decisions = manager.getCache(AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME);
-            marker = new DecisionCacheMarker(unblockedGrants);
+            sentinels = manager.getCache(SENTINEL);
+            marker = new DecisionCacheMarker(markers);
         }
     }
 }
