@@ -17,6 +17,7 @@ package org.apereo.portal.portlets.lookup;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.portlet.PortletPreferences;
 import org.apereo.portal.security.IPerson;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.springframework.webflow.context.ExternalContext;
@@ -60,6 +61,14 @@ public interface IPersonLookupHelper {
      * @return Set of attributes that can be used in a query.
      */
     public Set<String> getQueryAttributes(ExternalContext externalContext);
+
+    /**
+     * Gets the Set of attributes to allow the user to query with.
+     *
+     * @param preferences The preferences of the portlet definition
+     * @return Set of attributes that can be used in a query.
+     */
+    public Set<String> getQueryAttributes(PortletPreferences preferences);
 
     /**
      * Gets the Set of attributes to display in the user details view
