@@ -31,16 +31,17 @@ import org.springframework.core.annotation.AnnotationUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.TransactionManager;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.interceptor.TransactionAttribute;
 import org.springframework.transaction.interceptor.TransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.transaction.support.DefaultTransactionStatus;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.StringUtils;
 
-public class DialectAwareTransactionInterceptor
-        extends TransactionManagerCachingTransactionInterceptor
+public class DialectAwareTransactionInterceptor extends TransactionInterceptor
         implements HibernateConfigurationAware {
     private static final Logger LOGGER =
             LoggerFactory.getLogger(DialectAwareTransactionInterceptor.class);
@@ -173,7 +174,7 @@ public class DialectAwareTransactionInterceptor
     }
 
     @Override
-    protected PlatformTransactionManager determineTransactionManager(TransactionAttribute txAttr) {
+    protected TransactionManager determineTransactionManager(TransactionAttribute txAttr) {
         if (txAttr instanceof SkipTransactionAttribute) {
             return NOOP_TRANSACTION_MANAGER;
         }
