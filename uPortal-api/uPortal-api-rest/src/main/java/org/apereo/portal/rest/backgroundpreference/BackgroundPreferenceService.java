@@ -114,9 +114,8 @@ public class BackgroundPreferenceService {
 
     private Channel open(HttpServletRequest request, String fname) {
         final @Nullable IPerson person = personManager.getPerson(request);
-        if (person == null || person.isGuest()) {
-            throw new BackgroundPreferenceException(
-                    HttpStatus.UNAUTHORIZED, "Sign in to choose a background");
+        if (person == null) {
+            throw signIn();
         }
         final @Nullable IPortletDefinition definition =
                 portletDefinitionRegistry.getPortletDefinitionByFname(fname);
@@ -131,7 +130,11 @@ public class BackgroundPreferenceService {
                     portletEntityRegistry.getOrCreateDefaultPortletEntity(
                             request, definition.getPortletDefinitionId());
         } catch (IllegalArgumentException e) {
-            // The user may not render the channel, or it is not in their layout
+            // The user may not render the channel, or it is not in their layout. A guest may be a
+            // user whose session ended
+            if (person.isGuest()) {
+                throw signIn();
+            }
             throw new BackgroundPreferenceException(
                     HttpStatus.NOT_FOUND, "No background preference channel " + fname);
         }
@@ -140,6 +143,11 @@ public class BackgroundPreferenceService {
                         request, entity, false, false);
         final String prefix = mobileDeviceRole.includes(person) ? "mobile" : "default";
         return new Channel(preferences, prefix, request.getContextPath());
+    }
+
+    private static BackgroundPreferenceException signIn() {
+        return new BackgroundPreferenceException(
+                HttpStatus.UNAUTHORIZED, "Sign in to choose a background");
     }
 
     private static boolean isBackgroundPreference(IPortletDefinition definition) {
@@ -195,14 +203,12 @@ public class BackgroundPreferenceService {
                                     ? MOBILE_CONTAINER_SELECTOR
                                     : DEFAULT_CONTAINER_SELECTOR;
             final List<BackgroundImage> images = images();
-            // Only an offered image: a choice the definition no longer offers counts as none
-            final @Nullable String offered =
-                    selected != null
-                                    && images.stream()
-                                            .anyMatch(image -> image.getUrl().equals(selected))
-                            ? selected
-                            : null;
-            return new BackgroundPreference(containerSelector, images, offered);
+            // As in 5.17, a choice shows even if the definition doesn't offer it (any more), such
+            // as
+            // a site's own default, but a channel without images shows nothing
+            final @Nullable String shown =
+                    images.isEmpty() || StringUtils.isBlank(selected) ? null : selected;
+            return new BackgroundPreference(containerSelector, images, shown);
         }
 
         private String[] values(String name) {

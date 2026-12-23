@@ -220,8 +220,16 @@ public class BackgroundPreferenceServiceTest {
     }
 
     @Test
-    public void treatsAChoiceThatIsNoLongerOfferedAsNone() {
-        preferences.setValue("defaultSelectedBackgroundImage", "/elsewhere/old.jpg");
+    public void showsAChoiceThatIsNotOfferedAsThePortletDid() {
+        preferences.setValue("defaultSelectedBackgroundImage", "/elsewhere/campus.jpg");
+
+        assertEquals("/elsewhere/campus.jpg", service.getPreference(request, FNAME).getSelected());
+    }
+
+    @Test
+    public void showsNothingWithoutImages() {
+        preferences.reset("defaultBackgroundImages");
+        preferences.setValue("defaultSelectedBackgroundImage", "/elsewhere/campus.jpg");
 
         assertNull(service.getPreference(request, FNAME).getSelected());
     }
@@ -315,14 +323,28 @@ public class BackgroundPreferenceServiceTest {
     }
 
     @Test
-    public void refusesGuestsAndRequestsWithoutAPerson() {
+    public void servesGuestsWhoHaveTheChannel() {
         when(person.isGuest()).thenReturn(true);
+        preferences.setValue("defaultSelectedBackgroundImage", MOUNTAIN);
+
+        assertEquals(MOUNTAIN, service.getPreference(request, FNAME).getSelected());
+        assertEquals(GALAXY, service.setPreference(request, FNAME, GALAXY).getSelected());
+    }
+
+    @Test
+    public void asksGuestsWithoutTheChannelToSignIn() {
+        when(person.isGuest()).thenReturn(true);
+        when(entityRegistry.getOrCreateDefaultPortletEntity(any(), any()))
+                .thenThrow(new IllegalArgumentException("No portlet definition found"));
         expectRefusal(HttpStatus.UNAUTHORIZED, () -> service.getPreference(request, FNAME));
         expectRefusal(HttpStatus.UNAUTHORIZED, () -> service.setPreference(request, FNAME, GALAXY));
+        assertEquals(0, preferences.stores);
+    }
 
+    @Test
+    public void refusesRequestsWithoutAPerson() {
         when(personManager.getPerson(any(HttpServletRequest.class))).thenReturn(null);
         expectRefusal(HttpStatus.UNAUTHORIZED, () -> service.getPreference(request, FNAME));
-        assertEquals(0, preferences.stores);
     }
 
     @Test

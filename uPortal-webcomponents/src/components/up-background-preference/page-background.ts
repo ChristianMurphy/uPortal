@@ -5,7 +5,7 @@
  * The rule lives in one constructable stylesheet per document, adopted once into
  * `document.adoptedStyleSheets` and replaced on every change, so the page never gets more than one
  * and a Content-Security-Policy that forbids inline `<style>` elements does not block it. The URL
- * comes from the portal's list of offered images; it is still escaped for CSS `url()`, and the
+ * comes from the channel's preferences; it is still escaped for CSS `url()`, and the
  * value is set through the CSSOM, so it cannot add rules.
  */
 

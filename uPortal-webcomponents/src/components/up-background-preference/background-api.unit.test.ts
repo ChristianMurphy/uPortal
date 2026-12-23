@@ -48,7 +48,7 @@ describe('validateBackgroundPreference', () => {
         ['an image that is not an object', { ...body, images: ['x'] }, 'an image is not'],
         ['an image without a url', { ...body, images: [{ ...GALAXY, url: '' }] }, 'url is not'],
         ['a numeric caption', { ...body, images: [{ ...GALAXY, caption: 1 }] }, 'caption is not'],
-        ['a choice that is not offered', { ...body, selected: '/elsewhere.jpg' }, 'selected'],
+        ['an empty choice', { ...body, selected: '' }, 'selected'],
         ['a choice that is not a string', { ...body, selected: 3 }, 'selected'],
         ['a missing selector', { images: [], selected: null }, 'containerSelector is not'],
     ])('refuses %s', (_name, value, message) => {
