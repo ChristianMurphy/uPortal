@@ -116,6 +116,8 @@
         @media (width < 768px) {
             display: grid;
             grid-template-columns: repeat(3, minmax(min-content, 1fr));
+            // The headers of some languages are wider than a phone
+            overflow-x: auto;
 
             thead,
             tbody,
