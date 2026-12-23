@@ -18,7 +18,6 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -42,7 +41,8 @@ import org.springframework.jdbc.core.JdbcOperations;
 /**
  * Checks the level of the log lines {@link DataSourceSchemaExport} writes: the statements that
  * failed and are expected to (they filled the build log of every CI job that creates a database) go
- * to DEBUG, and a statement whose failure stops the export is still an ERROR.
+ * to DEBUG, and a statement whose failure stops the export is still an ERROR. Each line has the
+ * database's own message, which the message of a Spring exception leaves out since Spring 6.
  */
 public class DataSourceSchemaExportTest {
     private static final String IGNORABLE =
@@ -85,7 +85,7 @@ public class DataSourceSchemaExportTest {
 
         export.create(true, null, false);
 
-        verify(logger).debug(eq(IGNORABLE), eq(sql), contains("constraint does not exist"));
+        verify(logger).debug(eq(IGNORABLE), eq(sql), eq("constraint does not exist"));
         verify(logger, never()).info(eq(IGNORABLE), any(Object.class), any(Object.class));
         verify(logger, never()).error(anyString(), any(Object.class), any(Object.class));
     }
@@ -98,7 +98,7 @@ public class DataSourceSchemaExportTest {
 
         export.drop(true, null, false);
 
-        verify(logger).debug(eq(IGNORABLE), eq(sql), contains("sequence does not exist"));
+        verify(logger).debug(eq(IGNORABLE), eq(sql), eq("sequence does not exist"));
         verify(logger, never()).info(eq(IGNORABLE), any(Object.class), any(Object.class));
         verify(logger, never()).error(anyString(), any(Object.class), any(Object.class));
     }
@@ -115,10 +115,7 @@ public class DataSourceSchemaExportTest {
 
         assertEquals("Failed to execute: " + failing, thrown.getMessage());
         verify(logger)
-                .error(
-                        eq("Failed to execute: {}\n\t{}"),
-                        eq(failing),
-                        contains("table already exists"));
+                .error(eq("Failed to execute: {}\n\t{}"), eq(failing), eq("table already exists"));
         verify(logger, never()).debug(eq(IGNORABLE), any(Object.class), any(Object.class));
         verify(jdbcOperations, never()).execute(later);
     }

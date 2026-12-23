@@ -163,7 +163,8 @@ public class SpringXmlContextValidatorTest {
             problems("<bean id='a' class='" + SAMPLE_BINARY + "' singleton='true'/>");
             fail("expected a schema validation error");
         } catch (BeanDefinitionStoreException e) {
-            assertTrue(e.getMessage(), e.getMessage().contains("singleton"));
+            final String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+            assertTrue(cause, cause.contains("singleton"));
         }
     }
 

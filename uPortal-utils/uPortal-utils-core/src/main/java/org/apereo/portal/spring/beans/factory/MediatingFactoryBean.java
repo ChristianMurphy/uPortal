@@ -20,6 +20,7 @@ import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.config.AbstractFactoryBean;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.util.Assert;
 
 /**
@@ -106,7 +107,10 @@ public class MediatingFactoryBean<T> extends AbstractFactoryBean<T> implements B
                     this.logger.debug(msg, e);
                 } else if (this.logger.isInfoEnabled()) {
                     this.logger.info(
-                            msg + " " + e.getMessage() + " (enable debug for stack trace)");
+                            msg
+                                    + " "
+                                    + NestedExceptionUtils.getMostSpecificCause(e).getMessage()
+                                    + " (enable debug for stack trace)");
                 }
             }
         }

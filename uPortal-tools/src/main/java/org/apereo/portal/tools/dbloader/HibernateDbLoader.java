@@ -37,6 +37,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ResourceLoaderAware;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.dao.DataAccessException;
@@ -145,7 +146,8 @@ public class HibernateDbLoader
                         "'"
                                 + failedSqlEntry.getKey()
                                 + "' failed to execute due to "
-                                + failedSqlEntry.getValue());
+                                + NestedExceptionUtils.getMostSpecificCause(
+                                        failedSqlEntry.getValue()));
             }
 
             // Generate and execute create table scripts

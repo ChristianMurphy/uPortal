@@ -16,6 +16,10 @@ package org.apereo.portal.rest;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.sql.SQLException;
+import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IGroupConstants;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupDefinition;
 import org.apereo.portal.groups.pags.dao.PagsService;
 import org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl;
@@ -28,8 +32,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -103,5 +109,52 @@ public class PagsRESTControllerTest {
 
         Assert.assertEquals(expectedResponse, response);
         org.junit.Assert.assertEquals(404, res.getStatus());
+    }
+
+    @Test
+    public void testFailedUpdateAnswersTheMessageOfTheDatabase() throws Exception {
+        final PersonAttributesGroupDefinitionImpl input =
+                new PersonAttributesGroupDefinitionImpl("groupname", "this is awesome");
+        Mockito.when(mapper.readValue("{}", PersonAttributesGroupDefinitionImpl.class))
+                .thenReturn(input);
+        Mockito.when(pagsService.getPagsDefinitionByName(null, "groupname"))
+                .thenThrow(
+                        new DataIntegrityViolationException(
+                                "could not execute statement", new SQLException("unique index")));
+
+        String response = pagsRESTController.updatePagsGroup(req, res, "groupname", "{}");
+
+        Assert.assertEquals("{ 'error': 'java.sql.SQLException: unique index' }", response);
+        Assert.assertEquals(500, res.getStatus());
+    }
+
+    @Test
+    public void testFailedCreateAnswersTheMessageOfTheDatabase() throws Exception {
+        final PersonAttributesGroupDefinitionImpl input =
+                new PersonAttributesGroupDefinitionImpl("groupname", "this is awesome");
+        final EntityIdentifier parentId = new EntityIdentifier("parent", IEntityGroup.class);
+        final IEntityGroup parent = Mockito.mock(IEntityGroup.class);
+        Mockito.when(mapper.readValue("{}", PersonAttributesGroupDefinitionImpl.class))
+                .thenReturn(input);
+        Mockito.when(pagsService.createPagsDefinition(null, parent, "groupname", "this is awesome"))
+                .thenThrow(
+                        new DataIntegrityViolationException(
+                                "could not execute statement", new SQLException("unique index")));
+
+        final String response;
+        try (MockedStatic<GroupService> groups = Mockito.mockStatic(GroupService.class)) {
+            groups.when(
+                            () ->
+                                    GroupService.searchForGroups(
+                                            "parent",
+                                            IGroupConstants.SearchMethod.DISCRETE,
+                                            IPerson.class))
+                    .thenReturn(new EntityIdentifier[] {parentId});
+            groups.when(() -> GroupService.getGroupMember(parentId)).thenReturn(parent);
+            response = pagsRESTController.createPagsGroup(req, res, "parent", "{}");
+        }
+
+        Assert.assertEquals("{ 'error': 'unique index' }", response);
+        Assert.assertEquals(500, res.getStatus());
     }
 }

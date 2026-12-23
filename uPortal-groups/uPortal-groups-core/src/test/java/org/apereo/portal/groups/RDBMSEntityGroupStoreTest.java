@@ -3,6 +3,7 @@ package org.apereo.portal.groups;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,6 +20,7 @@ import static org.mockito.Mockito.when;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
@@ -33,6 +35,7 @@ import org.apereo.portal.spring.locator.EntityTypesLocator;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -43,6 +46,7 @@ import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.cache.ehcache.EhCacheCacheManager;
 import org.springframework.cache.support.SimpleCacheManager;
 import org.springframework.context.ApplicationContext;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 @RunWith(MockitoJUnitRunner.class)
 public class RDBMSEntityGroupStoreTest {
@@ -306,6 +310,36 @@ public class RDBMSEntityGroupStoreTest {
         when(rs.getInt(3)).thenReturn(1);
         when(rs.getString(4)).thenReturn("ignore-me");
         when(rs.getString(5)).thenReturn("ignore-me");
+    }
+
+    @Test
+    public void testFailedConnectionIsReportedWithTheMessageOfTheDatabase() {
+        try (MockStaticUtil util = new MockStaticUtil()) {
+            store = new RDBMEntityGroupStore();
+            util.rdbmServices
+                    .when(RDBMServices::getConnection)
+                    .thenThrow(
+                            new DataAccessResourceFailureException(
+                                    "no connection", new SQLException("pool is empty")));
+            final String cause = "java.sql.SQLException: pool is empty";
+
+            assertGroupsException(
+                    "Problem retrieving containing groups: " + cause,
+                    () -> store.findParentGroups(entity));
+            assertGroupsException(
+                    "Problem retrieving containing groups: " + cause,
+                    () -> store.findParentGroups(entityGroup));
+            assertGroupsException(
+                    "Problem retrieving member group keys: " + cause,
+                    () -> store.findMemberGroupKeys(entityGroup));
+            assertGroupsException(
+                    "Problem retrieving member groups: " + cause,
+                    () -> store.findMemberGroups(entityGroup));
+        }
+    }
+
+    private static void assertGroupsException(String message, ThrowingRunnable call) {
+        assertEquals(message, assertThrows(GroupsException.class, call).getMessage());
     }
 
     class MockStaticUtil implements AutoCloseable {
