@@ -27,8 +27,9 @@ released in 5.17.3. It sends the widths only, and `[100, 0]` for one column.
 The page sends one width for each column that stays. When a request has fewer widths than the tab
 has columns and no `deleted[]`, `changeColumns` chooses the columns to delete:
 
-* It takes the last columns that the user may delete. A column with a portlet that may not move is
-  skipped, as in 5.17.2.
+* It takes the last columns that the user may delete, if a column that stays can take their
+  portlets. A column with a portlet that may not move is skipped, as in 5.17.2. So is one with a
+  folder from a fragment, which can't be copied. If only one column takes portlets, it stays.
 * Their portlets go to the end of the last column that stays, in the order of the page. If it
   doesn't take them, the next one to its left is tried.
 * If the tab doesn't have enough such columns, the answer is 403 and the layout stays as it was. The
@@ -62,6 +63,8 @@ don't reach it.
   and HSQLDB, which read the layout again after a new sign-in. They fail without the change.
   `aColumnWithAPortletThatMayNotMoveStays` also fails when the fragment's portlets are moved and not
   copied.
+* After the review, two more tests cover a first column that takes no portlets, and a fragment's
+  folder in the last column. Both were a 403 although another column could go.
 * `UpdatePreferencesServletMissingNodeTest` has two new tests for the refusals, which fail without
   the change.
 * `tests/ux/smoke/gallery-columns.spec.ts` in uPortal-start (branch of the same name) goes from three
@@ -78,8 +81,8 @@ into the fragments. From reading the code, 5.17.2 does the same.
 
 ## Upstream
 
-The gallery script and `UpdatePreferencesServlet.changeColumns` of 5.17.3 and later need this. The
-servlet part builds on the restore after a failed action (MOD-I535). Without it, a refusal after the
+The gallery script and `UpdatePreferencesServlet.changeColumns` of 5.17.3 and later need this.
+Upstream needs the restore after a failed action (MOD-I535) first. Without it, a refusal after the
 first move leaves the moved portlets in the session, and the next save writes them. `[100, 0]` from
 an old page in the browser's cache still gives two columns.
 
