@@ -149,6 +149,20 @@ public class PortletDetailsTest {
     }
 
     @Test
+    public void plansThePublicationAndTheExpiration() {
+        details.setState(PortletLifecycleState.APPROVED);
+        details.setPublishDate("2031-05-06");
+        details.setExpirationDate("2031-05-06");
+        assertEquals(
+                List.of("expirationDate admin.portlet-administration.expire.after.publish"),
+                apply());
+        details.setExpirationDate("2031-06-07");
+        assertEquals(List.of(), apply());
+        assertEquals("2031-05-06", PortletDetails.of(form).getPublishDate());
+        assertEquals("2031-06-07", PortletDetails.of(form).getExpirationDate());
+    }
+
+    @Test
     public void storesTheMaintenanceInUtcAndShowsItInTheZoneOfTheServer() {
         details.setState(PortletLifecycleState.MAINTENANCE);
         details.setMaintenanceMessage("Back soon");

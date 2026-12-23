@@ -221,7 +221,7 @@
                 </fieldset>
                 </th:block>
                 <th:block th:if="${#strings.toString(states).contains('EXPIRED')}">
-                <fieldset class="planned for-published">
+                <fieldset class="planned for-approved for-published">
                     <legend th:text="#{auto.expire.optional}">auto.expire.optional</legend>
                     <div class="date-and-time">
                         <input type="date" id="expirationDate" name="expirationDate" class="form-control" th:value="${details.expirationDate}" th:aria-label="#{admin.portlet-administration.date}"
