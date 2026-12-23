@@ -18,14 +18,15 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
 import com.github.benmanes.caffeine.cache.RemovalCause;
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.github.benmanes.caffeine.cache.stats.CacheStats;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
 import org.jspecify.annotations.Nullable;
@@ -34,8 +35,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.cache.CacheManager;
 
 /**
- * A Spring {@link CacheManager} with one Caffeine cache for each {@link CacheRegion} of a fixed
- * list. With an {@link InvalidationChannel}, the regions that replicate send their removals and
+ * A Spring {@link CacheManager} with one Caffeine cache for each {@link CacheRegion} of a list. With an {@link InvalidationChannel}, the regions that replicate send their removals and
  * clears to the other nodes and apply theirs. Without one, every region is local.
  *
  * <p>An unknown cache name gives null, as Spring's contract says. Hibernate's region factory
@@ -45,9 +45,11 @@ public final class InvalidatingCacheManager implements CacheManager, AutoCloseab
 
     private static final Logger logger = LoggerFactory.getLogger(InvalidatingCacheManager.class);
 
-    private final Map<String, InvalidatingCache> caches;
+    private final ConcurrentMap<String, InvalidatingCache> caches = new ConcurrentSkipListMap<>();
     private final Set<String> excludedFromClearAll;
     private final @Nullable InvalidationChannel channel;
+    private final Executor executor;
+    private final Ticker ticker;
 
     /**
      * @param channel sends and receives the invalidations, or null for a single server
@@ -67,18 +69,26 @@ public final class InvalidatingCacheManager implements CacheManager, AutoCloseab
             @Nullable InvalidationChannel channel,
             Set<String> excludedFromClearAll,
             Executor executor) {
-        final Map<String, InvalidatingCache> built = new LinkedHashMap<>();
+        this(regions, channel, excludedFromClearAll, executor, Ticker.systemTicker());
+    }
+
+    /** As above, with the clock the entries expire by. */
+    InvalidatingCacheManager(
+            Collection<CacheRegion> regions,
+            @Nullable InvalidationChannel channel,
+            Set<String> excludedFromClearAll,
+            Executor executor,
+            Ticker ticker) {
+        this.executor = executor;
+        this.ticker = ticker;
+        this.channel = channel;
         for (CacheRegion region : regions) {
-            final InvalidatingCache cache =
-                    new InvalidatingCache(region, build(region, executor), channel);
-            if (built.put(region.getName(), cache) != null) {
+            if (caches.put(region.getName(), build(region)) != null) {
                 throw new IllegalArgumentException("Region listed twice: " + region.getName());
             }
         }
-        this.caches = Collections.unmodifiableMap(built);
         this.excludedFromClearAll =
                 Collections.unmodifiableSet(new HashSet<>(excludedFromClearAll));
-        this.channel = channel;
         if (channel != null) {
             try {
                 channel.start(new Target());
@@ -97,7 +107,26 @@ public final class InvalidatingCacheManager implements CacheManager, AutoCloseab
 
     @Override
     public Collection<String> getCacheNames() {
-        return caches.keySet();
+        return Collections.unmodifiableSet(caches.keySet());
+    }
+
+    /**
+     * Adds a region that the list didn't have, unless there is a cache of that name already.
+     *
+     * @return the cache of that name
+     */
+    public InvalidatingCache addIfAbsent(CacheRegion region) {
+        return caches.computeIfAbsent(region.getName(), name -> build(region));
+    }
+
+    /**
+     * Removes the expired entries of every cache. Caffeine does this on its own only when a cache
+     * is used, so an unused cache would keep them.
+     */
+    public void cleanUp() {
+        for (InvalidatingCache cache : caches.values()) {
+            cache.getNativeCache().cleanUp();
+        }
     }
 
     /** The region's counters, or null for an unknown region. */
@@ -120,16 +149,16 @@ public final class InvalidatingCacheManager implements CacheManager, AutoCloseab
         }
     }
 
-    private static Cache<Object, Object> build(CacheRegion region, Executor executor) {
+    private InvalidatingCache build(CacheRegion region) {
         final Caffeine<Object, Object> builder =
-                Caffeine.newBuilder().recordStats().executor(executor);
+                Caffeine.newBuilder().recordStats().executor(executor).ticker(ticker);
         if (region.getMaximumSize() != CacheRegion.UNBOUNDED) {
             builder.maximumSize(region.getMaximumSize());
         }
         final Duration timeToLive = region.getTimeToLive();
         final Duration timeToIdle = region.getTimeToIdle();
         if (region.hasPerEntryExpiry()) {
-            builder.expireAfter(new PerEntryExpiry(timeToLive));
+            builder.expireAfter(new PerEntryExpiry(timeToLive, timeToIdle));
         } else {
             if (timeToLive != null) {
                 builder.expireAfterWrite(timeToLive);
@@ -139,16 +168,23 @@ public final class InvalidatingCacheManager implements CacheManager, AutoCloseab
             }
         }
         final EvictionListener listener = region.getEvictionListener();
-        if (listener != null) {
+        final EntryTagger tagger = region.getTagger();
+        final InvalidatingCache.TagIndex tags =
+                tagger == null ? null : new InvalidatingCache.TagIndex(tagger);
+        if (listener != null || tags != null) {
+            // Caffeine calls it within the removal of the entry
             builder.evictionListener(
                     (@Nullable Object key, @Nullable Object value, RemovalCause cause) -> {
-                        if (cause == RemovalCause.SIZE && key != null) {
+                        if (tags != null && key != null) {
+                            tags.remove(key, InvalidatingCache.unwrap(value));
+                        }
+                        if (listener != null && cause == RemovalCause.SIZE && key != null) {
                             listener.evicted(
                                     region.getName(), key, InvalidatingCache.unwrap(value));
                         }
                     });
         }
-        return builder.build();
+        return new InvalidatingCache(region, builder.build(), tags, channel);
     }
 
     /** Applies the other nodes' invalidations to this node's caches. */
@@ -213,35 +249,47 @@ public final class InvalidatingCacheManager implements CacheManager, AutoCloseab
         }
     }
 
-    /** The entry's own time to live, else the region's, else none. */
+    /**
+     * The entry's own time to live, else the region's time to live and time to idle, whichever ends
+     * first, else none.
+     */
     private static final class PerEntryExpiry implements Expiry<Object, Object> {
-        private final long defaultNanos;
+        private final long timeToLive;
+        private final long timeToIdle;
 
-        PerEntryExpiry(@Nullable Duration timeToLive) {
-            this.defaultNanos = timeToLive == null ? Long.MAX_VALUE : timeToLive.toNanos();
+        PerEntryExpiry(@Nullable Duration timeToLive, @Nullable Duration timeToIdle) {
+            this.timeToLive = timeToLive == null ? Long.MAX_VALUE : timeToLive.toNanos();
+            this.timeToIdle = timeToIdle == null ? Long.MAX_VALUE : timeToIdle.toNanos();
         }
 
-        private long nanos(Object value) {
-            return value instanceof InvalidatingCache.Expiring
-                    ? ((InvalidatingCache.Expiring) value).timeToLive.toNanos()
-                    : defaultNanos;
+        private long written(Object value, long currentTime) {
+            final InvalidatingCache.Expiring entry = (InvalidatingCache.Expiring) value;
+            entry.writtenAt = currentTime;
+            final Duration own = entry.timeToLive;
+            return own == null ? Math.min(timeToLive, timeToIdle) : own.toNanos();
         }
 
         @Override
         public long expireAfterCreate(Object key, Object value, long currentTime) {
-            return nanos(value);
+            return written(value, currentTime);
         }
 
         @Override
         public long expireAfterUpdate(
                 Object key, Object value, long currentTime, long currentDuration) {
-            return nanos(value);
+            return written(value, currentTime);
         }
 
         @Override
         public long expireAfterRead(
                 Object key, Object value, long currentTime, long currentDuration) {
-            return currentDuration;
+            final InvalidatingCache.Expiring entry = (InvalidatingCache.Expiring) value;
+            if (entry.timeToLive != null || timeToIdle == Long.MAX_VALUE) {
+                return currentDuration;
+            }
+            return timeToLive == Long.MAX_VALUE
+                    ? timeToIdle
+                    : Math.min(timeToIdle, timeToLive - (currentTime - entry.writtenAt));
         }
     }
 }

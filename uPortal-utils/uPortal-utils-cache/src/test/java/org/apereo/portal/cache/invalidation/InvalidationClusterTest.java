@@ -23,6 +23,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 import org.jgroups.View;
@@ -84,11 +85,17 @@ public class InvalidationClusterTest {
                                 CacheRegion.named(FENCE)
                                         .replication(ReplicationMode.REMOVALS)
                                         .build(),
-                                CacheRegion.named(COPY).replication(ReplicationMode.COPY).build(),
+                                CacheRegion.named(COPY)
+.replication(ReplicationMode.COPY)
+.forwardOnly()
+.build(),
                                 // Keys "person:entry", tagged by person
                                 CacheRegion.named(TAGGED)
                                         .replication(ReplicationMode.REMOVALS)
-                                        .taggedBy((key, value) -> ((String) key).split(":")[0])
+                                        .taggedBy(
+(key, value) ->
+Collections.singleton(
+((String) key).split(":")[0]))
                                         .build()),
                         queueCapacity);
         nodes.add(node);
@@ -471,7 +478,7 @@ public class InvalidationClusterTest {
             b.cache(TAGGED).put(key, "b");
         }
 
-        a.cache(TAGGED).evictTagged("student");
+        assertEquals("one of A's own", 1, a.cache(TAGGED).evictTagged("student"));
 
         assertFalse("A removed its own", a.holds(TAGGED, "student:own"));
         await("B removed the student's entries", () -> !b.holds(TAGGED, "student:groups"));
