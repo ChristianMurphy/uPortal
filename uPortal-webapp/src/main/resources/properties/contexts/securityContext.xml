@@ -51,6 +51,11 @@
                        request-handler-ref="csrfTokenRequestHandler" />
     </security:http>
 
+    <!-- Spring Security finds this bean by its name.  A URL that its firewall refuses, such as one with
+         an encoded semicolon, answers 400.  Without the bean the exception leads to the page for 500. -->
+    <bean id="requestRejectedHandler"
+        class="org.springframework.security.web.firewall.HttpStatusRequestRejectedHandler" />
+
     <bean id="sessionAuthenticationStrategy" class="org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy" />
 
     <!-- Keeps a GET request that needs a sign-in, to repeat it afterwards.  Only a request with this
