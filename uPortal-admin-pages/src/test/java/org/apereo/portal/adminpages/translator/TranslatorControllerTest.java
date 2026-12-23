@@ -36,6 +36,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.persistence.PersistenceException;
 import javax.portlet.PortletPreferences;
 import org.apereo.portal.adminpages.AdminPagesMvc;
@@ -254,6 +256,26 @@ public class TranslatorControllerTest {
                                         .param("shownTitle", "before")));
 
         assertEquals("before", page.select("input[name=shownTitle]").val());
+    }
+
+    @Test
+    public void marksTheLanguageOfTheTexts() throws Exception {
+        assertEquals(
+                List.of("fr", "fr", "fr"),
+                show(ADMIN, get(CALENDAR)).select(".form-control[dir=auto]").eachAttr("lang"));
+        assertEquals("fr", show(ADMIN, get(MESSAGES)).select("textarea[dir=auto]").attr("lang"));
+        assertEquals(
+                List.of("English", "French (Canada)"),
+                languages(Locale.ENGLISH, Locale.CANADA_FRENCH));
+    }
+
+    private List<String> languages(Locale... locales) throws Exception {
+        when(this.locales.getLocales(any()))
+                .thenReturn(
+                        Stream.of(locales)
+                                .map(one -> new LocaleBean(one, Locale.ENGLISH))
+                                .collect(Collectors.toList()));
+        return show(ADMIN, get(URL)).select("#language option").eachText();
     }
 
     @Test
