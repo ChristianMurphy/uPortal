@@ -17,7 +17,6 @@ package org.apereo.portal.layout.dlm;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -35,6 +34,7 @@ import java.io.InputStream;
 import java.io.StringReader;
 import java.lang.management.LockInfo;
 import java.lang.management.ManagementFactory;
+import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -46,13 +46,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
+import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.stream.XMLEventReader;
+import javax.xml.stream.events.Attribute;
+import javax.xml.stream.events.XMLEvent;
 import net.sf.ehcache.Ehcache;
 import org.apereo.portal.AuthorizationException;
 import org.apereo.portal.ICounterStore;
@@ -63,6 +68,7 @@ import org.apereo.portal.events.IPortalLayoutEventFactory;
 import org.apereo.portal.i18n.ILocaleStore;
 import org.apereo.portal.jdbc.IDatabaseMetadata;
 import org.apereo.portal.layout.IUserLayoutStore;
+import org.apereo.portal.layout.PortletSubscribeIdResolver;
 import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
@@ -1003,42 +1009,161 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final Document shared = first.getUserLayoutDOM();
         assertSame("the sessions share the cached layout", shared, second.getUserLayoutDOM());
 
+        assertWaitsForTheLayout("addNode", shared, second, () -> addTab(second, "From the second"));
+
+        assertTrue(tabNames(shared).contains("From the second"));
+    }
+
+    /**
+     * Everything else that changes the shared layout document, or reads it, waits too: a change in
+     * another session adds to the document's id map and moves nodes between child lists.
+     */
+    @Test
+    public void readsAndUpdatesWaitWhileAnotherSessionHoldsTheSharedLayout() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager first = signIn(profile);
+        final DistributedLayoutManager second = signIn(profile);
+        final Document shared = first.getUserLayoutDOM();
+        assertSame("the sessions share the cached layout", shared, second.getUserLayoutDOM());
+        final String root = second.getRootFolderId();
+        final String left = addTab(second, "Left");
+        final String right = addTab(second, "Right");
+        final IUserLayoutFolderDescription renamed =
+                (IUserLayoutFolderDescription) second.getNode(left);
+        renamed.setName("Renamed");
+
+        final Map<String, Callable<?>> operations = new LinkedHashMap<>();
+        operations.put("updateNode", () -> second.updateNode(renamed));
+        operations.put(
+                "setUserPreference",
+                () -> {
+                    UserPrefsHandler.setUserPreference(shared, left, "width", second.owner);
+                    return null;
+                });
+        operations.put("getNode", () -> second.getNode(left));
+        operations.put("getParentId", () -> second.getParentId(left));
+        operations.put("getNextSiblingId", () -> second.getNextSiblingId(left));
+        operations.put("getPreviousSiblingId", () -> second.getPreviousSiblingId(right));
+        operations.put("getChildIds", () -> second.getChildIds(root));
+        operations.put("canAddNode", () -> second.canAddNode(second.getNode(left), root, right));
+        operations.put("canMoveNode", () -> second.canMoveNode(right, root, left));
+        operations.put("canDeleteNode", () -> second.canDeleteNode(right));
+        operations.put("moveNode", () -> second.moveNode(right, root, left));
+        operations.put("getAllSubscribedChannels", second::getAllSubscribedChannels);
+        operations.put("getSubscribeId", () -> second.getSubscribeId("no-such-portlet"));
+        operations.put("getSubscribeId in", () -> second.getSubscribeId(root, "no-such-portlet"));
+        operations.put("getUserLayoutReader", second::getUserLayoutReader);
+        operations.put("getNodeDescription", () -> second.getUserLayout().getNodeDescription(left));
+        operations.put("layout getParentId", () -> second.getUserLayout().getParentId(left));
+        operations.put("layout getChildIds", () -> second.getUserLayout().getChildIds(root));
+        operations.put("layout getRootId", () -> second.getUserLayout().getRootId());
+        operations.put(
+                "layout findNodeId",
+                () -> second.getUserLayout().findNodeId(new PortletSubscribeIdResolver("none")));
+        operations.put("deleteNode", () -> second.deleteNode(right));
+        final List<String> problems = new ArrayList<>();
+        for (Map.Entry<String, Callable<?>> operation : operations.entrySet()) {
+            try {
+                assertWaitsForTheLayout(operation.getKey(), shared, second, operation.getValue());
+            } catch (AssertionError e) {
+                problems.add(e.getMessage());
+            }
+        }
+        assertEquals(Collections.emptyList(), problems);
+
+        assertEquals(
+                "renamed in this session's own layout",
+                "Renamed",
+                ((Document) second.owner.getAttribute(Constants.PLF))
+                        .getElementById(left)
+                        .getAttribute("name"));
+        assertFalse("deleted", tabNames(shared).contains("Right"));
+    }
+
+    /** A render reads its layout events for a long time. It must see one state of the layout. */
+    @Test
+    public void aRenderDoesNotSeeAnotherSessionsLaterChange() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager first = signIn(profile);
+        final DistributedLayoutManager second = signIn(profile);
+        final String before = addTab(first, "Before");
+
+        final XMLEventReader render = second.getUserLayoutReader();
+        assertTrue(render.nextEvent().isStartDocument());
+        final String during = addTab(first, "During");
+
+        final List<String> ids = new ArrayList<>();
+        while (render.hasNext()) {
+            final XMLEvent event = render.nextEvent();
+            if (event.isStartElement()) {
+                final Attribute id = event.asStartElement().getAttributeByName(new QName("ID"));
+                if (id != null) {
+                    ids.add(id.getValue());
+                }
+            }
+        }
+        assertTrue(ids.toString(), ids.contains(before));
+        assertFalse(ids.toString(), ids.contains(during));
+    }
+
+    /**
+     * Runs {@code operation} of {@code session} in a thread while this one holds the layout
+     * document. It must wait for that document, and not hold the session's own monitor meanwhile: a
+     * request that keeps database rows locked and waits for that monitor would close a circle that
+     * the database can't see.
+     */
+    private static void assertWaitsForTheLayout(
+            String name, Document shared, DistributedLayoutManager session, Callable<?> operation)
+            throws Exception {
         final AtomicReference<Throwable> failure = new AtomicReference<>();
-        final Thread adding =
+        final Thread thread =
                 new Thread(
                         () -> {
                             try {
-                                addTab(second, "From the second");
+                                operation.call();
                             } catch (Throwable e) {
                                 failure.set(e);
                             }
                         });
         final ThreadMXBean threads = ManagementFactory.getThreadMXBean();
         boolean waitsForTheLayout = false;
+        boolean holdsTheSession = false;
         synchronized (shared) {
-            adding.start();
+            thread.start();
             final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
             while (!waitsForTheLayout
-                    && adding.getState() != Thread.State.TERMINATED
+                    && thread.getState() != Thread.State.TERMINATED
                     && System.nanoTime() < deadline) {
                 // Blocked on the shared document, not on another monitor on the way
-                final LockInfo lock = threads.getThreadInfo(adding.getId()).getLockInfo();
+                final ThreadInfo[] infos =
+                        threads.getThreadInfo(new long[] {thread.getId()}, true, false);
+                final LockInfo lock = infos[0] == null ? null : infos[0].getLockInfo();
                 waitsForTheLayout =
-                        adding.getState() == Thread.State.BLOCKED
-                                && lock != null
+                        lock != null
+                                && infos[0].getThreadState() == Thread.State.BLOCKED
                                 && lock.getIdentityHashCode() == System.identityHashCode(shared);
-                if (!waitsForTheLayout) {
+                if (waitsForTheLayout) {
+                    holdsTheSession =
+                            Arrays.stream(infos[0].getLockedMonitors())
+                                    .anyMatch(
+                                            m ->
+                                                    m.getIdentityHashCode()
+                                                            == System.identityHashCode(session));
+                } else {
                     Thread.sleep(10);
                 }
             }
-            assertFalse(
-                    "added while the layout is held", tabNames(shared).contains("From the second"));
         }
-        adding.join(TimeUnit.SECONDS.toMillis(10));
+        thread.join(TimeUnit.SECONDS.toMillis(10));
 
-        assertTrue("the add waits for the shared layout", waitsForTheLayout);
-        assertNull(failure.get());
-        assertTrue(tabNames(shared).contains("From the second"));
+        assertFalse(name + " ends once the layout is free", thread.isAlive());
+        if (failure.get() != null) {
+            throw new AssertionError(name + " failed", failure.get());
+        }
+        assertTrue(name + " waits for the shared layout", waitsForTheLayout);
+        assertFalse(name + " holds the session's monitor while it waits", holdsTheSession);
     }
 
     /** A new session of zoe: a layout manager wired as the portal's prototype bean, signed in */

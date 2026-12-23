@@ -29,6 +29,7 @@ import java.util.Vector;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.events.XMLEvent;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.xpath.XPathConstants;
 import org.apache.commons.logging.Log;
@@ -57,6 +58,7 @@ import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.spring.locator.PortletDefinitionRegistryLocator;
 import org.apereo.portal.xml.XmlUtilities;
+import org.apereo.portal.xml.stream.XMLEventBufferReader;
 import org.apereo.portal.xml.xpath.XPathOperations;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -195,6 +197,13 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         this.isFragmentOwner = attr != null;
     }
 
+    /**
+     * The document is shared by all sessions of the user. A DOM isn't safe for concurrent use while
+     * someone changes it, so everything that reads or changes it holds the document's monitor.
+     *
+     * <p>Lock order: the document comes first, then this object's monitor, then database rows. Code
+     * that holds this object's monitor, or runs in a transaction, must not wait for the document.
+     */
     @SuppressWarnings("deprecation")
     @Deprecated
     @Override
@@ -288,9 +297,18 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
         final XMLInputFactory xmlInputFactory = this.xmlUtilities.getXmlInputFactory();
 
-        final DOMSource layoutSource = new DOMSource(ul);
+        // The renderer reads its events long after this method returns. Give it a copy, so that the
+        // document is held only while the events are read, and not for a whole render.
+        final List<XMLEvent> events = new ArrayList<>();
         try {
-            return xmlInputFactory.createXMLEventReader(layoutSource);
+            synchronized (ul) {
+                final XMLEventReader reader =
+                        xmlInputFactory.createXMLEventReader(new DOMSource(ul));
+                while (reader.hasNext()) {
+                    events.add(reader.nextEvent());
+                }
+            }
+            return new XMLEventBufferReader(events.listIterator());
         } catch (XMLStreamException e) {
             throw new RuntimeException(
                     "Failed to create Layout XMLStreamReader for user: " + owner.getUserName(), e);
@@ -368,17 +386,19 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
                     "UserLayout has not been initialized for " + owner.getUserName());
         }
 
-        final NodeList channelElements = uld.getElementsByTagName(CHANNEL);
+        synchronized (uld) {
+            final NodeList channelElements = uld.getElementsByTagName(CHANNEL);
 
-        final Set<String> allSubscribedChannels =
-                new LinkedHashSet<String>(channelElements.getLength());
-        for (int nodeIndex = 0; nodeIndex < channelElements.getLength(); nodeIndex++) {
-            final Element channelElement = (Element) channelElements.item(nodeIndex);
-            final String subscribeId = channelElement.getAttribute("ID");
-            allSubscribedChannels.add(subscribeId);
+            final Set<String> allSubscribedChannels =
+                    new LinkedHashSet<String>(channelElements.getLength());
+            for (int nodeIndex = 0; nodeIndex < channelElements.getLength(); nodeIndex++) {
+                final Element channelElement = (Element) channelElements.item(nodeIndex);
+                final String subscribeId = channelElement.getAttribute("ID");
+                allSubscribedChannels.add(subscribeId);
+            }
+
+            return allSubscribedChannels;
         }
-
-        return allSubscribedChannels;
     }
 
     @Override
@@ -390,6 +410,20 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         if (uld == null)
             throw new PortalException(
                     "UserLayout has not been initialized for " + owner.getUserName() + ".");
+
+        synchronized (uld) {
+            return getNode(uld, nodeId);
+        }
+    }
+
+    /*
+     * The methods with a Document parameter need its monitor. They take the document from their
+     * caller, so that one operation works on one document from its first check to its last change:
+     * getUserLayoutDOM() answers another one after an eviction.
+     */
+
+    private IUserLayoutNodeDescription getNode(Document uld, String nodeId) throws PortalException {
+        if (nodeId == null) return null;
 
         // find an element with a given id
         Element element = uld.getElementById(nodeId);
@@ -410,158 +444,172 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     public IUserLayoutNodeDescription addNode(
             IUserLayoutNodeDescription node, String parentId, String nextSiblingId)
             throws PortalException {
-        boolean isChannel = false;
-        IUserLayoutNodeDescription parent = this.getNode(parentId);
-        if (canAddNode(node, parent, nextSiblingId)) {
-            // assign new Id
-            try {
-                if (node instanceof IUserLayoutChannelDescription) {
-                    isChannel = true;
-                    node.setId(this.distributedLayoutStore.generateNewChannelSubscribeId(owner));
-                } else {
-                    node.setId(this.distributedLayoutStore.generateNewFolderId(owner));
-                }
-            } catch (Exception e) {
-                throw new PortalException(
-                        "Exception encountered while "
-                                + "generating new user layout node Id for  for "
-                                + owner.getUserName(),
-                        e);
+        final boolean isChannel = node instanceof IUserLayoutChannelDescription;
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            if (!canAddNode(uld, node, getNode(uld, parentId), nextSiblingId)) {
+                return null;
             }
-
-            Document uld = getUserLayoutDOM();
-            /*
-             * All sessions of the user share the cached layout document, and a DOM isn't safe for
-             * concurrent changes. Two sessions that add to one folder at once could lose a node from
-             * the folder's child list, and the PLF copy of a later change under it then failed.
-             * Hold the document while changing it and copying the change into this session's PLF.
-             */
-            synchronized (uld) {
-                Element childElement = node.getXML(uld);
-                Element parentElement = uld.getElementById(parentId);
-                if (nextSiblingId == null) {
-                    parentElement.appendChild(childElement);
-                } else {
-                    Node nextSibling = uld.getElementById(nextSiblingId);
-                    parentElement.insertBefore(childElement, nextSibling);
-                }
-                // register element id
-                childElement.setIdAttribute(Constants.ATT_ID, true);
-                childElement.setAttribute(Constants.ATT_ID, node.getId());
-                this.updateCacheKey();
-
-                // push into the user's real layout that gets persisted.
-                HandlerUtils.createPlfNodeAndPath(childElement, isChannel, owner);
-            }
-
-            // fire event
-            final int layoutId = this.getLayoutId();
-            if (isChannel) {
-                this.channelsAdded = true;
-                final String fname = ((IUserLayoutChannelDescription) node).getFunctionalName();
-                this.portalEventFactory.publishPortletAddedToLayoutPortalEvent(
-                        this, this.owner, layoutId, parent.getId(), fname);
-            } else {
-                this.portalEventFactory.publishFolderAddedToLayoutPortalEvent(
-                        this, this.owner, layoutId, node.getId());
-            }
-
-            return node;
         }
-        return null;
+
+        // assign new Id, without holding the document for the database's answer
+        try {
+            if (isChannel) {
+                node.setId(this.distributedLayoutStore.generateNewChannelSubscribeId(owner));
+            } else {
+                node.setId(this.distributedLayoutStore.generateNewFolderId(owner));
+            }
+        } catch (Exception e) {
+            throw new PortalException(
+                    "Exception encountered while "
+                            + "generating new user layout node Id for  for "
+                            + owner.getUserName(),
+                    e);
+        }
+
+        final IUserLayoutNodeDescription parent;
+        /*
+         * All sessions of the user share the cached layout document, and a DOM isn't safe for
+         * concurrent changes. Two sessions that add to one folder at once could lose a node from
+         * the folder's child list, and the PLF copy of a later change under it then failed.
+         * Hold the document while changing it and copying the change into this session's PLF.
+         */
+        synchronized (uld) {
+            // Another session may have moved or deleted the parent or the sibling since the check
+            parent = getNode(uld, parentId);
+            if (!canAddNode(uld, node, parent, nextSiblingId)) {
+                return null;
+            }
+
+            Element childElement = node.getXML(uld);
+            Element parentElement = uld.getElementById(parentId);
+            if (nextSiblingId == null) {
+                parentElement.appendChild(childElement);
+            } else {
+                Node nextSibling = uld.getElementById(nextSiblingId);
+                parentElement.insertBefore(childElement, nextSibling);
+            }
+            // register element id
+            childElement.setIdAttribute(Constants.ATT_ID, true);
+            childElement.setAttribute(Constants.ATT_ID, node.getId());
+            this.updateCacheKey();
+
+            // push into the user's real layout that gets persisted.
+            HandlerUtils.createPlfNodeAndPath(childElement, isChannel, owner);
+        }
+
+        // fire event
+        final int layoutId = this.getLayoutId();
+        if (isChannel) {
+            this.channelsAdded = true;
+            final String fname = ((IUserLayoutChannelDescription) node).getFunctionalName();
+            this.portalEventFactory.publishPortletAddedToLayoutPortalEvent(
+                    this, this.owner, layoutId, parent.getId(), fname);
+        } else {
+            this.portalEventFactory.publishFolderAddedToLayoutPortalEvent(
+                    this, this.owner, layoutId, node.getId());
+        }
+
+        return node;
     }
 
     @Override
     public boolean moveNode(String nodeId, String parentId, String nextSiblingId)
             throws PortalException {
-        IUserLayoutNodeDescription parent = this.getNode(parentId);
-        IUserLayoutNodeDescription node = this.getNode(nodeId);
-        String oldParentNodeId = getParentId(nodeId);
-        if (canMoveNode(node, parent, nextSiblingId)) {
-            // must be a folder
-            Document uld = this.getUserLayoutDOM();
-            // The document is shared by the user's sessions: see addNode
-            synchronized (uld) {
-                Element childElement = uld.getElementById(nodeId);
-                Element parentElement = uld.getElementById(parentId);
-                if (nextSiblingId == null) {
-                    parentElement.appendChild(childElement);
-                } else {
-                    Node nextSibling = uld.getElementById(nextSiblingId);
-                    parentElement.insertBefore(childElement, nextSibling);
-                }
-                this.updateCacheKey();
+        final IUserLayoutNodeDescription parent;
+        final IUserLayoutNodeDescription node;
+        final String oldParentNodeId;
+        final Document uld = this.getUserLayoutDOM();
+        // The document is shared by the user's sessions: see addNode
+        synchronized (uld) {
+            parent = getNode(uld, parentId);
+            node = getNode(uld, nodeId);
+            oldParentNodeId = getParentId(uld, nodeId);
+            if (!canMoveNode(uld, node, parent, nextSiblingId)) {
+                return false;
+            }
 
-                // propagate the change into the PLF
-                Element oldParent = uld.getElementById(oldParentNodeId);
-                TabColumnPrefsHandler.moveElement(childElement, oldParent, owner);
-            }
-            // fire event
-            final int layoutId = this.getLayoutId();
-            if (node instanceof IUserLayoutChannelDescription) {
-                this.channelsAdded = true;
-                final String fname = ((IUserLayoutChannelDescription) node).getFunctionalName();
-                this.portalEventFactory.publishPortletMovedInLayoutPortalEvent(
-                        this, this.owner, layoutId, oldParentNodeId, parent.getId(), fname);
+            // must be a folder
+            Element childElement = uld.getElementById(nodeId);
+            Element parentElement = uld.getElementById(parentId);
+            if (nextSiblingId == null) {
+                parentElement.appendChild(childElement);
             } else {
-                this.portalEventFactory.publishFolderMovedInLayoutPortalEvent(
-                        this, this.owner, layoutId, oldParentNodeId, parent.getId());
+                Node nextSibling = uld.getElementById(nextSiblingId);
+                parentElement.insertBefore(childElement, nextSibling);
             }
-            return true;
+            this.updateCacheKey();
+
+            // propagate the change into the PLF
+            Element oldParent = uld.getElementById(oldParentNodeId);
+            TabColumnPrefsHandler.moveElement(childElement, oldParent, owner);
         }
-        return false;
+        // fire event
+        final int layoutId = this.getLayoutId();
+        if (node instanceof IUserLayoutChannelDescription) {
+            this.channelsAdded = true;
+            final String fname = ((IUserLayoutChannelDescription) node).getFunctionalName();
+            this.portalEventFactory.publishPortletMovedInLayoutPortalEvent(
+                    this, this.owner, layoutId, oldParentNodeId, parent.getId(), fname);
+        } else {
+            this.portalEventFactory.publishFolderMovedInLayoutPortalEvent(
+                    this, this.owner, layoutId, oldParentNodeId, parent.getId());
+        }
+        return true;
     }
 
     @Override
     public boolean deleteNode(String nodeId) throws PortalException {
-        if (canDeleteNode(nodeId)) {
-            IUserLayoutNodeDescription nodeDescription = this.getNode(nodeId);
-            String parentNodeId = this.getParentId(nodeId);
-
-            Document uld = this.getUserLayoutDOM();
-            // The document is shared by the user's sessions: see addNode
-            synchronized (uld) {
-                Element ilfNode = uld.getElementById(nodeId);
-                Node parent = ilfNode.getParentNode();
-                if (parent != null) {
-                    parent.removeChild(ilfNode);
-                } else {
-                    throw new PortalException(
-                            "Node \""
-                                    + nodeId
-                                    + "\" has a NULL parent for layout of "
-                                    + owner.getUserName()
-                                    + ".");
-                }
-                this.updateCacheKey();
-
-                // now push into the PLF
-                TabColumnPrefsHandler.deleteNode(ilfNode, owner);
+        final IUserLayoutNodeDescription nodeDescription;
+        final String parentNodeId;
+        final Document uld = this.getUserLayoutDOM();
+        // The document is shared by the user's sessions: see addNode
+        synchronized (uld) {
+            nodeDescription = getNode(uld, nodeId);
+            if (!canDeleteNode(nodeDescription)) {
+                return false;
             }
-            // inform the listeners
-            final int layoutId = this.getLayoutId();
-            if (nodeDescription instanceof IUserLayoutChannelDescription) {
-                final IUserLayoutChannelDescription userLayoutChannelDescription =
-                        (IUserLayoutChannelDescription) nodeDescription;
-                this.portalEventFactory.publishPortletDeletedFromLayoutPortalEvent(
-                        this,
-                        this.owner,
-                        layoutId,
-                        parentNodeId,
-                        userLayoutChannelDescription.getFunctionalName());
+            parentNodeId = getParentId(uld, nodeId);
+
+            Element ilfNode = uld.getElementById(nodeId);
+            Node parent = ilfNode.getParentNode();
+            if (parent != null) {
+                parent.removeChild(ilfNode);
             } else {
-                this.portalEventFactory.publishFolderDeletedFromLayoutPortalEvent(
-                        this,
-                        this.owner,
-                        layoutId,
-                        parentNodeId,
-                        nodeDescription.getId(),
-                        nodeDescription.getName());
+                throw new PortalException(
+                        "Node \""
+                                + nodeId
+                                + "\" has a NULL parent for layout of "
+                                + owner.getUserName()
+                                + ".");
             }
+            this.updateCacheKey();
 
-            return true;
+            // now push into the PLF
+            TabColumnPrefsHandler.deleteNode(ilfNode, owner);
         }
-        return false;
+        // inform the listeners
+        final int layoutId = this.getLayoutId();
+        if (nodeDescription instanceof IUserLayoutChannelDescription) {
+            final IUserLayoutChannelDescription userLayoutChannelDescription =
+                    (IUserLayoutChannelDescription) nodeDescription;
+            this.portalEventFactory.publishPortletDeletedFromLayoutPortalEvent(
+                    this,
+                    this.owner,
+                    layoutId,
+                    parentNodeId,
+                    userLayoutChannelDescription.getFunctionalName());
+        } else {
+            this.portalEventFactory.publishFolderDeletedFromLayoutPortalEvent(
+                    this,
+                    this.owner,
+                    layoutId,
+                    parentNodeId,
+                    nodeDescription.getId(),
+                    nodeDescription.getName());
+        }
+
+        return true;
     }
 
     /**
@@ -571,10 +619,23 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
      * to the corresponding node in the PLF.
      */
     @Override
-    public synchronized boolean updateNode(IUserLayoutNodeDescription node) throws PortalException {
+    public boolean updateNode(IUserLayoutNodeDescription node) throws PortalException {
+        final Document uld = this.getUserLayoutDOM();
+        // The document is shared by the user's sessions: see addNode. The monitor keeps a reload in
+        // another request of this session away from the PLF. The document must come first: see
+        // getUserLayoutDOM.
+        synchronized (uld) {
+            synchronized (this) {
+                return updateNode(uld, node);
+            }
+        }
+    }
+
+    private boolean updateNode(Document uld, IUserLayoutNodeDescription node)
+            throws PortalException {
         if (canUpdateNode(node)) {
             String nodeId = node.getId();
-            IUserLayoutNodeDescription oldNode = getNode(nodeId);
+            IUserLayoutNodeDescription oldNode = getNode(uld, nodeId);
 
             if (oldNode instanceof IUserLayoutChannelDescription) {
                 IUserLayoutChannelDescription oldChanDesc = (IUserLayoutChannelDescription) oldNode;
@@ -587,7 +648,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
                                     + ".");
                 }
                 IUserLayoutChannelDescription newChanDesc = (IUserLayoutChannelDescription) node;
-                updateChannelNode(nodeId, newChanDesc, oldChanDesc);
+                updateChannelNode(uld, nodeId, newChanDesc, oldChanDesc);
             } else {
                 // must be a folder
                 IUserLayoutFolderDescription oldFolderDesc = (IUserLayoutFolderDescription) oldNode;
@@ -597,7 +658,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
                 if (node instanceof IUserLayoutFolderDescription) {
                     IUserLayoutFolderDescription newFolderDesc =
                             (IUserLayoutFolderDescription) node;
-                    updateFolderNode(nodeId, newFolderDesc, oldFolderDesc);
+                    updateFolderNode(uld, nodeId, newFolderDesc, oldFolderDesc);
                 }
             }
             this.updateCacheKey();
@@ -612,17 +673,19 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
      * verified as being allowed changes then they are pushed into both the ILF and the PLF as
      * appropriate. No changes are made until we determine that all changes are allowed.
      *
+     * @param uld the shared layout document, whose monitor the caller holds
      * @param nodeId
      * @param newFolderDesc
      * @param oldFolderDesc
      * @throws PortalException
      */
     private void updateFolderNode(
+            Document uld,
             String nodeId,
             IUserLayoutFolderDescription newFolderDesc,
             IUserLayoutFolderDescription oldFolderDesc)
             throws PortalException {
-        Element ilfNode = (Element) getUserLayoutDOM().getElementById(nodeId);
+        Element ilfNode = uld.getElementById(nodeId);
         List<ILayoutProcessingAction> pendingActions = new ArrayList<ILayoutProcessingAction>();
 
         /*
@@ -753,17 +816,19 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
      * verified as being allowed changes then they are pushed into both the ILF and the PLF as
      * appropriate. No changes are made until we determine that all changes are allowed.
      *
+     * @param uld the shared layout document, whose monitor the caller holds
      * @param nodeId
      * @param newChanDesc
      * @param oldChanDesc
      * @throws PortalException
      */
     private void updateChannelNode(
+            Document uld,
             String nodeId,
             IUserLayoutChannelDescription newChanDesc,
             IUserLayoutChannelDescription oldChanDesc)
             throws PortalException {
-        Element ilfNode = (Element) getUserLayoutDOM().getElementById(nodeId);
+        Element ilfNode = uld.getElementById(nodeId);
         List<ILayoutProcessingAction> pendingActions = new ArrayList<ILayoutProcessingAction>();
         boolean isIncorporated = nodeId.startsWith(Constants.FRAGMENT_ID_USER_PREFIX);
 
@@ -935,7 +1000,10 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     public boolean canAddNode(
             IUserLayoutNodeDescription node, String parentId, String nextSiblingId)
             throws PortalException {
-        return this.canAddNode(node, this.getNode(parentId), nextSiblingId);
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return canAddNode(uld, node, getNode(uld, parentId), nextSiblingId);
+        }
     }
 
     protected boolean canAddNode(
@@ -943,9 +1011,21 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
             IUserLayoutNodeDescription parent,
             String nextSiblingId)
             throws PortalException {
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return canAddNode(uld, node, parent, nextSiblingId);
+        }
+    }
+
+    private boolean canAddNode(
+            Document uld,
+            IUserLayoutNodeDescription node,
+            IUserLayoutNodeDescription parent,
+            String nextSiblingId)
+            throws PortalException {
         // make sure sibling exists and is a child of nodeId
         if (nextSiblingId != null && !nextSiblingId.equals("")) {
-            IUserLayoutNodeDescription sibling = getNode(nextSiblingId);
+            IUserLayoutNodeDescription sibling = getNode(uld, nextSiblingId);
             if (sibling == null) {
                 throw new PortalException(
                         "Unable to find a sibling node "
@@ -956,7 +1036,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
                                 + owner.getUserName()
                                 + ".");
             }
-            if (!parent.getId().equals(getParentId(nextSiblingId))) {
+            if (!parent.getId().equals(getParentId(uld, nextSiblingId))) {
                 throw new PortalException(
                         "Given sibling (\""
                                 + nextSiblingId
@@ -985,7 +1065,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         // so lets see if we can place it at the end of the sibling list and
         // hop left until we get into the correct position.
 
-        Enumeration sibIds = getVisibleChildIds(parent.getId());
+        Enumeration sibIds = getVisibleChildIds(uld, parent.getId());
         List sibs = Collections.list(sibIds);
 
         if (sibs.size() == 0) // last node in list so should be ok
@@ -994,7 +1074,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         // reverse scan so that as changes are made the order of the, as yet,
         // unprocessed nodes is not altered.
         for (int idx = sibs.size() - 1; idx >= 0; idx--) {
-            IUserLayoutNodeDescription prev = getNode((String) sibs.get(idx));
+            IUserLayoutNodeDescription prev = getNode(uld, (String) sibs.get(idx));
 
             if (!isFragmentOwner && !MovementRules.canHopLeft(node, prev)) return false;
             if (prev.getId().equals(nextSiblingId)) return true;
@@ -1005,10 +1085,25 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     @Override
     public boolean canMoveNode(String nodeId, String parentId, String nextSiblingId)
             throws PortalException {
-        return this.canMoveNode(this.getNode(nodeId), this.getNode(parentId), nextSiblingId);
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return canMoveNode(uld, getNode(uld, nodeId), getNode(uld, parentId), nextSiblingId);
+        }
     }
 
     protected boolean canMoveNode(
+            IUserLayoutNodeDescription node,
+            IUserLayoutNodeDescription parent,
+            String nextSiblingId)
+            throws PortalException {
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return canMoveNode(uld, node, parent, nextSiblingId);
+        }
+    }
+
+    private boolean canMoveNode(
+            Document uld,
             IUserLayoutNodeDescription node,
             IUserLayoutNodeDescription parent,
             String nextSiblingId)
@@ -1018,12 +1113,11 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         // do an improper operation.
 
         // are we moving to a new parent?
-        if (!getParentId(node.getId()).equals(parent.getId()))
+        if (!getParentId(uld, node.getId()).equals(parent.getId()))
             return (isFragmentOwner || node.isMoveAllowed())
-                    && canAddNode(node, parent, nextSiblingId);
+                    && canAddNode(uld, node, parent, nextSiblingId);
 
         // same parent. which direction are we moving?
-        Document uld = this.getUserLayoutDOM();
         Element parentE = uld.getElementById(parent.getId());
         Element child = (Element) parentE.getFirstChild();
         int idx = 0;
@@ -1045,18 +1139,19 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         if (nodeIdx < sibIdx
                 || // moving right
                 sibIdx == -1) // appending to end
-        return canMoveRight(node.getId(), nextSiblingId);
-        return canMoveLeft(node.getId(), nextSiblingId);
+        return canMoveRight(uld, node.getId(), nextSiblingId);
+        return canMoveLeft(uld, node.getId(), nextSiblingId);
     }
 
-    private boolean canMoveRight(String nodeId, String targetNextSibId) throws PortalException {
-        IUserLayoutNodeDescription node = getNode(nodeId);
-        Enumeration sibIds = getVisibleChildIds(getParentId(nodeId));
+    private boolean canMoveRight(Document uld, String nodeId, String targetNextSibId)
+            throws PortalException {
+        IUserLayoutNodeDescription node = getNode(uld, nodeId);
+        Enumeration sibIds = getVisibleChildIds(uld, getParentId(uld, nodeId));
         List sibs = Collections.list(sibIds);
 
         for (int idx = sibs.indexOf(nodeId) + 1; idx > 0 && idx < sibs.size(); idx++) {
             String nextSibId = (String) sibs.get(idx);
-            IUserLayoutNodeDescription next = getNode(nextSibId);
+            IUserLayoutNodeDescription next = getNode(uld, nextSibId);
 
             if (nextSibId != null && next.getId().equals(targetNextSibId)) return true;
             else if (!isFragmentOwner && !MovementRules.canHopRight(node, next)) return false;
@@ -1067,14 +1162,15 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         return false; // oops never found the sib. Should never happen.
     }
 
-    private boolean canMoveLeft(String nodeId, String targetNextSibId) throws PortalException {
-        IUserLayoutNodeDescription node = getNode(nodeId);
-        Enumeration sibIds = getVisibleChildIds(getParentId(nodeId));
+    private boolean canMoveLeft(Document uld, String nodeId, String targetNextSibId)
+            throws PortalException {
+        IUserLayoutNodeDescription node = getNode(uld, nodeId);
+        Enumeration sibIds = getVisibleChildIds(uld, getParentId(uld, nodeId));
         List sibs = Collections.list(sibIds);
 
         for (int idx = sibs.indexOf(nodeId) - 1; idx >= 0; idx--) {
             String prevSibId = (String) sibs.get(idx);
-            IUserLayoutNodeDescription prev = getNode(prevSibId);
+            IUserLayoutNodeDescription prev = getNode(uld, prevSibId);
 
             if (!isFragmentOwner && !MovementRules.canHopLeft(node, prev)) return false;
             if (targetNextSibId != null && prev.getId().equals(targetNextSibId)) return true;
@@ -1136,7 +1232,13 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
     @Override
     public String getParentId(String nodeId) throws PortalException {
-        Document uld = this.getUserLayoutDOM();
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return getParentId(uld, nodeId);
+        }
+    }
+
+    private String getParentId(Document uld, String nodeId) throws PortalException {
         Element nelement = uld.getElementById(nodeId);
         if (nelement != null) {
             Node parent = nelement.getParentNode();
@@ -1162,7 +1264,13 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
     @Override
     public String getNextSiblingId(String nodeId) throws PortalException {
-        Document uld = this.getUserLayoutDOM();
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return getNextSiblingId(uld, nodeId);
+        }
+    }
+
+    private String getNextSiblingId(Document uld, String nodeId) throws PortalException {
         Element nelement = uld.getElementById(nodeId);
         if (nelement != null) {
             Node nsibling = nelement.getNextSibling();
@@ -1187,7 +1295,13 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
     @Override
     public String getPreviousSiblingId(String nodeId) throws PortalException {
-        Document uld = this.getUserLayoutDOM();
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return getPreviousSiblingId(uld, nodeId);
+        }
+    }
+
+    private String getPreviousSiblingId(Document uld, String nodeId) throws PortalException {
         Element nelement = uld.getElementById(nodeId);
         if (nelement != null) {
             Node nsibling = nelement.getPreviousSibling();
@@ -1211,19 +1325,22 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
     @Override
     public Enumeration<String> getChildIds(String nodeId) throws PortalException {
-        return getChildIds(nodeId, false);
+        final Document uld = this.getUserLayoutDOM();
+        synchronized (uld) {
+            return getChildIds(uld, nodeId, false);
+        }
     }
 
-    private Enumeration<String> getVisibleChildIds(String nodeId) throws PortalException {
-        return getChildIds(nodeId, true);
+    private Enumeration<String> getVisibleChildIds(Document uld, String nodeId)
+            throws PortalException {
+        return getChildIds(uld, nodeId, true);
     }
 
-    private Enumeration<String> getChildIds(String nodeId, boolean visibleOnly)
+    private Enumeration<String> getChildIds(Document uld, String nodeId, boolean visibleOnly)
             throws PortalException {
         Vector<String> v = new Vector<String>();
-        IUserLayoutNodeDescription node = getNode(nodeId);
+        IUserLayoutNodeDescription node = getNode(uld, nodeId);
         if (node instanceof IUserLayoutFolderDescription) {
-            Document uld = this.getUserLayoutDOM();
             Element felement = uld.getElementById(nodeId);
             for (Node n = felement.getFirstChild(); n != null; n = n.getNextSibling()) {
                 if (n.getNodeType() == Node.ELEMENT_NODE
@@ -1270,7 +1387,9 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     @Override
     public String getSubscribeId(String fname) {
         final Document userLayout = this.getUserLayoutDOM();
-        return new PortletSubscribeIdResolver(fname).traverseDocument(userLayout);
+        synchronized (userLayout) {
+            return new PortletSubscribeIdResolver(fname).traverseDocument(userLayout);
+        }
     }
 
     @Override
@@ -1280,17 +1399,19 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         variables.put("fname", fname);
 
         final Document userLayout = this.getUserLayoutDOM();
-        final Element fnameNode =
-                this.xpathOperations.evaluate(
-                        "//folder[@ID=$parentFolderId]/descendant::channel[@fname=$fname]",
-                        variables,
-                        userLayout,
-                        XPathConstants.NODE);
-        if (fnameNode != null) {
-            return fnameNode.getAttribute("ID");
-        }
+        synchronized (userLayout) {
+            final Element fnameNode =
+                    this.xpathOperations.evaluate(
+                            "//folder[@ID=$parentFolderId]/descendant::channel[@fname=$fname]",
+                            variables,
+                            userLayout,
+                            XPathConstants.NODE);
+            if (fnameNode != null) {
+                return fnameNode.getAttribute("ID");
+            }
 
-        return null;
+            return null;
+        }
     }
 
     /* (non-Javadoc)
@@ -1315,8 +1436,8 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         if (rootNodeId == null) {
             Document layout = getUserLayoutDOM();
 
-            Element rootNode =
-                    this.xpathOperations.evaluate("//layout/folder", layout, XPathConstants.NODE);
+            // The document isn't held for the reset below, which waits for the database
+            Element rootNode = findRootNode(layout);
             if (rootNode == null
                     || !rootNode.getAttribute(Constants.ATT_TYPE)
                             .equals(Constants.ROOT_FOLDER_ID)) {
@@ -1326,9 +1447,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
                                 + ". Resetting corrupted layout.");
                 resetLayout((String) null);
 
-                rootNode =
-                        this.xpathOperations.evaluate(
-                                "//layout/folder", layout, XPathConstants.NODE);
+                rootNode = findRootNode(layout);
                 if (rootNode == null
                         || !rootNode.getAttribute(Constants.ATT_TYPE)
                                 .equals(Constants.ROOT_FOLDER_ID)) {
@@ -1341,6 +1460,12 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
             rootNodeId = rootNode.getAttribute("ID");
         }
         return rootNodeId;
+    }
+
+    private Element findRootNode(Document layout) {
+        synchronized (layout) {
+            return this.xpathOperations.evaluate("//layout/folder", layout, XPathConstants.NODE);
+        }
     }
 
     /*
