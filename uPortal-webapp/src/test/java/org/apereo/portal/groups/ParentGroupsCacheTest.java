@@ -217,6 +217,19 @@ public class ParentGroupsCacheTest {
         }
     }
 
+    @Test
+    public void aDeletedGroupIsGone() throws SQLException {
+        publishIn("Development");
+        assertEquals(Collections.singleton("Development"), shown());
+        final IEntityGroup development = group("Development");
+        // Another request reads the portlet's groups while the group is being deleted
+        development.getChildren();
+        afterNextQuery = this::shown;
+        development.delete();
+        assertEquals(Collections.emptySet(), stored());
+        assertEquals(Collections.emptySet(), shown());
+    }
+
     /** The reader has the old rows when the change is committed, and stores them afterwards. */
     @Test
     public void aReaderDoesntStoreWhatItReadBeforeAChange() throws SQLException {

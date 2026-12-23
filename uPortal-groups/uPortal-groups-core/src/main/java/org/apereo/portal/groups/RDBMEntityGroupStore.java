@@ -1188,6 +1188,12 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 stmnt.close();
             }
             commit(conn);
+            // The members aren't known here, so forget every parent group
+            ParentGroupsCacheGuard.changed(
+                    () -> {
+                        parentGroupEntityCache.clear();
+                        parentGroupEntityGroupCache.clear();
+                    });
 
         } catch (SQLException sqle) {
             rollback(conn);
