@@ -23,6 +23,8 @@ import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -151,6 +153,27 @@ public class LoginTotalsStatisticsControllerTest {
                         + "{\"c\":[{\"v\":\"Date(2026,9,2)\"},{\"v\":0.0},{\"v\":0.0}]},"
                         + "{\"c\":[{\"v\":\"Date(2026,9,3)\"},{\"v\":1.0},{\"v\":2.0}]}]}}",
                 response.getContentAsString());
+    }
+
+    /**
+     * Spring puts the form into the model too, as {@code reportRequest}, so the answer holds the
+     * form's dates. The expected text is what uPortal 5.17's Jackson and Joda-Time modules wrote.
+     */
+    @Test
+    public void jsonReportHoldsTheFormAsBefore() throws Exception {
+        final ModelAndView mav = controller.renderLoginAggregationReport(form);
+        mav.addObject("reportRequest", form);
+
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        new MappingJackson2JsonView()
+                .render(mav.getModel(), new MockHttpServletRequest(), response);
+
+        final JsonNode request =
+                new ObjectMapper().readTree(response.getContentAsString()).get("reportRequest");
+        assertEquals("[2026,10,1]", request.get("start").toString());
+        assertEquals("[2026,10,3]", request.get("end").toString());
+        assertEquals("\"DAY\"", request.get("interval").toString());
+        assertEquals("[1]", request.get("groups").toString());
     }
 
     @Test
