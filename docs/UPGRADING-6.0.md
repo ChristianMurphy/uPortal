@@ -1978,6 +1978,13 @@ and the portlets on the user's own tabs had no match. Importing such a file then
 preferences. Exports now list both, and their import restores both. Files exported from 5.17
 still lack the preferences of the user's own portlets.
 
+## A data export no longer adds default profiles
+
+An export of the layouts used to store a `default` profile for every user without one, as a copy of
+the system user's. It added a row to `UP_USER_PROFILE` for each, and a later export of the profiles
+wrote a file for each. An export now only reads. The exported layouts are the same as before. The
+profiles that earlier exports stored stay, and do no harm.
+
 ## Layout actions on a node the layout no longer has answer 400
 
 A user who is signed in twice can change the layout from both sessions. Each session saves its
