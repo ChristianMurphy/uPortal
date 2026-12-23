@@ -16,33 +16,18 @@ package org.apereo.portal.portlet.container.services;
 
 import jakarta.servlet.http.HttpServletRequest;
 import javax.ccpp.Profile;
-import javax.ccpp.ProfileFactory;
 import org.apache.pluto.container.CCPPProfileService;
 import org.springframework.stereotype.Service;
 
 /**
- * Simple {@link CCPPProfileService}. Calls out to {@link ProfileFactory#getInstance()}, which
- * returns null if no implementation is available.
+ * Always answers that there is no profile. The CC/PP API (JSR-188) has no Jakarta release: its
+ * {@code ProfileFactory} takes a {@code javax.servlet} request.
  */
 @Service("cCPPProfileService")
 public class LocalCCPPProfileServiceImpl implements CCPPProfileService {
 
-    /**
-     * Returns null if no CCPP implementation is available. If a CCPP implementation is available,
-     * may return null if no {@link Profile} can be identified from the request.
-     *
-     * @see
-     *     org.apache.pluto.container.CCPPProfileService#getCCPPProfile(jakarta.servlet.http.HttpServletRequest)
-     */
     @Override
     public Profile getCCPPProfile(HttpServletRequest httpServletRequest) {
-        ProfileFactory profileFactory = ProfileFactory.getInstance();
-        if (null == profileFactory) {
-            // no CCPP implementation available, just return null
-            return null;
-        } else {
-            Profile result = profileFactory.newProfile(httpServletRequest);
-            return result;
-        }
+        return null;
     }
 }
