@@ -74,6 +74,7 @@ The definitions in `uPortal-io-types/src/test/resources/.../5.17` are the files 
 | Import of the nine 5.17 definitions into that portal | all converted. Their exports equal those of uPortal-start's own definitions, apart from the lifecycle date. `search` and `search-launcher` differ by their old preferences and by `preferenceAttributes` in place of a fixed attribute |
 | Specs of the eight components on the converted definitions | 109 passed, and 65 more for search, locale, account, password and User Administration (Chromium 1243, about 9 GB of memory available) |
 | `dataConvertPortlets` on the quickstart database, with Favorites and Session Timeout put back to their old portlets | converts both. A dump of all tables before and after differs only in `UP_PORTLET_DEF` and `UP_PORTLET_DEF_PARAM`, and a second run converts none. Without the Web Component type it adds the type |
+| `dataConvertPortlets` on PostgreSQL 16, on a database that 5.17.9 had created and filled | converts the three `fixture-old-*` definitions, and logs the Session Timeout logout page. A dump of its 2003 rows differs only in the three definitions and their parameters |
 | The page of a user while a definition isn't converted | the channel is missing and only the log says why |
 | A background channel for everyone whose default image isn't offered | shows the image to a guest and to a student. Before the fix the API dropped the image and answered 401 to guests. Both can choose another image, which stays after a reload |
 | Favorites opened by a guest | lists the "News" collection of the quickstart's guest layout, without controls. Before the fix the API answered 401, for which the component says that the session has expired |
@@ -85,6 +86,26 @@ The definitions in `uPortal-io-types/src/test/resources/.../5.17` are the files 
 The last check found a fault that the tests with invented rows had missed: uPortal stores `_` before
 each preference value, so the copy tool warned about values that are fine. The test's rows now have
 the prefix.
+
+In the nightly run 51237858059, the jobs with Oracle fail their comparison: `Copy: oracle-xe-21 to
+hsqldb`, `Copy: sqlserver-2019 to oracle-23` and `In place: oracle-23`. The converted definitions
+differ by exactly `copy-6.0.diff`. The other differences come from Oracle and were never recorded: two
+empty activity descriptions are null, and with Oracle as the source or in place, eight `default`
+profiles are in the export (MOD-I154). `Copy: mariadb-10.6 to sqlserver-2025` stops at its plan, as in
+run 47533546049 of December, because `varchar` columns of the target hold windows-1252 only. The other
+eight jobs that compare a database pass, `In place: sqlserver-2025` among them.
+
+The runs of 415f7c0fe (uPortal) and 2974f6fa2 (uPortal-start):
+
+| Workflow | Run | Result |
+| --- | --- | --- |
+| uPortal CI | 51237836699 | passed |
+| DB integration | 51237848034 | passed |
+| DB copy tool | 51237845224 | failed in `postgres,sqlserver,oracle`: SQL Server refused to drop a test database after `noNextIdAboveTheLargestLongFailsTheRun`. The cause isn't known, and branch `test/sqlserver-drop-in-use` looks for it |
+| uPortal-start CI | 51237847433 | passed |
+| Integration | 51237852002 | passed |
+| HTTP replay | 51237854953 | passed |
+| Migration equivalence, nightly set | 51237858059 | failed in the jobs above |
 
 ## Proposed LOG rows
 
