@@ -24,7 +24,9 @@ import static org.mockito.Mockito.when;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
@@ -36,6 +38,11 @@ import javax.persistence.EntityManagerFactory;
 import javax.persistence.EntityNotFoundException;
 import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.hibernate.StaleCollectionReloadIntegrator;
+import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
+import org.apereo.portal.layout.dao.jpa.OutputPropertyDescriptorImpl;
+import org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl;
+import org.apereo.portal.layout.om.IStylesheetData.Scope;
+import org.apereo.portal.layout.om.IStylesheetDescriptor;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.dao.IPortletTypeDao;
 import org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl;
@@ -88,6 +95,7 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
 
     @Autowired private IPortletTypeDao portletTypeDao;
     @Autowired private IPortletDefinitionDao portletDefinitionDao;
+    @Autowired private IStylesheetDescriptorDao stylesheetDescriptorDao;
 
     private final List<Runnable> cleanups = new ArrayList<>();
     private EntityManagerFactory emf;
@@ -213,26 +221,31 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
     }
 
     private Object cachedLifecycle(long definitionId) {
-        final CollectionPersister lifecycle = lifecyclePersister();
-        final CollectionDataAccess access = lifecycle.getCacheAccessStrategy();
-        final Object key = access.generateCacheKey(definitionId, lifecycle, sessionFactory, null);
+        return cachedCollection(lifecyclePersister(), definitionId);
+    }
+
+    private Object cachedCollection(CollectionPersister collection, long ownerId) {
+        final CollectionDataAccess access = collection.getCacheAccessStrategy();
+        final Object key = access.generateCacheKey(ownerId, collection, sessionFactory, null);
         try (Session session = sessionFactory.openSession()) {
             final Object cached = access.get((SharedSessionContractImplementor) session, key);
-            assertNotNull("the collection region holds the lifecycle ids", cached);
+            assertNotNull("the collection region holds the ids", cached);
             return cached;
         }
     }
 
     /** Node B's caches: the old collection entry, and no lifecycle entries */
     private void restoreOnThisNode(long definitionId, Object staleCollection) {
-        final CollectionPersister lifecycle = lifecyclePersister();
-        final CollectionDataAccess access = lifecycle.getCacheAccessStrategy();
-        final Object key = access.generateCacheKey(definitionId, lifecycle, sessionFactory, null);
-        try (Session session = sessionFactory.openSession()) {
-            access.putFromLoad(
-                    (SharedSessionContractImplementor) session, key, staleCollection, null);
-        }
+        cacheCollection(lifecyclePersister(), definitionId, staleCollection);
         sessionFactory.getCache().evictEntityData(PortletLifecycleEntryImpl.class);
+    }
+
+    private void cacheCollection(CollectionPersister collection, long ownerId, Object entry) {
+        final CollectionDataAccess access = collection.getCacheAccessStrategy();
+        final Object key = access.generateCacheKey(ownerId, collection, sessionFactory, null);
+        try (Session session = sessionFactory.openSession()) {
+            access.putFromLoad((SharedSessionContractImplementor) session, key, entry, null);
+        }
     }
 
     /** Caches the lifecycle as published, and then changes it without this node noticing. */
@@ -321,6 +334,101 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
             assertEquals("log lines after request " + request, request, log.size());
         }
         assertEquals("reads from the database", 2, reads.get());
+    }
+
+    /** Another node deleted the portlet, and this one still has it in its cache. */
+    @Test
+    public void aDeletedDefinitionIsNotFound() {
+        final long id = createPublishedDefinition();
+        sessionFactory.getCache().evictAllRegions();
+        assertEquals(PortletLifecycleState.PUBLISHED, stateOnThisNode(id));
+        execute(
+                () -> {
+                    // Plain JDBC, so this node's cache doesn't notice
+                    getEntityManager()
+                            .unwrap(Session.class)
+                            .doWork(
+                                    connection -> {
+                                        try (Statement statement = connection.createStatement()) {
+                                            for (final String table :
+                                                    new String[] {
+                                                        "UP_PORTLET_LIFECYCLE", "UP_PORTLET_DEF"
+                                                    }) {
+                                                statement.executeUpdate(
+                                                        "delete from "
+                                                                + table
+                                                                + " where PORTLET_DEF_ID = "
+                                                                + id);
+                                            }
+                                        }
+                                    });
+                    return null;
+                });
+        sessionFactory.getCache().evictEntityData(PortletLifecycleEntryImpl.class);
+
+        for (int request = 1; request <= 2; request++) {
+            final EntityManager em = emf.createEntityManager();
+            try {
+                assertNull("request " + request, em.find(PortletDefinitionImpl.class, id));
+            } finally {
+                em.close();
+            }
+        }
+    }
+
+    /** The reread is only for the lifecycle. Other collections fail as they do in Hibernate. */
+    @Test
+    public void aStaleCollectionOfAnotherEntityFailsAsBefore() {
+        final long id =
+                execute(
+                        () -> {
+                            final IStylesheetDescriptor descriptor =
+                                    stylesheetDescriptorDao.createStylesheetDescriptor(
+                                            "stale", "classpath:/stale.xsl");
+                            descriptor.setOutputPropertyDescriptors(
+                                    Arrays.asList(
+                                            new OutputPropertyDescriptorImpl("kept", Scope.SESSION),
+                                            new OutputPropertyDescriptorImpl(
+                                                    "deleted", Scope.SESSION)));
+                            stylesheetDescriptorDao.updateStylesheetDescriptor(descriptor);
+                            return descriptor.getId();
+                        });
+        final CollectionPersister properties =
+                sessionFactory
+                        .getMetamodel()
+                        .collectionPersister(
+                                StylesheetDescriptorImpl.class.getName() + ".outputProperties");
+        sessionFactory.getCache().evictAllRegions();
+        assertNotNull(findDescriptor(id));
+        final Object staleCollection = cachedCollection(properties, id);
+        execute(
+                () -> {
+                    final IStylesheetDescriptor descriptor =
+                            stylesheetDescriptorDao.getStylesheetDescriptor(id);
+                    descriptor.setOutputPropertyDescriptors(
+                            Collections.singletonList(
+                                    new OutputPropertyDescriptorImpl("kept", Scope.SESSION)));
+                    stylesheetDescriptorDao.updateStylesheetDescriptor(descriptor);
+                    return null;
+                });
+        assertNotNull(findDescriptor(id));
+        cacheCollection(properties, id, staleCollection);
+        sessionFactory.getCache().evictEntityData(OutputPropertyDescriptorImpl.class);
+        final List<String> log = startLog();
+
+        assertNull(findDescriptor(id));
+        assertNull(findDescriptor(id));
+        assertEquals(Collections.emptyList(), log);
+        assertNotNull("the entry is still cached", cachedCollection(properties, id));
+    }
+
+    private StylesheetDescriptorImpl findDescriptor(long id) {
+        final EntityManager em = emf.createEntityManager();
+        try {
+            return em.find(StylesheetDescriptorImpl.class, id);
+        } finally {
+            em.close();
+        }
     }
 
     /** The messages that the reload logs until the end of the test. */

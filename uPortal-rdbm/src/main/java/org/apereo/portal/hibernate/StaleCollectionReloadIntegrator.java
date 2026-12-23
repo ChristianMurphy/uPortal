@@ -15,9 +15,11 @@
 package org.apereo.portal.hibernate;
 
 import java.io.Serializable;
+import java.util.Collection;
 import javax.persistence.EntityNotFoundException;
 import org.hibernate.ObjectNotFoundException;
 import org.hibernate.boot.Metadata;
+import org.hibernate.cache.spi.CacheImplementor;
 import org.hibernate.engine.spi.CollectionEntry;
 import org.hibernate.engine.spi.CollectionKey;
 import org.hibernate.engine.spi.PersistenceContext;
@@ -33,14 +35,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Reads a collection from the database when its second-level cache entry has the id of a row that
- * is gone (MOD-I568).
+ * Reads the lifecycle of a portlet definition from the database when its second-level cache entry
+ * has the id of a row that is gone (MOD-I568).
  *
  * <p>The cache keeps only the ids of a collection of entities. A server that missed the removal of
  * such an entry, such as during a network split, can't load the entity with the old id. Hibernate
- * then doesn't find the collection's owner either, and <code>EntityManager.find</code> returns null
- * without a log message, until the cache entry expires. This listener evicts that one collection,
- * logs a warning and initializes the collection again, once.
+ * then doesn't find the definition either, and <code>EntityManager.find</code> returns null without
+ * a log message, until the cache entry expires. This listener evicts that one lifecycle, logs a
+ * warning and reads it again, once. Every other collection fails as Hibernate's own listener does.
  *
  * <p>Configured via the {@link java.util.ServiceLoader} mechanism.
  */
@@ -66,6 +68,12 @@ public class StaleCollectionReloadIntegrator implements Integrator {
     static final class StaleCollectionReloader extends DefaultInitializeCollectionEventListener {
         private static final long serialVersionUID = 1L;
 
+        /**
+         * The only collection this applies to. Its class is in a module that depends on this one.
+         */
+        private static final String LIFECYCLE_ROLE =
+                "org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries";
+
         private static final Logger LOGGER =
                 LoggerFactory.getLogger(StaleCollectionReloadIntegrator.class);
 
@@ -79,22 +87,42 @@ public class StaleCollectionReloadIntegrator implements Integrator {
                     throw e;
                 }
                 super.onInitializeCollection(event);
+                if (((Collection<?>) event.getCollection()).isEmpty()) {
+                    evictOwner(event);
+                    throw e;
+                }
             }
         }
 
         /**
-         * Evicts the collection if the failed read used its cache entry, and says whether it did.
-         * It doesn't ask the cache for the entry: another thread or a replicated removal can take
-         * it out after this thread read it.
+         * Without any rows, the definition itself is probably gone, and only this node's cache
+         * still has it. The next request then asks the database for both.
+         */
+        private static void evictOwner(InitializeCollectionEvent event) {
+            final CollectionEntry entry =
+                    event.getSession()
+                            .getPersistenceContextInternal()
+                            .getCollectionEntry(event.getCollection());
+            final CollectionPersister persister = entry.getLoadedPersister();
+            final Serializable ownerId = entry.getLoadedKey();
+            final CacheImplementor cache = event.getSession().getFactory().getCache();
+            cache.evictCollectionData(persister.getRole(), ownerId);
+            cache.evictEntityData(persister.getOwnerEntityPersister().getEntityName(), ownerId);
+        }
+
+        /**
+         * Evicts the lifecycle if the failed read used its cache entry, and says whether it did. It
+         * doesn't ask the cache for the entry: another thread or a replicated removal can take it
+         * out after this thread read it.
          */
         private static boolean evict(InitializeCollectionEvent event, RuntimeException cause) {
             final PersistenceContext context = event.getSession().getPersistenceContextInternal();
             final CollectionEntry entry = context.getCollectionEntry(event.getCollection());
             final CollectionPersister persister = entry.getLoadedPersister();
-            if (!persister.hasCache()) {
+            final String role = persister.getRole();
+            if (!LIFECYCLE_ROLE.equals(role) || !persister.hasCache()) {
                 return false;
             }
-            final String role = persister.getRole();
             final Serializable ownerId = entry.getLoadedKey();
             // Hibernate registers a collection here when it reads it from the database. A second
             // read in the same session would skip it, and hide the failure.
