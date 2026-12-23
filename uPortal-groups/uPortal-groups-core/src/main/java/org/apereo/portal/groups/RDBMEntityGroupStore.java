@@ -37,6 +37,7 @@ import org.apereo.portal.utils.cache.EhcacheDefaultCaches;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.NestedExceptionUtils;
 
 /** Store for <code>EntityGroupImpl</code>. */
 public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants {
@@ -627,8 +628,9 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 ps.close();
             }
         } catch (Exception e) {
-            LOG.error("RDBMEntityGroupStore.findParentGroupsForEntity(): " + e);
-            throw new GroupsException("Problem retrieving containing groups: " + e);
+            final Throwable cause = NestedExceptionUtils.getMostSpecificCause(e);
+            LOG.error("RDBMEntityGroupStore.findParentGroupsForEntity(): " + cause);
+            throw new GroupsException("Problem retrieving containing groups: " + cause);
         } finally {
             RDBMServices.releaseConnection(conn);
         }
@@ -682,8 +684,9 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 ps.close();
             }
         } catch (Exception e) {
-            LOG.error("RDBMEntityGroupStore.findParentGroupsForGroup(): " + e);
-            throw new GroupsException("Problem retrieving containing groups: " + e);
+            final Throwable cause = NestedExceptionUtils.getMostSpecificCause(e);
+            LOG.error("RDBMEntityGroupStore.findParentGroupsForGroup(): " + cause);
+            throw new GroupsException("Problem retrieving containing groups: " + cause);
         } finally {
             RDBMServices.releaseConnection(conn);
         }
@@ -785,8 +788,9 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 ps.close();
             }
         } catch (Exception sqle) {
-            LOG.error("RDBMEntityGroupStore.findMemberGroupKeys(): " + sqle);
-            throw new GroupsException("Problem retrieving member group keys: " + sqle);
+            final Throwable cause = NestedExceptionUtils.getMostSpecificCause(sqle);
+            LOG.error("RDBMEntityGroupStore.findMemberGroupKeys(): " + cause);
+            throw new GroupsException("Problem retrieving member group keys: " + cause);
         } finally {
             RDBMServices.releaseConnection(conn);
         }
@@ -837,8 +841,9 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 ps.close();
             }
         } catch (Exception sqle) {
-            LOG.error("RDBMEntityGroupStore.findMemberGroups(): " + sqle);
-            throw new GroupsException("Problem retrieving member groups: " + sqle);
+            final Throwable cause = NestedExceptionUtils.getMostSpecificCause(sqle);
+            LOG.error("RDBMEntityGroupStore.findMemberGroups(): " + cause);
+            throw new GroupsException("Problem retrieving member groups: " + cause);
         } finally {
             RDBMServices.releaseConnection(conn);
         }

@@ -22,6 +22,7 @@ import org.apereo.portal.concurrency.IEntityLock;
 import org.apereo.portal.concurrency.IEntityLockService;
 import org.apereo.portal.concurrency.LockingException;
 import org.apereo.portal.properties.PropertiesManager;
+import org.springframework.core.NestedExceptionUtils;
 
 public class ReferenceEntityLockService implements IEntityLockService {
     private static final Log log = LogFactory.getLog(ReferenceEntityLockService.class);
@@ -171,7 +172,7 @@ public class ReferenceEntityLockService implements IEntityLockService {
         } catch (Exception e) {
             eMsg =
                     "ReferenceEntityLockingService.initialize(): Failed to instantiate entity lock store. "
-                            + e;
+                            + NestedExceptionUtils.getMostSpecificCause(e);
             log.error(eMsg);
             throw new LockingException(eMsg);
         }
