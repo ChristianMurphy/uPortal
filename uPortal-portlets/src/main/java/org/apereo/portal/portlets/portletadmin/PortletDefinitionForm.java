@@ -730,7 +730,7 @@ public class PortletDefinitionForm implements Serializable {
 
         Calendar cal = Calendar.getInstance();
         cal.setTime(getPublishDate());
-        cal.set(Calendar.HOUR, getPublishHour());
+        cal.set(Calendar.HOUR, getPublishHour() % 12);
         cal.set(Calendar.MINUTE, getPublishMinute());
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
@@ -751,7 +751,7 @@ public class PortletDefinitionForm implements Serializable {
 
         Calendar cal = Calendar.getInstance();
         cal.setTime(getExpirationDate());
-        cal.set(Calendar.HOUR, getExpirationHour());
+        cal.set(Calendar.HOUR, getExpirationHour() % 12);
         cal.set(Calendar.MINUTE, getExpirationMinute());
         cal.set(Calendar.SECOND, 0);
         cal.set(Calendar.MILLISECOND, 0);
