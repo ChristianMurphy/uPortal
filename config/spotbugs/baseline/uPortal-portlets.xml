@@ -32,9 +32,6 @@
     <Match><Class name="org.apereo.portal.portlets.marketplace.PortletMarketplaceController"/><Method name="getPortletTabInfo"/><Bug pattern="XPATH_INJECTION"/></Match>
     <Match><Class name="org.apereo.portal.portlets.marketplace.PortletMarketplaceController"/><Method name="setUpInitialView"/><Bug pattern="CRLF_INJECTION_LOGS"/></Match>
     <Match><Class name="org.apereo.portal.portlets.marketplace.PortletMarketplaceController"/><Method name="setUpInitialView"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.popular.PopularPortletsController"/><Method name="getCounts"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.popular.PortletUsage"/><Method name="compareTo"/><Bug pattern="DM_BOXED_PRIMITIVE_FOR_COMPARE"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.popular.PortletUsage"/><Method name="compareTo"/><Bug pattern="EQ_COMPARETO_USE_OBJECT_EQUALS"/></Match>
     <Match><Class name="org.apereo.portal.portlets.portletadmin.PortletAdministrationHelper"/><Method name="addPermissionsFromRequestToForm"/><Bug pattern="CRLF_INJECTION_LOGS"/></Match>
     <Match><Class name="org.apereo.portal.portlets.portletadmin.PortletDefinitionForm"/><Field name="logger"/><Bug pattern="SE_BAD_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlets.portletadmin.PortletDefinitionForm"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>

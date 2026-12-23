@@ -39,9 +39,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Counts how many times users added each portlet to their layouts, from the daily portlet-layout
- * aggregations of the group of all users, as the Popular Portlets portlet does ({@code
- * PopularPortletsController}). Portlets that no longer exist, and portlets the user may not
- * subscribe to, are left out.
+ * aggregations of the group of all users. Portlets that no longer exist, and portlets the user may
+ * not subscribe to, are left out.
  */
 @Service
 public class PopularPortletsService {

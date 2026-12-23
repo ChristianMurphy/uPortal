@@ -697,25 +697,6 @@
     </portlet>
 
     <portlet>
-        <portlet-name>PopularPortlets</portlet-name>
-        <display-name xml:lang="en">Most Popular Apps</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
-        <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/PopularPortlets-portlet.xml</value>
-        </init-param>
-        <expiration-cache>0</expiration-cache>
-        <supports>
-            <mime-type>text/html</mime-type>
-            <portlet-mode>VIEW</portlet-mode>
-        </supports>
-        <supported-locale>en</supported-locale>
-        <portlet-info>
-            <title>Most Popular Apps</title>
-        </portlet-info>
-    </portlet>
-
-    <portlet>
         <portlet-name>Login</portlet-name>
         <display-name xml:lang="en">Login</display-name>
         <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
