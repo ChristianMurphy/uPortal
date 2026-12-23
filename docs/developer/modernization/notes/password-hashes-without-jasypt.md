@@ -55,7 +55,13 @@ The first commit adds only the hashes and a test that reads them, and that test 
 
 ## Evidence
 
-The tests, SpotBugs and the runs against a portal have not finished. This part gets their results.
+* `StoredPasswordHashesTest` of the first commit: 4 of 4 pass with jasypt 1.9.3 itself, run by hand
+  with JUnit on JDK 11.
+* uPortal CI run 51225574332 passes with the code of this branch, on JDK 21 and 25. It runs every
+  module's tests and SpotBugs.
+* The runs of uPortal-start's Integration and HTTP replay workflows, started by hand, are in the
+  report of this topic.
+* Not checked: the upgrade at sign-in in a cluster, and an encrypted property in a running portal.
 
 A local program let jasypt 1.9.3 and `PasswordBasedTextEncryptor` read each other's output for 500
 texts of 0 to 499 random characters. Every text came back unchanged, in both directions.
