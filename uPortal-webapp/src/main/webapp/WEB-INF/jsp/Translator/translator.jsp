@@ -173,6 +173,7 @@
           messages: {
               messageTranslationSaved: '<spring:message code="message.translation.has.been.succesfully.saved" htmlEscape="false" javaScriptEscape="true" />',
               portletTranslationSaved: '<spring:message code="portlet.definition.translation.has.been.succesfully.saved" htmlEscape="false" javaScriptEscape="true" />',
+              messageIncomplete: '<spring:message code="translation.message.incomplete" htmlEscape="false" javaScriptEscape="true" />',
               translationNotSaved: '<spring:message code="translation.save.fail" htmlEscape="false" javaScriptEscape="true" />'
           }
       });

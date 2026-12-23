@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import javax.portlet.ResourceResponse;
 import org.apereo.portal.i18n.LocaleManagerFactory;
 import org.apereo.portal.i18n.Message;
 import org.apereo.portal.i18n.dao.IMessageDao;
@@ -83,7 +84,8 @@ public class MessageEntityTranslationController {
     public ModelAndView postTranslation(
             @RequestParam("id") String code,
             @RequestParam("locale") String localeStr,
-            @RequestParam("value") String value) {
+            @RequestParam("value") String value,
+            ResourceResponse response) {
         final Locale locale = localeManagerFactory.parseLocale(localeStr);
         if (locale != null && StringUtils.hasText(code) && StringUtils.hasText(value)) {
             final Message message = messageDao.getMessage(code, locale);
@@ -94,6 +96,9 @@ public class MessageEntityTranslationController {
                 // if message is not found in the backend storage, a new one must be created
                 messageDao.createMessage(code, locale, value);
             }
+        } else {
+            // The page reports this as a translation that wasn't saved
+            response.setProperty(ResourceResponse.HTTP_STATUS_CODE, "400");
         }
         return new ModelAndView("json");
     }

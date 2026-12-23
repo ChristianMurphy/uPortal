@@ -50,6 +50,8 @@ class ModernTranslatorPortlet {
                     'Message translation has been successfully saved',
                 portletTranslationSaved:
                     'Portlet definition translation has been successfully saved',
+                messageIncomplete:
+                    'The translation was not saved. Enter a code and a value.',
                 translationNotSaved:
                     'The translation could not be saved. Try again later.',
             },
@@ -355,8 +357,11 @@ class ModernTranslatorPortlet {
                     this.options.messages.messageTranslationSaved
                 );
             } else {
+                // The server refuses a blank code or value with 400
                 this.showErrorMessage(
-                    this.options.messages.translationNotSaved
+                    response.status === 400
+                        ? this.options.messages.messageIncomplete
+                        : this.options.messages.translationNotSaved
                 );
             }
         } catch (error) {
