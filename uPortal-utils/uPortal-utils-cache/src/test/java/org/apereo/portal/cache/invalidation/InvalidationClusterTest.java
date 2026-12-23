@@ -39,7 +39,7 @@ import org.springframework.cache.Cache;
  * and flow control).
  *
  * <p>Where a test checks that something was not sent, node A first sends a removal of a fence key
- * and the test waits until node B applied it. A batch sent before the fence has then arrived.
+ * and the test waits until node B recorded it. A batch sent before the fence has then arrived.
  */
 public class InvalidationClusterTest {
 
@@ -102,12 +102,15 @@ public class InvalidationClusterTest {
         return node;
     }
 
-    /** Node A removes a fence key and waits until B removed it: what A sent before has arrived. */
+    /** Node A removes a fence key and waits until B recorded it: what A sent before has arrived. */
     private static void fence(TestNode a, TestNode b) {
         final String key = "fence-" + UUID.randomUUID();
         b.cache(FENCE).put(key, "x");
         a.cache(FENCE).evict(key);
-        await(b.name + " applied the fence", () -> !b.holds(FENCE, key));
+        // The wire records a batch after the node applied it
+        await(
+                b.name + " applied the fence",
+                () -> b.wire.entries().stream().anyMatch(received -> key.equals(received.key)));
     }
 
     @Test
