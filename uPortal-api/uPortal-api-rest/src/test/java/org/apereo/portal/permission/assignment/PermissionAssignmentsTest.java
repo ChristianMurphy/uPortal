@@ -31,7 +31,6 @@ import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPermissionStore;
-import org.apereo.portal.security.IPerson;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -48,7 +47,7 @@ public class PermissionAssignmentsTest {
     @Before
     public void setUp() {
         final IAuthorizationService authorizationService = mock(IAuthorizationService.class);
-        when(authorizationService.newPrincipal("local.1", IPerson.class)).thenReturn(target);
+        when(authorizationService.newPrincipal("local.1", IEntityGroup.class)).thenReturn(target);
         when(authorizationService.newPrincipal("local.14", IEntityGroup.class)).thenReturn(staff);
         when(target.getKey()).thenReturn("local.1");
         when(target.getPrincipalString()).thenReturn(TARGET);
@@ -86,10 +85,10 @@ public class PermissionAssignmentsTest {
     public void listsWhoHasAPermissionOnTheTarget() {
         // A record can also deny, so only the answer of the authorization service counts
         final IPermission[] stored = {
-            permission("VIEW_GROUP", "12.local.14", TARGET),
-            permission("EDIT_GROUP", "12.local.14", TARGET)
+            permission("VIEW_GROUP", "12.local.14", "local.1"),
+            permission("EDIT_GROUP", "12.local.14", "local.1")
         };
-        when(permissionStore.select(null, null, null, TARGET, null)).thenReturn(stored);
+        when(permissionStore.select(null, null, null, "local.1", null)).thenReturn(stored);
         when(staff.hasPermission("UP_GROUPS", "VIEW_GROUP", "local.1")).thenReturn(true);
 
         final List<JsonPermission> result = assignments.getAssignmentsOnTarget(TARGET, false);

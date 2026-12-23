@@ -42,3 +42,4 @@ Nobody has looked at the parts in Firefox, in Safari or with a screen reader.
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
 | MOD-I? | Permissions | The permission editor left out a person when another one with the same name was in the same group. | **Fixed** ("fix(permissions): show every person when some have the same name"). `AssignmentTest` fails without it. |
+| MOD-I? | Permissions | "View Permissions" of a group in Groups Administration was always empty. The listing asked for a person with the key of the group. The permissions on a group or a person also left out every direct one, because they were looked up with the principal string and not with the key. | **Fixed** ("fix(permissions): list the permissions of groups"). `PermissionAssignmentsTest` fails without it. |
