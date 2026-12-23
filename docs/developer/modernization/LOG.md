@@ -2327,11 +2327,14 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   found a cache test that counted too early, and headers of the portlet list that broke in the
   middle of a word at 320 px. Both are corrected. On `ec3c698712` (uPortal) and
   `1faeb1e723` (uPortal-start) each job passed but the one on a Mac (MOD-D65).
-* **Landing 32 (coordinator, 2026-12-23):** staged on `staging/landing-32`:
+* **Landing 32 (coordinator, 2026-12-23):** staged on `staging/landing-32b`:
   * `ci/mac-nightly-only` (MOD-D65).
   * Admin pages in place of the portlets Tenant Manager and Translator (MOD-I667, MOD-I668,
     `notes/admin-pages-tenant-manager.md`, `notes/admin-pages-translator.md`).
   * A person lookup takes the user name literally.
+
+  The first run on `staging/landing-32` found an outdated list of database differences in
+  `DaoQueryGoldenTest`, on the databases that ignore case.
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -3068,6 +3071,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I666 | Portlets | The time zone in the Calendar's settings can't be saved, because `editCalendars.jsp` in CalendarPortlet 2.7.4 escapes the form's URL twice. 5.17.9 has it too | **Open.** (`notes/gallery-fewer-columns.md`) |
 | MOD-I667 | Import and export | The export of a portlet definition leaves out its translations, so an import into another portal loses them, since 4.0 | **Open.** It needs an optional element in the schema, the exporter and the importer. (`notes/admin-pages-translator.md`) |
 | MOD-I668 | Translator | A message in the database can be changed on the page and not deleted | **Open.** `IMessageDao.deleteMessage` exists. (`notes/admin-pages-translator.md`) |
+| MOD-I669 | Tenants | When administrators add the same tenant at the same moment, it can be stored with the contact of one of them and have the contact of another in its administrators group. An update of the tenant repairs it | **Open.** `TenantService.createTenant` could check and create under a lock. A cluster needs a lock in the database. |
+| MOD-I670 | Admin pages | On MariaDB, a user name in another case in the address of a person's page finds two results and answers 500 | **Open.** 404 would fit. |
 
 ## Open questions
 
