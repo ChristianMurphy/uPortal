@@ -75,7 +75,9 @@ public class PersonLookup {
      *     them
      */
     public IPersonAttributes find(String username, IPerson person) {
-        final IPersonAttributes found = personLookupHelper.findPerson(person, username);
+        // The person directory would take a * for any text and find other people
+        final IPersonAttributes found =
+                username.contains("*") ? null : personLookupHelper.findPerson(person, username);
         if (found == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
