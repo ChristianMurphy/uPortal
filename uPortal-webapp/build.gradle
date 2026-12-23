@@ -137,8 +137,6 @@ dependencies {
     testRuntimeOnly "org.mariadb.jdbc:mariadb-java-client:${mariadbJdbcVersion}"
     testRuntimeOnly "org.postgresql:postgresql:${postgresqlJdbcVersion}"
 
-    implementation "org.webjars:webjars-locator-core:0.59"
-    
     webjars "org.jasig.resourceserver:resource-server-content:${resourceServerVersion}"
     webjars "org.webjars.npm:bootstrap:${bootstrapVersion}"
     webjars "org.webjars.npm:jstree:${jstreeVersion}"
