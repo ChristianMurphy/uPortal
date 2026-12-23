@@ -2760,6 +2760,7 @@ The Translator portlet is now a server-rendered page at `/uPortal/admin/translat
 Check these points:
 
 * A field that is empty or has the original text isn't stored, and users see the original.
+* The page stores only the fields that the user changed. What someone else changed in the meantime stays.
 * `WEB-INF/jsp/Translator/`, the context `Translator-portlet.xml` and the script `modern-translator.js`
   are gone. A site that changed the JSP moves its change to a copy of the template in
   `admin-pages/translator/`.
