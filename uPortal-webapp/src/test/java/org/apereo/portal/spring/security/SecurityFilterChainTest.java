@@ -27,6 +27,7 @@ import static org.mockito.Mockito.when;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.portlet.PortletRequest;
 import javax.portlet.PortletSession;
@@ -61,6 +62,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 /**
  * Requests through the Spring Security filter chain that {@code securityContext.xml} sets up, with
@@ -71,6 +74,8 @@ public class SecurityFilterChainTest {
     private static final String ADMIN = "admin";
     private static final String STUDENT = "student";
     private static final String TOKEN = "a.bearer.token";
+    private static final String CSRF_TOKEN_KEY =
+            HttpSessionCsrfTokenRepository.class.getName() + ".CSRF_TOKEN";
 
     private final IPersonManager personManager = mock(IPersonManager.class);
     private final IdTokenFactory idTokenFactory = mock(IdTokenFactory.class);
@@ -204,6 +209,54 @@ public class SecurityFilterChainTest {
 
         assertSame(admin, savedIn(restored));
         assertSame(admin, seenBy(get("/f/welcome/normal/render.uP", restored)));
+    }
+
+    @Test
+    public void aRequestThatNeedsNoCsrfTokenDoesNotReadItFromTheSession() throws Exception {
+        final AtomicInteger reads = new AtomicInteger();
+        final HttpSession session =
+                new MockHttpSession() {
+                    @Override
+                    public Object getAttribute(String name) {
+                        if (name.equals(CSRF_TOKEN_KEY)) {
+                            reads.incrementAndGet();
+                        }
+                        return super.getAttribute(name);
+                    }
+                };
+
+        send(get("/api/session.json", session));
+
+        assertEquals("reads of the token", 0, reads.get());
+    }
+
+    @Test
+    public void aProtectedRequestNeedsTheTokenOfItsSession() throws Exception {
+        final HttpSession session = signIn(new MockHttpSession(), STUDENT);
+        final String token = tokenOnAPageOf(session);
+
+        assertEquals(200, post(session, token));
+        assertEquals(403, post(session, null));
+        assertEquals(403, post(session, tokenOnAPageOf(signIn(new MockHttpSession(), ADMIN))));
+    }
+
+    /** The token as a page of the session has it. */
+    private String tokenOnAPageOf(HttpSession session) throws Exception {
+        final AtomicReference<String> token = new AtomicReference<>();
+        send(
+                get("/f/welcome/normal/render.uP", session),
+                (request, response) ->
+                        token.set(((CsrfToken) request.getAttribute("_csrf")).getToken()));
+        return token.get();
+    }
+
+    private int post(HttpSession session, String token) throws Exception {
+        final MockHttpServletRequest request = get("/api/favorites", session);
+        request.setMethod("POST");
+        if (token != null) {
+            request.addHeader("X-CSRF-TOKEN", token);
+        }
+        return send(request).getStatus();
     }
 
     private void targetOfSwap(HttpSession session, String username) {

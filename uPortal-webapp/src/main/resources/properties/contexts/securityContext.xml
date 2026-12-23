@@ -42,10 +42,21 @@
         <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy"
                                      authentication-strategy-explicit-invocation="true" />
         <!-- Apply Spring Security's baked-in CSRF solution to most non-GET, non-HEAD requests -->
-        <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher"/>
+        <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher"
+                       request-handler-ref="csrfTokenRequestHandler" />
     </security:http>
 
     <bean id="sessionAuthenticationStrategy" class="org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy" />
+
+    <!-- With an attribute name set, the token is read from the session, or created, only when a page,
+         a URL or a protected request needs it. -->
+    <bean id="csrfTokenRequestHandler" class="org.apereo.portal.security.csrf.SharedCsrfTokenRequestHandler">
+        <constructor-arg>
+            <bean class="org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler">
+                <property name="csrfRequestAttributeName" value="_csrf" />
+            </bean>
+        </constructor-arg>
+    </bean>
 
     <!-- The code that authenticates a user saves the security context here.  Nothing saves a changed
          context at the end of a request (Spring Security 6 behaves the same way). -->
