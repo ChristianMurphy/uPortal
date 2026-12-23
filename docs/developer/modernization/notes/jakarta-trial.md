@@ -21,9 +21,9 @@ changed line. The 26 flows needed none. ADR 0012 doesn't have to come before the
 
 ## What was not tested
 
-* The replay against 5.17, the query budgets and the other checks of uPortal-start. I didn't run its
-  CI: it runs the portal on JDK 11, which can't load Java 17 class files.
-* CAS sign-in, LDAP, Redis sessions, SMTP, Soffit, a cluster, JDK 25, and every database but HSQLDB.
+* The query budgets, G-index, G-migrate and the other checks of uPortal-start. I didn't run its CI: it runs the portal on JDK 11, which can't load Java 17 class files.
+* LDAP, Redis sessions, SMTP, Soffit, a cluster, JDK 25, and databases other than HSQLDB and
+  PostgreSQL 16.
 * The 9 right-to-left specs, which need `-PtestPortalLocales`.
 * Flows and steps that neither the specs nor the list under "ADR 0012" cover.
 * SpotBugs, Spotless and the ArchUnit freeze check in CI. I didn't read a CI run.
@@ -43,6 +43,8 @@ changed line. The 26 flows needed none. ADR 0012 doesn't have to come before the
 | uPortal-start `portalInit` | passes with `-PjakartaTransform`: 14 WARs converted and deployed, and the data of uPortal, Calendar, NewsReader, Announcements and SimpleContent imported |
 | Playwright, `tests/api` and `tests/ux/smoke` | 263 passed, 0 failed |
 | Playwright, the other `tests/ux` directories | 204 passed, 9 skipped (Chromium 1243) |
+| PostgreSQL 16.16, a local server | `dbVerify` against the 5.17 reference for PostgreSQL 18: zero drift in structure, data, names and generators. All data imports pass. `tests/api` and `tests/ux/smoke`: 263 passed, 0 failed |
+| CAS 8.0.2 | `tests/ux/auth` and `cas-proxy-test.spec.ts` with `authMode=cas`: 6 passed, 2 skipped. A proxy ticket is issued and validated |
 | `dataExport` | 93 portlet definitions and 12 layouts. One layout fails, and the `javax` build fails on it with the same error. The 12 files are the same from both |
 
 The rows above `portalInit` come from a plain Tomcat with a small data set of my own, before I had
@@ -51,6 +53,9 @@ access to uPortal-start.
 `popular-portlets.spec.ts` failed once. Specs that ran earlier in the same database had added portlets
 to its list, and the row it looks for moved to page 2. After I cleared those rows, its 11 tests passed.
 They are part of the 204.
+
+Docker doesn't run here. So PostgreSQL is Ubuntu's own package and not the pinned image, and CAS is the
+WAR of the bundled image's version, with `docker/cas/config` and its service file.
 
 **Control.** I ran the unchanged `javax` branch on Tomcat 9.0.124 and JDK 11 against the same
 database, and requested the same 70 or so pages and REST addresses from both. The differences:
@@ -64,6 +69,31 @@ database, and requested the same 70 or so pages and REST addresses from both. Th
 
 The browser steps below gave the same result on both portals.
 
+## The HTTP replay against 5.17
+
+I ran `tests/replay` on both branches on this machine, each after a reset. The `javax` branch passes
+with 0 unexplained differences, on JDK 11. The Jakarta portal, on JDK 21, fails. Comparing the 2,387
+answers of the two portals with each other gives 579 equal answers, 1,753 that differ only in
+`X-XSS-Protection`, and 55 others:
+
+| Requests | Difference | Cause |
+| --- | --- | --- |
+| 24 | An address with a slash at the end answers 404. It was 200. The routes are `/api/session.json/`, `/api/groups/`, `/api/v4-3/dlm/layout.json/`, `/api/v5-0/people/me/` and `/api/v5-0/portal/search/` | Spring 6 no longer matches it. The replay counts this as lost access |
+| 15 | `//api/session.json` and `;jsessionid=0` or `;x=y` in the path answer 400 with Tomcat's page. It was 500 with uPortal's | Spring Security 6 answers a refused address with 400 |
+| 5 | `/api/preferences/entity/portal-greeting` still answers 500, now with text | MOD-I326, on JDK 21 |
+| 5 | `session.json` isn't compressed | not looked for. The answer is about 150 bytes |
+| 1 | A guest's `/api/v5-0/people/me/` still answers 404, with Tomcat's page | the trailing slash |
+| 1 | `/health-check` no longer starts a session | Spring Security 6, I think |
+| 1 | `/basiclti-portlet/pages/proxy.jsp` says UTF-8 and not ISO-8859-1 | not looked for |
+| 3 | The namespace prefixes in `/api/entity` answers have other numbers | JAXB 4. The namespaces are the same |
+
+The security matrix has 39 changed cells, all from the first two rows. No role gains access, and the
+CSRF and sign-in checks give the same results as on `javax`.
+
+**The trailing slash needs a decision before the switch.** A client that sends it gets 404. Spring 6.2
+has `UrlHandlerFilter`, which can redirect or accept such an address. The other choice is a section in
+UPGRADING-6.0. I didn't try the filter.
+
 ## Failures by class
 
 "Shows" says when a developer would notice.
@@ -74,6 +104,7 @@ The browser steps below gave the same result on both portals.
 | CSRF token | 1 cause, 26 failed tests | first POST | Security 6 expects a masked token. Set `CsrfTokenRequestAttributeHandler` |
 | `intercept-url` without `access` | 1 line | boot | Security 6 refuses it. Say `access="permitAll"` |
 | Injection by generic type | 10 places in 8 files. 1 failed, and I found the others by reading | first request to the REST servlet, or first use of the portlet | Spring 6.2 matches type arguments strictly. The beans are typed `LoginAggregationDao<LoginAggregationImpl>`, and the callers ask for `LoginAggregationDao<LoginAggregation>`. Ask for `<? extends LoginAggregation>` |
+| Trailing slash | 5 routes in the replay | first request by a client that sends it | see the replay above |
 | Message of a nested exception | 3 failed tests and 1 more | log output | `NestedRuntimeException.getMessage()` leaves out the cause since Spring 6. The schema tool logged it, and now asks for the most specific cause |
 | `@Required` | 26 files, 2 XML files | compile | removed in Spring 6 |
 | `Assert` without a message | 20 calls, 13 files | compile | removed in Spring 6 |
@@ -151,6 +182,45 @@ Respondr Skin only writes a link tag. In a browser (Chromium 1243) these steps p
 So the reasons for ADR 0012 stay (user interface, CSRF, one stack), and the port isn't one of them.
 The rewrite can come after the switch.
 
+## Order of the real switch
+
+**First, on `javax`, each on its own branch.**
+
+1. The removed APIs and the runtime breaks (`refactor/spring-6-removed-apis` and
+   `refactor/spring-6-runtime-breaks`).
+2. The trailing slash and `X-XSS-Protection`, once the owner has decided. On `javax`, the replay then
+   shows only that change.
+3. Caffeine. Without it the switch needs the copied Spring classes and two extra jars.
+4. The runtime JDK 21 for the portal (P4-2), in CI and in the Docker images. After it, class files for
+   Java 17. Both have to be done before the switch, because Spring 6.2 is compiled for Java 17.
+5. Deploying the converted WAR in uPortal-start, which does nothing without `-PjakartaTransform`.
+
+**Then the switch, as one landing in both repositories.** Each repository fails with the other's old
+side, because the jars in `shared/lib` use one namespace or the other. In uPortal, keep these as separate commits. The
+first two don't compile alone:
+
+1. The output of `rename.sh`, run on the tip of that day
+2. The library versions, the XJC coordinates and the excludes for the second dom4j,
+   `jakarta.servlet-api` and mail 1.4.1
+3. The edits that need the new APIs: the scheduler, the request wrapper and Pluto's removed methods,
+   `determineTransactionManager`, `initBinder`, and the comparison tests that go
+
+In uPortal-start: `tomcatVersion`, `jakartaTransform=true`, the portlet API in `shared/lib`, the class
+paths of the import tools, and the replay entries for what still differs.
+
+**After it** come Hibernate 6.6 and then Spring 7. The portlets can be replaced at any time.
+
+**What CI needs.**
+
+* uPortal's workflows build on JDK 21 and 25 already. I didn't find a job there that needs JDK 11.
+* uPortal-start runs the portal on JDK 11 in `CI`, `integration`, `replay`, `g-index`, `db-harness`
+  and `migration-equivalence`, about 20 places. Each needs 21. So do `.sdkmanrc`, `docker/Dockerfile`
+  and `docker/Dockerfile-cli`.
+* The replay's `record` job and `migration-equivalence` also run 5.17. 5.17 keeps JDK 11,
+  Tomcat 9 and the untransformed WARs. `migration-equivalence` has both portals in one checkout, so it has to
+  switch the JDK, `tomcatVersion` and `jakartaTransform` between them. I read these jobs and didn't run
+  them.
+
 ## Second-level cache
 
 I kept Ehcache 2, because it needed the fewest edits. Spring's 5 classes for it are copied from
@@ -191,6 +261,8 @@ uPortal's WAR holds `jakarta.servlet-api` 6.0.0, from the Jakarta Tags API. Excl
 
 | ID | Row |
 | --- | --- |
+| MOD-I? | Spring 6 answers 404 for an address with a slash at the end, such as `/api/groups/`. The HTTP replay finds it on five routes. The owner chooses between `UrlHandlerFilter` and a section in UPGRADING-6.0. |
+| MOD-I? | On Jakarta the PostgreSQL schema has zero drift from 5.17, and CAS sign-in and proxy tickets work with CAS client 4.0.4 and CAS 8.0.2. |
 | MOD-I? | uPortal runs on Spring 6.2.19, `hibernate-core-jakarta` 5.6.15 and Tomcat 10.1.63 on HSQLDB, with the 14 other bundled WARs converted. 467 Playwright tests pass (`notes/jakarta-trial.md`). |
 | MOD-I? | `dataExport` of layouts fails on a layout that needs a request (`No ServletRequestAttributes`). Not related to Jakarta. |
 | MOD-I? | The copied Portlet MVC and Web Flow classes need 1 changed line for Spring 6.2 and compile on Spring 7.0.11 with 3. The 26 flows need none on Web Flow 3.0.2. ADR 0012 doesn't have to come before the switch. |
