@@ -13,6 +13,7 @@ dependencies {
 
     annotationProcessor "org.hibernate:hibernate-jpamodelgen:${hibernateJpamodelgenVersion}"
 
+    testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
     testImplementation "${servletApiDependency}"
     // DecisionCacheMarkerChannelTest runs the marker over the cache invalidation channel
     testImplementation project(':uPortal-utils:uPortal-utils-cache')
