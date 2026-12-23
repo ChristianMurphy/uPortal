@@ -394,7 +394,7 @@ public class HandlerMethodInvoker {
 			throws Exception {
 
 		if (this.bindingInitializer != null) {
-			this.bindingInitializer.initBinder(binder, webRequest);
+			this.bindingInitializer.initBinder(binder);
 		}
 		if (handler != null) {
 			Set<Method> initBinderMethods = this.methodResolver.getInitBinderMethods();
