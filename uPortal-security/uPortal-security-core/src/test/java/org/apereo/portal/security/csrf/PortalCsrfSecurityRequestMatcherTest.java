@@ -30,6 +30,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 public class PortalCsrfSecurityRequestMatcherTest {
@@ -80,6 +81,7 @@ public class PortalCsrfSecurityRequestMatcherTest {
         // As securityContext.xml configures it:  <security:csrf request-matcher-ref=.../>
         tokens = new HttpSessionCsrfTokenRepository();
         csrfFilter = new CsrfFilter(tokens);
+        csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
         csrfFilter.setRequireCsrfProtectionMatcher(matcher);
     }
 
