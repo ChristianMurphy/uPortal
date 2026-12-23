@@ -240,6 +240,28 @@ public class SecurityFilterChainTest {
         assertEquals(403, post(session, tokenOnAPageOf(signIn(new MockHttpSession(), ADMIN))));
     }
 
+    /** Hides the token from an attack on the size of compressed pages (BREACH). */
+    @Test
+    public void theTokenHasAnotherTextOnEachPageAndEachTextIsAccepted() throws Exception {
+        final HttpSession session = signIn(new MockHttpSession(), STUDENT);
+        final String first = tokenOnAPageOf(session);
+        final String second = tokenOnAPageOf(session);
+
+        assertNotEquals(first, second);
+        assertEquals(200, post(session, first));
+        assertEquals(200, post(session, second));
+        assertEquals(200, post(session, first));
+    }
+
+    @Test
+    public void theTokenAsTheSessionHasItIsRefused() throws Exception {
+        final HttpSession session = signIn(new MockHttpSession(), STUDENT);
+        tokenOnAPageOf(session);
+
+        final CsrfToken inTheSession = (CsrfToken) session.getAttribute(CSRF_TOKEN_KEY);
+        assertEquals(403, post(session, inTheSession.getToken()));
+    }
+
     /** The token as a page of the session has it. */
     private String tokenOnAPageOf(HttpSession session) throws Exception {
         final AtomicReference<String> token = new AtomicReference<>();
