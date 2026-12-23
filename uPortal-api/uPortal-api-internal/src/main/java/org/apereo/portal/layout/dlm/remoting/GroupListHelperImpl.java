@@ -386,6 +386,10 @@ public class GroupListHelperImpl implements IGroupListHelper {
         // get the EntityEnum type for the entity id number
         @SuppressWarnings("unchecked")
         Class type = EntityTypesLocator.getEntityTypes().getEntityTypeFromID(typeId);
+        if (type == null) {
+            // No entity has this number
+            return null;
+        }
         String entityType = "person";
         if (IEntityGroup.class.isAssignableFrom(type)) {
             entityType = "group";
