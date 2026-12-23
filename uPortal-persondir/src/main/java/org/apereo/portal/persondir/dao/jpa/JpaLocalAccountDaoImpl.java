@@ -20,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.persistence.EntityManager;
@@ -138,6 +139,18 @@ public class JpaLocalAccountDaoImpl extends BasePortalJpaDao implements ILocalAc
 
         final List<LocalAccountPersonImpl> accounts = query.getResultList();
         return DataAccessUtils.uniqueResult(accounts);
+    }
+
+    @Override
+    public boolean existsIgnoringCase(String username) {
+        return this.getEntityManager()
+                        .createQuery(
+                                "SELECT COUNT(a) FROM LocalAccountPersonImpl a"
+                                        + " WHERE LOWER(a.name) = :name",
+                                Long.class)
+                        .setParameter("name", username.toLowerCase(Locale.ROOT))
+                        .getSingleResult()
+                > 0;
     }
 
     @Override

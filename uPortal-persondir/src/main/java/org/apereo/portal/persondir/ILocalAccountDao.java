@@ -47,6 +47,13 @@ public interface ILocalAccountDao {
      */
     public ILocalAccountPerson getPerson(String username);
 
+    /**
+     * Whether an account has this username, or one that differs only in upper and lower case.
+     *
+     * @since 6.0
+     */
+    boolean existsIgnoringCase(String username);
+
     /** Create a new local account for the specified username */
     public ILocalAccountPerson createPerson(String username);
 
