@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.jasypt.encryption.pbe.StandardPBEStringEncryptor;
@@ -30,7 +31,6 @@ import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.core.env.MutablePropertySources;
 import org.springframework.core.env.PropertiesPropertySource;
 import org.springframework.core.env.PropertyResolver;
-import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.PropertySourcesPropertyResolver;
 import org.springframework.core.io.Resource;
 import org.springframework.util.CollectionUtils;
@@ -56,6 +56,7 @@ public class PortalPropertySourcesPlaceholderConfigurer
     public static final String CLUSTER_JVM_VARIABLE = "cluster";
 
     private PropertyResolver propertyResolver;
+    private String[] localPropertyNames = {};
 
     public PortalPropertySourcesPlaceholderConfigurer() {
         /*
@@ -120,9 +121,10 @@ public class PortalPropertySourcesPlaceholderConfigurer
         if (propertyResolver == null) {
             try {
                 MutablePropertySources sources = new MutablePropertySources();
-                PropertySource<?> localPropertySource =
+                PropertiesPropertySource localPropertySource =
                         new PropertiesPropertySource(EXTENDED_PROPERTIES_SOURCE, mergeProperties());
                 sources.addLast(localPropertySource);
+                localPropertyNames = localPropertySource.getPropertyNames();
 
                 propertyResolver = new PropertySourcesPropertyResolver(sources);
 
@@ -142,6 +144,24 @@ public class PortalPropertySourcesPlaceholderConfigurer
      */
     public PropertyResolver getPropertyResolver() {
         return propertyResolver;
+    }
+
+    /**
+     * The local properties whose names start with a prefix, for settings that a site adds under
+     * names of its own.
+     *
+     * @return the resolved values by the rest of the name
+     */
+    public Map<String, String> getPropertiesStartingWith(String prefix) {
+        final Map<String, String> result = new TreeMap<>();
+        for (String name : localPropertyNames) {
+            if (name.startsWith(prefix)) {
+                result.put(
+                        name.substring(prefix.length()),
+                        propertyResolver.getRequiredProperty(name));
+            }
+        }
+        return result;
     }
 
     /**
