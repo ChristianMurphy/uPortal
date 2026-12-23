@@ -65,7 +65,7 @@ import org.springframework.web.context.support.GenericWebApplicationContext;
  * The admin servlet for tests: the real {@link AdminPagesConfiguration} with every page's
  * controller, the portal's Messages bundles and Spring Security's CSRF filter. The portal's
  * services are mocks. The page under test is published as one portlet definition that {@link
- * #ADMIN} may see and {@link #STUDENT} may not.
+ * #ADMIN} may see and {@link #STUDENT} may not. The administrator has every other permission too.
  *
  * <p>{@link #withBean} adds the services that the page's controller needs. The controllers of the
  * other pages are created only when a request reaches them, so their services can be left out.
@@ -170,6 +170,8 @@ public final class AdminPagesMvc {
 
         final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
         when(principal.canRender(anyString())).thenReturn(ADMIN.equals(user));
+        when(principal.hasPermission(anyString(), anyString(), anyString()))
+                .thenReturn(ADMIN.equals(user));
         when(authorizationService.newPrincipal(user, IPerson.class)).thenReturn(principal);
 
         return mockMvc()
