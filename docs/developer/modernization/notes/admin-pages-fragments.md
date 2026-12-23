@@ -25,6 +25,7 @@ person of its own.
   `person-lookup/lookup.html`). It got one thing from the search that was here before: a name for screen
   readers, because the portal page has a search of its own. A user name that the user may not see now
   gets 404, and an attribute that the definition doesn't offer gets 400.
+  An account with a `*` in its name can't be opened from the search. That is a known limit.
 * **`FragmentAdministrationHelper` stays**, because Portlet Administration asks it for a user's
   fragments.
 * **`/api/fragmentList` stays**, because sites can call it. The list is now made in `FragmentOverview`,
