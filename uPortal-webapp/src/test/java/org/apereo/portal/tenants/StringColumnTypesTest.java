@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
+import javax.persistence.PersistenceException;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.jpa.StylesheetParameterDescriptorImpl;
 import org.apereo.portal.layout.om.IStylesheetData.Scope;
@@ -51,6 +52,7 @@ import org.junit.runner.RunWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.orm.jpa.JpaSystemException;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 
@@ -404,6 +406,22 @@ public class StringColumnTypesTest extends BasePortalJpaDaoTest {
         assertFailsWith(
                 "Value from database 'not valid' does not validate against pattern: ",
                 () -> this.execute(() -> tenantDao.getAllTenants()));
+    }
+
+    /** The types that UPGRADING-6.0.md names for a caller that catches the exception. */
+    @Test
+    public void anInvalidFnameHasTheExceptionOfWhereItFails() {
+        // Caught inside, because the interceptor of execute() translates it as well
+        this.execute(
+                () ->
+                        assertThrows(
+                                "In a call to Hibernate",
+                                PersistenceException.class,
+                                () -> permissionOwnerDao.getPermissionOwner("not valid")));
+        assertThrows(
+                "At the commit, where Spring translates it",
+                JpaSystemException.class,
+                () -> createTenant("not valid", Collections.emptyMap()));
     }
 
     /** How many statements Hibernate prepares to write what the action changed */
