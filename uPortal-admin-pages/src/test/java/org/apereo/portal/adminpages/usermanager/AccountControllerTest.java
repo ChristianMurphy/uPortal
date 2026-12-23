@@ -25,6 +25,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -34,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Map;
+import org.apereo.portal.portlets.account.NewUsernameException;
 import org.apereo.portal.portlets.account.PersonForm;
 import org.jsoup.nodes.Document;
 import org.junit.Before;
@@ -120,6 +123,8 @@ public class AccountControllerTest {
                 Map.of(
                         "please.enter.username", "Please enter a username",
                         "username.space.at.end", "A username can't start or end with a space.",
+                        "username.invisible.character",
+                                "A username can't have an invisible character.",
                         "username.too.long", "At most 100 characters",
                         "username.reserved", "This name is reserved.",
                         "username.in.use", "Username is already in use",
@@ -139,6 +144,18 @@ public class AccountControllerTest {
         when(users.accounts.canCreateUser(any(), anyString())).thenReturn(false);
         users.postAgain(post(NEW));
         verify(users.accounts, never()).createAccount(any(), any());
+    }
+
+    @Test
+    public void saysThatANameIsTakenWhenAnotherRequestWasFaster() throws Exception {
+        final NewUsernameException taken = mock(NewUsernameException.class);
+        when(taken.getProblem()).thenReturn("username.in.use");
+        doThrow(taken).when(users.accounts).createAccount(any(), any());
+
+        final Document page = users.postAgain(newAccount("new"));
+
+        assertEquals("Username is already in use", page.select("#username-error").text());
+        assertEquals("new", page.select("#username").val());
     }
 
     @Test
