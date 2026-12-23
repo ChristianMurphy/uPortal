@@ -26,7 +26,6 @@ changed line. The 26 flows needed none. ADR 0012 doesn't have to come before the
   PostgreSQL 16.
 * The 9 right-to-left specs, which need `-PtestPortalLocales`.
 * Flows and steps that neither the specs nor the list under "ADR 0012" cover.
-* SpotBugs, Spotless and the ArchUnit freeze check in CI. I didn't read a CI run.
 
 ## Evidence
 
@@ -34,6 +33,8 @@ changed line. The 26 flows needed none. ADR 0012 doesn't have to come before the
 | --- | --- |
 | `compileJava`, all modules | passes |
 | `test`, all modules, JDK 21 | 2,186 tests, 0 failures, 51 skipped. The unchanged `javax` branch runs 2,200 and skips the same 51. The other 14 are in the 3 classes I deleted. `uPortal-webcomponents:vpTest` can't start here, because Chromium 1248 is missing (MOD-I373) |
+| uPortal CI, run 51231153141 at `1986fc8` | its JDK 21 job ran the same 2,186 tests with 0 failures. The run failed on formatting and on SpotBugs. My exclude for dom4j had removed the dom4j 2 that SpotBugs runs on |
+| `spotbugsMain`, after I fixed that exclude | 58 modules pass with their present baselines. `uPortal-utils-core` has 12 findings, all in the Spring classes copied for Ehcache |
 | `:uPortal-webapp:war` | passes |
 | Schema creation through `PortalShell` | passes, three persistence units |
 | Data import through `PortalShell` | passes. Cernunnos 1.4.0 ran its scripts for groups, entity types, permission sets and profiles |
@@ -114,7 +115,7 @@ UPGRADING-6.0. I didn't try the filter.
 | `HttpStatus.series()` | 3 calls, 2 files | compile | `is2xxSuccessful()` |
 | XJC's Ant task | 1 build file | build | with JAXB 4 it finds the runtime of two class loaders. Run XJC in its own JVM |
 | CC/PP API | 1 file | compile | its `ProfileFactory` names a `javax.servlet` request and has no Jakarta release. The service now returns null, as it does today, because uPortal has no CC/PP library |
-| Second copy of classes in the WAR | 2 jars | random, at run time | `hibernate-ehcache` brings the `javax` `hibernate-core`, and `hibernate-core-jakarta` brings dom4j 2.1.3 beside 1.6.1. Exclude both |
+| Second copy of classes in the WAR | 2 jars | random, at run time | `hibernate-ehcache` brings the `javax` `hibernate-core`, and `hibernate-core-jakarta` brings dom4j 2.1.3 beside 1.6.1. Exclude both, but leave dom4j 2 in the `spotbugs` configurations |
 | Tests that compare with the `javax` jars | 2 classes | compile | deleted, as their notes plan |
 
 Found on the way, and not caused by Jakarta: `AttributeSwapperHelperImpl` puts a map's `keySet()`
