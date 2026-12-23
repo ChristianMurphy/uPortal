@@ -21,6 +21,7 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.layout.dlm.FragmentOverview;
 import org.apereo.portal.layout.dlm.FragmentSummary;
 import org.apereo.portal.security.AdminEvaluator;
@@ -102,7 +103,11 @@ public class FragmentListController {
         // Determine & follow sorting preference...
         Sort sort = DEFAULT_SORT;
         if (sortParam != null) {
-            sort = Sort.valueOf(sortParam);
+            try {
+                sort = Sort.valueOf(sortParam);
+            } catch (IllegalArgumentException e) {
+                throw new InvalidInputException("Unknown sort '" + sortParam + "'");
+            }
         }
         fragments.sort(sort.getComparator());
 

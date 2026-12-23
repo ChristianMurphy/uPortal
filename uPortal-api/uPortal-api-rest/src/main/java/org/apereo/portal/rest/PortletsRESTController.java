@@ -26,6 +26,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.lang.StringUtils;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.UserPreferencesManager;
 import org.apereo.portal.layout.IUserLayout;
 import org.apereo.portal.layout.IUserLayoutManager;
@@ -110,8 +111,7 @@ public class PortletsRESTController {
         final PortletPermissionType requiredPermissionType =
                 (requiredPermissionTypeParameter == null)
                         ? PortletPermissionType.MANAGE
-                        : PortletPermissionType.valueOf(
-                                requiredPermissionTypeParameter.toUpperCase());
+                        : parsePermissionType(requiredPermissionTypeParameter);
 
         final Set<IPortletDefinition> favorites =
                 limitByFavoriteFlag ? getFavorites(request) : Collections.emptySet();
@@ -129,6 +129,14 @@ public class PortletsRESTController {
                         .map(PortletTuple::new)
                         .collect(Collectors.toList());
         return new ModelAndView("json", "portlets", results);
+    }
+
+    private static PortletPermissionType parsePermissionType(String value) {
+        try {
+            return PortletPermissionType.valueOf(value.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidInputException("Unknown requiredPermissionType '" + value + "'");
+        }
     }
 
     private boolean doesUserHavePermissionToViewPortlet(
