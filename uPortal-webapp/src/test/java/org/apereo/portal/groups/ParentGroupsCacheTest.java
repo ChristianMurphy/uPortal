@@ -43,11 +43,13 @@ import javax.naming.CompositeName;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.io.xml.portlet.PortletDefinitionImporterExporter;
 import org.apereo.portal.jdbc.RDBMServices;
+import org.apereo.portal.portlet.dao.IMarketplaceRatingDao;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.PortletCategory;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.portlet.registry.PortletCategoryRegistryImpl;
+import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
@@ -133,6 +135,8 @@ public class ParentGroupsCacheTest {
                 .thenAnswer(invocation -> service.findParentGroups(invocation.getArgument(0)));
         groups.when(GroupService::getCompositeGroupService).thenReturn(composite);
         groups.when(() -> GroupService.getEntity(anyString(), any()))
+                .thenAnswer(invocation -> portletMember());
+        groups.when(() -> GroupService.getGroupMember(anyString(), any()))
                 .thenAnswer(invocation -> portletMember());
         groups.when(() -> GroupService.findGroup(anyString()))
                 .thenAnswer(invocation -> group(invocation.getArgument(0)));
@@ -261,5 +265,20 @@ public class ParentGroupsCacheTest {
                 categories.getChildPortlets(new PortletCategory("Development")));
 
         assertEquals(Collections.singleton("Development"), stored());
+    }
+
+    @Test
+    public void aPortletDeletedThroughTheApiLeavesItsCategory() throws SQLException {
+        publishIn("Development");
+        when(AuthorizationServiceFacade.instance()
+                        .newPermissionManager(anyString())
+                        .getAuthorizedPrincipals(anyString(), anyString()))
+                .thenReturn(new IAuthorizationPrincipal[0]);
+        ReflectionTestUtils.setField(
+                publishing, "marketplaceRatingDao", mock(IMarketplaceRatingDao.class));
+
+        publishing.deleteData("portlet");
+
+        assertEquals(Collections.emptySet(), stored());
     }
 }

@@ -190,7 +190,7 @@ public class PortletDefinitionImporterExporter
         }
 
         ExternalPortletDefinition result = convert(def);
-        this.portletDefinitionDao.deletePortletDefinition(def);
+        delete(def);
         return result;
     }
 
@@ -312,18 +312,25 @@ public class PortletDefinitionImporterExporter
                 portletDefinitionDao.getPortletDefinition(
                         portletDefinition.getPortletDefinitionId());
 
+        delete(portletDef);
+    }
+
+    /** Deletes the portlet with its categories, permissions and ratings. */
+    private void delete(IPortletDefinition portletDef) {
         // Delete existing category memberships for this portlet
-        String portletDefinitionId = portletDefinition.getPortletDefinitionId().getStringId();
+        String portletDefinitionId = portletDef.getPortletDefinitionId().getStringId();
         IEntity channelDefEntity =
                 GroupService.getEntity(portletDefinitionId, IPortletDefinition.class);
-        for (IEntityGroup group : channelDefEntity.getAncestorGroups()) {
-            group.removeChild(channelDefEntity);
-            group.update();
+        synchronized (this.groupUpdateLock) {
+            for (IEntityGroup group : channelDefEntity.getAncestorGroups()) {
+                group.removeChild(channelDefEntity);
+                group.update();
+            }
         }
 
         // Delete permissions records that refer to this portlet
         AuthorizationServiceFacade authService = AuthorizationServiceFacade.instance();
-        String target = PermissionHelper.permissionTargetIdForPortletDefinition(portletDefinition);
+        String target = PermissionHelper.permissionTargetIdForPortletDefinition(portletDef);
         IUpdatingPermissionManager upm =
                 authService.newUpdatingPermissionManager(IPermission.PORTAL_SUBSCRIBE);
         IPermission[] oldPermissions = upm.getPermissionsForTarget(target);
