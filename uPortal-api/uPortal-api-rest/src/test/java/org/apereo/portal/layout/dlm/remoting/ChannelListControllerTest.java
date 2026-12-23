@@ -54,7 +54,9 @@ import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 import org.springframework.context.MessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.servlet.ModelAndView;
 
 public class ChannelListControllerTest {
 
@@ -104,6 +106,26 @@ public class ChannelListControllerTest {
     @Test
     public void listsAPortletWhoseIconUrlHasNoValue() {
         assertNull(iconUrl(null));
+    }
+
+    /** A category that is asked for by id or by name, but does not exist, answers 404. */
+    @Test
+    public void answersNotFoundForAnUnknownCategory() {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+
+        final MockHttpServletResponse byId = new MockHttpServletResponse();
+        final ModelAndView byIdResult =
+                controller.getPortletRegistry(
+                        new ServletWebRequest(request), request, "e2e-no-such", null, null, byId);
+        assertNull(byIdResult);
+        assertEquals(404, byId.getStatus());
+
+        final MockHttpServletResponse byName = new MockHttpServletResponse();
+        final ModelAndView byNameResult =
+                controller.getPortletRegistry(
+                        new ServletWebRequest(request), request, null, "e2e-no-such", null, byName);
+        assertNull(byNameResult);
+        assertEquals(404, byName.getStatus());
     }
 
     /** The icon of the only portlet in the list */
