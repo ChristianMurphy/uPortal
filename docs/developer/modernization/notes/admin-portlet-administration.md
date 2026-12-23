@@ -106,13 +106,13 @@ objects, such as a button in place of a link.
 
 ## Open
 
-* A portlet in the state Created with a planned publication, which only an import can make, still loses
-  that date at the next save. The form shows planned dates for the later states only.
-* A permission that was granted after a user signed in counts later, for the same reason as before
-  (`fix/decision-marker-stamps`).
+* Some portlets still lose a planned date at the next save, because the form shows planned dates only
+  for the later states: a created or expired one with a planned publication, and one in maintenance
+  with a planned expiration. Only an import can make them.
+* A save cuts the seconds of an imported date.
+* In the hour that a clock change repeats, both times show as 01:30. The page refuses such a pair as a
+  publication and expiration.
 * When two administrators change one portlet, the last one to save overwrites the other.
-* The list answers 500 when a portlet is deleted while the portal reads all of them. The fix is on
-  `fix/list-portlets-while-one-is-deleted`.
 * `AdminPagesMvc` can't give a user `canManage` or `canConfigure`, and has no way to stub the registry. The
   tests here read the registry with reflection. The redirect to the configuration mode is tested in
   the browser spec.
