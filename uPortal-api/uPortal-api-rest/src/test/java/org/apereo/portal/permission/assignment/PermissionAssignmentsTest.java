@@ -100,6 +100,22 @@ public class PermissionAssignmentsTest {
         assertFalse(result.get(0).isInherited());
     }
 
+    /** A group that was deleted can leave permissions behind. */
+    @Test
+    public void skipsAHolderThatIsGone() {
+        final IPermission[] stored = {
+            permission("VIEW_GROUP", "12.local.99", "local.1"),
+            permission("VIEW_GROUP", "12.local.14", "local.1")
+        };
+        when(permissionStore.select(null, null, null, "local.1", null)).thenReturn(stored);
+        when(staff.hasPermission("UP_GROUPS", "VIEW_GROUP", "local.1")).thenReturn(true);
+
+        final List<JsonPermission> result = assignments.getAssignmentsOnTarget(TARGET, false);
+
+        assertEquals(1, result.size());
+        assertEquals("Staff", result.get(0).getPrincipalName());
+    }
+
     @Test
     public void listsWhatAGroupMayDo() {
         final IPermission[] stored = {

@@ -112,40 +112,26 @@ public class PermissionAssignments {
                 }
             }
 
-            for (UniquePermission permission : directAssignments) {
-                JsonEntityBean e =
-                        groupListHelper.getEntityForPrincipal(permission.getIdentifier());
-                Class<?> clazz;
-                EntityEnum entityType = EntityEnum.getEntityEnum(e.getEntityTypeAsString());
-                if (entityType.isGroup()) {
-                    clazz = IEntityGroup.class;
-                } else {
-                    clazz = entityType.getClazz();
-                }
-                IAuthorizationPrincipal principal =
-                        this.authorizationService.newPrincipal(e.getId(), clazz);
-                if (principal.hasPermission(
-                        permission.getOwner(), permission.getActivity(), p.getKey())) {
-                    permissions.add(getPermissionOnTarget(permission, entity));
+            int withoutHolder = 0;
+            for (Set<UniquePermission> assignments :
+                    List.of(directAssignments, inheritedAssignments)) {
+                for (UniquePermission permission : assignments) {
+                    JsonEntityBean holder =
+                            groupListHelper.getEntityForPrincipal(permission.getIdentifier());
+                    if (holder == null) {
+                        // A group that was deleted leaves its permissions behind
+                        withoutHolder++;
+                    } else if (getPrincipal(holder)
+                            .hasPermission(
+                                    permission.getOwner(), permission.getActivity(), p.getKey())) {
+                        permissions.add(getPermissionOnTarget(permission, entity));
+                    }
                 }
             }
-
-            for (UniquePermission permission : inheritedAssignments) {
-                JsonEntityBean e =
-                        groupListHelper.getEntityForPrincipal(permission.getIdentifier());
-                Class<?> clazz;
-                EntityEnum entityType = EntityEnum.getEntityEnum(e.getEntityTypeAsString());
-                if (entityType.isGroup()) {
-                    clazz = IEntityGroup.class;
-                } else {
-                    clazz = entityType.getClazz();
-                }
-                IAuthorizationPrincipal principal =
-                        this.authorizationService.newPrincipal(e.getId(), clazz);
-                if (principal.hasPermission(
-                        permission.getOwner(), permission.getActivity(), p.getKey())) {
-                    permissions.add(getPermissionOnTarget(permission, entity));
-                }
+            if (withoutHolder > 0) {
+                log.warn(
+                        "Skipped {} permissions of people or groups that don't exist any more",
+                        withoutHolder);
             }
             Collections.sort(permissions);
         }
