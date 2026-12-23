@@ -43,6 +43,28 @@ the order in which another node receives the removals. The rule covers
 frees memory. It no longer removes the changed principals' permission sets, because they are out of
 use too.
 
+## Writes that don't go through AuthorizationImpl
+
+The permission imports and the removal of a user write to `UP_PERMISSION` with their own SQL. The
+cached answers are refreshed after them too, through one method,
+`IAuthorizationService.forgetPermissionDecisions()`. `AuthorizationImpl` uses the same method for its
+own changes.
+
+* The marker has to go after the outermost commit. Before it, a check on another connection reads
+  the old rows and caches them under the new marker. `forgetPermissionDecisions()` removes the marker
+  at once. If a transaction is active it also registers a synchronization, which removes the marker
+  again after completion: after a commit, a rollback or an unknown outcome.
+* `RDBMUserIdentityStore.removePortalUID(String)` calls it in its transaction. `removePortalUID(int)`
+  runs that method in a transaction of its own, and the second removal comes after the outer commit.
+* `PermissionImporter` runs the script of a permission import and calls the method after it. The v3-1
+  and v5-0 permission sets use it, and so does the older single `permission` format (v2-6), whose
+  script writes to the same table.
+* An import of many files does this once per file. Each file is a transaction of its own, and files
+  run in a thread pool. One removal at the end would need a new hook in
+  `JaxbPortalDataHandlerService`, which treats all data types alike.
+* The method is a `default` one that does nothing, for a site with its own
+  `IAuthorizationService`.
+
 ## Choices
 
 * **A cache of its own for the marker.** In `HAS_UNBLOCKED_GRANT` the marker expired after 300 s.
@@ -95,6 +117,12 @@ completely before, too.
 * `AuthorizationImplCacheTest` checks that the marker's removal alone is enough, and that a change
   that fails in the store removes it.
 
+* `PermissionWritesOutsideTheServiceTest` checks again after a write whose old answers were cached,
+  both the decision and the permission set. It runs the real scripts and SQL on HSQLDB. In each write another connection checks just
+  before the outermost commit. All 10 tests pass. Without the calls all 10 fail.
+  Without the removal after completion 6 of them fail. Those cover both forms of `removePortalUID`, a
+  caller's own transaction and a rollback.
+
 Seeded faults, each in a copy of the code:
 
 | Fault | `PermissionDecisionCacheRaceTest` (38) | `AuthorizationImplCacheTest` (10) |
@@ -111,6 +139,11 @@ Seeded faults, each in a copy of the code:
 * The Caffeine branch (`feat/cache-provider-caffeine`) has to add the region
   `org.apereo.portal.security.provider.DecisionCacheMarker` with removals sent and no time to live.
   `IPermissionSet` needs removals only. Its comments on the marker in `HAS_UNBLOCKED_GRANT` go.
+* This branch doesn't change other caches of results that depend on permissions. They expire: the
+  marketplace list per user after 300 s, and the target categories
+  (`AuthorizationImpl.ENTITY_PARENTS_CACHE`) after 180 s.
+* A bulk import of permissions removes the marker for each file. The permission sets are read from the
+  database again as they are needed, and also between two files.
 * Decisions still don't follow a change of group membership until they expire. That is as before.
 
 ## Proposed LOG rows
