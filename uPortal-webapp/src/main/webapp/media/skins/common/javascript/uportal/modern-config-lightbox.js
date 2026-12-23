@@ -191,15 +191,20 @@ class ModernConfigLightbox {
     }
 
     /**
-     * Back to the link. When a script has hidden or removed it, the focus goes to what is left
-     * around it, such as the portlet.
+     * Back to the link. When a script has hidden or removed it, the focus goes to the portlet, or
+     * to what is left around it.
      */
     returnFocus(path) {
-        const target = path.find(
+        const [link] = path;
+        const left = path.filter(
             (element) => element.isConnected && element.checkVisibility()
         );
+        const target = left.includes(link)
+            ? link
+            : left.find((element) => element.matches('.up-portlet-wrapper')) ||
+              left[0];
         if (!target) return;
-        if (target !== path[0]) {
+        if (target !== link) {
             target.tabIndex = -1;
         }
         target.focus();
