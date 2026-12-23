@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import javax.annotation.Resource;
 import javax.portlet.PortletMode;
 import javax.portlet.WindowState;
@@ -37,6 +38,7 @@ import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.i18n.ILocaleStore;
@@ -52,12 +54,15 @@ import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.security.IPortalPasswordService;
+import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.url.IPortalUrlBuilder;
 import org.apereo.portal.url.IPortalUrlProvider;
 import org.apereo.portal.url.IPortletUrlBuilder;
 import org.apereo.portal.url.UrlType;
+import org.apereo.portal.utils.BlankText;
+import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -78,6 +83,15 @@ public class UserAccountHelper {
      */
     static final String ATTR_LOGIN_TOKEN_ISSUED = "loginTokenIssued";
 
+    /** Attributes of a local account that pages neither show nor edit. */
+    public static final Set<String> INTERNAL_ATTRIBUTES =
+            Set.of("password", ATTR_LOGIN_TOKEN, ATTR_LOGIN_TOKEN_ISSUED);
+
+    /** The column {@code UP_PERSON_DIR.USER_NAME}. */
+    static final int MAX_USERNAME_LENGTH = 100;
+
+    private static final String LOCAL_GROUP_SERVICE = "local";
+
     private ILocaleStore localeStore;
     private LocaleManagerFactory localeManagerFactory;
     private ILocalAccountDao accountDao;
@@ -88,6 +102,8 @@ public class UserAccountHelper {
     private IPersonManager personManager;
     private IGroupListHelper groupListHelper;
     private IPasswordResetNotification passwordResetNotification;
+    private IPersonAttributeDao personAttributeDao;
+    private IUserIdentityStore userIdentityStore;
     private String loginPortletFolderName = "welcome";
     private Duration resetTokenLifetime = Duration.ofHours(1);
     private Clock clock = Clock.systemUTC();
@@ -140,6 +156,16 @@ public class UserAccountHelper {
     @Autowired
     public void setPasswordResetNotification(IPasswordResetNotification passwordResetNotification) {
         this.passwordResetNotification = passwordResetNotification;
+    }
+
+    @Resource(name = "personAttributeDao")
+    public void setPersonAttributeDao(IPersonAttributeDao personAttributeDao) {
+        this.personAttributeDao = personAttributeDao;
+    }
+
+    @Autowired
+    public void setUserIdentityStore(IUserIdentityStore userIdentityStore) {
+        this.userIdentityStore = userIdentityStore;
     }
 
     @Value("${org.apereo.portal.folder.login-layout:welcome}")
@@ -203,7 +229,7 @@ public class UserAccountHelper {
         return form;
     }
 
-    protected boolean isLocalAccount(String username) {
+    public boolean isLocalAccount(String username) {
         ILocalAccountPerson person = accountDao.getPerson(username);
         if (person != null) {
             return true;
@@ -222,30 +248,78 @@ public class UserAccountHelper {
         return parents;
     }
 
+    /** The number of the portal's own groups that have the person as a direct member. */
+    public long countStoredMemberships(String target) {
+        return GroupService.getEntity(target, IPerson.class).getParentGroups().stream()
+                .filter(group -> LOCAL_GROUP_SERVICE.equals(group.getServiceName().toString()))
+                .count();
+    }
+
     public boolean canEditUser(IPerson currentUser, String target) {
+        // Only a local account can be edited
+        return isLocalAccount(target) && hasEditPermission(currentUser, target);
+    }
 
-        // first check to see if this is a local user
-        if (!isLocalAccount(target)) {
-            return false;
-        }
-
-        EntityIdentifier ei = currentUser.getEntityIdentifier();
-        IAuthorizationPrincipal ap =
-                AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
-
+    /**
+     * Whether the user has the permission to edit the target, who may have no local account. Such a
+     * person still has other data in the portal, such as a layout.
+     */
+    public boolean hasEditPermission(IPerson currentUser, String target) {
+        final IAuthorizationPrincipal ap = getPrincipal(currentUser);
         // if the target represents the current user, determine if they can
         // edit their own account
-        if (currentUser.getName().equals(target)
-                && ap.hasPermission("UP_USERS", "EDIT_USER", "SELF")) {
+        return (currentUser.getName().equals(target)
+                        && ap.hasPermission("UP_USERS", "EDIT_USER", "SELF"))
+                || ap.hasPermission("UP_USERS", "EDIT_USER", target);
+    }
+
+    /**
+     * What keeps a new local account from getting this user name, as the key of a message, or null
+     * when nothing does. The name has to be new to the portal and to the person directory.
+     */
+    public String getNewUsernameProblem(String username) {
+        if (BlankText.looksBlank(username)) {
+            return "please.enter.username";
+        }
+        if (BlankText.hasBlankEnd(username)) {
+            return "username.space.at.end";
+        }
+        if (username.length() > MAX_USERNAME_LENGTH) {
+            return "username.too.long";
+        }
+        if (PersonFactory.getGuestUsernames().stream()
+                .anyMatch(guest -> guest.trim().equalsIgnoreCase(username))) {
+            return "username.reserved";
+        }
+        if (isLocalAccount(username)) {
+            return "username.in.use";
+        }
+        if (accountDao.existsIgnoringCase(username)) {
+            return "username.differs.in.case.only";
+        }
+        return isKnownPerson(username) ? "username.known" : null;
+    }
+
+    private boolean isKnownPerson(String username) {
+        if (userIdentityStore.getPortalUserId(username) != null) {
             return true;
         }
-
-        // otherwise determine if the user has permission to edit the account
-        else if (ap.hasPermission("UP_USERS", "EDIT_USER", target)) {
-            return true;
-        } else {
+        if (personAttributeDao.getPerson(username, null) == null) {
             return false;
         }
+        // An attribute source of a site can answer for every name, also for a random one. Then
+        // only the portal's own users count.
+        return personAttributeDao.getPerson(UUID.randomUUID().toString(), null) == null;
+    }
+
+    /** Whether the user may create a local account with this user name. */
+    public boolean canCreateUser(IPerson currentUser, String username) {
+        return getPrincipal(currentUser).hasPermission("UP_USERS", "EDIT_USER", username);
+    }
+
+    private static IAuthorizationPrincipal getPrincipal(IPerson person) {
+        final EntityIdentifier ei = person.getEntityIdentifier();
+        return AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
     }
 
     /**
@@ -314,8 +388,8 @@ public class UserAccountHelper {
 
     public boolean canDeleteUser(IPerson currentUser, String target) {
 
-        // first check to see if this is a local user
-        if (!isLocalAccount(target)) {
+        // Only a local account can be deleted, and nobody deletes their own
+        if (!isLocalAccount(target) || currentUser.getName().equalsIgnoreCase(target)) {
             return false;
         }
 
@@ -340,6 +414,30 @@ public class UserAccountHelper {
 
         accountDao.deleteAccount(person);
         log.info("Account " + person.getName() + " successfully deleted");
+    }
+
+    /**
+     * Creates a local account with the user name, the password and those attributes of the form
+     * that the user may edit.
+     *
+     * @throws RuntimeException if the user may not create the account, or a new account can't have
+     *     the name ({@link #getNewUsernameProblem})
+     */
+    public void createAccount(IPerson currentUser, PersonForm form) {
+        final String username = form.getUsername();
+        if (!canCreateUser(currentUser, username)) {
+            throw new RuntimeException(
+                    "Current user "
+                            + currentUser.getName()
+                            + " does not have permissions to create person "
+                            + username);
+        }
+        final String problem = getNewUsernameProblem(username);
+        if (problem != null) {
+            throw new RuntimeException(
+                    "No account can be created for " + username + ": " + problem);
+        }
+        saveAccount(currentUser, accountDao.createPerson(username), form);
     }
 
     public void updateAccount(IPerson currentUser, PersonForm form) {
@@ -378,10 +476,12 @@ public class UserAccountHelper {
                             + account.getName());
         }
 
+        saveAccount(currentUser, account, form);
+    }
+
+    private void saveAccount(IPerson currentUser, ILocalAccountPerson account, PersonForm form) {
         // Used w/ check #2
-        EntityIdentifier ei = currentUser.getEntityIdentifier();
-        IAuthorizationPrincipal ap =
-                AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
+        IAuthorizationPrincipal ap = getPrincipal(currentUser);
 
         // update the account attributes to match those specified in the form
         List<Preference> editableAttributes = getEditableUserAttributes(currentUser);
