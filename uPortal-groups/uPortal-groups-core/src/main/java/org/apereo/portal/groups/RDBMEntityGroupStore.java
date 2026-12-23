@@ -532,9 +532,10 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         List<IEntityGroup> list;
         final Cache.ValueWrapper cached = parentGroupEntityCache.get(cacheKey);
         if (cached == null) {
+            final long changes = ParentGroupsCacheGuard.changes();
             list = findParentGroupsForEntity(memberKey, type.intValue());
             list = Collections.unmodifiableList(list);
-            parentGroupEntityCache.put(cacheKey, list);
+            ParentGroupsCacheGuard.putIfUnchanged(parentGroupEntityCache, cacheKey, list, changes);
         } else {
             list = (List) cached.get();
             assert list != null;
@@ -558,9 +559,11 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         final Cache.ValueWrapper cached = parentGroupEntityGroupCache.get(cacheKey);
         List<IEntityGroup> list;
         if (cached == null) {
+            final long changes = ParentGroupsCacheGuard.changes();
             list = findParentGroupsForGroup(serviceName, memberKey, type.intValue());
             list = Collections.unmodifiableList(list);
-            parentGroupEntityGroupCache.put(cacheKey, list);
+            ParentGroupsCacheGuard.putIfUnchanged(
+                    parentGroupEntityGroupCache, cacheKey, list, changes);
         } else {
             list = (List) cached.get();
             assert list != null;
@@ -1308,17 +1311,19 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         final List<IGroupMember> changed = new ArrayList<>();
         changed.addAll(group.getAddedMembers().values());
         changed.addAll(group.getRemovedMembers().values());
-        for (IGroupMember member : changed) {
-            final Integer type =
-                    EntityTypesLocator.getEntityTypes().getEntityIDFromType(member.getLeafType());
-            if (member.isGroup()) {
-                final IEntityGroup child = (IEntityGroup) member;
-                parentGroupEntityGroupCache.evict(
-                        parentGroupEntityGroupCacheKey(
-                                child.getLocalKey(), type, child.getServiceName().toString()));
-            } else {
-                parentGroupEntityCache.evict(parentGroupEntityCacheKey(member.getKey(), type));
-            }
+        ParentGroupsCacheGuard.changed(() -> changed.forEach(this::evictParentGroups));
+    }
+
+    private void evictParentGroups(IGroupMember member) {
+        final Integer type =
+                EntityTypesLocator.getEntityTypes().getEntityIDFromType(member.getLeafType());
+        if (member.isGroup()) {
+            final IEntityGroup child = (IEntityGroup) member;
+            parentGroupEntityGroupCache.evict(
+                    parentGroupEntityGroupCacheKey(
+                            child.getLocalKey(), type, child.getServiceName().toString()));
+        } else {
+            parentGroupEntityCache.evict(parentGroupEntityCacheKey(member.getKey(), type));
         }
     }
 
