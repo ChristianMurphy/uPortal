@@ -27,6 +27,22 @@ The stored data and its format are unchanged. A deletion doesn't need to know wh
 came from, since the fragment's layout still shows it. I chose this over applying the deletions
 last, because the columns' position sets and locks would then have counted the deleted columns.
 
+### Portlets put into a column before its move
+
+The review found one more loss. A user puts a portlet into a fragment's column, moves the column to
+another tab, and then removes the old tab. The user's layout kept the portlet under the old tab's
+folder, and `PLFIntegrator.mergeFolder` discarded that folder with everything in it.
+
+* `TabColumnPrefsHandler.moveElement` now takes the user's changes to a node along when the node moves
+  to another folder. This also helps when the old tab is the user's own.
+* For layouts stored before that, `mergeFolder` keeps what a removed folder holds for nodes that are
+  still in the layout. It takes the place of the folder, which goes. This also helps when the
+  fragment's owner moved the column.
+
+The user's changes to a folder that waits are merged after the position sets. They can take a portlet
+from another fragment into the folder. If no position set places the folder, because the owner locked
+it or removed the tab, the portlet has to stay where it is.
+
 ## Cases
 
 All run in `RDBMDistributedLayoutStoreCharacterizationTest` with the real store, and each result is
@@ -37,6 +53,9 @@ read in a new session.
 | The original column or tab is removed | the portlet stays, also at the second sign-in |
 | A second portlet was moved too | both stay, in the user's order |
 | A column was moved to another tab, and its original tab is removed | the column stays with its portlets |
+| Portlets were put into that column before its move | they stay too |
+| The owner moves the column with the user's portlet and removes its old tab | the portlet stays, also through export and import |
+| A column with a portlet from another fragment can't be on its new tab anymore | the column goes, and the portlet is back in its original column at once |
 | Moved back before the column is removed | goes with the column |
 | The user deletes the moved portlet, before or after the column | it doesn't come back |
 | The column that it was moved to is removed too | goes |
@@ -63,9 +82,17 @@ upstream pull request would need a test of its own.
 
 ## Evidence
 
-* `RDBMDistributedLayoutStoreCharacterizationTest`: all 42 tests pass on HSQLDB, 14 of them new. On
-  the old code, 12 of the new ones fail. The other two (moved back, and deleted in the same session)
-  pass on both, and guard against bringing back what the user deleted.
+* `RDBMDistributedLayoutStoreCharacterizationTest`: all its tests pass on HSQLDB, 20 of them for this
+  repair. Two of those (moved back, and deleted in the same session) also pass on the old code. They
+  guard against bringing back what the user deleted.
+* A trial made 700 seeded sequences of moves, additions and deletions, about 8,500 changes, with
+  sign-ins in between. The code before the repair lost something in 127 of them, and this one in
+  none. In 24 sequences something came back that the user had deleted. Six of them have a portlet
+  that the fragment's owner locked against deletion. The other 18 have the fault under "Left".
+* In most of these sequences the owner then changed a fragment. After that came two sign-ins, an
+  export and import, and one more sign-in. In one sequence the second sign-in gave two portlets
+  another order. In 700 further sequences the owner always locked or removed a column or tab, and no
+  layout differed. The trial isn't part of the test class.
 * The tests of uPortal-layout-impl and its `spotbugsMain` pass.
 * On a local portal, with the gallery change added locally, a user moved Calendar to the
   first column of Welcome and chose the full-width layout in the Customize panel. Calendar kept its
