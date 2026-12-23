@@ -1186,12 +1186,24 @@ public class AuthorizationImpl implements IAuthorizationService {
      * between the two clears then finds no old entry to compute from. The marker goes before each
      * clear, so that a check that read an old entry before a clear doesn't store what it computed
      * from it after the clear.
+     *
+     * <p>A clear removes the entries one after the other. Some answers are computed from another
+     * entry of the same cache: a member's from its group's in HAS_UNBLOCKED_GRANT, and an undefined
+     * activity's from the administrator decision in PRINCIPAL_HAS_PERMISSION. A check during the
+     * clear can store such an answer after the clear has passed its key. Each cache is therefore
+     * cleared twice. The second clear takes that answer out, and the marker's removal before it
+     * stops a check that has read an old entry and not stored its answer yet.
      */
     private void clearPermissionDecisions() {
+        clearPermissionDecisions(this.hasUnblockedGrantCache);
+        clearPermissionDecisions(this.doesPrincipalHavePermissionCache);
+    }
+
+    private void clearPermissionDecisions(Cache cache) {
         this.decisionCacheMarker.remove();
-        this.hasUnblockedGrantCache.clear();
+        cache.clear();
         this.decisionCacheMarker.remove();
-        this.doesPrincipalHavePermissionCache.clear();
+        cache.clear();
     }
 
     /**

@@ -84,22 +84,25 @@ public class DecisionCacheMarkerChannelTest {
 
     /** The marker removals of one change, in AuthorizationImpl's order. */
     private void changeOnA() {
-        a.marker.remove();
-        a.unblockedGrants.clear();
-        a.marker.remove();
-        a.decisions.clear();
+        for (Cache cache : Arrays.asList(a.unblockedGrants, a.decisions)) {
+            a.marker.remove();
+            cache.clear();
+            a.marker.remove();
+            cache.clear();
+        }
     }
 
     /**
      * Makes the change on A and waits until B applied all of it. B may hold no marker before the
-     * change, so a marker missing on B doesn't show that the change arrived. The change ends with a
-     * clear of the decisions, and the channel applies A's steps on B in order, so a sentinel
-     * decision gone from B shows that every step was applied.
+     * change, so a marker missing on B doesn't show that the change arrived. A therefore removes a
+     * sentinel from a third cache after the change. The channel applies A's removals on B in order,
+     * so when the sentinel is gone from B, every step of the change was applied.
      */
     private void changeOnAAndAwaitItOnB() {
-        b.decisions.put(SENTINEL, true);
+        b.sentinels.put(SENTINEL, true);
         changeOnA();
-        await("B applied the whole change", () -> b.decisions.get(SENTINEL) == null);
+        a.sentinels.evict(SENTINEL);
+        await("B applied the whole change", () -> b.sentinels.get(SENTINEL) == null);
     }
 
     @Test
@@ -180,6 +183,7 @@ public class DecisionCacheMarkerChannelTest {
         final JChannel jchannel;
         final Cache unblockedGrants;
         final Cache decisions;
+        final Cache sentinels;
         final DecisionCacheMarker marker;
 
         Node(String name) throws Exception {
@@ -204,6 +208,9 @@ public class DecisionCacheMarkerChannelTest {
                                                     AuthorizationImpl
                                                             .PRINCIPAL_HAS_PERMISSION_CACHE_NAME)
                                             .replication(ReplicationMode.REMOVALS)
+                                            .build(),
+                                    CacheRegion.named(SENTINEL)
+                                            .replication(ReplicationMode.REMOVALS)
                                             .build()),
                             new InvalidationChannel(
                                     new JGroupsInvalidationTransport(jchannel, cluster)),
@@ -213,6 +220,7 @@ public class DecisionCacheMarkerChannelTest {
                     manager.getCache(
                             AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME);
             decisions = manager.getCache(AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME);
+            sentinels = manager.getCache(SENTINEL);
             marker = new DecisionCacheMarker(unblockedGrants);
         }
     }

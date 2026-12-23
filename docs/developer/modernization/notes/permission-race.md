@@ -136,6 +136,8 @@ check can still read an old entry of the same cache while the loop runs.
 
 The proposed listener has the same gaps, because it hears of a "remove all" after the loop.
 
+Later: a second clear of each cache closes these two cases (`decision-marker-loops.md`).
+
 ## Evidence
 
 ### The race test (uPortal)

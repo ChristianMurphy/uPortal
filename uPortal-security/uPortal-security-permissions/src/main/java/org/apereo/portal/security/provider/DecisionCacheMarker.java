@@ -24,11 +24,12 @@ import org.springframework.cache.Cache;
  * expired.
  *
  * <p>{@link AuthorizationImpl} removes the marker before each step of a change: before it removes
- * the changed principals' permission sets, before it clears {@code HAS_UNBLOCKED_GRANT} and before
- * it clears {@code PRINCIPAL_HAS_PERMISSION}. The cache replicates removals, so the marker goes on
- * the other nodes too, in the same order as the steps. A check reads the marker before it reads
- * anything its result depends on, and stores the result only while that marker is still in the
- * cache. If the marker goes between the check and the put, the result is taken out again.
+ * the changed principals' permission sets, and before each of the two clears of {@code
+ * HAS_UNBLOCKED_GRANT} and of {@code PRINCIPAL_HAS_PERMISSION}. The cache replicates removals, so
+ * the marker goes on the other nodes too, in the same order as the steps. A check reads the marker
+ * before it reads anything its result depends on, and stores the result only while that marker is
+ * still in the cache. If the marker goes between the check and the put, the result is taken out
+ * again.
  *
  * <p>The marker lives in the cache itself and is read through Spring's {@link Cache} API, so a
  * removal sent by another node is seen without a cache event listener.

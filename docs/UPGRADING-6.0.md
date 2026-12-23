@@ -1565,11 +1565,8 @@ node.
 A permission check that runs while a permission changes doesn't cache its result, on any node.
 `HAS_UNBLOCKED_GRANT` stores one marker entry that `AuthorizationImpl` removes before each step of
 a change, and a check stores its result only if the marker it read when it started is still there.
-While a node empties one of the caches, an old answer can still be cached in these cases: a
-member's answer computed from a parent group's old answer in `HAS_UNBLOCKED_GRANT`, and the
-administrator decision that `AuthorizationImpl` reads from `PRINCIPAL_HAS_PERMISSION` for an
-activity the database doesn't define. Such an entry keeps the old answer until it expires, after
-300 s or 180 s.
+Each change empties `HAS_UNBLOCKED_GRANT` and `PRINCIPAL_HAS_PERMISSION` twice, because an answer
+computed from another entry of the same cache can be stored while a node empties it.
 
 In your own `ehcache.xml`:
 
