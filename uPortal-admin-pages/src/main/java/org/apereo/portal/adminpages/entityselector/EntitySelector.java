@@ -189,7 +189,7 @@ public class EntitySelector {
                 atRoot,
                 children,
                 chosen,
-                search(selection, query, person),
+                search(selection.getTypes(), query, person),
                 query,
                 selection.hasCustomGroups()
                         && entity != null
@@ -227,12 +227,13 @@ public class EntitySelector {
                 person.getEntityIdentifier().getKey(), person.getEntityIdentifier().getType());
     }
 
-    private List<JsonEntityBean> search(
-            EntitySelection selection, @Nullable String query, IPerson person) {
+    /** What the user may view and has the text in its name, for a page that shows its own list. */
+    public List<JsonEntityBean> search(
+            Collection<EntityEnum> types, @Nullable String query, IPerson person) {
         if (query == null || query.isBlank()) {
             return List.of();
         }
-        return selection.getTypes().stream()
+        return types.stream()
                 .map(type -> groupListHelper.search(type.toString(), query.trim()))
                 .flatMap(Collection::stream)
                 .filter(entity -> canView(person, entity))
