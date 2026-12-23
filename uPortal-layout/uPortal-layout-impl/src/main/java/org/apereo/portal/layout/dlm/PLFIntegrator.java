@@ -39,7 +39,12 @@ public class PLFIntegrator {
         Element ilfLayout = ilf.getDocumentElement();
         Element ilfRoot = (Element) ilfLayout.getFirstChild();
 
-        DeleteManager.applyAndUpdateDeleteSet(plf, ilf, result);
+        // A deleted folder can hold nodes that the user moved to another folder before. They wait
+        // here until the position set of that folder places them.
+        Element movedNodes = ilf.createElement("movedNodes");
+        ilfLayout.appendChild(movedNodes);
+
+        DeleteManager.applyAndUpdateDeleteSet(plf, ilf, movedNodes, result);
         ParameterEditManager.applyAndUpdateParmEditSet(plf, ilf, result);
 
         if (null == plfRoot) {
@@ -50,6 +55,9 @@ public class PLFIntegrator {
 
         NodeInfoTracker tracker = new NodeInfoTracker();
         applyChildChanges(plfRoot, ilfRoot, result, tracker);
+
+        // What no position set placed goes with the deleted folder
+        ilfLayout.removeChild(movedNodes);
     }
 
     private static void applyChildChanges(

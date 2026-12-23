@@ -52,6 +52,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
@@ -136,6 +137,7 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
 /**
@@ -1383,6 +1385,372 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 stored.toString(),
                 stored.contains(
                         prefix + STRUCTURE + " " + prefLine(fragmentColumn, "hidden", "x")));
+    }
+
+    // ---------------------------------------------------------------- moved out of a deleted
+    // folder
+
+    /** The Welcome tab, its column with Bookmarks, and its column with Calendar and the files */
+    private static final String WELCOME_TAB = "u" + WELCOME_LO + "l1s7";
+
+    private static final String WELCOME_FIRST = "u" + WELCOME_LO + "l1s8";
+    private static final String WELCOME_SECOND = "u" + WELCOME_LO + "l1s12";
+    private static final String CALENDAR = "u" + WELCOME_LO + "l1n13";
+    private static final String FILES = "u" + WELCOME_LO + "l1n14";
+
+    /** The fixture fragment's two tabs, with the columns and the portlet that the tests change */
+    private static final String FIXTURE_TAB = "u" + FIXTURE_LO + "l1s7";
+
+    private static final String FIXTURE_FIRST = "u" + FIXTURE_LO + "l1s8";
+    private static final String FIXTURE_OTHER_TAB = "u" + FIXTURE_LO + "l1s14";
+    private static final String FIXTURE_OTHER_COLUMN = "u" + FIXTURE_LO + "l1s15";
+    private static final String XKCD = "u" + FIXTURE_LO + "l1n10";
+
+    /**
+     * A user moves a fragment's portlet to another column and then removes the portlet's original
+     * column. The portlet stays where the user put it. It was lost at the next sign-in, and the
+     * portlet that was still in the column goes with it.
+     */
+    @Test
+    public void aMovedPortletStaysWhenItsOriginalColumnIsRemoved() throws Exception {
+        importFragments();
+        final DistributedLayoutManager manager = zoesSession();
+        assertTrue(manager.moveNode(CALENDAR, WELCOME_FIRST, null));
+        assertTrue(manager.deleteNode(WELCOME_SECOND));
+        manager.saveUserLayout();
+
+        final String expected = WELCOME_FIRST + " bookmarks calendar";
+        assertEquals(List.of(expected), columnsOf(zoesSession(), WELCOME_TAB));
+        final List<String> stored = rows(ZOE);
+        assertEquals(List.of(expected), columnsOf(zoesSession(), WELCOME_TAB));
+        assertEquals("a sign-in changes nothing", stored, rows(ZOE));
+    }
+
+    /** Each step in a session of its own, and both portlets in the order the user gave them */
+    @Test
+    public void twoMovedPortletsStayInTheirOrder() throws Exception {
+        importFragments();
+        change(m -> m.moveNode(FILES, WELCOME_FIRST, null));
+        change(m -> m.moveNode(CALENDAR, WELCOME_FIRST, null));
+        change(m -> m.deleteNode(WELCOME_SECOND));
+
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks esup-filemanager-demo calendar"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+    }
+
+    /** The whole tab goes, and the portlet is on a tab of the user's own */
+    @Test
+    public void aPortletMovedToTheUsersOwnTabStaysWhenItsTabIsRemoved() throws Exception {
+        importFragments();
+        importFragment(fixtureWithTabToDelete());
+        final DistributedLayoutManager manager = zoesSession();
+        final String tab = addTab(manager, "Mine");
+        final String column = addTabColumn(manager, tab);
+        assertTrue(manager.moveNode(XKCD, column, null));
+        assertTrue(manager.deleteNode(FIXTURE_TAB));
+        manager.saveUserLayout();
+
+        final DistributedLayoutManager next = zoesSession();
+        assertEquals(List.of(column + " xkcd"), columnsOf(next, tab));
+        assertNull(next.getUserLayoutDOM().getElementById(FIXTURE_TAB));
+        assertFalse(fnamesIn(next).contains("fixture-rich-content"));
+    }
+
+    /** A column moved to another tab stays with its portlets when its original tab goes */
+    @Test
+    public void aMovedColumnStaysWhenItsOriginalTabIsRemoved() throws Exception {
+        importFragments();
+        importFragment(fixtureWithTabToDelete());
+        change(m -> m.moveNode(FIXTURE_FIRST, FIXTURE_OTHER_TAB, null));
+        change(m -> m.moveNode(XKCD, FIXTURE_OTHER_COLUMN, null));
+        change(m -> m.deleteNode(FIXTURE_TAB));
+
+        assertEquals(
+                List.of(
+                        FIXTURE_OTHER_COLUMN + " daily-business-cartoon xkcd",
+                        FIXTURE_FIRST + " fixture-rich-content"),
+                columnsOf(zoesSession(), FIXTURE_OTHER_TAB));
+
+        // The owner locks the portlet: it returns to its column, which the user kept
+        final org.dom4j.Element locked = fixtureWithTabToDelete();
+        setPermission(locked, XKCD, "moveAllowed", "false");
+        importFragment(locked);
+        assertEquals(
+                List.of(
+                        FIXTURE_OTHER_COLUMN + " daily-business-cartoon",
+                        FIXTURE_FIRST + " fixture-rich-content xkcd"),
+                columnsOf(zoesSession(), FIXTURE_OTHER_TAB));
+    }
+
+    /** Moved back before the column went: the portlet goes with its column */
+    @Test
+    public void aPortletMovedBackGoesWithItsColumn() throws Exception {
+        importFragments();
+        change(m -> m.moveNode(CALENDAR, WELCOME_FIRST, null));
+        change(m -> m.moveNode(CALENDAR, WELCOME_SECOND, null));
+        change(m -> m.deleteNode(WELCOME_SECOND));
+
+        assertWelcomeHasOnlyBookmarks();
+    }
+
+    /** What the user deletes stays deleted, before or after its original column goes */
+    @Test
+    public void aMovedPortletThatTheUserDeletedStaysDeleted() throws Exception {
+        importFragments();
+        change(m -> m.moveNode(CALENDAR, WELCOME_FIRST, null));
+        change(m -> m.moveNode(FILES, WELCOME_FIRST, null));
+        change(m -> m.deleteNode(CALENDAR));
+        change(m -> m.deleteNode(WELCOME_SECOND));
+        change(m -> m.deleteNode(FILES));
+
+        assertWelcomeHasOnlyBookmarks();
+    }
+
+    /** All in one session, with one save */
+    @Test
+    public void aMovedPortletDeletedInTheSameSessionStaysDeleted() throws Exception {
+        importFragments();
+        final DistributedLayoutManager manager = zoesSession();
+        assertTrue(manager.moveNode(CALENDAR, WELCOME_FIRST, null));
+        assertTrue(manager.moveNode(FILES, WELCOME_FIRST, null));
+        assertTrue(manager.deleteNode(CALENDAR));
+        assertTrue(manager.deleteNode(WELCOME_SECOND));
+        assertTrue(manager.deleteNode(FILES));
+        manager.saveUserLayout();
+
+        assertWelcomeHasOnlyBookmarks();
+    }
+
+    /** The column that the portlet was moved to goes too, a fragment's or the user's own */
+    @Test
+    public void aMovedPortletGoesWithTheColumnItWasMovedTo() throws Exception {
+        importFragments();
+        change(m -> m.moveNode(XKCD, FIXTURE_OTHER_COLUMN, null));
+        change(m -> m.deleteNode(FIXTURE_FIRST));
+        assertTrue(fnamesIn(zoesSession()).contains("xkcd"));
+        change(m -> m.deleteNode(FIXTURE_OTHER_COLUMN));
+        assertFalse(fnamesIn(zoesSession()).contains("xkcd"));
+
+        final DistributedLayoutManager manager = zoesSession();
+        final String column = addTabColumn(manager, addTab(manager, "Mine"));
+        assertTrue(manager.moveNode(CALENDAR, column, null));
+        assertTrue(manager.deleteNode(WELCOME_SECOND));
+        manager.saveUserLayout();
+        assertTrue(fnamesIn(zoesSession()).contains("calendar"));
+        change(m -> m.deleteNode(column));
+        assertWelcomeHasOnlyBookmarks();
+    }
+
+    /** The fragment's owner removes the portlet: it goes for the user too */
+    @Test
+    public void aMovedPortletGoesWhenTheOwnerRemovesIt() throws Exception {
+        importFragments();
+        moveCalendarAndRemoveItsColumn();
+
+        importWithout("welcome-lo.fragment-layout.xml", CALENDAR);
+
+        assertWelcomeHasOnlyBookmarks();
+    }
+
+    /** The fragment's owner removes the original column, with the portlet in it */
+    @Test
+    public void aMovedPortletGoesWhenTheOwnerRemovesItsColumn() throws Exception {
+        importFragments();
+        moveCalendarAndRemoveItsColumn();
+
+        importWithout("welcome-lo.fragment-layout.xml", WELCOME_SECOND);
+
+        assertWelcomeHasOnlyBookmarks();
+    }
+
+    /**
+     * The fragment's owner locks the portlet's place. A locked portlet returns to its original
+     * column, and the user removed that column.
+     */
+    @Test
+    public void aMovedPortletGoesWhenTheOwnerLocksItsPlace() throws Exception {
+        importFragments();
+        moveCalendarAndRemoveItsColumn();
+
+        importLocked("welcome-lo.fragment-layout.xml", CALENDAR, "moveAllowed");
+
+        assertWelcomeHasOnlyBookmarks();
+    }
+
+    /**
+     * The fragment's owner forbids users to delete the column. It shows again, without the moved
+     * portlet and without the one that the user deleted with the column.
+     */
+    @Test
+    public void aMovedPortletStaysWhenTheOwnerLocksItsRemovedColumn() throws Exception {
+        importFragments();
+        moveCalendarAndRemoveItsColumn();
+
+        importLocked("welcome-lo.fragment-layout.xml", WELCOME_SECOND, "deleteAllowed");
+
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks calendar", WELCOME_SECOND),
+                columnsOf(zoesSession(), WELCOME_TAB));
+    }
+
+    /**
+     * A user who no longer gets the fragment loses the portlet with it. As for every change to a
+     * fragment that is gone, the next sign-in forgets the move and the deletion. If the user gets
+     * the fragment again, it is as its owner made it.
+     */
+    @Test
+    public void aMovedPortletGoesWithItsFragment() throws Exception {
+        importFragments();
+        moveCalendarAndRemoveItsColumn();
+
+        final FragmentDefinition welcome = fragments.remove("Welcome");
+        assertFalse(fnamesIn(zoesSession()).contains("calendar"));
+
+        fragments.put("Welcome", welcome);
+        assertEquals(
+                List.of(
+                        WELCOME_FIRST + " bookmarks",
+                        WELCOME_SECOND + " calendar esup-filemanager-demo"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+    }
+
+    /** The export names the moved portlet and the deleted column, and the import keeps both */
+    @Test
+    public void aMovedPortletStaysThroughExportAndImport() throws Exception {
+        importFragments();
+        moveCalendarAndRemoveItsColumn();
+        final IPerson zoe = person("fixture-zoe", ZOE);
+
+        final org.dom4j.Element exported = store.exportLayout(zoe, profile(zoe));
+        final DistributedLayoutManager manager = zoesSession();
+        assertTrue(manager.deleteNode(CALENDAR));
+        manager.saveUserLayout();
+        assertWelcomeHasOnlyBookmarks();
+        store.importLayout(exported);
+
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks calendar"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+    }
+
+    /** The fragments, and no layout of zoe's own */
+    private void importFragments() {
+        importFixture("system.layout.xml");
+        importFixture("welcome-lo.fragment-layout.xml");
+        importFixture("_favorite-lo.fragment-layout.xml");
+        importFixture("fixture-lo.fragment-layout.xml");
+    }
+
+    private void moveCalendarAndRemoveItsColumn() throws Exception {
+        change(m -> m.moveNode(CALENDAR, WELCOME_FIRST, null));
+        change(m -> m.deleteNode(WELCOME_SECOND));
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks calendar"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+    }
+
+    private void assertWelcomeHasOnlyBookmarks() throws Exception {
+        for (int i = 0; i < 2; i++) {
+            final DistributedLayoutManager manager = zoesSession();
+            assertEquals(List.of(WELCOME_FIRST + " bookmarks"), columnsOf(manager, WELCOME_TAB));
+            assertFalse(fnamesIn(manager).contains("calendar"));
+            assertFalse(fnamesIn(manager).contains("esup-filemanager-demo"));
+        }
+    }
+
+    private DistributedLayoutManager zoesSession() throws Exception {
+        return signIn(profile(person("fixture-zoe", ZOE)));
+    }
+
+    /** One change in a session of its own, saved */
+    private void change(Predicate<DistributedLayoutManager> change) throws Exception {
+        final DistributedLayoutManager manager = zoesSession();
+        assertTrue(change.test(manager));
+        manager.saveUserLayout();
+    }
+
+    /** The fragment's owner removes a node from the fragment */
+    private void importWithout(String fixture, String nodeId) {
+        final org.dom4j.Element layout = read(fixture(fixture));
+        fragmentNode(layout, nodeId).detach();
+        importFragment(layout);
+    }
+
+    /** The fragment's owner sets one of a node's permissions to false */
+    private void importLocked(String fixture, String nodeId, String permission) {
+        final org.dom4j.Element layout = read(fixture(fixture));
+        setPermission(layout, nodeId, permission, "false");
+        importFragment(layout);
+    }
+
+    /** The fixture fragment, with a first tab that the users may remove */
+    private static org.dom4j.Element fixtureWithTabToDelete() {
+        final org.dom4j.Element layout = read(fixture("fixture-lo.fragment-layout.xml"));
+        setPermission(layout, FIXTURE_TAB, "deleteAllowed", "true");
+        return layout;
+    }
+
+    private static void setPermission(
+            org.dom4j.Element layout, String nodeId, String permission, String value) {
+        fragmentNode(layout, nodeId)
+                .addAttribute(org.dom4j.QName.get(permission, "dlm", Constants.NS_URI), value);
+    }
+
+    private void importFragment(org.dom4j.Element layout) {
+        store.importLayout(layout);
+        clearFragments();
+    }
+
+    /** The node in the fragment's file, by its id in the users' layouts */
+    private static org.dom4j.Element fragmentNode(org.dom4j.Element layout, String nodeId) {
+        final String id = nodeId.substring(nodeId.indexOf("l1") + 2);
+        return (org.dom4j.Element) layout.selectSingleNode("//*[@ID='" + id + "']");
+    }
+
+    /** Each column of the tab, as its id and its portlets' fnames */
+    private static List<String> columnsOf(DistributedLayoutManager manager, String tabId) {
+        final List<String> columns = new ArrayList<>();
+        final Document layout = manager.getUserLayoutDOM();
+        for (final Element column : elementsIn(layout.getElementById(tabId))) {
+            final StringBuilder line = new StringBuilder(column.getAttribute("ID"));
+            for (final Element portlet : elementsIn(column)) {
+                line.append(' ').append(portlet.getAttribute("fname"));
+            }
+            columns.add(line.toString());
+        }
+        return columns;
+    }
+
+    private static List<Element> elementsIn(Element parent) {
+        final List<Element> elements = new ArrayList<>();
+        for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child instanceof Element) {
+                elements.add((Element) child);
+            }
+        }
+        return elements;
+    }
+
+    /** The fnames of all portlets in the layout */
+    private static List<String> fnamesIn(DistributedLayoutManager manager) {
+        final List<String> fnames = new ArrayList<>();
+        final NodeList portlets = manager.getUserLayoutDOM().getElementsByTagName("channel");
+        for (int i = 0; i < portlets.getLength(); i++) {
+            fnames.add(((Element) portlets.item(i)).getAttribute("fname"));
+        }
+        return fnames;
+    }
+
+    private static String addTabColumn(DistributedLayoutManager manager, String tabId) {
+        final UserLayoutFolderDescription column = new UserLayoutFolderDescription();
+        column.setName("Column");
+        column.setId("tbd");
+        column.setFolderType(IUserLayoutFolderDescription.REGULAR_TYPE);
+        column.setHidden(false);
+        column.setUnremovable(false);
+        column.setImmutable(false);
+        return manager.addNode(column, tabId, null).getId();
     }
 
     // ---------------------------------------------------------------- two sessions of one user

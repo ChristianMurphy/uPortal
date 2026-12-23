@@ -2318,6 +2318,15 @@ that placed it. In 5.17 the save also dropped every node after it in the same fo
 portlets in that column, and the user's position directives there. Now only the deleted portlet's
 node is dropped. Layouts that already lost nodes this way don't get them back.
 
+## Portlets moved out of a removed column
+
+A user can move a fragment's portlet to another column and later remove the column that it came
+from. In 5.17 the portlet was gone at the next sign-in. Now it stays where the user put it. The
+same goes for a portlet or a column that was moved to another tab, when its original tab is removed.
+A portlet that the fragment's owner later removes, or locks in its original column, still goes
+for the user too. Portlets that were lost this way before the upgrade usually don't
+come back, because the sign-in after the loss also removed the record of the move.
+
 ## Layout exports keep the preferences of a user's own portlets
 
 A user's exported layout (`*.layout.xml`) has a `preferences` element with the portlet
