@@ -12,10 +12,13 @@ class ModernLayoutPreferencesPersistence {
                 : container;
         this.options = {
             saveLayoutUrl: '/uPortal/api/layout',
-            messages: {
-                error: 'Error persisting layout change',
-            },
+            // Off for a caller that tells the user about the failure itself
+            showErrors: true,
             ...options,
+            messages: {
+                ...ModernLayoutPreferencesPersistence.messages,
+                ...options.messages,
+            },
         };
 
         this.events = {
@@ -87,8 +90,9 @@ class ModernLayoutPreferencesPersistence {
             // Fire error events
             this.fireEvent('onError', this, null, error.message, error);
 
-            // Show error message
-            this.showErrorMessage();
+            if (this.options.showErrors) {
+                this.showErrorMessage();
+            }
 
             throw error;
         }
@@ -122,23 +126,50 @@ class ModernLayoutPreferencesPersistence {
     }
 
     /**
-     * Show error message to user
+     * Tell the user that the change wasn't saved. The page still shows the change, so the message
+     * stays until the user closes it. A screen reader reads it out (role="alert").
      */
     showErrorMessage() {
-        const errorElement = this.container.querySelector(
-            '.layout-persistence-error-message'
-        );
-        if (errorElement) {
-            errorElement.textContent = this.options.messages.error;
-            errorElement.style.display = 'block';
+        document.querySelector('.layout-persistence-error-message')?.remove();
 
-            // Hide after 5 seconds
-            setTimeout(() => {
-                errorElement.style.display = 'none';
-            }, 5000);
-        }
+        const alert = document.createElement('div');
+        alert.className =
+            'layout-persistence-error-message alert alert-danger';
+        alert.setAttribute('role', 'alert');
+        Object.assign(alert.style, {
+            position: 'fixed',
+            top: '20px',
+            insetInlineStart: '20px',
+            insetInlineEnd: '20px',
+            maxWidth: '600px',
+            marginInline: 'auto',
+            zIndex: '9999',
+            display: 'flex',
+            alignItems: 'flex-start',
+            gap: '12px',
+        });
+        const text = document.createElement('span');
+        text.style.flexGrow = '1';
+        const close = document.createElement('button');
+        close.type = 'button';
+        close.className = 'btn-close';
+        close.setAttribute('aria-label', this.options.messages.close);
+        close.addEventListener('click', () => alert.remove());
+        alert.append(text, close);
+        document.body.append(alert);
+        // Screen readers announce a change inside an alert that is already on the page
+        text.textContent = this.options.messages.error;
     }
 }
+
+/**
+ * The messages for every instance. LayoutPreferences puts the ones in the user's language here,
+ * since most callers don't pass any.
+ */
+ModernLayoutPreferencesPersistence.messages = {
+    error: "Your change to the page wasn't saved. Reload the page to see your saved layout.",
+    close: 'Close',
+};
 
 // Make class available globally for modern-layout-preferences.js to use
 window.ModernLayoutPreferencesPersistence = ModernLayoutPreferencesPersistence;

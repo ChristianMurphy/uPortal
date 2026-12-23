@@ -558,7 +558,8 @@
                     flexSix: '<xsl:value-of select="upMsg:getMessageForEmacsScript('flex.six', $USER_LANG)"/>',
                     searchForStuff: '<xsl:value-of select="upMsg:getMessageForEmacsScript('search.for.stuff', $USER_LANG)"/>',
                     allCategories: '<xsl:value-of select="upMsg:getMessageForEmacsScript('all(categories)', $USER_LANG)"/>',
-                    persistenceError: '<xsl:value-of select="upMsg:getMessageForEmacsScript('error.persisting.layout.change', $USER_LANG)"/>'
+                    persistenceError: '<xsl:value-of select="upMsg:getMessageForEmacsScript('error.persisting.layout.change', $USER_LANG)"/>',
+                    persistenceErrorClose: '<xsl:value-of select="upMsg:getMessageForEmacsScript('close', $USER_LANG)"/>'
                 }
             };
             var layoutPreferences = up.LayoutPreferences("body", options);
@@ -620,7 +621,8 @@
                 portalContext: '<xsl:value-of select="$CONTEXT_PATH"/>',
                 layoutPersistenceUrl: '<xsl:value-of select="$CONTEXT_PATH"/>/api/layout',
                 messages: {
-                    persistenceError: '<xsl:value-of select="upMsg:getMessageForEmacsScript('error.persisting.layout.change', $USER_LANG)"/>'
+                    persistenceError: '<xsl:value-of select="upMsg:getMessageForEmacsScript('error.persisting.layout.change', $USER_LANG)"/>',
+                    persistenceErrorClose: '<xsl:value-of select="upMsg:getMessageForEmacsScript('close', $USER_LANG)"/>'
                 }
             });
         });

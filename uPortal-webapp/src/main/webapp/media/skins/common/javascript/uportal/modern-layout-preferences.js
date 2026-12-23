@@ -4,6 +4,19 @@
  */
 'use strict';
 
+/**
+ * Use the theme's messages, which are in the user's language, for every failed layout change.
+ */
+function usePersistenceMessages({persistenceError, persistenceErrorClose}) {
+    const {messages} = window.ModernLayoutPreferencesPersistence;
+    if (persistenceError) {
+        messages.error = persistenceError;
+    }
+    if (persistenceErrorClose) {
+        messages.close = persistenceErrorClose;
+    }
+}
+
 class LayoutPreferences {
     constructor(container, options = {}) {
         this.container =
@@ -21,7 +34,6 @@ class LayoutPreferences {
             gallerySelector: '.up-gallery',
             columnWidthClassPattern: /col-md-/,
             messages: {
-                persistenceError: 'Error persisting layout change',
                 confirmRemoveTab: 'Are you sure you want to remove this tab?',
                 confirmRemovePortlet:
                     'Are you sure you want to remove this portlet?',
@@ -37,9 +49,9 @@ class LayoutPreferences {
 
     init() {
         // Initialize persistence and URL provider
+        usePersistenceMessages(this.options.messages);
         this.persistence = new LayoutPreferencesPersistence(this.container, {
             saveLayoutUrl: this.options.layoutPersistenceUrl,
-            messages: {error: this.options.messages.persistenceError},
         });
 
         this.urlProvider = new UrlProvider(this.container, {
@@ -189,6 +201,8 @@ class LayoutPreferences {
                                 document.body,
                                 {
                                     saveLayoutUrl: '/uPortal/api/layout',
+                                    // The dialog below tells the user
+                                    showErrors: false,
                                 }
                             );
 
@@ -302,9 +316,7 @@ class FocusedLayoutPreferences {
         this.options = {
             portalContext: '/uPortal',
             layoutPersistenceUrl: '/uPortal/api/layout',
-            messages: {
-                persistenceError: 'Error persisting layout change',
-            },
+            messages: {},
             ...options,
         };
 
@@ -312,9 +324,9 @@ class FocusedLayoutPreferences {
     }
 
     init() {
+        usePersistenceMessages(this.options.messages);
         this.persistence = new LayoutPreferencesPersistence(this.container, {
             saveLayoutUrl: this.options.layoutPersistenceUrl,
-            messages: {error: this.options.messages.persistenceError},
         });
 
         this.urlProvider = new UrlProvider(this.container, {
