@@ -311,8 +311,8 @@ public class DemoCustomGroupController extends CustomGroupController {
 }
 ```
 
-The selector shows the link in a group in which the user may create another. The last step goes back to
-the selector. A page with the permission editor has these steps already and doesn't have this class.
+The selector shows the link in a local group or a PAGS group when the user has `CREATE_GROUP` on it and
+`EDIT_GROUP` on all groups. The last step goes back to the selector. A page with the permission editor has these steps already and doesn't have this class.
 
 ### Finding a person
 
