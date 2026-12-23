@@ -435,6 +435,8 @@ public final class PortletAdministrationHelper implements ServletContextAware {
             String value = form.getParameters().get(key).getValue();
             if (!StringUtils.isBlank(value)) {
                 portletDef.addParameter(key, value);
+            } else {
+                portletDef.removeParameter(key);
             }
         }
         portletDef.addParameter(
