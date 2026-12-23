@@ -130,6 +130,17 @@ public final class InvalidatingCache extends AbstractValueAdaptingCache {
     }
 
     /**
+     * Puts an entry and sends a removal of its key, also when it replaced nothing here. For a mark
+     * that only this node may see, such as Hibernate's lock on an entry that is being changed.
+     */
+    public void putAndRemoveElsewhere(Object key, Object value) {
+        storePut(key, toEntry(value, null));
+        if (channel != null) {
+            channel.publishRemove(region.getName(), key);
+        }
+    }
+
+    /**
      * Puts an entry that expires after {@code timeToLive}, in place of the region's time to live
      * and time to idle. The region must allow it ({@link CacheRegion.Builder#perEntryExpiry()}).
      */
