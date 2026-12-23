@@ -96,18 +96,6 @@ public abstract class AbstractHttpServletResponseWrapper implements HttpServletR
     }
 
     @Override
-    @SuppressWarnings("deprecation")
-    public String encodeUrl(String url) {
-        return this.httpServletResponse.encodeUrl(url);
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public String encodeRedirectUrl(String url) {
-        return this.httpServletResponse.encodeRedirectUrl(url);
-    }
-
-    @Override
     public ServletOutputStream getOutputStream() throws IOException {
         return this.httpServletResponse.getOutputStream();
     }
@@ -190,12 +178,6 @@ public abstract class AbstractHttpServletResponseWrapper implements HttpServletR
     @Override
     public void setStatus(int sc) {
         this.httpServletResponse.setStatus(sc);
-    }
-
-    @Override
-    @SuppressWarnings("deprecation")
-    public void setStatus(int sc, String sm) {
-        this.httpServletResponse.setStatus(sc, sm);
     }
 
     @Override

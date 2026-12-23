@@ -82,21 +82,9 @@ public class GuardingHttpServletResponse extends HttpServletResponseWrapper {
     /* (non-Javadoc)
      * @see jakarta.servlet.http.HttpServletResponseWrapper#encodeUrl(java.lang.String)
      */
-    @Override
-    public String encodeUrl(String url) {
-        this.checkState();
-        return super.encodeUrl(url);
-    }
-
     /* (non-Javadoc)
      * @see jakarta.servlet.http.HttpServletResponseWrapper#encodeRedirectUrl(java.lang.String)
      */
-    @Override
-    public String encodeRedirectUrl(String url) {
-        this.checkState();
-        return super.encodeRedirectUrl(url);
-    }
-
     /* (non-Javadoc)
      * @see jakarta.servlet.http.HttpServletResponseWrapper#sendError(int, java.lang.String)
      */
@@ -190,12 +178,6 @@ public class GuardingHttpServletResponse extends HttpServletResponseWrapper {
     /* (non-Javadoc)
      * @see jakarta.servlet.http.HttpServletResponseWrapper#setStatus(int, java.lang.String)
      */
-    @Override
-    public void setStatus(int sc, String sm) {
-        this.checkState();
-        super.setStatus(sc, sm);
-    }
-
     /* (non-Javadoc)
      * @see jakarta.servlet.ServletResponseWrapper#getResponse()
      */
