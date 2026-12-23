@@ -125,7 +125,7 @@ Key config files: `portal.properties` (overridable via `${portal.home}/uPortal.p
 [ ] Every changed line traces to the stated task
 [ ] Tests exist (or explained why not) and pass: ./gradlew :module:test
 [ ] Java formatting passes: ./gradlew spotlessCheck
-[ ] No Java 12+ features or APIs; no inline dependency versions
+[ ] No Java 22+ features or APIs; no inline dependency versions
 [ ] License header on new files; no secrets or hardcoded hostnames
 ```
 
