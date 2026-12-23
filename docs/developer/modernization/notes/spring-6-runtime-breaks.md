@@ -10,7 +10,9 @@ from today's `javax` code, on Spring 5.3. uPortal-start has no changes.
 | --- | --- | --- |
 | `refactor(tx)` | Deletes `TransactionManagerCachingTransactionInterceptor` | no, because the behaviour is the same. The tests pin it |
 | `fix(events)` | Injects the six aggregation DAOs through a wildcard | `GenericInjectionPointsTest` |
-| `fix(logging)` | Prints the most specific cause of a Spring exception | 9 tests in 6 classes |
+| `fix(logging)` | Prints the most specific cause of a Spring exception | 9 tests in 6 classes. The next two rows changed some of them |
+| `fix(rest)` | Answers PAGS server errors with a fixed text | 4 tests of `PagsRESTControllerTest` |
+| `fix(logging)`, second | Logs the whole exception in the group store and the lock service | 3 tests in 3 classes |
 | `fix(portlets)` | Copies the key set that the attribute swapper stores on the user | `AttributeSwapperHelperImplTest` |
 | `build(io)` | Excludes JavaMail and `javax.activation` from Cernunnos | no. The evidence is the WAR's list of jars |
 
@@ -55,24 +57,25 @@ I searched the main Java, Groovy, JSP and Cernunnos files for `getMessage()`, `t
 concatenation of a caught exception. I changed a line when it can print a Spring exception and its text
 is the only thing the reader gets:
 
-* `DataSourceSchemaExport` and `HibernateDbLoader`: failed SQL statements
-* `MediatingFactoryBean`: a delegate bean that didn't load
-* `RDBMEntityGroupStore`: the four queries that open their connection inside the `try`
-* `ReferenceEntityLockService`: a lock store that can't reach the database
-* `PagsRESTController`: the answers to a failed create and update, which an administrator reads. The
-  500 answer now has the database's message without Spring's text around it
+* `DataSourceSchemaExport` and `HibernateDbLoader` print the most specific cause of a failed SQL
+  statement.
+* `MediatingFactoryBean` prints the exception and its root cause for a delegate bean that didn't load.
+* The queries of `RDBMEntityGroupStore` that open their connection inside the `try`, and
+  `ReferenceEntityLockService`, log the exception with its stack trace. The exception they throw has a
+  fixed text and the original as its cause.
+* `PagsRESTController` logs the exception, and its 500 answers have a fixed text.
 
 I left these lines:
 
 * Lines that also log the stack trace, or rethrow the exception with its cause, such as
   `GroupService`, `ReferenceIndividualGroupService` and `PortletListRESTController`.
-* `PortletPreferencesRESTController`. It logs the stack trace, and any user can receive its answer.
+* `PortletPreferencesRESTController`, which logs the stack trace.
 * `PortletExecutionManager`. The portlet worker has already logged the stack trace.
 * `GrouperEntityGroupStore`, `JpaPortalEventStore` and others where no Spring exception arrives.
 * `PortletErrorController`, which already shows the root cause.
 
 `SpringXmlContextValidatorTest` read a nested message too, and now reads the cause. The new tests
-compare the whole text, because on Spring 5.3 the old text also contains the cause.
+of the log lines compare the whole text, because on Spring 5.3 the old text also contains the cause.
 
 ## JavaMail from Cernunnos
 
@@ -91,7 +94,8 @@ alone, by its rules. They must keep the `javax` names, which are the ones in Cer
 
 On JDK 21, at the last code commit:
 
-* `test` in all modules: 2,059 tests, 0 failures, 51 skipped. `uPortal-webcomponents:vpTest` can't start
+* `test` in all modules: 2,059 tests, 0 failures, 51 skipped. After the review commits, the 1,862 tests
+  of the affected modules ran again without a failure. `uPortal-webcomponents:vpTest` can't start
   here, because Chromium 1248 is missing (MOD-I373).
 * `spotlessCheck`, `codenarcMain`, `codenarcTest`, `spotbugsMain` and `checkWarSpringJars` pass. The
   SpotBugs baseline loses the 2 entries of the deleted class.
@@ -100,8 +104,8 @@ On JDK 21, at the last code commit:
 
 * Nothing here ran on Spring 6.2. The trial branch did, with its own versions of items 1 to 3.
 * No portal was started. The attribute swapper was tested with mocks and a real `PersonImpl`.
-* The HTTP replay didn't run. This branch changes the text of the PAGS API's
-  500 answers and no other answer.
+* The HTTP replay didn't run. It doesn't need a new entry. Its PAGS requests are three GETs and a POST that
+  answers 400, and those answers don't change. The refused GETs still end at the static `500.html`.
 
 ## Proposed LOG rows
 
@@ -109,6 +113,6 @@ On JDK 21, at the last code commit:
 | --- | --- |
 | MOD-I? | `TransactionManagerCachingTransactionInterceptor` is gone, and Spring caches the transaction managers. With 4 threads a lookup takes about 16 ns, and took about 310 ns. At the switch only the signature in `DialectAwareTransactionInterceptor` changes. |
 | MOD-I? | Spring 6.2 matches the type arguments of injection points. The aggregation DAOs are injected through a wildcard, and `GenericInjectionPointsTest` fails on a new mismatch. |
-| MOD-I? | Since Spring 6, `getMessage()` of a Spring exception leaves out the cause. Lines that print only the message use `NestedExceptionUtils.getMostSpecificCause`. |
+| MOD-I? | Since Spring 6, `getMessage()` of a Spring exception leaves out the cause. Log lines that print only the message add the root cause, or log the stack trace. Answers of the PAGS API have a fixed text. |
 | MOD-I? | Cernunnos no longer brings JavaMail 1.4.1. The `exclude` lines keep their `javax` names after the switch. |
 | MOD-I? | The attribute swapper stores a serializable copy of the attribute names, so flows opened after a swap no longer fail. |
