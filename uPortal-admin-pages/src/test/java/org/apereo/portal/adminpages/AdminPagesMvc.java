@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.portlet.PortletPreferences;
 import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.EntityIdentifier;
@@ -118,6 +119,9 @@ public final class AdminPagesMvc {
 
     /** Each user and the ID of a definition that they may configure. */
     private final Set<List<String>> configurable = new HashSet<>();
+
+    /** What {@link #grant} adds to a user's principal. */
+    private final Map<String, Consumer<IAuthorizationPrincipal>> grants = new HashMap<>();
 
     private final List<Class<?>> controllers = new ArrayList<>();
     private final MockServletContext servletContext = new MockServletContext();
@@ -246,6 +250,12 @@ public final class AdminPagesMvc {
         return this;
     }
 
+    /** Gives the user permissions beyond the page itself, which the mock principal answers. */
+    public AdminPagesMvc grant(String user, Consumer<IAuthorizationPrincipal> permissions) {
+        grants.put(user, permissions);
+        return this;
+    }
+
     /** Renders the pages in this locale, as if the user had chosen it in the portal. */
     public AdminPagesMvc locale(Locale locale) {
         final LocaleManager localeManager = mock(LocaleManager.class);
@@ -284,6 +294,7 @@ public final class AdminPagesMvc {
                                                         call.getArgument(2))));
         when(principal.canConfigure(anyString()))
                 .thenAnswer(call -> configurable.contains(List.of(user, call.getArgument(0))));
+        grants.getOrDefault(user, unused -> {}).accept(principal);
         when(authorizationService.newPrincipal(user, IPerson.class)).thenReturn(principal);
 
         return mockMvc()

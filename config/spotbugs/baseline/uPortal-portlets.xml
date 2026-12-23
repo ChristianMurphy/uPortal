@@ -39,11 +39,4 @@
     <Match><Class name="org.apereo.portal.portlets.statistics.BasePortletLayoutStatisticsController"/><Method name="getReportTitleAugmentation"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
     <Match><Class name="org.apereo.portal.portlets.statistics.PortletExecutionStatisticsController"/><Method name="getReportTitleAugmentation"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
     <Match><Class name="org.apereo.portal.portlets.statistics.TabRenderStatisticsController"/><Method name="getReportTitleAugmentation"/><Bug pattern="BX_UNBOXING_IMMEDIATELY_REBOXED"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.translator.LocalizedPortletDefinition"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.translator.MessageEntityTranslationController"/><Method name="getEntity"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.translator.MessageEntityTranslationController"/><Method name="getEntityList"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.translator.MessageEntityTranslationController"/><Method name="postTranslation"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.translator.PortletEntityTranslationController"/><Method name="getEntityList"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.translator.PortletEntityTranslationController"/><Method name="getPortletDefinition"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.translator.PortletEntityTranslationController"/><Method name="postPortletTranslation"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
 </FindBugsFilter>
