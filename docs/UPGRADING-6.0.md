@@ -1508,9 +1508,9 @@ is cached at that moment can then stay in use after its table has changed.
 
 **Add the regions that had no entry.** These twelve regions were built from `defaultCache` in
 uPortal 5.17, with 1000 entries and 600 seconds to live, and they weren't replicated. Copy their
-entries from uPortal's `ehcache.xml`. They keep that size and lifetime. The first eight now
-replicate their removals, as the regions beside them do. Another node then drops its copy when
-one of them changes.
+entries from uPortal's `ehcache.xml`. They keep that size and lifetime. The first eight, apart
+from `PortletList.Query`, now replicate their removals, as the regions beside them do. Another
+node then drops its copy when one of them changes.
 
 * `org.apereo.portal.portlet.dao.jpa.PortletLifecycleEntryImpl`
 * `org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries`
@@ -1529,13 +1529,40 @@ one of them changes.
 Without them the portal starts and runs as before. It logs HHH90001006 for each missing region
 and builds it from `defaultCache`.
 
-**Replicate every aggregation timestamp update.** On a cluster, set `replicateUpdates=true` in
-the replicator of `AggrEvents.default-update-timestamps-region`, as uPortal's `ehcache.xml` now
-does. With `false`, another node learns of the first change to a table and of none after it. It
-then keeps serving cached aggregation queries, and the queries for quarters, terms and the group
-and interval settings never expire. After an import of those settings on one node, the other
-nodes used the old ones until they restarted. Keep `replicateUpdatesViaCopy=true`: replicating
-by removal doesn't work for this region.
+**Copy the timestamps of both units to the other nodes.** This matters on a cluster only. Hibernate
+keeps the time of the last change to each table in the two timestamps regions, and uses a cached
+query result only when none of its tables changed later. uPortal's `ehcache.xml` now copies each
+new time to the other nodes. Give both regions this replicator:
+
+```xml
+<cacheEventListenerFactory
+    class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
+    properties="replicateAsynchronously=true,
+        replicatePuts=true,
+        replicateUpdates=true, replicateUpdatesViaCopy=true,
+        replicateRemovals=true "/>
+```
+
+* `default-update-timestamps-region` had no replicator. A row that one node added or deleted
+  stayed unseen in the cached queries of the others until the query region expired, up to six hours
+  for portlet definitions.
+* `AggrEvents.default-update-timestamps-region` had `replicateUpdates=false`, so another node
+  learned of the first change to a table and of none after it. The queries for quarters, terms and
+  the group and interval settings never expire. After an import of those settings on one node, the
+  other nodes used the old ones until they restarted.
+
+Keep `replicateUpdatesViaCopy=true`: replicating by removal doesn't work for these regions. The
+clocks of the nodes have to agree, because each node compares a time from another node with its
+own.
+
+**Take the replicator out of every `.Query` region.** Do this together with the change above. The
+key of a cached query contains the Hibernate type of each query parameter. A type with an
+`AttributeConverter` can't be serialized, such as the day of `DateDimensionImpl`. Ehcache sends the
+changes of all caches to the other nodes together, and one such key loses them all. `portal.log`
+then has the line `Error serializing data, it will not be sent`. The other nodes keep old entries
+in caches that have nothing to do with the query. With the copied timestamps each node finds out
+by itself that a cached result is old, so the query regions don't need a replicator. If your own
+code adds a cached query, leave the replicator out of its region too.
 
 **Entries you can delete.** No persistence unit builds these regions, and uPortal's files no
 longer have them. The portal ignores them if you leave them in.

@@ -214,9 +214,9 @@ public class ClusterCacheInvalidationTest {
     }
 
     /**
-     * A replaced value reaches the other nodes as a copy. The AggrEvents update timestamps need it:
-     * Hibernate serves a cached query result only while no table it reads has a newer change time,
-     * and a node without the newest time keeps serving old results.
+     * A replaced value reaches the other nodes as a copy. The update timestamps of both persistence
+     * units need it: Hibernate serves a cached query result only while no table it reads has a
+     * newer change time, and a node without the newest time keeps serving old results.
      */
     @Test
     public void aReplacedEntryIsCopiedWithCopyReplaced() {
@@ -364,7 +364,8 @@ public class ClusterCacheInvalidationTest {
      *
      * <p>Limits: the keys and values are strings. The real replicator skips a key or value that
      * can't be serialized and only logs a warning, so a cache whose real keys can't be serialized
-     * would pass here and still not reach the other nodes.
+     * would pass here and still not reach the other nodes. {@link ReplicatedKeySerializationTest}
+     * checks the real keys of the Hibernate regions.
      */
     static final class EhcacheTwoNodes implements TwoNodes {
         private final Map<String, String> modes = new TreeMap<>();
