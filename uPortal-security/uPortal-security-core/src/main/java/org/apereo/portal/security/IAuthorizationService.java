@@ -276,4 +276,15 @@ public interface IAuthorizationService {
             String target,
             IPermissionPolicy policy)
             throws AuthorizationException;
+
+    /**
+     * Puts every cached permission set and every cached answer about permissions out of use, on
+     * this node and, as soon as the removal arrives, on the others. Code that writes permissions to
+     * the database without this service calls it for each write, also when the write failed. Within
+     * a transaction the call may come before the commit, because the service does it again after
+     * the outermost transaction. Changes made through this service don't need the call.
+     *
+     * <p>A service that caches nothing has nothing to do here.
+     */
+    default void forgetPermissionDecisions() {}
 }
