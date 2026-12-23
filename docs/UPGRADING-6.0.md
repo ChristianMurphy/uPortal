@@ -2014,3 +2014,31 @@ The calls `/api/assignments/principal/{principal}.json`, `/api/assignments/{enti
 
 They need the same permission as before. A permission that belongs to a deleted person or group is left
 out.
+
+## Portlet Administration is an admin page
+
+The Portlet Administration portlet (`portlet-admin`) is now a server-rendered page at
+`/uPortal/admin/portlet-admin`. As for the page of Toggle Resources Aggregation above, the portlet
+definition, its permissions and its links stay as they are. The page works without JavaScript.
+
+These things work differently:
+
+* "Save and Configure" leads to the portlet's own configuration mode at `/p/<fname>`. The old portlet
+  showed it inside itself and came back to the list afterwards. The user needs the permission to
+  configure the portlet, as before, and now also the permission to use it (`SUBSCRIBE`).
+* A portlet that is planned to be published or to expire needs the permission for that later state,
+  such as `MANAGE_EXPIRED`, before someone can save or remove it. The list always had this rule.
+* The dates and times of the form are in the time zone of the portal's server, which the form shows.
+  The old form took the browser's time zone for maintenance. It couldn't store one for a zone east
+  of UTC.
+* Every type of portlet shows all of its preferences. The old form left some out, and their values
+  were lost at the next save.
+* An empty field removes the parameter. The old form kept the last value.
+* The functional name and the name have to be unique when a portlet is changed too.
+* The user types the name and the functional name of a new portlet. A script filled them in before.
+
+The flows `WEB-INF/flows/portlet-manager/` and `WEB-INF/flows/edit-portlet/`, the context
+`PortletAdministration-portlet.xml` and the class `PortletDefinitionFormValidator` are gone. So are the
+messages that only they used, and the methods of `PortletAdministrationHelper` that took a portlet
+request. The templates are in `admin-pages/` in the folders `portlet-administration`, `entity-selector`
+and `custom-group`. The flow `entity-selector` stays for the portlets that still use it.
