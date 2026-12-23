@@ -1684,19 +1684,32 @@ the removal to the others. A node that removed the marker reads the permissions 
 again. It doesn't use a result that a check started before the change and caches later.
 
 The cached answers are also refreshed after an import of permissions and after a user is removed. If
-you have your own copy of `importExportContext.xml`, take over the bean `authorizationServiceFactory`,
-and the class `PermissionImporter` with its property for the beans `permissionSet31Importer`,
-`permissionSet50Importer` and `permission26Importer`. Code of your own that writes to `UP_PERMISSION` without
-`IAuthorizationService` has to call its new method `forgetPermissionDecisions()`. The default of that
-method does nothing. An `IAuthorizationService` of your own that caches permissions needs its own
+you have your own copy of `importExportContext.xml`, take over the class `PermissionImporter` and its
+`authorizationService` property for the beans `permissionSet31Importer`, `permissionSet50Importer`
+and `permission26Importer`. Code of your own that writes to `UP_PERMISSION` without
+`IAuthorizationService` has to call its new method `forgetPermissionDecisions()`. An importer of your
+own can take the bean `authorizationService` as a property for that. The method's default does
+nothing. An `IAuthorizationService` of your own that caches permissions needs its own
 version of it, and one that wraps uPortal's has to pass the call on.
 
 **Changes of group members take effect at once too.** When members are added to a local group or
 removed from it, or a local group is deleted, the cached permission answers are refreshed in the same
-way, on every node. Before, they followed when they expired, after some minutes. Each change of a
-group now costs a round of fresh permission checks. PAGS, LDAP and Grouper groups aren't covered:
-their changes apply when the caches expire, as before. Code of your own can listen for
-`GroupMembersChangedEvent`, which comes once for each change.
+way, on every node. Before, they followed when they expired. Each change of a group now costs a
+round of fresh permission checks. PAGS, LDAP and Grouper groups aren't covered: their changes apply
+when the caches expire, as before. Code of your own can listen for `GroupMembersChangedEvent`, which
+comes once for each change.
+
+One case is left in a cluster, and uPortal 5 has it too. A node can read the groups of a person just
+before another node changes them, and cache them just after the removal came. The caches are filled
+from each other, and their times add up: 300 s and 300 s for the groups, 300 s and 180 s for the
+answers. The old answer can stay for up to 1080 s (18 minutes) on that node, and up to 300 s longer
+for each group between the person and the group with the permission.
+
+**A search for a group shows a change at once.** A search kept its result for 300 s, also when a
+group in it was deleted. After an import that made a new group of the same name, the search in the
+REST API answered 500 until then. The results are now removed whenever a group is saved or deleted.
+In a cluster with your own `ehcache.xml`, add the JGroups replicator to
+`org.apereo.portal.groups.RDBMEntityGroupStore.search`, with the settings of the two caches above.
 
 An import from the command line runs in its own JVM. With `ehcache-no-jgroups.xml` a running portal
 isn't told about it, so restart the portal after you import permissions. With uPortal's `ehcache.xml`

@@ -16,6 +16,7 @@ package org.apereo.portal.io.xml;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -27,39 +28,57 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import javax.xml.namespace.QName;
+import org.apereo.portal.permission.IPermissionOwner;
+import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IAuthorizationService;
+import org.apereo.portal.security.IPermission;
+import org.apereo.portal.security.IPerson;
+import org.junit.AfterClass;
+import org.junit.BeforeClass;
+import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.springframework.beans.factory.support.BeanDefinitionBuilder;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.oxm.Unmarshaller;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.support.XmlWebApplicationContext;
 
 /**
  * Starts the portal's root context, as {@code PortalWebAppInitializer} does, and checks that the
- * import and export permissions know every type of data. Their target provider reads the types
- * once, while the context starts, so this depends on the order in which the beans are created.
+ * import and export permissions know every type of data. The context has an importer of a site that
+ * takes the authorization service directly. Spring then creates the service, and the target
+ * providers with it, while it still collects the importers and exporters.
  */
 public class ImportPermissionTargetsTest {
 
-    @Rule public TemporaryFolder portalHome = new TemporaryFolder();
+    @ClassRule public static final TemporaryFolder PORTAL_HOME = new TemporaryFolder();
 
-    private XmlWebApplicationContext context;
-    private String portalHomeBefore;
+    private static final List<String> ACTIVITIES =
+            Arrays.asList("IMPORT_ENTITY", IPermission.EXPORT_ACTIVITY);
+
+    private static XmlWebApplicationContext context;
+    private static String portalHomeBefore;
 
     /** Keeps the database in memory while the test runs. */
-    private Connection database;
+    private static Connection database;
 
-    @Before
-    public void setUp() throws Exception {
+    @BeforeClass
+    public static void setUp() throws Exception {
         final String url = "jdbc:hsqldb:mem:ImportPermissionTargetsTest";
         database = DriverManager.getConnection(url, "sa", "");
         createTables();
         Files.write(
-                portalHome.newFile("uPortal.properties").toPath(),
+                PORTAL_HOME.newFile("uPortal.properties").toPath(),
                 Arrays.asList(
                         "hibernate.connection.driver_class=org.hsqldb.jdbc.JDBCDriver",
                         "hibernate.connection.url=" + url,
@@ -70,28 +89,61 @@ public class ImportPermissionTargetsTest {
                         "hibernate.dialect=org.hibernate.dialect.HSQLDialect",
                         "org.apereo.portal.ehcache.filename=ehcache-no-jgroups.xml"),
                 StandardCharsets.ISO_8859_1);
-        portalHomeBefore = System.setProperty("portal.home", portalHome.getRoot().getPath());
+        portalHomeBefore = System.setProperty("portal.home", PORTAL_HOME.getRoot().getPath());
         context = new XmlWebApplicationContext();
         context.setServletContext(
                 new MockServletContext("file:src/main/webapp") {
                     @Override
                     public String getRealPath(String path) {
                         // The search index is written there
-                        return new File(portalHome.getRoot(), path).getPath();
+                        return new File(PORTAL_HOME.getRoot(), path).getPath();
                     }
                 });
         context.setConfigLocation("classpath:/properties/contexts/*.xml");
+        context.addBeanFactoryPostProcessor(
+                beans ->
+                        ((BeanDefinitionRegistry) beans)
+                                .registerBeanDefinition(
+                                        "siteImporter",
+                                        BeanDefinitionBuilder.genericBeanDefinition(
+                                                        SiteImporter.class)
+                                                .addPropertyReference(
+                                                        "authorizationService",
+                                                        "authorizationService")
+                                                .getBeanDefinition()));
         context.refresh();
     }
 
+    public static class SiteImporter implements IDataImporter<Object> {
+        private IAuthorizationService authorizationService;
+
+        public void setAuthorizationService(IAuthorizationService authorizationService) {
+            this.authorizationService = authorizationService;
+        }
+
+        @Override
+        public Set<PortalDataKey> getImportDataKeys() {
+            return Collections.singleton(new PortalDataKey(new QName("site-data"), null, null));
+        }
+
+        @Override
+        public void importData(Object data) {
+            authorizationService.forgetPermissionDecisions();
+        }
+
+        @Override
+        public Unmarshaller getUnmarshaller() {
+            return null;
+        }
+    }
+
     /** The tables and sequences of uPortal's schema export, without indexes and constraints. */
-    private void createTables() throws Exception {
+    private static void createTables() throws Exception {
         try (BufferedReader schema =
                         new BufferedReader(
                                 new InputStreamReader(
-                                        getClass()
-                                                .getResourceAsStream(
-                                                        "/org/apereo/portal/hibernate/ddl/hsqldb.sql"),
+                                        ImportPermissionTargetsTest.class.getResourceAsStream(
+                                                "/org/apereo/portal/hibernate/ddl/hsqldb.sql"),
                                         StandardCharsets.UTF_8));
                 Statement statement = database.createStatement()) {
             for (String line = schema.readLine(); line != null; line = schema.readLine()) {
@@ -99,6 +151,13 @@ public class ImportPermissionTargetsTest {
                     statement.execute(line);
                 }
             }
+            // The kinds of principals that a permission can have
+            statement.execute(
+                    "INSERT INTO UP_ENTITY_TYPE VALUES (2, 'org.apereo.portal.security.IPerson',"
+                            + " 'IPerson')");
+            statement.execute(
+                    "INSERT INTO UP_ENTITY_TYPE VALUES (3, 'org.apereo.portal.groups.IEntityGroup',"
+                            + " 'IEntityGroup')");
             // VersionVerifier compares these with the productVersions of applicationContext.xml
             int id = 0;
             for (String unit : Arrays.asList("PortalDb", "RawEventsDb", "AggrEventsDb")) {
@@ -113,8 +172,8 @@ public class ImportPermissionTargetsTest {
         }
     }
 
-    @After
-    public void tearDown() throws SQLException {
+    @AfterClass
+    public static void tearDown() throws SQLException {
         if (context != null) {
             context.close();
         }
@@ -142,5 +201,43 @@ public class ImportPermissionTargetsTest {
                 .forEach(target -> targets.add(target.getKey()));
 
         assertEquals(types, targets);
+    }
+
+    @Test
+    public void anAdministratorMayImportAndExportEveryType() {
+        final IPermissionOwnerDao owners = context.getBean(IPermissionOwnerDao.class);
+        new TransactionTemplate(
+                        context.getBean("transactionManager", PlatformTransactionManager.class))
+                .executeWithoutResult(
+                        status -> {
+                            final IPermissionOwner owner =
+                                    owners.getOrCreatePermissionOwner(
+                                            "uPortal System", IPermission.PORTAL_SYSTEM);
+                            owners.getOrCreatePermissionActivity(
+                                    owner,
+                                    "Superuser",
+                                    IPermission.ALL_PERMISSIONS_ACTIVITY,
+                                    "portalSystemTargetProvider");
+                            for (String activity : ACTIVITIES) {
+                                owners.getOrCreatePermissionActivity(
+                                        owner, activity, activity, "portalDataTypeTargetProvider");
+                            }
+                        });
+        final IAuthorizationService service = context.getBean(IAuthorizationService.class);
+        final IAuthorizationPrincipal admin = service.newPrincipal("admin", IPerson.class);
+        final IPermission permission = service.newPermission(IPermission.PORTAL_SYSTEM, admin);
+        permission.setActivity(IPermission.ALL_PERMISSIONS_ACTIVITY);
+        permission.setTarget(IPermission.ALL_TARGET);
+        permission.setType(IPermission.PERMISSION_TYPE_GRANT);
+        service.addPermissions(new IPermission[] {permission});
+
+        for (IPortalDataType type :
+                context.getBean(IPortalDataHandlerService.class).getExportPortalDataTypes()) {
+            for (String activity : ACTIVITIES) {
+                assertTrue(
+                        activity + " " + type.getTypeId(),
+                        admin.hasPermission(IPermission.PORTAL_SYSTEM, activity, type.getTypeId()));
+            }
+        }
     }
 }
