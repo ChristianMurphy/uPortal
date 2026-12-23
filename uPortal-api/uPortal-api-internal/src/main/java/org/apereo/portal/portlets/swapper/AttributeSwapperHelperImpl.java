@@ -244,7 +244,10 @@ public class AttributeSwapperHelperImpl implements IAttributeSwapperHelper {
         final Map<String, List<Object>> multivaluedAttributes =
                 MultivaluedPersonAttributeUtils.toMultivaluedMap(attributes);
         person.setAttributes(multivaluedAttributes);
-        person.setAttribute(OVERRIDDEN_ATTRIBUTES, multivaluedAttributes.keySet());
+        // A copy, because the person is stored in the session and a map's key set can't be
+        // serialized
+        person.setAttribute(
+                OVERRIDDEN_ATTRIBUTES, new LinkedHashSet<String>(multivaluedAttributes.keySet()));
     }
 
     /* (non-Javadoc)
