@@ -13,9 +13,12 @@ The list of settings comes from the guide "Preparing for 6.0" of Spring Security
 One commit each, in this order.
 
 1. **Session strategy.** `authentication-strategy-explicit-invocation="true"`. A filter that adds a
-   user calls the strategy itself. `/Login` starts a new session, so it needs none.
-   `PortalPreAuthenticatedProcessingFilter` changes the session id for a bearer token, as
-   `SessionManagementFilter` did (MOD-I518). This commit is first: with an explicit save,
+   user does that work itself. `PortalPreAuthenticatedProcessingFilter` starts a new session at
+   `/Login`, and gives a session a new id for a bearer token, as `SessionManagementFilter` did
+   (MOD-I518). In both places it also checks that the session doesn't have the id that the request
+   came with. Tomcat uses that id again for a new session when another web application has a session
+   with it and the cookie is for all applications. A bearer token for the first user of a session
+   also replaces the session's CSRF token, as before. This commit is first: with an explicit save,
    `SessionManagementFilter` finds the context already saved and would stop changing the id
    without a word.
 2. **Explicit save.** `security-context-explicit-save="true"`, with
@@ -30,6 +33,9 @@ One commit each, in this order.
    `SharedCsrfTokenRequestHandler` loads it once.
 4. **Page cache.** The CSRF token was in the key of the theme cache. The theme now writes a
    placeholder, and a step after the cache puts the token in. Needed for the next commit only.
+   The placeholder is random and changes with each start, so only the theme can write it. The cache
+   holds an event in its place and not the text. A cached page works on every node and after a
+   restart.
 5. **BREACH protection.** `XorCsrfTokenRequestAttributeHandler`.
 6. **Request cache.** `matchingRequestParameterName` is `continue`.
 7. **AuthorizationFilter** for all dispatcher types, in place of `FilterSecurityInterceptor`.
@@ -79,10 +85,15 @@ send the token as the session has it, and version 6 refuses that by default.
 
 ## Evidence
 
-* `SecurityFilterChainTest` sends requests through the chain of `securityContext.xml`. All 12 tests
-  pass. With `securityContext.xml` and the filter of `29f02cbd4a`, 6 of them fail. They
+* `SecurityFilterChainTest` sends requests through the chain of `securityContext.xml`. The first 12
+  tests pass. With `securityContext.xml` and the filter of `29f02cbd4a`, 6 of them fail. They
   check the session id after a sign-in, `AuthorizationFilter`, what is read from the session, and
   the form of the token. The other 6 guard what must not change.
+* Three more tests of that class run the chain in an embedded Tomcat, next to a second application
+  whose session has the id that the browser sends. After a sign-in with a password, with a bearer
+  token or into a swapped identity, the portal's session has an id of its own. These tests, the one
+  for the CSRF token of a bearer sign-in and the one for the placeholder fail on the code before
+  them. `PortalSignInSessionTest` (MOD-I517) still passes.
 * `CsrfTokenInCachedPageTest`, the tests of uPortal-security-core, uPortal-rendering,
   uPortal-utils-core and uPortal-api-rest, and SpotBugs pass on a local machine.
 * The HTTP replay run 51235295452 of uPortal-start compared 2387 requests and 277 routes for 5 roles
