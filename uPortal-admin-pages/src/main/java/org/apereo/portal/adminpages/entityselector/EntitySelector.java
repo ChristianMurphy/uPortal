@@ -94,6 +94,11 @@ public class EntitySelector {
     public void apply(Change change, EntitySelection selection, IPerson person) {
         final String remove = change.remove;
         if (remove != null) {
+            final JsonEntityBean entity = selection.isStored(remove) ? find(remove, false) : null;
+            if (entity != null && !canView(person, entity)) {
+                // The page only counts it
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            }
             selection.remove(remove);
         }
         final String add = change.add;
