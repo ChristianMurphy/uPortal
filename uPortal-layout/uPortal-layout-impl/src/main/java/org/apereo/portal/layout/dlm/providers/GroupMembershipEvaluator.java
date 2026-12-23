@@ -23,6 +23,7 @@ import org.apereo.portal.groups.IGroupConstants;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.layout.dlm.Evaluator;
 import org.apereo.portal.layout.dlm.EvaluatorFactory;
+import org.apereo.portal.layout.dlm.MissingGroupException;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
 import org.dom4j.DocumentHelper;
@@ -108,20 +109,9 @@ public class GroupMembershipEvaluator extends Evaluator {
 
         IEntityGroup group = getGroup(groupKey);
 
-        // Should not happen, but with the XML to Entity PAGS change some sites may have altered
-        // their configuration
-        // but not updated their group keys in the database or vice versa, especially with an
-        // update.  To help
-        // troubleshoot this, try to catch this error and give a bit more useful error message than
-        // you'd get from
-        // the lower-level methods.
+        // The group was deleted, or an update changed the keys of the PAGS groups
         if (group == null) {
-            throw new RuntimeException(
-                    "Error in evaluation. Group key "
-                            + groupKey
-                            + " for group name "
-                            + groupName
-                            + " did not find a group.");
+            throw new MissingGroupException(groupName, groupKey);
         }
         EntityIdentifier ei = p.getEntityIdentifier();
 

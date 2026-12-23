@@ -21,6 +21,7 @@ import org.apache.commons.logging.LogFactory;
 import org.apereo.portal.layout.dlm.Evaluator;
 import org.apereo.portal.layout.dlm.EvaluatorFactory;
 import org.apereo.portal.layout.dlm.FragmentDefinition;
+import org.apereo.portal.layout.dlm.MissingGroupException;
 import org.apereo.portal.security.IPerson;
 import org.dom4j.DocumentHelper;
 import org.dom4j.Element;
@@ -58,46 +59,44 @@ public class Paren extends EvaluatorGroup {
 
         switch (this.type) {
             case OR:
-                {
-                    result = false; // presume false in this case...
-                    for (Evaluator v : this.evaluators) {
-                        if (v.isApplicable(toPerson)) {
-                            result = true;
-                            break;
-                        }
-                    }
-                }
+                result = hasAnswer(toPerson, true);
                 break;
 
             case AND:
-                {
-                    result = true; // presume true in this case...
-                    for (Evaluator v : this.evaluators) {
-                        if (v.isApplicable(toPerson) == false) {
-                            result = false;
-                            break;
-                        }
-                    }
-                }
+                result = !hasAnswer(toPerson, false);
                 break;
 
             case NOT:
-                {
-                    result = false; // presume false in this case... until later...
-                    for (Evaluator v : this.evaluators) {
-                        if (v.isApplicable(toPerson)) {
-                            result = true;
-                            break;
-                        }
-                    }
-                    result = !result;
-                }
+                result = !hasAnswer(toPerson, true);
                 break;
         }
 
         if (LOG.isDebugEnabled())
             LOG.debug(" ---- paren[" + this + ", op=" + type + "].isApplicable()=" + result);
         return result;
+    }
+
+    /**
+     * Whether one of the evaluators gives that answer, which decides the result.
+     *
+     * @throws MissingGroupException if none does, and one of them can't tell because its group is
+     *     missing
+     */
+    private boolean hasAnswer(IPerson person, boolean answer) {
+        MissingGroupException missing = null;
+        for (Evaluator v : this.evaluators) {
+            try {
+                if (v.isApplicable(person) == answer) {
+                    return true;
+                }
+            } catch (MissingGroupException e) {
+                missing = e;
+            }
+        }
+        if (missing != null) {
+            throw missing;
+        }
+        return false;
     }
 
     @Override
