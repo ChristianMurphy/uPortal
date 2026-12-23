@@ -299,6 +299,18 @@ Spring XML, check it against the Spring Framework 5 and Spring Security 5 migrat
 removed, among others, Spring Portlet MVC (uPortal's own copy is described above), the
 `orm.hibernate3` package, `DefaultAnnotationHandlerMapping` and `AnnotationMethodHandlerAdapter`.
 
+### Transaction interceptor and aggregation DAOs
+
+* `org.apereo.portal.spring.tx.TransactionManagerCachingTransactionInterceptor` is removed,
+  because Spring caches the transaction managers itself. If your code or Spring XML uses it, use
+  Spring's `TransactionInterceptor`, or `DialectAwareTransactionInterceptor`, which stays.
+* `BaseStatisticsReportController.getBaseAggregationDao()` returns
+  `BaseAggregationDao<? extends T, K>`. A subclass that returns `BaseAggregationDao<T, K>` still
+  compiles.
+* If your code injects an aggregation DAO, such as `LoginAggregationDao<LoginAggregation>`, change it
+  to `LoginAggregationDao<? extends LoginAggregation>`. Spring 5.3 accepts both, and a later Spring
+  finds a bean only for the second.
+
 ### URL suffixes under `/api`
 
 Spring 5.3 no longer adds a file extension to the paths it maps. A request for `/api/groups.json`
