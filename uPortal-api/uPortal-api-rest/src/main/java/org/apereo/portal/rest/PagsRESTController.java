@@ -54,7 +54,6 @@ public class PagsRESTController {
 
     private static final String SERVER_ERROR =
             "The server could not complete the request. Its log has the cause.";
-    private static final String UNREADABLE_JSON = "The JSON of the group could not be read";
 
     @Autowired private PagsService pagsService;
 
@@ -121,7 +120,7 @@ public class PagsRESTController {
         try {
             inpt = objectMapper.readValue(json, PersonAttributesGroupDefinitionImpl.class);
         } catch (Exception e) {
-            return serverError(res, UNREADABLE_JSON, e);
+            return unreadableJson(res, e);
         }
 
         // Obtain a real reference to the parent group
@@ -194,14 +193,14 @@ public class PagsRESTController {
         try {
             inpt = objectMapper.readValue(json, PersonAttributesGroupDefinitionImpl.class);
         } catch (Exception e) {
-            return serverError(res, UNREADABLE_JSON, e);
+            return unreadableJson(res, e);
         }
         if (inpt == null) {
             res.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return error("Not found");
         }
         if (!name.equals(inpt.getName())) {
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            res.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             return error("Group name in URL parameter must match name in JSON payload");
         }
 
@@ -265,6 +264,12 @@ public class PagsRESTController {
 
     private static String error(String message) {
         return JsonNodeFactory.instance.objectNode().put("error", message).toString();
+    }
+
+    private String unreadableJson(HttpServletResponse response, Exception e) {
+        logger.warn("Failed to read the JSON of a PAGS request", e);
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        return error("The JSON of the group could not be read");
     }
 
     /** Logs the exception, and answers 500 with a text that doesn't depend on it */

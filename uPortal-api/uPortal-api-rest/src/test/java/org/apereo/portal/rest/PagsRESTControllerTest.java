@@ -212,10 +212,22 @@ public class PagsRESTControllerTest {
                 .thenThrow(FAILURE);
         final String expected = "{\"error\":\"The JSON of the group could not be read\"}";
 
-        assertServerError(expected, pagsRESTController.createPagsGroup(req, res, "parent", "{}"));
+        Assert.assertEquals(expected, pagsRESTController.createPagsGroup(req, res, "parent", "{}"));
+        Assert.assertEquals(400, res.getStatus());
         res = new MockHttpServletResponse();
-        assertServerError(
+        Assert.assertEquals(
                 expected, pagsRESTController.updatePagsGroup(req, res, "groupname", "{}"));
+        Assert.assertEquals(400, res.getStatus());
+    }
+
+    @Test
+    public void testUpdateWithTheNameOfAnotherGroupIsABadRequest() throws Exception {
+        Mockito.when(mapper.readValue("{}", PersonAttributesGroupDefinitionImpl.class))
+                .thenReturn(new PersonAttributesGroupDefinitionImpl("other", "another group"));
+
+        pagsRESTController.updatePagsGroup(req, res, "groupname", "{}");
+
+        Assert.assertEquals(400, res.getStatus());
     }
 
     private void assertServerError(String expected, String response) {
