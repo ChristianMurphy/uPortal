@@ -60,12 +60,19 @@ public class FragmentAdministrationHelper {
     /**
      * @param remoteUser
      * @param targetFragmentOwner
-     * @return "yes" for success, "no" otherwise
+     * @return "yes" for success, "no" if no fragment has that owner, such as when the user pressed
+     *     "Go" without a choice
      */
     public String swapToFragmentOwner(
             final String remoteUser,
             final String targetFragmentOwner,
             RequestContext requestContext) {
+        // Someone who may impersonate everyone would be signed in under any name, even a new one
+        if (this.configurationLoader.getFragments().stream()
+                .noneMatch(fragment -> fragment.getOwnerId().equals(targetFragmentOwner))) {
+            return "no";
+        }
+
         PortletRequest portletRequest =
                 (PortletRequest) requestContext.getExternalContext().getNativeRequest();
         this.identitySwapperManager.impersonateUser(
