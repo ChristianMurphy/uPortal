@@ -39,11 +39,13 @@ uPortal-start, on top of `test/admin-portlet-specs`, with the three commits of
 
 ## Evidence
 
+* `GroupsRightsTest` runs the page with the portal's permission policy. Rights on all categories are for
+  categories, and rights on all groups are for groups of people.
 * The characterisation spec `tests/ux/admin/groups-manager.spec.ts` passes on the page. It creates a
   group with a person in it and deletes that group. Save, the search results and the
   selection are buttons on the page and links in the flow, so the spec and its helpers now accept
   both. The changed spec also passed on the portlet, in Integration run 51235486821.
-* Module tests: `uPortal-admin-pages` has 174. Those of the page send every GET and POST as an
+* Module tests: `uPortal-admin-pages` has 176. Those of the page send every GET and POST as an
   administrator, a student and a guest, and every POST without the CSRF token. They also cover
   missing single permissions, with the check at the last step. Names come in several scripts.
 * A browser went through the refused changes, with a PAGS group and with a circular membership. It also
