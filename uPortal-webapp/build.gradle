@@ -123,6 +123,9 @@ dependencies {
      */
     providedRuntime "org.hsqldb:hsqldb:${hsqldbVersion}"
 
+    // uPortal-start puts it in Tomcat's shared libraries. SpringXmlContextsTest reads its classes
+    testRuntimeOnly "javax.ccpp:ccpp:${ccppVersion}"
+
     /*
      * JDBC drivers for running the JPA/DAO tests on other databases (db-integration.yml). The
      * tests use the in-memory HSQLDB unless the uportal.test.db.* system properties are set.

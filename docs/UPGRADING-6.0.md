@@ -1572,9 +1572,9 @@ the removal to the others. A node that removed the marker reads the permissions 
 again. It doesn't use a result that a check started before the change and caches later.
 
 The cached answers are also refreshed after an import of permissions and after a user is removed. If
-you have your own copy of `importExportContext.xml`, take over the class `PermissionImporter` and its
-`authorizationService` property for the beans `permissionSet31Importer`, `permissionSet50Importer`
-and `permission26Importer`. Code of your own that writes to `UP_PERMISSION` without
+you have your own copy of `importExportContext.xml`, take over the bean `authorizationServiceFactory`,
+and the class `PermissionImporter` with its property for the beans `permissionSet31Importer`,
+`permissionSet50Importer` and `permission26Importer`. Code of your own that writes to `UP_PERMISSION` without
 `IAuthorizationService` has to call its new method `forgetPermissionDecisions()`. The default of that
 method does nothing. An `IAuthorizationService` of your own that caches permissions needs its own
 version of it, and one that wraps uPortal's has to pass the call on.
