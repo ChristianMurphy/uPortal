@@ -174,12 +174,13 @@ public class DialectAwareTransactionInterceptor extends TransactionInterceptor
     }
 
     @Override
-    protected TransactionManager determineTransactionManager(TransactionAttribute txAttr) {
+    protected TransactionManager determineTransactionManager(
+            TransactionAttribute txAttr, Class<?> targetClass) {
         if (txAttr instanceof SkipTransactionAttribute) {
             return NOOP_TRANSACTION_MANAGER;
         }
 
-        return super.determineTransactionManager(txAttr);
+        return super.determineTransactionManager(txAttr, targetClass);
     }
 
     private static final class TransactionAttributeSourceWrapper
