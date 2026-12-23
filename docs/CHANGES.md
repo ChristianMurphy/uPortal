@@ -1,5 +1,9 @@
 ## Next Release
 
+- **Java 21 is now the minimum required version.** The classes are
+  compiled with `--release 21`, which replaces the `--release 11` of the
+  entries below. uPortal-start runs the portal and its data tools on
+  JDK 21. See [UPGRADING-6.0.md](UPGRADING-6.0.md).
 - **Gradle wrapper bumped from 6.9.4 to 8.14.6.** Contributors using a
   system Gradle install (instead of the bundled wrapper) must move to
   Gradle 8.14 or newer; the wrapper remains the recommended entry point

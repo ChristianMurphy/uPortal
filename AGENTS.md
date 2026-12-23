@@ -13,7 +13,7 @@ These override any instinct to "be helpful by doing more."
 
 ## Tech stack
 
-- **Java 11** bytecode and platform API (`javac --release 11`), so the portal runs on Java 11+; **built and tested on JDK 21 and 25** (CI matrix: Temurin × JDK 21/25 on Linux and Temurin 25 on Windows/macOS; the nightly run adds Zulu and Corretto × JDK 21/25 on Linux)
+- **Java 21** bytecode and platform API (`javac --release 21`). The portal needs Java 21+. It is **built and tested on JDK 21 and 25** (CI matrix: Temurin × JDK 21/25 on Linux and Temurin 25 on Windows/macOS; the nightly run adds Zulu and Corretto × JDK 21/25 on Linux)
 - **Gradle 9.8** (wrapper; needs JDK 21+ to build) multi-project build (~45 subprojects), Groovy DSL — all dependency versions in `gradle.properties`
 - **Spring 4.3.30** (XML + annotation DI, no Spring Boot), **Hibernate 4.3.11** with JPA
 - **Portlet API 2.1** (JSR-286); **Soffit** REST alternative
@@ -111,16 +111,10 @@ Key config files: `portal.properties` (overridable via `${portal.home}/uPortal.p
 
 **XSLT rendering pipeline (`uPortal-rendering/`)** is complex, stateful, and poorly documented; changes can silently break rendering for all users. Do NOT modify XSL files without first reading the full transformation chain and having a reproducible test that proves the change. If unsure how a stage works, STOP and ask. Prefer adding a new template/mode over editing existing match patterns.
 
-**Banned patterns.** Source compiles with `--release 11` (the compiler rejects Java 12+ APIs even on JDK 21/25), so Java 9–11 features (`var`, `List.of()`, `Map.of()`, `Optional.isEmpty()`, `String.isBlank()`) are fine. The ban line is Java 12+:
+**Banned patterns.** Source compiles with `--release 21` (the compiler rejects Java 22+ features and APIs even on JDK 25), so Java 12 to 21 features (switch expressions, text blocks, records, pattern matching) are fine in new code. Don't rewrite existing code only to use them. Also banned:
 
 | Pattern | Why | Instead |
 |---------|-----|---------|
-| Switch expressions (`->`) | Java 14+ | classic `switch` |
-| Text blocks (`"""`) | Java 15+ | concatenated literals |
-| Records | Java 16+ | regular classes |
-| Pattern matching `instanceof` | Java 16+ | `instanceof` + cast |
-| Sealed classes | Java 17+ | regular classes |
-| Pattern matching `switch` | Java 21+ | classic `switch` |
 | `@BeforeEach`, `@DisplayName` | JUnit 5 | `@Before`, `@Test` (JUnit 4) |
 | Inline versions in build.gradle | breaks version mgmt | add to `gradle.properties` |
 | `commons-logging` imports | banned transitive | SLF4J (`org.slf4j.Logger`) |

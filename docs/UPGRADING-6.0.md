@@ -358,6 +358,22 @@ declares `RequiredAnnotationBeanPostProcessor`.
 * `PortalRootPersonAttributeDao` takes its delegate in the constructor.
   `setDelegatePersonAttributeDao` is gone.
 
+## The portal needs Java 21
+
+uPortal 6.0 is compiled for Java 21. On an older Java, Tomcat can't start the portal and logs
+`UnsupportedClassVersionError`.
+
+* Point `JAVA_HOME` at a JDK 21 for Tomcat, HSQLDB and the data import and export tools.
+  uPortal-start stops with a message when `JAVA_HOME` is older. Its Docker images use Java 21.
+* Your own overlay code is now compiled for Java 21 as well. A project that compiles against
+  uPortal's jars, such as a Soffit application that uses `uPortal-soffit-renderer`, needs Java 21.
+* Tomcat's `catalina.sh` and `catalina.bat` open the JDK packages that some portlets need. Another
+  way to start the JVM, such as a Windows service or your own script, has to pass
+  `--add-opens=java.base/java.lang=ALL-UNNAMED`. uPortal-start's `setenv.sh` passes it for
+  `daemon.sh`.
+* A server error that prints the message of a `NullPointerException` now names the null field,
+  where Java 11 gave an empty message.
+
 ## uPortal-start runs Tomcat 9
 
 uPortal-start installs Tomcat 9.0 instead of 8.5, and these answers look different:
