@@ -2310,3 +2310,17 @@ The flows `WEB-INF/flows/groups-manager/` and `WEB-INF/flows/edit-group/`, the c
 `GroupAdministrationHelper.updateGroupMembers` takes the members to add and to remove, and not a form. The templates are in
 `admin-pages/` in the folders `groups-manager`, `entity-selector`, `custom-group` and `permission-editor`. The
 flows `entity-selector` and `edit-permission` stay for the portlets that still use them.
+
+## Cache Manager is an admin page
+
+Cache Manager is now a server-rendered page at `/uPortal/admin/cache-manager`. The points of
+[the section above](#toggle-resources-aggregation-is-an-admin-page) apply to it as well. Your portlet definition and its permissions stay as
+they are, and `/p/cache-manager` leads to the page. The REST endpoint that empties all caches
+hasn't changed.
+
+* After a cache is emptied, the page says so above the list.
+* A site that changed the JSPs in `WEB-INF/flows/cache-manager/` moves its changes to copies of the
+  templates in `admin-pages/cache-manager/`: `list.html`, `statistics.html`, `empty.html` and
+  `empty-all.html`.
+* The page's messages have new keys, which start with `admin.cache-manager.`. A site that changed
+  one of the old keys, such as `available.caches`, `flush.cache` or `cache.hits`, changes the new one.

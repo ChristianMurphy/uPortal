@@ -96,4 +96,39 @@
     .selection-basket li {
         margin-block-end: 0.25rem;
     }
+
+    // A table with long names, such as class names, in the first of its four columns. :host lets a
+    // word break anywhere, and the table then squeezes its short columns until their words break.
+    // So only the names break that way. On a phone each name has a line of its own, above the
+    // other three cells of its row. The template gives the elements their table roles, which
+    // display takes away.
+    .table.table-long-names {
+        @media (width >= 768px) {
+            :is(th, td):not(:first-child) {
+                overflow-wrap: break-word;
+            }
+
+            thead th {
+                white-space: nowrap;
+            }
+        }
+
+        @media (width < 768px) {
+            &,
+            thead,
+            tbody {
+                display: block;
+            }
+
+            tr {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            :is(th, td):first-child {
+                grid-column: 1 / -1;
+                border-block-end: 0;
+            }
+        }
+    }
 }
