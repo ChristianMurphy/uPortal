@@ -15,12 +15,10 @@
 package org.apereo.portal.org.apereo.portal.security.remoting;
 
 import java.util.List;
-import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
+import org.apereo.portal.permission.assignment.PermissionAssignmentTree;
 import org.apereo.portal.portlets.permissionsadmin.Assignment;
 import org.apereo.portal.portlets.permissionsadmin.IPermissionAdministrationHelper;
-import org.apereo.portal.security.IAuthorizationService;
-import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.security.provider.PersonImpl;
@@ -41,15 +39,11 @@ public class PermissionAssignmentMapControllerTest {
     public static final String ENTITY_TYPE = "entityType";
     public static final String ENTITY_ID_101 = "entityId-101";
 
-    @Mock private IGroupListHelper groupListHelper;
+    @Mock private PermissionAssignmentTree assignmentTree;
 
     @Mock private IPermissionAdministrationHelper permissionAdministrationHelper;
 
     @Mock private IPersonManager personManager;
-
-    @Mock private IPermissionStore permissionStore;
-
-    @Mock private IAuthorizationService authorizationService;
 
     @InjectMocks private PermissionAssignmentMapController permissionAssignmentMapController;
 
@@ -121,12 +115,36 @@ public class PermissionAssignmentMapControllerTest {
         Mockito.when(personManager.getPerson(req)).thenReturn(person);
         Mockito.when(permissionAdministrationHelper.canViewPermission(person, "target"))
                 .thenReturn(true);
-        Mockito.when(groupListHelper.getEntityForPrincipal("principal")).thenReturn(null);
         ModelAndView modelAndView =
                 permissionAssignmentMapController.updatePermission(
                         "principal", "assignment1", str, "owner", "activity1", "target", req, res);
 
         Assert.assertNull(modelAndView);
+    }
+
+    @Test
+    public void updatesAndDeletesTheAssignment() throws Exception {
+        final IPerson person = new PersonImpl();
+        Mockito.when(personManager.getPerson(req)).thenReturn(person);
+        Mockito.when(permissionAdministrationHelper.canViewPermission(person, "target"))
+                .thenReturn(true);
+        Mockito.when(permissionAdministrationHelper.canEditPermission(person, "target"))
+                .thenReturn(true);
+        final String[] principals = {"3.local.1"};
+
+        permissionAssignmentMapController.updatePermission(
+                "3.local.1", "deny", principals, "owner", "activity", "target", req, res);
+        permissionAssignmentMapController.updatePermission(
+                "3.local.1", "INHERIT", principals, "owner", "activity", "target", req, res);
+        permissionAssignmentMapController.deletePermission(
+                "3.local.2", "owner", "activity", "target", req, res);
+
+        Mockito.verify(assignmentTree)
+                .assign("3.local.1", "owner", "activity", "target", Assignment.Type.DENY);
+        Mockito.verify(assignmentTree)
+                .assign("3.local.1", "owner", "activity", "target", Assignment.Type.INHERIT_DENY);
+        Mockito.verify(assignmentTree)
+                .assign("3.local.2", "owner", "activity", "target", Assignment.Type.INHERIT_DENY);
     }
 
     @Test
@@ -173,7 +191,6 @@ public class PermissionAssignmentMapControllerTest {
                 .thenReturn(true);
         Mockito.when(permissionAdministrationHelper.canEditPermission(person, "target"))
                 .thenReturn(true);
-        Mockito.when(groupListHelper.getEntityForPrincipal("principal")).thenReturn(null);
         permissionAssignmentMapController.deletePermission(
                 "principal", "owner", "activity1", "target", req, res);
 
@@ -226,7 +243,6 @@ public class PermissionAssignmentMapControllerTest {
                 .thenReturn(true);
         Mockito.when(permissionAdministrationHelper.canEditPermission(person, "target"))
                 .thenReturn(true);
-        Mockito.when(groupListHelper.getEntityForPrincipal("principal")).thenReturn(null);
         ModelAndView modelAndView =
                 permissionAssignmentMapController.getOwners(
                         str, "owner", "activity1", "target", req, res);
