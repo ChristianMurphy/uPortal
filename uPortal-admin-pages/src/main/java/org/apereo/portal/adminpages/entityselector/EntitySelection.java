@@ -132,11 +132,11 @@ public class EntitySelection implements Serializable {
     }
 
     /** The names of the chosen entities by key, in the order they were chosen. */
-    public Map<String, String> getNamesByKey() {
+    Map<String, String> getNamesByKey() {
         return namesByKey;
     }
 
-    public List<String> getKeys() {
+    List<String> getKeys() {
         return new ArrayList<>(namesByKey.keySet());
     }
 }
