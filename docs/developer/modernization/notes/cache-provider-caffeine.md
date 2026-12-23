@@ -54,6 +54,16 @@ a full cache can evict a different entry.
   would have emptied it. `HibernateRegionClusterTest` failed on that, and the three classes are now
   in the filter.
 
+* `InvalidationClusterTest.aRemovalByTagRemovesTheTaggedEntriesOnEveryNode` failed in CI run
+  51225571823 (job 158226237446, line 478). The test waited wrongly, and no removal was missed. It
+  waited until one of two entries was gone on the other server and then looked for the second, while
+  the server removes them one by one. A loop over the same steps ran 20000 rounds on the code of
+  `feat/uportal-6` and 20000 on this branch, at a load of 15 to 19 on 4 cores. The second entry was
+  still there at the test's check 2601 and 3242 times. It was never there after the server had applied
+  a later removal, and the sequence check found every batch. The test failed 1 of 200 runs before the fix and 0 of 200
+  after it, and 3 of 3 with a seeded fault that ignores removals by tag. The fix is a commit of its
+  own and applies to `feat/uportal-6` as it is.
+
 ## State
 
 The main code of every module compiles. In `uPortal-utils-cache`, 66 of 67 tests passed before the
