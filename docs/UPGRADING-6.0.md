@@ -1333,9 +1333,11 @@ Don't change the `cluster` setting of the two timestamps regions, and don't give
 `tti`. Keep each `.Query` region at `cluster=local`, whatever replicator your `ehcache.xml` had for
 it, and give a query region of your own `cluster=local` too. The key of a cached query can hold a
 type that can't be serialized, and a removal of such a key empties the region on the other servers.
-Keep `cluster` as it is on `org.apereo.portal.security.IPermissionSet`,
-`HAS_UNBLOCKED_GRANT` and `PRINCIPAL_HAS_PERMISSION` as well, because the other servers learn of a
-permission change only through the removals of these three.
+Keep `cluster` as it is on `org.apereo.portal.security.provider.DecisionCacheMarker` and
+`org.apereo.portal.security.IPermissionSet` as well. The other servers learn of a permission change
+through the removal of the marker. `IPermissionSet` sends its removals only. If you had the setting
+`replicateUpdates=true` on it, don't write `cluster=invalidate` for it, or the servers remove each
+other's permission sets.
 
 ### Turn clustering off
 
@@ -1868,12 +1870,11 @@ settings.
 ## Clusters: permission changes and portal events
 
 **Permission changes take effect at once on the node that makes them, and on the other nodes as
-soon as the removal arrives.** uPortal 5 cached each permission
-decision on the node that made it, in `AuthorizationImpl.PRINCIPAL_HAS_PERMISSION` (180 s) and
-`AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT` (300 s), and kept it after a grant or a
-revocation. A revoked permission was still granted for up to 5 minutes to sessions that had
-already used it. uPortal 6.0 clears both caches whenever a permission is added, removed or
-updated, and the other nodes clear theirs too. Each permission change now costs a round of fresh
+soon as the removal arrives.** Each node caches its permission decisions in
+`AuthorizationImpl.PRINCIPAL_HAS_PERMISSION` (180 s) and
+`AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT` (300 s). uPortal 6.0 clears both caches
+whenever a permission is added, removed or updated, and the other nodes clear theirs too. Each
+permission change now costs a round of fresh
 permission checks, on every node.
 
 An answer from before a permission change isn't used after it. This applies at once on the node that
@@ -1890,7 +1891,14 @@ The cached answers are also refreshed after an import of permissions and after a
 you have your own copy of `importExportContext.xml`, take over the class `PermissionImporter` and its
 `authorizationService` property for the beans `permissionSet31Importer`, `permissionSet50Importer`
 and `permission26Importer`. Code of your own that writes to `UP_PERMISSION` without
-`IAuthorizationService` has to call its new method `forgetPermissionDecisions()`.
+`IAuthorizationService` has to call its new method `forgetPermissionDecisions()`. The default of that
+method does nothing. An `IAuthorizationService` of your own that caches permissions needs its own
+version of it, and one that wraps uPortal's has to pass the call on.
+
+An import from the command line runs in its own JVM. With
+`org.apereo.portal.cache.cluster.enabled=false` a running portal isn't told about it, so restart the
+portal after you import permissions. With clustering on, the import joins the JGroups cluster and sends its removals to the running nodes, if it uses the same
+database and can connect to their JGroups ports.
 
 The marker's cache has no time to live. When the marker goes, every permission decision and
 permission set is computed again. In your own properties, don't give it one, and keep
