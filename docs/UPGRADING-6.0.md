@@ -2526,13 +2526,15 @@ The page has these rules for local accounts:
 * A new account needs a name that is new to the portal. The page refuses a name that the person
   directory knows, such as one from LDAP, and the name of anybody who has signed in before, also after
   their local account was deleted. When an attribute source of your site answers for every name, only
-  the portal's own users count.
-* The page also refuses the names in `org.apereo.portal.security.PersonFactory.guest_user_names`, a
+  the portal's own users count. A name that still has permissions or group memberships counts as taken.
+* The page also refuses the names in `org.apereo.portal.security.PersonFactory.guest_user_names`,
+  the name `system`, an invisible character such as a zero-width space, a
   space at the start or the end of a name, and a name that differs from another account's only in
   upper and lower case.
 * Deleting an account removes the account with its password and attributes. The user's permissions,
   group memberships and layout stay in the portal. The page says so before the deletion, and links to
-  the places where an administrator can remove them.
+  the places where an administrator can remove them. A session that the user has open goes on until it
+  ends.
 
 These things work differently:
 

@@ -35,12 +35,15 @@ layout can be reset. Edit and Delete answer 403 for them.
   attributes. The user's permissions, memberships in groups of the portal, and layout stay, because the
   same person can still be in a directory. The page shows the number of permissions and memberships,
   and links to the permissions of the user and to Groups Administration when the administrator may open
-  them. It counts the permissions given to the user directly, and the groups that the portal stores.
+  them. It also says that an open session goes on until it ends, and when a new account can't have the
+  name. It counts
+  the permissions given to the user directly, and the groups that the portal stores.
 * **Administrators can't delete their own account.** Another administrator can do it.
 * **A new user name has to be new to the portal.** `UserAccountHelper.getNewUsernameProblem` refuses a
   space at an end, more than 100 characters, the names of guests, and another account's name in other
   upper and lower case. It also refuses everybody in the portal's user table or the person directory. A
-  user who has signed in is in that table, also after their local account was deleted.
+  user who has signed in is in that table, also after their local account was deleted. A name that still
+  has permissions or group memberships counts as taken. Invisible characters and `system` are refused.
 * **Groups that the administrator may not view are counted and not named**, as on the groups page.
 * **The form doesn't ask for the current password**, as before.
 
@@ -117,9 +120,13 @@ from this branch.
 
 * A new account can't be opened for up to 15 minutes, and changed attributes show up as late. The
   cached lookups of MOD-I57 cause this. The page says so in its messages.
-* When administrators create the same name at the same moment, the database refuses the second one, and
-  that administrator gets the portal's error page. I read this from the unique key on `USER_NAME` and
-  didn't try it.
+* `createAccount` checks and creates one name at a time on each server. When servers of a cluster get
+  the same name at the same moment, the database's key refuses all but the first. The key tells upper from
+  lower case, so names that differ in case only can both get an account then.
+* `existsIgnoringCase` compares lowercase forms, in Java and in the database. It doesn't match `İ` with
+  `i`, or `ß` with `SS`. For other letters outside ASCII the result depends on the database's collation.
+* A source that answers for every name is found with a random name of 36 characters. A source
+  that answers for short names only passes that check, and the page then refuses every short new name.
 * The list of permissions of an ordinary user has about 130 rows, on one page, as on the groups page.
 * Nobody has looked at the page in Firefox, in Safari or with a screen reader. LDAP and CAS users were
   covered in unit tests only.
