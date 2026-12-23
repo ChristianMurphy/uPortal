@@ -7,7 +7,7 @@ explains them in the section "Parts that pages share".
 
 | Flow | Part | Permission that it checks |
 | --- | --- | --- |
-| The dialog in `entity-selector` | `CustomGroupController`, `custom-group/*.html` | `CREATE_GROUP` on the parent, at the first and the last step |
+| The dialog in `entity-selector` | `CustomGroupController`, `custom-group/*.html` | `CREATE_GROUP` on the parent and `EDIT_GROUP` on all groups, at the first and the last step |
 | `entity-selector` | `EntitySelector`, `EntitySelection`, `entity-selector/selector.html` | `VIEW_GROUP`, `VIEW_USER` or `SUBSCRIBE` on each entity that it shows or adds |
 | `person-lookup` | `PersonLookup`, `person-lookup/lookup.html` | `VIEW_USER` on each person, and `VIEW_USER_ATTRIBUTE` on each attribute, in `PersonLookupHelperImpl` |
 | `edit-permission` | `PermissionEditorController`, `PermissionEditor`, `permission-editor/*.html` | `VIEW_PERMISSIONS` to open it, and `EDIT_PERMISSIONS` for each change |
@@ -23,13 +23,18 @@ Entity selector:
 * "Remove" takes out an entry that was stored before as well. A name in the list of choices is not a
   button, so a click on it does nothing.
 * An entry that was stored and that the user may not view is counted and not named. It stays in the
-  selection.
+  selection, and a request to remove it gets 403.
 * A person without an entry in the directory can't be chosen.
 
 Custom groups:
 
 * The steps are pages and not a dialog. "Next" leads from one to the other.
 * The portal writes the description. The dialog had a field for it.
+* `PagsService` makes the group first and stores its rules in a second step, which needs `EDIT_GROUP` on
+  the new group. The part checks both rights before the first step. The parent has to be a group of people
+  in the local store or in PAGS, because only those can get a group as a member.
+* Save compares the groups with those in the review. When one was deleted, was renamed or can't be viewed any
+  more, the review comes back and names what is left out.
 * A group needs at least one other group to include or to exclude.
 * The new group isn't chosen by itself, as before. The selector shows it among the members.
 
@@ -47,7 +52,7 @@ Person lookup and permission editor: see the choices below.
 
 ## Evidence
 
-* `PickersTest` has 9 tests, `CustomGroupControllerTest` 6 and `PermissionEditorControllerTest` 11. They
+* `PickersTest` has 9 tests, `CustomGroupControllerTest` 7 and `PermissionEditorControllerTest` 11. They
   cover a thousand changes in one form and a person who doesn't exist. Single missing permissions are
   tested at each step, and so are parameters that a form of the page can't send. `PermissionAssignmentTreeTest`
   has 4 tests.
@@ -65,3 +70,4 @@ Nobody has looked at the parts in Firefox, in Safari or with a screen reader.
 | --- | --- | --- | --- |
 | MOD-I? | Permissions | The permission editor left out a person when another one with the same name was in the same group. | **Fixed** ("fix(permissions): show every person when some have the same name"). `AssignmentTest` fails without it. |
 | MOD-I? | Permissions | "View Permissions" of a group in Groups Administration was always empty. The listing asked for a person with the key of the group. The permissions on a group or a person also left out every direct one, because they were looked up with the principal string and not with the key. | **Fixed** ("fix(permissions): list the permissions of groups"). `PermissionAssignmentsTest` fails without it. |
+| MOD-I? | Permissions | The list of the permissions on a target answered 500 when a deleted group still had one on it. | **Fixed** ("fix(permissions): skip the permissions of a deleted group"). `PermissionAssignmentsTest` fails without it. |
