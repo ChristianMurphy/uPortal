@@ -101,6 +101,25 @@ public class LayoutJsonV1StylesheetTest {
     }
 
     @Test
+    public void quotesAndBackslashesAreEscaped() throws Exception {
+        final JsonNode layout =
+                render(
+                        tab(
+                                "t1",
+                                "Tab",
+                                channel(
+                                        "n1",
+                                        "one",
+                                        "<parameter name='mobileIconUrl'"
+                                                + " value='/i?a=&quot;b&quot;\\c'/>")),
+                        "false",
+                        "EXAMPLE\\sam \"s\"");
+
+        assertEquals("EXAMPLE\\sam \"s\"", layout.path("user").asText());
+        assertEquals("/i?a=\"b\"\\c", layout.findValue("iconUrl").asText());
+    }
+
+    @Test
     public void headerAndFooterAreApart() throws Exception {
         final JsonNode layout =
                 render(
@@ -192,6 +211,11 @@ public class LayoutJsonV1StylesheetTest {
     }
 
     private static JsonNode render(String folders, String impersonating) throws Exception {
+        return render(folders, impersonating, "student");
+    }
+
+    private static JsonNode render(String folders, String impersonating, String user)
+            throws Exception {
         final Transformer structure = transformer(STRUCTURE);
         structure.setParameter("userImpersonating", impersonating);
         final DOMResult structured = new DOMResult();
@@ -205,7 +229,7 @@ public class LayoutJsonV1StylesheetTest {
 
         final Transformer theme = transformer(THEME);
         theme.setParameter("CONTEXT_PATH", "/uPortal");
-        theme.setParameter("USER_ID", "student");
+        theme.setParameter("USER_ID", user);
         theme.setParameter("USER_LANG", "en_US");
         theme.setParameter("CURRENT_REQUEST", new MockHttpServletRequest());
         theme.setParameter(XsltPortalUrlProvider.XSLT_PORTAL_URL_PROVIDER, urlProvider());

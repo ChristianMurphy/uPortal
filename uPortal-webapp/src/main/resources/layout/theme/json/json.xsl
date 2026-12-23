@@ -179,7 +179,7 @@
 -->
 <xsl:template match="/">
     <layout><json/>{
-        "user": "<xsl:value-of select="$USER_ID"/>",
+        "user": "<xsl:value-of select="upJsonTool:escapeForJson(string($USER_ID))"/>",
         "locale": "<xsl:value-of select="$USER_LANG"/>", 
         "layout": {
             "header": {
@@ -237,7 +237,7 @@
                         "title": "<xsl:value-of select="upJsonTool:escapeForJson(@title)"/>",
                         "url": "<xsl:value-of select="$portletUrl"/>",
                         "description": "<xsl:value-of select="upJsonTool:escapeForJson(@description)"/>",
-                        "iconUrl": "<xsl:value-of select="$iconUrl"/>"
+                        "iconUrl": "<xsl:value-of select="upJsonTool:escapeForJson(string($iconUrl))"/>"
                     }<xsl:if test="position() != last()">,</xsl:if>
 </xsl:template>
 <!-- ========================================================================= -->
