@@ -375,8 +375,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         parentGroupEntityCache =
                 CacheLookup.requireCache(cacheManager, PARENT_GROUP_BY_ENTITY_CACHE_NAME);
         parentGroupEntityGroupCache =
-                CacheLookup.requireCache(
-                        cacheManager, PARENT_GROUP_BY_ENTTITY_GROUP_CACHE_NAME);
+                CacheLookup.requireCache(cacheManager, PARENT_GROUP_BY_ENTTITY_GROUP_CACHE_NAME);
     }
 
     /**

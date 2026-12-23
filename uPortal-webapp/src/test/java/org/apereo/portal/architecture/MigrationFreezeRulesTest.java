@@ -52,8 +52,8 @@ import org.junit.Test;
  * .github/scripts/check-freeze-store.py} fails when a rule records more uses than before, so new
  * code has to use the modern API instead.
  *
- * <p>Type names are given as strings, so the rules compile whichever Hibernate version is on
- * the classpath, and without Ehcache 2 and Joda-Time. The rules read the main classes of every uPortal
+ * <p>Type names are given as strings, so the rules compile whichever Hibernate version is on the
+ * classpath, and without Ehcache 2 and Joda-Time. The rules read the main classes of every uPortal
  * module this module depends on (they are on its test classpath as jars); test classes are not
  * checked.
  */

@@ -50,10 +50,10 @@ import org.junit.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Behaviour of AuthorizationImpl's caches: permission checks are cached per
- * principal, owner, activity and target, purged with the user's other entries at logout, and
- * forgotten when a permission is added, removed or updated. (The principal cache is not covered
- * here: creating an AuthorizationPrincipalImpl needs the portal's application context.)
+ * Behaviour of AuthorizationImpl's caches: permission checks are cached per principal, owner,
+ * activity and target, purged with the user's other entries at logout, and forgotten when a
+ * permission is added, removed or updated. (The principal cache is not covered here: creating an
+ * AuthorizationPrincipalImpl needs the portal's application context.)
  */
 public class AuthorizationImplCacheTest {
 

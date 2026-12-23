@@ -39,9 +39,9 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
 /**
- * The user view cache of {@link FragmentActivator}: a view is loaded once, a fragment without a view
- * isn't cached, and a failure is remembered in the error cache and thrown again without a new load.
- * Each case runs on Spring's {@code ConcurrentMapCache} and on the portal's own {@link
+ * The user view cache of {@link FragmentActivator}: a view is loaded once, a fragment without a
+ * view isn't cached, and a failure is remembered in the error cache and thrown again without a new
+ * load. Each case runs on Spring's {@code ConcurrentMapCache} and on the portal's own {@link
  * InvalidatingCache}.
  */
 @RunWith(Parameterized.class)

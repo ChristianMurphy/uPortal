@@ -232,7 +232,10 @@ public class RDBMSEntityGroupStoreTest {
         try (MockStaticUtil util = new MockStaticUtil()) {
             final IllegalStateException e =
                     assertThrows(IllegalStateException.class, RDBMEntityGroupStore::new);
-            assertTrue(e.getMessage(), e.getMessage().contains(PARENT_GROUP_BY_ENTITY_GROUP_CACHE_NAME) || e.getMessage().contains(SEARCH_CACHE_NAME));
+            assertTrue(
+                    e.getMessage(),
+                    e.getMessage().contains(PARENT_GROUP_BY_ENTITY_GROUP_CACHE_NAME)
+                            || e.getMessage().contains(SEARCH_CACHE_NAME));
         }
     }
 

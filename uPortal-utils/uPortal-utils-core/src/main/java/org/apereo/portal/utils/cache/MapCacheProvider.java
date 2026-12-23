@@ -25,8 +25,8 @@ import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.springframework.cache.Cache;
 
 /**
- * Hides one of the portal's caches behind the {@link Map} interface. Only the following
- * methods are supported:
+ * Hides one of the portal's caches behind the {@link Map} interface. Only the following methods are
+ * supported:
  *
  * <ul>
  *   <li>{@link #clear()}

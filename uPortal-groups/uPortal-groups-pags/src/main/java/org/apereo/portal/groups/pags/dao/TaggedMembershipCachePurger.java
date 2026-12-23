@@ -36,8 +36,7 @@ public class TaggedMembershipCachePurger implements PagsMembershipCachePurger {
     @Autowired
     public void setCacheManager(InvalidatingCacheManager cacheManager) {
         membershipCache =
-                (InvalidatingCache)
-                        CacheLookup.requireCache(cacheManager, MEMBERSHIP_CACHE_NAME);
+                (InvalidatingCache) CacheLookup.requireCache(cacheManager, MEMBERSHIP_CACHE_NAME);
         if (membershipCache.getRegion().getTagger() == null) {
             throw new IllegalStateException(
                     "Cache '" + MEMBERSHIP_CACHE_NAME + "' needs the setting 'tagged'");

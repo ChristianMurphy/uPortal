@@ -24,7 +24,6 @@ import java.time.Duration;
 import java.util.Collections;
 import java.util.Map;
 import org.apereo.portal.cache.invalidation.CacheRegion;
-import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.cache.invalidation.ReplicationMode;
 import org.junit.Test;

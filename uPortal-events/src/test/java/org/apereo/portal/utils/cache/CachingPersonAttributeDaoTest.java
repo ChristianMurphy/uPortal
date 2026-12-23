@@ -45,8 +45,8 @@ import org.mockito.MockitoAnnotations;
 
 /**
  * Behaviour of the user attribute cache: hits and misses, key equality, cached null results,
- * eviction by seed and purging by username tag. Runs on the portal's own cache with
- * the tags, as configured in cache-regions.properties.
+ * eviction by seed and purging by username tag. Runs on the portal's own cache with the tags, as
+ * configured in cache-regions.properties.
  */
 public class CachingPersonAttributeDaoTest {
 

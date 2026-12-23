@@ -41,7 +41,7 @@ public final class CacheLookup {
                             + "' is configured in "
                             + cacheManager
                             + "; set its size with org.apereo.portal.cache.region."
-+ cacheName);
+                            + cacheName);
         }
         return cache;
     }

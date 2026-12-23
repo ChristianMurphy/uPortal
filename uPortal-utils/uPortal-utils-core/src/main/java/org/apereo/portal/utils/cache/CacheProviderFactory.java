@@ -30,8 +30,8 @@ import org.springframework.stereotype.Service;
 /**
  * CacheFactory impl that provides Map instances that wrap the portal's caches. A name that no cache
  * has gets a cache on this server alone, with {@link #DEFAULT_SIZE} entries that live {@link
- * #DEFAULT_TIME_TO_LIVE}. This uses the {@link MapCacheProvider} to perform the wrapping. Refer to that class for which
- * operations on the {@link Map} interface are supported.
+ * #DEFAULT_TIME_TO_LIVE}. This uses the {@link MapCacheProvider} to perform the wrapping. Refer to
+ * that class for which operations on the {@link Map} interface are supported.
  */
 @Service("cacheFactory")
 public class CacheProviderFactory implements CacheFactory {

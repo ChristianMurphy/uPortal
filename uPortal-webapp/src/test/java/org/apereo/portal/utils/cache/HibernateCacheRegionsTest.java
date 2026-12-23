@@ -126,8 +126,7 @@ public class HibernateCacheRegionsTest {
                 new TreeSet<String>(),
                 missing);
         // Guard against a scan that finds nothing, such as after a changed source layout
-        assertTrue(
-                "Found only these query regions: " + queryRegions, queryRegions.size() >= 20);
+        assertTrue("Found only these query regions: " + queryRegions, queryRegions.size() >= 20);
     }
 
     @Test
@@ -179,11 +178,7 @@ public class HibernateCacheRegionsTest {
             assertEquals(
                     "Query results in AggrEvents." + region,
                     1,
-                    cacheManager
-.getCache("AggrEvents." + region)
-.getNativeCache()
-.asMap()
-.size());
+                    cacheManager.getCache("AggrEvents." + region).getNativeCache().asMap().size());
         } finally {
             entityManagerFactory.close();
         }
@@ -356,7 +351,10 @@ public class HibernateCacheRegionsTest {
     }
 
     private static EntityManagerFactory boot(
-            String unit, String prefix, InvalidatingCacheManager cacheManager, Map<String, Object> extra) {
+            String unit,
+            String prefix,
+            InvalidatingCacheManager cacheManager,
+            Map<String, Object> extra) {
         final Map<String, Object> properties = new HashMap<>();
         properties.put("javax.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
         properties.put("javax.persistence.jdbc.url", "jdbc:hsqldb:mem:HibernateCacheRegionsTest");

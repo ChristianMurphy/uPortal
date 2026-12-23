@@ -15,7 +15,6 @@
 package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -44,15 +43,15 @@ import org.junit.Test;
  *
  * <p>The names are collected from the main sources of every module: {@code
  * CacheLookup.requireCache(...)} arguments (string literals or constants), {@code @Qualifier} or
- * {@code @Resource} on Spring Cache injection points, {@code getCache("...")} calls,
- * Spring {@code @Cacheable}/{@code @CachePut}/{@code @CacheEvict} cache names, and {@code
- * cacheName} properties in Spring XML. Hibernate second-level cache regions are not covered here.
+ * {@code @Resource} on Spring Cache injection points, {@code getCache("...")} calls, Spring
+ * {@code @Cacheable}/{@code @CachePut}/{@code @CacheEvict} cache names, and {@code cacheName}
+ * properties in Spring XML. Hibernate second-level cache regions are not covered here.
  */
 public class CacheConfigurationCoverageTest {
 
     /**
-     * Names that are knowingly left to the default settings, with the reason. Adding to this list is a
-     * decision that belongs in the cache inventory (docs/developer/modernization/notes).
+     * Names that are knowingly left to the default settings, with the reason. Adding to this list
+     * is a decision that belongs in the cache inventory (docs/developer/modernization/notes).
      */
     private static final Map<String, String> ALLOWED_UNCONFIGURED = new HashMap<>();
 

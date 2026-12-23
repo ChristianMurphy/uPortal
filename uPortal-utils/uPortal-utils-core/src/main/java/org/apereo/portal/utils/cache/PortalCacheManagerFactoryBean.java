@@ -19,6 +19,7 @@ import java.io.InputStream;
 import java.util.Collections;
 import java.util.Map;
 import org.apereo.portal.cache.invalidation.CacheRegionList;
+import org.apereo.portal.cache.invalidation.EvictionListener;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.cache.invalidation.InvalidationChannel;
 import org.apereo.portal.cache.invalidation.JGroupsInvalidationTransport;
@@ -57,10 +58,8 @@ public class PortalCacheManagerFactoryBean
     private boolean clearOnMerge = true;
     private String jgroupsConfiguration = "properties/jgroups.xml";
     private String formerEhcacheFile = "";
+    private final FullCacheListener fullCacheListener = new FullCacheListener();
     private InvalidatingCacheManager cacheManager;
-
-    /** Null until the application context is ready. */
-    private volatile CacheHealthReporterService healthReporter;
 
     /** The cache list, cache-regions.properties. */
     public void setRegions(Resource regions) {
@@ -125,9 +124,7 @@ public class PortalCacheManagerFactoryBean
         final CacheRegionList list = readList();
         cacheManager =
                 new InvalidatingCacheManager(
-                        list.toRegions(
-                                (region, key, value) -> reportFull(region),
-                                RegionTaggedCacheEntryPurger::tagsOf),
+                        list.toRegions(fullCacheListener, RegionTaggedCacheEntryPurger::tagsOf),
                         clusterEnabled ? channel() : null,
                         list.getKeptOnClearAll());
         logger.info(
@@ -167,20 +164,9 @@ public class PortalCacheManagerFactoryBean
                 clearOnMerge);
     }
 
-    /**
-     * Runs within a cache's removal of an entry, so it must not wait for a lock. That is why the
-     * reporter isn't looked up here: Spring's own lock is held during startup.
-     */
-    private void reportFull(String region) {
-        final CacheHealthReporterService reporter = healthReporter;
-        if (reporter != null) {
-            reporter.reportCacheSizeNotLargeEnough(region);
-        }
-    }
-
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {
-        healthReporter =
+        fullCacheListener.healthReporter =
                 event.getApplicationContext()
                         .getBeanProvider(CacheHealthReporterService.class)
                         .getIfAvailable();
@@ -200,6 +186,24 @@ public class PortalCacheManagerFactoryBean
     public void destroy() {
         if (cacheManager != null) {
             cacheManager.close();
+        }
+    }
+
+    /**
+     * Reports a cache too small for its contents. It runs within the cache's removal of an entry,
+     * so it must not wait for a lock. That is why it doesn't look the reporter up itself: Spring's
+     * own lock is held during startup.
+     */
+    private static final class FullCacheListener implements EvictionListener {
+        /** Null until the application context is ready. */
+        private volatile CacheHealthReporterService healthReporter;
+
+        @Override
+        public void evicted(String region, Object key, Object value) {
+            final CacheHealthReporterService reporter = healthReporter;
+            if (reporter != null) {
+                reporter.reportCacheSizeNotLargeEnough(region);
+            }
         }
     }
 }

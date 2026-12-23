@@ -23,8 +23,8 @@ import org.apereo.portal.utils.cache.SimpleCacheEntryTag;
 import org.apereo.portal.utils.cache.TaggedCacheEntry;
 
 /**
- * A group and a member of it. The member's key is the entry's tag, so that a person's entries can be
- * removed when they sign in.
+ * A group and a member of it. The member's key is the entry's tag, so that a person's entries can
+ * be removed when they sign in.
  *
  * @since 5.0
  */

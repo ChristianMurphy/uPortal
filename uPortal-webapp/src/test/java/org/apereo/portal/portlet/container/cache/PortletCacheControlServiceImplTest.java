@@ -32,7 +32,6 @@ import javax.portlet.MimeResponse;
 import javax.portlet.PortletMode;
 import javax.portlet.WindowState;
 import javax.servlet.http.HttpServletRequest;
-import net.sf.ehcache.Cache;
 import org.apache.pluto.container.om.portlet.PortletDefinition;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
@@ -116,8 +115,7 @@ public class PortletCacheControlServiceImplTest {
     }
 
     /** A Spring cache with the given time to live and idle time in seconds, 0 for none. */
-    private Cache newCache(
-            String name, int timeToLiveSeconds, int timeToIdleSeconds) {
+    private Cache newCache(String name, int timeToLiveSeconds, int timeToIdleSeconds) {
         final CacheRegion.Builder region =
                 CacheRegion.named(CACHE_PREFIX + name)
                         .maximumSize(2500)

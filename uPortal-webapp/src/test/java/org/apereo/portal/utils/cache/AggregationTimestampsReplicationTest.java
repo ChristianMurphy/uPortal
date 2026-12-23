@@ -123,7 +123,8 @@ public class AggregationTimestampsReplicationTest {
         }
     }
 
-    private static EntityManagerFactory boot(InvalidatingCacheManager cacheManager, Map<String, Object> extra) {
+    private static EntityManagerFactory boot(
+            InvalidatingCacheManager cacheManager, Map<String, Object> extra) {
         final Map<String, Object> properties = new HashMap<>();
         properties.put("javax.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
         properties.put(

@@ -33,7 +33,8 @@ import org.junit.Before;
 import org.junit.Test;
 
 /**
- * Behaviour of the layout cache with the tags cache-regions.properties gives it: hits keyed by username and profile, eviction when a layout changes, and the logout purge.
+ * Behaviour of the layout cache with the tags cache-regions.properties gives it: hits keyed by
+ * username and profile, eviction when a layout changes, and the logout purge.
  */
 public class LayoutCachingServiceTest {
 

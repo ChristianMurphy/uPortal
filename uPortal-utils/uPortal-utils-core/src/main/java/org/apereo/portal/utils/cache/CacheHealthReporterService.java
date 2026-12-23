@@ -26,8 +26,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * This service hears from the caches when "something bad" is happening, such as a cache that is too
- * small. Periodically this service produces a report on bad things that are
- * occurring, if any, and writes it to the log.
+ * small. Periodically this service produces a report on bad things that are occurring, if any, and
+ * writes it to the log.
  *
  * <p>The caches with {@code report-when-full} in cache-regions.properties report to it ({@link
  * PortalCacheManagerFactoryBean}).

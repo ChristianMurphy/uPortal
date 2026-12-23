@@ -198,7 +198,7 @@ public class SqlQueryPortletController extends AbstractController {
                                 + ". Check portlet preference value "
                                 + PREF_CACHE_NAME
                                 + " and property org.apereo.portal.cache.region."
- + cacheName);
+                                + cacheName);
             }
             return cache;
         } else {

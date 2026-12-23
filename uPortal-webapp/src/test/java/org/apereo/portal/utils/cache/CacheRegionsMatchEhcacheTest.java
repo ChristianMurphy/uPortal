@@ -55,8 +55,7 @@ public class CacheRegionsMatchEhcacheTest {
         expected.remove(CAS_TICKETS);
         // Another server could keep an outdated query result, as with AggrEvents (MOD-I562)
         expected.compute(
-                PORTAL_TIMESTAMPS,
-                (name, settings) -> settings.replace("mode=LOCAL", "mode=COPY"));
+                PORTAL_TIMESTAMPS, (name, settings) -> settings.replace("mode=LOCAL", "mode=COPY"));
 
         final Map<String, String> actual = new TreeMap<>();
         final InvalidatingCacheManager regions = TwoLinkedServers.singleServer();
@@ -68,8 +67,7 @@ public class CacheRegionsMatchEhcacheTest {
 
     private static Element ehcacheXml() throws Exception {
         try (InputStream in =
-                CacheRegionsMatchEhcacheTest.class.getResourceAsStream(
-                        "/properties/ehcache.xml")) {
+                CacheRegionsMatchEhcacheTest.class.getResourceAsStream("/properties/ehcache.xml")) {
             return DocumentBuilderFactory.newInstance()
                     .newDocumentBuilder()
                     .parse(in)

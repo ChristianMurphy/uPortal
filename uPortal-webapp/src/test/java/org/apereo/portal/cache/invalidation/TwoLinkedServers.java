@@ -70,8 +70,7 @@ public final class TwoLinkedServers implements AutoCloseable {
     private static InvalidatingCacheManager cacheManager(InvalidationChannel channel) {
         final CacheRegionList list = regionList();
         return new InvalidatingCacheManager(
-                list.toRegions(
-                        (region, key, value) -> {}, RegionTaggedCacheEntryPurger::tagsOf),
+                list.toRegions((region, key, value) -> {}, RegionTaggedCacheEntryPurger::tagsOf),
                 channel,
                 list.getKeptOnClearAll(),
                 Runnable::run);
@@ -140,16 +139,10 @@ public final class TwoLinkedServers implements AutoCloseable {
         }
 
         public void deliver() {
-            try {
-                toB.receiver.receive(
-                        new InvalidationBatch(
-                                        origin,
-                                        ++sequence,
-                                        Collections.singletonList(invalidation))
-                                .encode());
-            } catch (IOException e) {
-                throw new AssertionError(e);
-            }
+            toB.receiver.receive(
+                    new InvalidationBatch(
+                                    origin, ++sequence, Collections.singletonList(invalidation))
+                            .encode());
         }
 
         @Override

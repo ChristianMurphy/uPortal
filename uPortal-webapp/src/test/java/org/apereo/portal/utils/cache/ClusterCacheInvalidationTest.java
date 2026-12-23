@@ -42,7 +42,8 @@ import org.springframework.cache.Cache;
  *
  * <p>cluster-cache-modes.txt lists each cache with its mode. One test checks the configuration
  * against that list, and the others check each mode's behavior on two nodes through Spring's {@link
- * Cache} API. The list is kept apart from the configuration, so that a mode changes only on purpose.
+ * Cache} API. The list is kept apart from the configuration, so that a mode changes only on
+ * purpose.
  */
 public class ClusterCacheInvalidationTest {
 

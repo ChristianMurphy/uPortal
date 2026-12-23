@@ -49,9 +49,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class JdbcAuthDao implements AuthDao, InitializingBean {
     /**
      * This class is ONLY used to provide for creation of the table/index required by the {@link
-     * JdbcAuthDao}. Due to the JPA -> Hibernate -> cache manager -> JGroups -> DAO_PING -> JdbcAuthDao
-     * reference chain this class CANNOT directly reference the JPA entity manager or transaction
-     * manager
+     * JdbcAuthDao}. Due to the JPA -> Hibernate -> cache manager -> JGroups -> DAO_PING ->
+     * JdbcAuthDao reference chain this class CANNOT directly reference the JPA entity manager or
+     * transaction manager
      */
     @Entity(name = Table.NAME)
     public static class Table implements Serializable {

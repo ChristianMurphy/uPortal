@@ -39,8 +39,7 @@ public class PortalCacheManagerFactoryBeanTest {
 
     private final PortalCacheManagerFactoryBean factory = new PortalCacheManagerFactoryBean();
 
-    private InvalidatingCacheManager build(String list, Map<String, String> site)
-            throws Exception {
+    private InvalidatingCacheManager build(String list, Map<String, String> site) throws Exception {
         factory.setRegions(new ByteArrayResource(list.getBytes(StandardCharsets.UTF_8)));
         factory.setSiteRegions(site);
         factory.setClusterEnabled(false);
