@@ -16,7 +16,11 @@ package org.apereo.portal.spring.security;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -24,10 +28,15 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import javax.portlet.PortletRequest;
+import javax.portlet.PortletSession;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
 import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.security.ISecurityContext;
@@ -49,7 +58,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 /**
  * Requests through the Spring Security filter chain that {@code securityContext.xml} sets up, with
@@ -79,6 +90,11 @@ public class SecurityFilterChainTest {
         context.registerBean(IdTokenFactory.class, () -> idTokenFactory);
         context.registerBean(PersonService.class, () -> personService);
         context.registerBean(IdentitySwapperManager.class, () -> swapper);
+        final IAuthorizationPrincipal allowed = mock(IAuthorizationPrincipal.class);
+        when(allowed.hasPermission(any(), any(), any())).thenReturn(true);
+        final IAuthorizationService authorization = mock(IAuthorizationService.class);
+        when(authorization.newPrincipal(any(), any())).thenReturn(allowed);
+        context.registerBean(IAuthorizationService.class, () -> authorization);
         context.registerBean(ReplacedSessionIds.class, () -> new ReplacedSessionIds());
         context.registerBean(
                 org.apereo.portal.services.Authentication.class, SignInByParameter::new);
@@ -143,6 +159,78 @@ public class SecurityFilterChainTest {
 
         assertEquals(STUDENT, seen.get().getName());
         assertNotEquals(id, call.getSession(false).getId());
+    }
+
+    @Test
+    public void theSignedInUserIsInTheSessionBeforeTheResponseIsWritten() throws Exception {
+        final HttpSession session = signIn(new MockHttpSession(), STUDENT);
+
+        send(
+                get("/f/welcome/normal/render.uP", session),
+                (request, response) -> assertEquals(STUDENT, savedIn(session).getName()));
+
+        assertSame(savedIn(session), seenBy(get("/api/session.json", session)));
+    }
+
+    /** Nothing but the code that authenticates a user writes to the session. */
+    @Test
+    public void aContextChangedByAPortletIsNotSaved() throws Exception {
+        final HttpSession session = signIn(new MockHttpSession(), STUDENT);
+
+        send(
+                get("/f/welcome/normal/render.uP", session),
+                (request, response) -> {
+                    SecurityContextHolder.setContext(SecurityContextHolder.createEmptyContext());
+                    ((HttpServletResponse) response).sendRedirect("/uPortal/");
+                });
+
+        assertEquals(STUDENT, savedIn(session).getName());
+    }
+
+    /** The swapped session keeps the administrator's authentication, and the return restores it. */
+    @Test
+    public void aReturnFromASwappedIdentityRestoresTheOriginalAuthentication() throws Exception {
+        final HttpSession adminSession = signIn(new MockHttpSession(), ADMIN);
+        final Authentication admin = seenBy(get("/f/welcome/normal/render.uP", adminSession));
+        targetOfSwap(adminSession, STUDENT);
+
+        final HttpSession swapped = signIn(adminSession, null);
+        assertEquals(STUDENT, seenBy(get("/f/welcome/normal/render.uP", swapped)).getName());
+        assertSame(admin, swapper.getOriginalAuthentication(swapped));
+
+        send(get("/Logout", swapped));
+        assertNull("The swapped identity is still in the session", savedIn(swapped));
+        final HttpSession restored = signIn(swapped, null);
+
+        assertSame(admin, savedIn(restored));
+        assertSame(admin, seenBy(get("/f/welcome/normal/render.uP", restored)));
+    }
+
+    private void targetOfSwap(HttpSession session, String username) {
+        final PortletRequest portletRequest = mock(PortletRequest.class);
+        final PortletSession portletSession = mock(PortletSession.class);
+        when(portletRequest.getPortletSession()).thenReturn(portletSession);
+        doAnswer(
+                        call -> {
+                            session.setAttribute(call.getArgument(0), call.getArgument(1));
+                            return null;
+                        })
+                .when(portletSession)
+                .setAttribute(any(), any(), anyInt());
+        swapper.impersonateUser(portletRequest, ADMIN, username);
+    }
+
+    private static Authentication savedIn(HttpSession session) {
+        final SecurityContext saved =
+                (SecurityContext)
+                        session.getAttribute(
+                                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        return saved == null ? null : saved.getAuthentication();
+    }
+
+    private Authentication seenBy(MockHttpServletRequest request) throws Exception {
+        send(request);
+        return seen.get();
     }
 
     private void bearerTokenOf(HttpServletRequest request, String username) {
@@ -213,7 +301,7 @@ public class SecurityFilterChainTest {
         final ISecurityContext securityContext = mock(ISecurityContext.class);
         when(person.getSecurityContext()).thenReturn(securityContext);
         when(person.getName()).thenAnswer(call -> name.get());
-        org.mockito.Mockito.doAnswer(
+        doAnswer(
                         call -> {
                             name.set(call.getArgument(0));
                             return null;
