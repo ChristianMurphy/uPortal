@@ -21,7 +21,7 @@ import org.springframework.web.util.ServletRequestPathUtils;
 
 /**
  * Finds the controller of a request by its portlet definition. The mappings of all pages start with
- * the same {@code /{fname}}, and this condition leaves only those of the page that the definition
+ * the same path variable, and this condition leaves only those of the page that the definition
  * leads to.
  */
 final class AdminPageCondition implements RequestCondition<AdminPageCondition> {
