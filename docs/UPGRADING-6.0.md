@@ -2846,3 +2846,10 @@ doesn't exist. It now answers 404.
 An `fname` or a permission owner with a character that no `fname` can have, such as an apostrophe, is now
 an unknown one. Each address answers as it does for any other unknown `fname`. The code of a site that calls
 `getPortletDefinitionByFname` or `getPermissionOwner` with such a name gets `null` and not an exception.
+
+## The /api/preferences endpoints are gone
+
+`/api/preferences/{fname}`, `/api/preferences/entity/{fname}` and
+`/api/preferences/definition/{fname}` (GET and PUT) are removed, with
+`PortletPreferencesRESTController`. They answered 500 from the day they were added. The controller was never injected, and no part
+of uPortal called them. A site that called them has no replacement.

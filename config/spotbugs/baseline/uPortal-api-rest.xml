@@ -30,12 +30,6 @@
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="exportEntity"/><Bug pattern="XSS_SERVLET"/></Match>
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="importEntity"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.rest.MarketplaceRESTController"/><Method name="marketplaceEntryFeed"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.rest.PortletPreferencesRESTController"/><Field name="DEFINITION_MODE"/><Bug pattern="SS_SHOULD_BE_STATIC"/></Match>
-    <Match><Class name="org.apereo.portal.rest.PortletPreferencesRESTController"/><Field name="ENTITY_MODE"/><Bug pattern="SS_SHOULD_BE_STATIC"/></Match>
-    <Match><Class name="org.apereo.portal.rest.PortletPreferencesRESTController"/><Method name="getDefinitionPreferences"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
-    <Match><Class name="org.apereo.portal.rest.PortletPreferencesRESTController"/><Method name="getEntityOnly"/><Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/></Match>
-    <Match><Class name="org.apereo.portal.rest.PortletPreferencesRESTController"/><Method name="putDefinitionPreferences"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
-    <Match><Class name="org.apereo.portal.rest.PortletPreferencesRESTController$PreferenceException"/><Bug pattern="SIC_INNER_SHOULD_BE_STATIC"/></Match>
     <Match><Class name="org.apereo.portal.rest.PortletsRESTController"/><Method name="getAuthorizationPrincipal"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.rest.PortletsRESTController$PortletTuple"/><Bug pattern="SE_BAD_FIELD_INNER_CLASS"/></Match>
     <Match><Class name="org.apereo.portal.rest.RemoteCookieCheckController"/><Method name="verifyCookiesEnabled"/><Bug pattern="UNVALIDATED_REDIRECT"/></Match>
