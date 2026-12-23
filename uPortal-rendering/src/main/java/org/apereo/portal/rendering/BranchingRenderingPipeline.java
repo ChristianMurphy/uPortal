@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Required;
 
 /**
  * A Rendering Pipeline that proceeds down one of two branches depending upon a Predicate.
@@ -63,17 +62,14 @@ public class BranchingRenderingPipeline implements IPortalRenderingPipeline {
         }
     }
 
-    @Required
     public void setPredicate(Predicate<HttpServletRequest> predicate) {
         this.predicate = predicate;
     }
 
-    @Required
     public void setTruePipe(IPortalRenderingPipeline truePipe) {
         this.truePipe = truePipe;
     }
 
-    @Required
     public void setFalsePipe(IPortalRenderingPipeline falsePipe) {
         this.falsePipe = falsePipe;
     }

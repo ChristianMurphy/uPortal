@@ -5,7 +5,6 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.util.Assert;
 
 /** Customizer to replace a text by a serverName. */
@@ -18,7 +17,6 @@ public class UrlMultiServerNameCustomizer implements IAuthUrlCustomizer {
 
     private String serverNameTextReplacement = "_CURRENT_SERVER_NAME_";
 
-    @Required
     public void setAllServerNames(final Set<String> serverNames) {
         this.allServerNames = new LinkedHashSet<>(serverNames);
         Assert.notEmpty(this.allServerNames, "The attribute serverNames should not be empty");

@@ -179,15 +179,6 @@ public class PortletHttpServletResponseWrapper extends AbstractHttpServletRespon
     }
 
     @Override
-    public void setStatus(int sc, String sm) {
-        this.logger.warn(
-                "Ignoring call to HttpServletResponse.setStatus({}, {}) from {}",
-                sc,
-                sm,
-                portletWindow);
-    }
-
-    @Override
     public void addCookie(Cookie cookie) {
         this.logger.warn(
                 "Ignoring call to HttpServletResponse.addCookie({}) from {}",

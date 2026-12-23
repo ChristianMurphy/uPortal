@@ -35,7 +35,7 @@ public class NotGuestUserPredicate implements Predicate<HttpServletRequest> {
 
     @Autowired
     public void setUserInstanceManager(final IUserInstanceManager userInstanceManager) {
-        Assert.notNull(userInstanceManager);
+        Assert.notNull(userInstanceManager, "userInstanceManager must not be null");
         this.userInstanceManager = userInstanceManager;
     }
 }

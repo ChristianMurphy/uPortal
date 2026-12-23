@@ -68,9 +68,9 @@ class MessageImpl implements Message, Serializable {
     }
 
     MessageImpl(String code, Locale locale, String value) {
-        Assert.notNull(code);
-        Assert.notNull(locale);
-        Assert.notNull(value);
+        Assert.notNull(code, "code must not be null");
+        Assert.notNull(locale, "locale must not be null");
+        Assert.notNull(value, "value must not be null");
 
         this.code = code;
         this.locale = locale;

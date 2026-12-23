@@ -40,7 +40,6 @@ import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.apereo.services.persondir.support.MultivaluedPersonAttributeUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.webflow.context.ExternalContext;
 
 /** */
@@ -59,7 +58,6 @@ public class AttributeSwapperHelperImpl implements IAttributeSwapperHelper {
     }
 
     /** The {@link PortalRootPersonAttributeDao} instance to use to override attributes */
-    @Required
     public void setPersonAttributeDao(PortalRootPersonAttributeDao personAttributeDao) {
         this.portalRootPersonAttributeDao = personAttributeDao;
     }

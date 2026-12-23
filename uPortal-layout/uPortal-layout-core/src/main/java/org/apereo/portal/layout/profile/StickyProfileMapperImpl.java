@@ -24,7 +24,6 @@ import org.apereo.portal.security.IdentitySwapperManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.context.ApplicationListener;
 
 /**
@@ -175,7 +174,6 @@ public class StickyProfileMapperImpl
         this.profileSelectionRegistry = profileSelectionRegistry;
     }
 
-    @Required
     public void setMappings(Map<String, String> mappings) {
 
         Validate.notNull(mappings);

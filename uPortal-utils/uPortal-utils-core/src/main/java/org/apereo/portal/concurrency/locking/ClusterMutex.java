@@ -145,7 +145,7 @@ public class ClusterMutex implements Serializable {
 
     /** Mark the mutex as locked by the specific server */
     void lock(String serverId) {
-        Assert.notNull(serverId);
+        Assert.notNull(serverId, "serverId must not be null");
         if (this.locked) {
             throw new IllegalStateException("Cannot lock already locked mutex: " + this);
         }

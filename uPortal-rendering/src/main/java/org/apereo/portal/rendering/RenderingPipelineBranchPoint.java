@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.util.function.Predicate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Required;
 
 /**
  * Offers an alternative to the "standard" rendering pipeline if certain conditions (encapsulated in
@@ -55,12 +54,10 @@ public class RenderingPipelineBranchPoint implements Comparable<RenderingPipelin
         this.order = order;
     }
 
-    @Required
     public void setPredicate(Predicate<HttpServletRequest> predicate) {
         this.predicate = predicate;
     }
 
-    @Required
     public void setAlternatePipe(IPortalRenderingPipeline alternatePipe) {
         this.alternatePipe = alternatePipe;
     }

@@ -35,7 +35,6 @@ import org.apereo.portal.url.IPortalUrlBuilder;
 import org.apereo.portal.url.IPortalUrlProvider;
 import org.apereo.portal.url.IPortletUrlBuilder;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.stereotype.Controller;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -72,7 +71,6 @@ public class PortletRedirectionController {
 
     private Map<String, IRedirectionUrl> services;
 
-    @Required
     @Resource(name = "redirectionServices")
     public void setServices(Map<String, IRedirectionUrl> services) {
         this.services = services;

@@ -17,12 +17,14 @@ package org.apereo.portal.utils.web;
 import jakarta.servlet.AsyncContext;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.ServletConnection;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletInputStream;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletMapping;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -203,11 +205,6 @@ public abstract class AbstractHttpServletRequestWrapper implements HttpServletRe
     }
 
     @Override
-    public String getRealPath(String path) {
-        return this.getServletContext().getRealPath(path);
-    }
-
-    @Override
     public String getRemoteAddr() {
         return this.httpServletRequest.getRemoteAddr();
     }
@@ -285,14 +282,6 @@ public abstract class AbstractHttpServletRequestWrapper implements HttpServletRe
     @Override
     public boolean isRequestedSessionIdFromCookie() {
         return this.httpServletRequest.isRequestedSessionIdFromCookie();
-    }
-
-    /**
-     * @see HttpServletRequest#isRequestedSessionIdFromUrl()
-     */
-    @Override
-    public boolean isRequestedSessionIdFromUrl() {
-        return this.isRequestedSessionIdFromURL();
     }
 
     @Override
@@ -405,5 +394,25 @@ public abstract class AbstractHttpServletRequestWrapper implements HttpServletRe
     public <T extends HttpUpgradeHandler> T upgrade(Class<T> aClass)
             throws IOException, ServletException {
         return this.httpServletRequest.upgrade(aClass);
+    }
+
+    @Override
+    public String getRequestId() {
+        return this.httpServletRequest.getRequestId();
+    }
+
+    @Override
+    public String getProtocolRequestId() {
+        return this.httpServletRequest.getProtocolRequestId();
+    }
+
+    @Override
+    public ServletConnection getServletConnection() {
+        return this.httpServletRequest.getServletConnection();
+    }
+
+    @Override
+    public HttpServletMapping getHttpServletMapping() {
+        return this.httpServletRequest.getHttpServletMapping();
     }
 }

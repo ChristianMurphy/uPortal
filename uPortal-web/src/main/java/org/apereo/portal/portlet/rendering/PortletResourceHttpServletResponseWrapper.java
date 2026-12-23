@@ -58,11 +58,6 @@ public class PortletResourceHttpServletResponseWrapper
     }
 
     @Override
-    public void setStatus(int sc, String sm) {
-        this.portletResourceOutputHandler.setStatus(sc);
-    }
-
-    @Override
     public void setDateHeader(String name, long date) {
         this.portletResourceOutputHandler.setDateHeader(name, date);
     }

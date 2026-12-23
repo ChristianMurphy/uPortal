@@ -94,7 +94,7 @@ class LocalAccountPersonImpl implements Serializable, ILocalAccountPerson {
     }
 
     public LocalAccountPersonImpl(String name) {
-        Assert.notNull(name);
+        Assert.notNull(name, "name must not be null");
 
         this.id = -1;
         this.entityVersion = -1;
@@ -102,8 +102,8 @@ class LocalAccountPersonImpl implements Serializable, ILocalAccountPerson {
     }
 
     public LocalAccountPersonImpl(String name, Long Id) {
-        Assert.notNull(name);
-        Assert.notNull(Id);
+        Assert.notNull(name, "name must not be null");
+        Assert.notNull(Id, "Id must not be null");
         this.id = Id;
         this.entityVersion = -1;
         this.name = name;
