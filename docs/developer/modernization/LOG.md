@@ -2339,6 +2339,12 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
     its lock.
   * uPortal-start's `config-window.spec.ts` pressed Enter before the window had the focus.
   * Portal Activity mixed two intervals (MOD-I671). This fix comes later.
+* **Landing 33 (coordinator, 2026-12-23):** staged on `staging/landing-33`, in both repositories:
+  * Users can sign in while a fragment's owner has no layout, and keep their changes to that fragment
+    (MOD-D66, MOD-I652, MOD-I673 to MOD-I677, `notes/sign-in-without-a-fragment.md`).
+  * The first version of `layout.json` works again (MOD-I672, `notes/layout-json-v1.md`). The owner
+    chose that over its removal.
+  * Portal Activity counts one interval for all groups (MOD-I671).
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -2502,6 +2508,18 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 * **Nightly run:** `CI` has no schedule. The coordinator starts it each night, with the nightly
   sets of the other workflows. A fault that only a Mac shows is found there and fixed before the next
   landing.
+
+### MOD-D66: users can sign in while a fragment is missing
+
+* **Decision (project owner, 2026-12-23):** users can sign in while a fragment is missing, but some
+  can't change their layout then.
+  * A user with changes to the missing fragment can't change the layout until the fragment is back or
+    its audience leaves the user out. Users without such changes can.
+  * After a reset of the owner's layout, users keep their changes until the owner's first save.
+* **Known risks:** a change can drop the place of a portlet that isn't on the page, and the user
+  wouldn't see that. After a reset, a new node can get the change to an old one with the same id
+  (MOD-I677).
+* **Work:** landing 33, `notes/sign-in-without-a-fragment.md`.
 
 ## Issues
 
@@ -3058,7 +3076,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I649 | Groups | A group that is deleted and imported again under the same name made a search in the REST API answer 500 for up to 300 s, because the cache of searches had the old key. Since the cache was added in 2019 (4e61dbc299, first released in 5.8.1) | **Fixed** in landing 31. The cache is cleared when a group is saved, imported or deleted, on every node. (`notes/group-changes-refresh-decisions.md`) |
 | MOD-I650 | API | `DELETE /api/entity/user/{name}` answers 204, but the user isn't removed. A signed-in user's session goes on. A name without a user gets the same answer. `UserImporterExporter.deleteData` only returns null. It has done so since the class was written in 2011 (c88f1854f1, first released in 4.0). The import/export portlet used `delete-user.crn` before. The other importers do not have this fault. Portlets, portlet types, stylesheets and event aggregation settings are really removed. For permission owners the call throws `UnsupportedOperationException` (since 2011, 431ca535c8). A key that doesn't exist also gets 204 for portlets, portlet types and stylesheets | **Open.** Remove the user with `IUserIdentityStore.removePortalUID`, and answer 404 when there is none. (`notes/group-changes-refresh-decisions.md`) |
 | MOD-I651 | Portlets | Reading all portlets failed with `EntityNotFoundException` when one was deleted during the read, or on another server. Portlet Administration answered 500 | **Fixed** in landing 31. 5.17 has it too. (`notes/list-portlets-while-one-is-deleted.md`) |
-| MOD-I652 | Layout | After a reset of a fragment owner's layout, the next sign-in of a subscriber loses the changes to that fragment | **Open.** (`notes/profile-import-without-layout.md`) |
+| MOD-I652 | Layout | After a reset of a fragment owner's layout, the next sign-in of a subscriber loses the changes to that fragment | **Fixed** in landing 33 (`notes/sign-in-without-a-fragment.md`) |
 | MOD-I653 | Data | After the import of a profile file, a user without a layout got error 500 at sign-in | **Fixed** in landing 31. A layout id without a layout counts as none. (`notes/profile-import-without-layout.md`) |
 | MOD-I654 | Data | An exported layout lacks the style preferences of every profile but `default` | **Open.** The file needs a profile name on its attribute elements. (`notes/profile-import-without-layout.md`) |
 | MOD-I655 | Caching | A removal whose key the filter refuses empties the cache on the other servers | **Fixed** in landing 31. (`notes/cache-provider-caffeine.md`) |
@@ -3077,7 +3095,13 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I668 | Translator | A message in the database can be changed on the page and not deleted | **Open.** `IMessageDao.deleteMessage` exists. (`notes/admin-pages-translator.md`) |
 | MOD-I669 | Tenants | When administrators add the same tenant at the same moment, it can be stored with the contact of one of them and have the contact of another in its administrators group. An update of the tenant repairs it | **Open.** `TenantService.createTenant` could check and create under a lock. A cluster needs a lock in the database. |
 | MOD-I670 | Admin pages | On MariaDB, a user name in another case in the address of a person's page finds two results and answers 500 | **Open.** 404 would fit. |
-| MOD-I671 | Portlets | Portal Activity's "now" box takes the latest five-minute count of each group. These can be from different intervals: a group had 30 users beside a total of 6, and `portal-activity.spec.ts` failed (job 158617540718). It is an old fault, also in 5.17 | **Open.** `fix/portal-activity-now` counts one interval for all groups. |
+| MOD-I671 | Portlets | Portal Activity's "now" box takes the latest five-minute count of each group. These can be from different intervals: a group had 30 users beside a total of 6, and `portal-activity.spec.ts` failed (job 158617540718). It is an old fault, also in 5.17 | **Fixed** in landing 33: one interval counts for all groups. The number still drops when an interval begins. The last complete interval would be steadier, but up to six minutes older. |
+| MOD-I672 | REST | `/api/v1/dlm/layout.json` and `/layout.json` have answered 500 with the default data since 5.0. The descriptor `DLMMobileColumns` went with the mobile theme in 2017 | **Fixed** on `fix/layout-json-v1-r2`. They use the descriptor of v4-3. Upstream has the same fault. |
+| MOD-I673 | Layout | An owner without a readable layout kept the fragment's audience from signing in. | **Fixed**. The fragment is left out |
+| MOD-I674 | Data | An export of a user with changes to a fragment whose owner has no layout had ids that can't be imported. | **Fixed**. It fails and names the owner |
+| MOD-I675 | Data | The portal can't delete a fragment's definition: `DELETE /api/entity/fragment-definition/...` answers 500, because that type lacks an `IDataDeleter`. | Open. Another audience has the same effect |
+| MOD-I676 | Layout | After a user resets the own layout, a second open session that saves brings back the old one. Found by reading. | Open. Older than this change |
+| MOD-I677 | Layout | After a reset, a new node of the owner can get a user's change to an old node with the same id. | Open |
 
 ## Open questions
 

@@ -73,14 +73,14 @@ before the last changes. A portal with several servers wasn't tested.
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
-| MOD-I? | Layout | An owner without a readable layout kept the fragment's audience from signing in. | **Fixed**. The fragment is left out |
+| MOD-I673 | Layout | An owner without a readable layout kept the fragment's audience from signing in. | **Fixed**. The fragment is left out |
 | MOD-I652 | Layout | After a reset of a fragment owner's layout, the next sign-in of a subscriber lost the changes to that fragment. | **Fixed**. They stay until the owner's first save |
-| MOD-I? | Data | An export of a user with changes to a fragment whose owner has no layout had ids that can't be imported. | **Fixed**. It fails and names the owner |
-| MOD-I? | Data | The portal can't delete a fragment's definition: `DELETE /api/entity/fragment-definition/...` answers 500, because that type lacks an `IDataDeleter`. | Open. Another audience has the same effect |
-| MOD-I? | Layout | After a user resets the own layout, a second open session that saves brings back the old one. Found by reading. | Open. Older than this change |
-| MOD-I? | Layout | After a reset, a new node of the owner can get a user's change to an old node with the same id. | Open |
+| MOD-I674 | Data | An export of a user with changes to a fragment whose owner has no layout had ids that can't be imported. | **Fixed**. It fails and names the owner |
+| MOD-I675 | Data | The portal can't delete a fragment's definition: `DELETE /api/entity/fragment-definition/...` answers 500, because that type lacks an `IDataDeleter`. | Open. Another audience has the same effect |
+| MOD-I676 | Layout | After a user resets the own layout, a second open session that saves brings back the old one. Found by reading. | Open. Older than this change |
+| MOD-I677 | Layout | After a reset, a new node of the owner can get a user's change to an old node with the same id. | Open |
 
-## Proposed decision (MOD-D?)
+## Decision (MOD-D66)
 
 **Users can sign in while a fragment is missing, but some can't change their layout then.** The project's
 owner decided both parts on 2026-12-23.
