@@ -649,7 +649,10 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals("page after the owner's import", page, outline(signInAsZoe().getLayout()));
     }
 
-    /** The owner signs in and saves a first layout, as any user with an imported profile does */
+    /**
+     * The owner signs in and saves a first layout, as any user with an imported profile does. The
+     * owner's profile has style preferences, which an import can store too.
+     */
     @Test
     public void fragmentOwnerWithAnImportedProfileSavesAFirstLayout() {
         importAll();
@@ -657,23 +660,33 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         clearFragments();
         final IPerson owner = person("fixture-lo", FIXTURE_LO);
         final IUserProfile profile = profile(owner);
-        transaction.execute(
-                status -> {
-                    // A user without a layout has no style preferences for its nodes
-                    stylesheetUserPreferencesDao.deleteStylesheetUserPreferences(
-                            stylesheetUserPreferencesDao.getStylesheetUserPreferences(
-                                    stylesheetDescriptorDao.getStylesheetDescriptorByName(
-                                            STRUCTURE),
-                                    owner,
-                                    profile));
-                    return null;
-                });
+        assertFalse("style preferences", storedPreferences(FIXTURE_LO).isEmpty());
 
         layout(owner, profile);
         store.setUserLayout(owner, profile, RDBMDistributedLayoutStore.getPLF(owner), false);
 
         clearFragments();
         assertNotNull(signInAsZoe());
+    }
+
+    /**
+     * The owner of a fragment has a profile without a layout id and without stylesheets. The
+     * fragment is read with the system's profile then, whose layout id is 1 once it was imported.
+     * It isn't the owner's, so the fragment's users can sign in.
+     */
+    @Test
+    public void subscriberSignsInWhileTheOwnersProfileHasNoLayoutIdAndNoStylesheets() {
+        importAll();
+        deleteLayout(FIXTURE_LO);
+        profile(person("fixture-lo", FIXTURE_LO));
+        jdbc.update(
+                "UPDATE UP_USER_PROFILE SET LAYOUT_ID = 0, STRUCTURE_SS_ID = 0, THEME_SS_ID = 0"
+                        + " WHERE USER_ID = ?",
+                FIXTURE_LO);
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE USER_ID = ?", SYSTEM);
+        clearFragments();
+
+        assertNotNull(firstSignIn());
     }
 
     /** A subscriber's layout is imported before the owner's: the error names the owner */

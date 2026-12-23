@@ -21,6 +21,12 @@ subscriber's changes to the fragment, and the sign-in saved that. So `getFragmen
 has no layout. The error has the owner's name. For a sign-in it is only in the log of
 `FragmentActivator`. The owner can still sign in, and saves a first layout that way.
 
+The second review found two more faults. An owner without a layout, but with style preferences for
+layout nodes, still got error 500 at their own sign-in. The portal now skips those preferences there. An
+owner's profile without a layout id and without stylesheets is read as the system's profile. The check
+then took the system's layout id for the owner's and shut out the fragment's users. It now looks at the
+owner's own profile.
+
 The import still writes 1. With 0, a user with a layout would lose it under any profile but `default`:
 the import stores the layout for `default` only, and the profiles come first. A test pins this.
 
@@ -40,6 +46,10 @@ deleted before the start. `fixture-zoe` got error 500, her 24 layout nodes staye
 owner's name. `fixture-lo` signed in and added a tab. After that `fixture-zoe` could sign in without a
 restart. She saw the new tab and had lost her changes to the owner's old layout.
 
+A third run kept the owner's style preferences, which have attributes for layout nodes. Without the
+change from the second review, `fixture-lo` got error 500 too. With it, everything went as in the second
+run.
+
 `RDBMDistributedLayoutStoreCharacterizationTest` has these tests, and the ones about owners and damaged
 layouts compare the rows before and after:
 
@@ -49,7 +59,8 @@ layouts compare the rows before and after:
   is the same as before once the owner's layout is imported;
 * the import and the export of a subscriber while the owner has no layout. Both fail with the owner's
   name;
-* the owner's own first save;
+* the owner's own first save, with style preferences stored;
+* a sign-in while the owner's profile has no layout id and no stylesheets;
 * nodes without a row in `UP_USER_LAYOUT`.
 
 ## Open: an owner with the layout id 0
