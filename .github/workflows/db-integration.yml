@@ -391,10 +391,11 @@ jobs:
   staged-mark:
     name: Record the pass for this tree
     needs: [staged, db, db-full]
-    # A topic push skips db-full, so there it needs db alone
+    # success() also refuses a job that got no runner. A topic push skips db-full, so there it needs
+    # db alone
     if: >-
-      ${{ !cancelled() && needs.staged.outputs.mark == 'true' && needs.db.result == 'success'
-      && (needs.db-full.result == 'success' || (needs.db-full.result == 'skipped' && needs.staged.outputs.kind == 'topic')) }}
+      ${{ needs.staged.outputs.mark == 'true' && (success() || (needs.staged.outputs.kind == 'topic'
+      && !cancelled() && needs.db.result == 'success' && needs.db-full.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
