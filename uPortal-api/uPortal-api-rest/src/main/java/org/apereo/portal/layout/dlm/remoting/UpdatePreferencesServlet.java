@@ -73,7 +73,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.support.RequestContextUtils;
-import org.w3c.dom.Element;
 
 /** Provides targets for AJAX preference setting calls. */
 @Controller
@@ -1043,9 +1042,11 @@ public class UpdatePreferencesServlet {
             try {
                 // This sets the column attribute in memory but doesn't persist it.  Comment says
                 // saves changes "prior to persisting"
-                Element folder = ulm.getUserLayoutDOM().getElementById(newColumn.getId());
                 UserPrefsHandler.setUserPreference(
-                        folder, CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME, person);
+                        ulm.getUserLayoutDOM(),
+                        newColumn.getId(),
+                        CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME,
+                        person);
             } catch (Exception e) {
                 logger.error("Error saving new column widths", e);
             }
@@ -1387,9 +1388,11 @@ public class UpdatePreferencesServlet {
             try {
                 // For fragment-based column nodes, signal to DLM that it will need
                 // to replay the user's selection of the "flexColumns" attribute...
-                final Element folder = ulm.getUserLayoutDOM().getElementById(columnId);
                 UserPrefsHandler.setUserPreference(
-                        folder, FLEX_COLUMNS_COUNT_USER_PREFERENCE_NAME, person);
+                        ulm.getUserLayoutDOM(),
+                        columnId,
+                        FLEX_COLUMNS_COUNT_USER_PREFERENCE_NAME,
+                        person);
             } catch (Exception e) {
                 logger.error("Error saving new column layout", e);
             }
@@ -1414,9 +1417,11 @@ public class UpdatePreferencesServlet {
             try {
                 // For fragment-based column nodes, signal to DLM that it will need
                 // to replay the user's selection of the "width" attribute...
-                final Element folder = ulm.getUserLayoutDOM().getElementById(columnId);
                 UserPrefsHandler.setUserPreference(
-                        folder, CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME, person);
+                        ulm.getUserLayoutDOM(),
+                        columnId,
+                        CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME,
+                        person);
             } catch (Exception e) {
                 logger.error("Error saving new column layout", e);
             }
