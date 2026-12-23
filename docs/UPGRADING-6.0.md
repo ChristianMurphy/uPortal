@@ -2410,15 +2410,34 @@ no layout".
 
 ## Users can sign in after a group of a fragment's audience was deleted
 
-In 5.17, a fragment whose audience names a deleted group kept people from signing in. Only those whom
-another part of the audience let in first could.
+In 5.17, a fragment whose audience names a deleted group kept people from signing in. The others could
+sign in only if a part of the audience before that group had already let them in or ruled them out.
 
 Now a person gets such a fragment only if the answer doesn't depend on the deleted group. The members of the
 other groups still get it. An audience with NOT shows it to nobody who could have been in the deleted
-group. Former members lose their changes to the fragment, as they do when they leave a group.
+group.
 
-The log has one warning for each fragment and group, "The audience of the fragment". To end it, import the
-fragment's `*.fragment-definition.xml` with an audience that exists.
+While the group isn't found, the portal keeps the changes that users made to the fragment. They are back
+when the group is.
+
+Until then, users with changes to that fragment can't change their own layout, as in the section above.
+Someone who once added or moved a tab counts too, because the portal stores the order of all tabs with it.
+So a deleted group with a large audience can keep many people from changing their layout. This has no time
+limit: it lasts until the group is back or you give the fragment another audience. Users can also reset
+their own layout, which drops all their changes. Everyone else can change their layout.
+
+This is only for a group that isn't found. If the portal finds the group, but the group's source doesn't
+answer who is a member, most sources count that as "not a member". The users' changes to the fragment are
+then lost, as before.
+
+The log has one warning for each fragment and group, "The audience of the fragment". If the group was
+deleted, import the fragment's `*.fragment-definition.xml` with another audience. Those who are in the
+new audience have their changes back, and the others lose them. A new group with the same name has a new
+key, so import the definition again after you create one.
+
+Users still lose their changes to a fragment when they leave a group that exists. There is one exception:
+if the audience is that group or a missing one, they keep the changes. They can't change their layout while
+the other group is missing.
 
 ## Layout actions on a node the layout no longer has answer 400
 
