@@ -61,11 +61,21 @@ common case it doesn't keep the document locked while it waits for a row (MOD-I3
 
 ## Left
 
-* Code that takes the document itself, with `getUserLayoutDOM()` or `getLayout()`, still reads it
-  without the lock: `LayoutRESTController`, `FavoritesUtils`, `PortletMarketplaceController` and
-  others.
-* `HandlerUtils` can still ask the database for a node id while the document is locked, for a node
-  whose folders aren't in the user's own layout yet. It did so before.
+* `LayoutRESTController` and `PortletMarketplaceController` call `userLayoutStore.getUserLayout`.
+  They get a merged document of their own and not the shared one. The merge works on the user's own
+  layout (the PLF) of the session, and may save it
+  (`RDBMDistributedLayoutStore._getUserLayout`), without the layout manager's monitor. It did so
+  before this branch.
+* `addNode`, `moveNode`, `deleteNode` and `setUserPreference` change the PLF with only the document
+  locked. `updateNode` alone takes the manager's monitor too. A forced reload of the layout in the
+  same session replaces the PLF, and the review saw one during `addNode` cause a
+  `NullPointerException` in `HandlerUtils.getPLFNode`. The branch doesn't change this either.
+* Some database calls run while the document is locked. `HandlerUtils` already asked for a node id
+  that way, for a node whose folders aren't in the PLF yet. New with this branch are the calls in
+  `updateNode` and `setUserPreference`: `EditManager` asks for the ids of an edit set and an edit,
+  and `updateNode` also reads the fragment's node (`getFragmentNodeInfo`). If such a call waits for
+  a row, as in the hang of MOD-I406, every session of the user waits for the document. Before, only
+  the one session waited.
 * A sign-in can drop the cached document between the moment a method takes it from the cache and
   the moment it has the lock. The change is then in the user's own layout, and the page shows it
   after the next load of the layout. `addNode` already behaved this way.
@@ -78,4 +88,6 @@ common case it doesn't keep the document locked while it waits for a row (MOD-I3
 | --- | --- |
 | MOD-I569 | **Fixed** on `fix/layout-shared-document-locks`: a render reads the document's events under the lock and then works from that list. Test `aRenderDoesNotSeeAnotherSessionsLaterChange`. |
 | MOD-I570 | **Fixed** on `fix/layout-shared-document-locks`. Test `readsAndUpdatesWaitWhileAnotherSessionHoldsTheSharedLayout`. |
-| MOD-I? | Layout. REST controllers and `FavoritesUtils` read the shared layout document from `getUserLayoutDOM()` or `getLayout()` without the lock. **Open.** |
+| MOD-I406 | **Open**, add: since `fix/layout-shared-document-locks`, `updateNode` and `setUserPreference` keep the shared document locked during database calls. A hang through `updateNode` then blocks all of the user's sessions and not only one. |
+| MOD-I? | Layout. `LayoutRESTController` and `PortletMarketplaceController` merge into the session's PLF through `userLayoutStore.getUserLayout`, and may save it, without the layout manager's monitor. Older than `fix/layout-shared-document-locks`. **Open.** |
+| MOD-I? | Layout. `addNode`, `moveNode`, `deleteNode` and `setUserPreference` change the session's PLF without the layout manager's monitor, which only `updateNode` takes. A forced reload in the same session during `addNode` gave a `NullPointerException` in `HandlerUtils.getPLFNode`, called from `DistributedLayoutManager.addNode`. Older than `fix/layout-shared-document-locks`. **Open.** |
