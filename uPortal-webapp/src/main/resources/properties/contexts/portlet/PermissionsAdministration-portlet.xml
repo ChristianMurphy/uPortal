@@ -27,6 +27,12 @@
     <!-- Enables FlowHandlers -->
     <bean class="org.apereo.portal.spring.webflow.mvc.portlet.FlowHandlerAdapter">
         <property name="flowExecutor" ref="flowExecutor"/>
+        <!-- The Groups Manager page links to single permissions -->
+        <property name="flowUrlHandler">
+            <bean class="org.apereo.portal.portlets.flow.LinkFlowUrlHandler">
+                <property name="linkParameter" value="editOwner"/>
+            </bean>
+        </property>
     </bean>
     
     <!-- Maps portlet modes to handlers --> 

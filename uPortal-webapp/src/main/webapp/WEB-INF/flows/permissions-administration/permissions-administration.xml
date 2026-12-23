@@ -27,6 +27,23 @@
         <set name="flowScope.owners" value="permissionOwnerDao.getAllPermissionOwners()"></set>
     </on-start>
 
+    <!-- An admin page can link to one permission, with the parameters editOwner, editActivity and
+         target -->
+    <decision-state id="start">
+        <if test="requestParameters.editOwner != null and requestParameters.editActivity != null and requestParameters.target != null"
+            then="findLinkedPermission" else="listOwners"/>
+    </decision-state>
+
+    <action-state id="findLinkedPermission">
+        <on-entry>
+            <set name="flowScope.owner" value="permissionOwnerDao.getPermissionOwner(requestParameters.editOwner)"/>
+            <set name="flowScope.activity" value="permissionOwnerDao.getPermissionActivity(requestParameters.editOwner, requestParameters.editActivity)"/>
+        </on-entry>
+        <evaluate expression="activity != null"/>
+        <transition on="yes" to="edit-permission"/>
+        <transition on="no" to="listOwners"/>
+    </action-state>
+
     <!-- Display the list of permission owner systems -->
     <view-state id="listOwners">
         <transition on="listActivities" to="listActivities">
