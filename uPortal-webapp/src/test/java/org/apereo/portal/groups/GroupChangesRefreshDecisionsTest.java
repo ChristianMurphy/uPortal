@@ -36,8 +36,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import javax.naming.CompositeName;
+import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.cache.invalidation.TwoLinkedServers;
 import org.apereo.portal.jdbc.RDBMServices;
@@ -98,6 +100,9 @@ public class GroupChangesRefreshDecisionsTest {
     /** Runs once, after a commit of the store and before the group service goes on. */
     private Runnable afterTheCommit;
 
+    /** Runs once, after a query and before its result goes into a cache. */
+    private Runnable whenAConnectionIsReleased;
+
     @Before
     public void setUp() throws Exception {
         database = DriverManager.getConnection(URL, "sa", "");
@@ -130,6 +135,16 @@ public class GroupChangesRefreshDecisionsTest {
 
         final MockedStatic<RDBMServices> rdbm = statically(RDBMServices.class);
         rdbm.when(RDBMServices::getConnection).thenReturn(database);
+        rdbm.when(() -> RDBMServices.releaseConnection(any()))
+                .thenAnswer(
+                        call -> {
+                            final Runnable next = whenAConnectionIsReleased;
+                            whenAConnectionIsReleased = null;
+                            if (next != null) {
+                                next.run();
+                            }
+                            return null;
+                        });
         rdbm.when(() -> RDBMServices.setAutoCommit(any(), anyBoolean()))
                 .thenAnswer(
                         call -> {
@@ -502,5 +517,49 @@ public class GroupChangesRefreshDecisionsTest {
         }
 
         assertFalse(b.check("student", PORTLET_TARGET));
+    }
+
+    private static List<String> search(Node node, String name) {
+        final List<String> keys = new ArrayList<>();
+        for (EntityIdentifier found :
+                node.store.searchForGroups(
+                        name, IGroupConstants.SearchMethod.DISCRETE, IPerson.class)) {
+            keys.add(found.getKey());
+        }
+        return keys;
+    }
+
+    private void save(String key, String name) {
+        final IEntityGroup group = new EntityGroupImpl(key, IPerson.class);
+        group.setLocalGroupService(current.service);
+        group.setCreatorID("x");
+        group.setName(name);
+        group.setDescription("");
+        group.update();
+    }
+
+    /** With the old key the search in the REST API and the group manager gets no group. */
+    @Test
+    public void aSearchFindsTheNewGroupOfTheSameName() {
+        assertEquals(Arrays.asList("Staff"), search(a, "Staff"));
+        assertEquals(Arrays.asList("Staff"), search(b, "Staff"));
+        servers.drain();
+
+        group("Staff").delete();
+        assertEquals(Arrays.asList(), search(a, "Staff"));
+
+        save("Staff2", "Staff");
+        assertEquals(Arrays.asList("Staff2"), search(a, "Staff"));
+
+        servers.deliver();
+        assertEquals(Arrays.asList("Staff2"), search(b, "Staff"));
+    }
+
+    @Test
+    public void aSearchThatADeletionOvertakesIsNotKept() {
+        whenAConnectionIsReleased = () -> group("Staff").delete();
+        assertEquals(Arrays.asList("Staff"), search(a, "Staff"));
+
+        assertEquals(Arrays.asList(), search(a, "Staff"));
     }
 }

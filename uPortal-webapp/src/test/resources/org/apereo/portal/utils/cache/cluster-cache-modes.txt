@@ -83,7 +83,7 @@ org.apereo.portal.groups.IEntity remove replace
 org.apereo.portal.groups.IEntityGroup remove replace
 org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntity remove
 org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntityGroup remove
-org.apereo.portal.groups.RDBMEntityGroupStore.search local
+org.apereo.portal.groups.RDBMEntityGroupStore.search remove
 org.apereo.portal.groups.pags.dao.EntityPersonAttributesGroupStore.entityGroup local
 org.apereo.portal.groups.pags.dao.EntityPersonAttributesGroupStore.membership local
 org.apereo.portal.groups.pags.dao.EntityPersonAttributesGroupStore.pagsGroup local

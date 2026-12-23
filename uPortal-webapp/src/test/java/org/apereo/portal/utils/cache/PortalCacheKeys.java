@@ -111,6 +111,11 @@ final class PortalCacheKeys {
                 "org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntityGroup",
                 Arrays.asList(groupStoreKey("parentGroupEntityGroupCacheKey", "17", 3, "local")));
 
+        // The store clears it as a whole
+        keys.put(
+                "org.apereo.portal.groups.RDBMEntityGroupStore.search",
+                Arrays.asList("Staff:DISCRETE:IPerson"));
+
         // GroupMemberImpl and EntityGroupImpl use the identifier of the member and of the group
         final List<Object> members = new ArrayList<>();
         ENTITY_TYPES.forEach(type -> members.add(new EntityIdentifier("student", type)));

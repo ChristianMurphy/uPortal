@@ -1191,6 +1191,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                     () -> {
                         parentGroupEntityCache.clear();
                         parentGroupEntityGroupCache.clear();
+                        groupSearchCache.clear();
                     });
 
         } catch (SQLException sqle) {
@@ -1504,6 +1505,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
             return (EntityIdentifier[]) ar.toArray(r);
         }
 
+        final long changes = ParentGroupsCacheGuard.changes();
         Connection conn = null;
         PreparedStatement ps = null;
         int type = EntityTypesLocator.getEntityTypes().getEntityIDFromType(leaftype).intValue();
@@ -1576,7 +1578,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         } finally {
             RDBMServices.releaseConnection(conn);
         }
-        groupSearchCache.put(cacheKey, ar);
+        ParentGroupsCacheGuard.putIfUnchanged(groupSearchCache, cacheKey, ar, changes);
         return (EntityIdentifier[]) ar.toArray(r);
     }
 
@@ -1628,6 +1630,8 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 primUpdateMembers((EntityGroupImpl) group, conn);
                 commit(conn);
                 evictParentGroups((EntityGroupImpl) group);
+                // The group may be new, or have a new name
+                ParentGroupsCacheGuard.changed(groupSearchCache::clear);
             } catch (Exception ex) {
                 rollback(conn);
                 throw new GroupsException("Problem updating " + this + ex);
