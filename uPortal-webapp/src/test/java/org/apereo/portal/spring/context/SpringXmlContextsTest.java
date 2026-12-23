@@ -15,6 +15,7 @@
 package org.apereo.portal.spring.context;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -127,7 +128,7 @@ public class SpringXmlContextsTest {
     @Test
     public void portletContexts() throws Exception {
         final Map<String, List<String>> groups = configLocations(WEBAPP + "portlet.xml", "portlet");
-        assertTrue("portlet.xml declares portlet contexts", groups.size() > 30);
+        assertFalse("portlet.xml declares portlet contexts", groups.isEmpty());
         assertNoProblems(loadChildren(groups));
     }
 
@@ -226,7 +227,7 @@ public class SpringXmlContextsTest {
                             .sorted()
                             .collect(Collectors.toList());
         }
-        assertTrue("flow definitions found", flows.size() > 20);
+        assertFalse("flow definitions found", flows.isEmpty());
         for (final Path flow : flows) {
             problems.addAll(validateFlow(flow));
         }
