@@ -15,6 +15,7 @@
 package org.apereo.portal.portlet.dao;
 
 import java.util.List;
+import java.util.function.Consumer;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
 
@@ -27,6 +28,15 @@ public interface IPortletDefinitionDao {
      * @throws IllegalArgumentException if portletDefinition is null.
      */
     IPortletDefinition savePortletDefinition(IPortletDefinition portletDefinition);
+
+    /**
+     * Changes the title, name or description of a stored portlet definition in other languages.
+     * Changes of the same moment wait for each other, so none of them fails or undoes another.
+     *
+     * @param change gets the definition with the texts that are in the database by then
+     */
+    void changeTranslations(
+            IPortletDefinition portletDefinition, Consumer<IPortletDefinition> change);
 
     IPortletDefinition mergePortletDefinition(IPortletDefinition portletDefinition);
 

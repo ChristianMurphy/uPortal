@@ -18,6 +18,7 @@ import com.google.common.base.Function;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.persistence.EntityManager;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
@@ -35,6 +36,7 @@ import org.apereo.portal.portlet.om.IPortletDefinitionId;
 import org.apereo.portal.spring.tx.DialectAwareTransactional;
 import org.hibernate.dialect.PostgreSQL81Dialect;
 import org.hibernate.dialect.SQLServerDialect;
+import org.hibernate.query.NativeQuery;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.support.DataAccessUtils;
@@ -341,6 +343,35 @@ public class JpaPortletDefinitionDao extends BasePortalJpaDao
         Validate.notEmpty(portletDefinition.getTitle(), "portletDefinition title can not be null");
         this.getEntityManager().persist(portletDefinition);
         return portletDefinition;
+    }
+
+    @Override
+    @PortalTransactional
+    public void changeTranslations(
+            IPortletDefinition portletDefinition, Consumer<IPortletDefinition> change) {
+        Validate.notNull(portletDefinition, "portletDefinition can not be null");
+        final EntityManager entityManager = this.getEntityManager();
+        final long id = portletDefinition.getPortletDefinitionId().getLongId();
+        // Locks the row until the end of the transaction, on every database
+        entityManager
+                .createQuery(
+                        "UPDATE PortletDefinitionImpl d SET d.entityVersion = d.entityVersion"
+                                + " WHERE d.internalPortletDefinitionId = :id")
+                .setParameter("id", id)
+                .executeUpdate();
+        // Hibernate doesn't load a row that has no text, and would insert it again
+        entityManager
+                .createNativeQuery(
+                        "DELETE FROM UP_PORTLET_DEF_MDATA WHERE PORTLET_ID = :id"
+                                + " AND PORTLET_NAME IS NULL AND PORTLET_TITLE IS NULL"
+                                + " AND PORTLET_DESC IS NULL")
+                .setParameter("id", id)
+                .unwrap(NativeQuery.class)
+                .addSynchronizedEntityClass(PortletDefinitionImpl.class)
+                .executeUpdate();
+        final PortletDefinitionImpl stored = entityManager.find(PortletDefinitionImpl.class, id);
+        entityManager.refresh(stored);
+        change.accept(stored);
     }
 
     @Override
