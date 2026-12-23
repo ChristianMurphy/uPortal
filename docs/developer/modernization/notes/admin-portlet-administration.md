@@ -60,9 +60,16 @@ objects, such as a button in place of a link.
 
 * `portlet-manager.spec.ts`, `portlet-editing.spec.ts` and `entity-picker.spec.ts` passed on the portlet
   before any change (14 of 14 tests).
-* On the page, the same specs, `admin-pages.spec.ts` and the new `portlet-administration.spec.ts` ran together
-  on a local portal (HSQLDB, JDK 11, Chromium 1243). 31 of 32 tests passed. The other one met the
-  race below. It passed in the next run.
+* On the page, the same specs, `groups-manager.spec.ts`, `admin-pages.spec.ts` and the new
+  `portlet-administration.spec.ts` ran together on a local portal (HSQLDB, JDK 11, Chromium 1243). 32 of 33
+  tests passed. In the other one, the list answered 500 because of the race described below. The new spec
+  passed after its lookup of a category stopped using the list.
+* The HTTP replay on a reset local portal has no unexplained differences (2387 requests). It has new entries for
+  the redirects of `/p/portlet-admin` and for `/api/v4-3/portlet/portlet-admin.html`.
+* The accessibility ratchet passes for the page. The layout check passes at 320, 390, 768 and 1024 pixels
+  without the entries that the portlet had in its baseline.
+* The tests of `uPortal-admin-pages` pass with `feat/admin-shared-pickers` at `81d630a` merged. That merge isn't
+  on the branch yet.
 * `portlet-administration.spec.ts` signs in as administrators with `MANAGE` or `MANAGE_APPROVED` on one
   category only. They get 403 for other portlets, also with a changed id. One test runs without JavaScript.
 * The tests of `uPortal-portlets` and `uPortal-admin-pages`, SpotBugs and the format check pass.
@@ -79,8 +86,8 @@ objects, such as a button in place of a link.
 * When two administrators change one portlet, the last one to save overwrites the other.
 * The list answers 500 when a portlet is deleted while the portal reads all of them. The query in
   `JpaPortletDefinitionDao.getPortletDefinitions` then throws an `EntityNotFoundException`.
-  `/api/portlets.json` uses the same query. It happened once in the local runs, where other specs delete
-  portlets in parallel. The fix belongs in the DAO.
+  `/api/portlets.json` uses the same query, and `/api/portletList` fails in the same way. It happened in two
+  of the local runs, where other specs delete portlets in parallel, so it can fail a CI run. The fix belongs in the DAO.
 * `AdminPagesMvc` can't give a user `canManage` or `canConfigure`, and has no way to stub the registry. The
   tests here read the registry with reflection. The redirect to the configuration mode is tested in
   the browser spec.
@@ -96,5 +103,5 @@ objects, such as a button in place of a link.
 | MOD-I? | Portlets | A portlet planned for 00:30 was published at 12:30, and one for 12:30 a day later. | **Fixed** ("fix(portlets): keep noon and midnight in publishing dates"). |
 | MOD-I? | Portlets | A new portlet with a planned maintenance had no lifecycle state. Saving a published one after its maintenance should have started failed. | **Fixed** ("fix(portlets): give a portlet with planned maintenance its state"). |
 | MOD-I? | Portlets | A maintenance could not be planned in a browser east of UTC, because the stored offset has no place for a minus. | **Fixed** by the page, which stores UTC. |
-| MOD-I? | Persistence | Reading all portlet definitions fails with an `EntityNotFoundException` when another request deletes one of them. The admin list and `/api/portlets.json` then answer 500. | **Open.** |
+| MOD-I? | Persistence | Reading all portlet definitions fails with an `EntityNotFoundException` when another request deletes one of them. The admin list and `/api/portletList` then answer 500. | **Open.** |
 | MOD-I? | Portlets | Types such as App Launcher hid the preferences that an administrator had added, and dropped them at the next save. A text area that a type describes was never saved. | **Fixed** by the page. |
