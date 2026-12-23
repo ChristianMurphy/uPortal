@@ -13,7 +13,7 @@ These override any instinct to "be helpful by doing more."
 
 ## Tech stack
 
-- **Java 21** bytecode and platform API (`javac --release 21`). The portal needs Java 21+. It is **built and tested on JDK 21 and 25** (CI matrix: Temurin × JDK 21/25 on Linux and Temurin 25 on Windows/macOS; the nightly run adds Zulu and Corretto × JDK 21/25 on Linux)
+- **Java 21** bytecode and platform API (`javac --release 21`). The portal needs Java 21+. It is **built and tested on JDK 21 and 25** (CI matrix: Temurin × JDK 21/25 on Linux and Temurin 25 on Windows; the nightly run, started by hand, adds Zulu and Corretto × JDK 21/25 on Linux and Temurin 25 on macOS)
 - **Gradle 9.8** (wrapper; needs JDK 21+ to build) multi-project build (~45 subprojects), Groovy DSL — all dependency versions in `gradle.properties`
 - **Spring 4.3.30** (XML + annotation DI, no Spring Boot), **Hibernate 4.3.11** with JPA
 - **Portlet API 2.1** (JSR-286); **Soffit** REST alternative

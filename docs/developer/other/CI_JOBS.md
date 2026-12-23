@@ -11,8 +11,8 @@ and the branches that start with it) are accepted until those branches are delet
 
 | Run | Cells |
 | --- | --- |
-| Push to a workstream branch | Linux with Temurin 21 |
-| Push to `master` or the integration branch, pull request, manual run on any branch | Linux with Temurin 21 and 25, Windows with Temurin 25 |
+| Push to a workstream branch | Linux with Temurin 21 and 25 |
+| Push to `master`, the integration branch or a staging branch, pull request, manual run on any branch | Linux with Temurin 21 and 25, Windows with Temurin 25 |
 | Nightly: a manual run with `nightly` ticked | The cells above, plus Linux with Zulu and Corretto on 21 and 25, and macOS with Temurin 25 |
 
 Every cell runs `./gradlew build jacocoAggregateReport`, which compiles and tests all the Java
