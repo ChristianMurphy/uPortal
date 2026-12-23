@@ -68,8 +68,11 @@ The first commit adds only the hashes and a test that reads them, and that test 
   with JUnit on JDK 11.
 * uPortal CI run 51225574332 passes with the code of this branch, on JDK 21 and 25. It runs every
   module's tests and SpotBugs.
-* The runs of uPortal-start's Integration and HTTP replay workflows, started by hand, are in the
-  report of this topic.
+* The first version, with 310,000 iterations: uPortal-start Integration 51231495828 and uPortal DB
+  integration 51232700524 pass. HTTP replay 51231499026 compared 2387 requests with 5.17 and found
+  one new difference. The export of a user who has signed in has the new hash. That is intended,
+  and the branch in uPortal-start masks the salt and registers it.
+* The runs with 600,000 iterations are in the report of this topic.
 * Not checked: the upgrade at sign-in in a cluster, and an encrypted property in a running portal.
 
 A local program let jasypt 1.9.3 and `PasswordBasedTextEncryptor` read each other's output for 500
