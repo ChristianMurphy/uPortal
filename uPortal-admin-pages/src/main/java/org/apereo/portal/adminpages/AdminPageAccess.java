@@ -15,6 +15,7 @@
 package org.apereo.portal.adminpages;
 
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.dao.usertype.FunctionalNameType;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.portlet.rendering.adminpage.AdminPageRegistry;
@@ -68,8 +69,11 @@ public class AdminPageAccess {
     }
 
     private @Nullable IPortletDefinition findDefinition(String page, String fname) {
+        // The registry throws an exception for characters that no fname has
         final IPortletDefinition definition =
-                portletDefinitionRegistry.getPortletDefinitionByFname(fname);
+                FunctionalNameType.isValid(fname)
+                        ? portletDefinitionRegistry.getPortletDefinitionByFname(fname)
+                        : null;
         return definition != null && page.equals(adminPageRegistry.getPage(definition))
                 ? definition
                 : null;

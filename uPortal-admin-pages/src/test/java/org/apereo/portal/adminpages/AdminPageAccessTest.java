@@ -18,9 +18,11 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
@@ -68,6 +70,18 @@ public class AdminPageAccessTest {
 
         assertSame(mine, access.findDefinition(PAGE, "mine", person));
         assertNull(access.findDefinition(PAGE, "theirs", person));
+    }
+
+    /** The registry can't be asked for these. */
+    @Test
+    public void findsNothingForAnInvalidFname() {
+        when(definitions.getPortletDefinitionByFname(any()))
+                .thenThrow(new IllegalArgumentException());
+
+        for (final String fname : List.of("x.html", "a b", "")) {
+            assertFalse(access.isPublishedAs(PAGE, fname));
+            assertNull(access.findDefinition(PAGE, fname, person));
+        }
     }
 
     @Test
