@@ -105,35 +105,6 @@
         </portlet-info>
     </portlet>
     <portlet>
-        <portlet-name>Favorites</portlet-name>
-        <display-name xml:lang="en">Favorites</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
-        <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/Favorites-portlet.xml</value>
-        </init-param>
-        <expiration-cache>0</expiration-cache>
-        <supports>
-            <mime-type>text/html</mime-type>
-            <portlet-mode>VIEW</portlet-mode>
-            <portlet-mode>EDIT</portlet-mode>
-        </supports>
-        <supported-locale>en</supported-locale>
-        <portlet-info>
-            <title>Favorites</title>
-        </portlet-info>
-        <portlet-preferences>
-            <!--
-             | Single-value preference that (optionally) restricts the height of
-             | the favorites list, in view mode, to the specified number of pixels.
-             +-->
-            <preference>
-                <name>FavoritesController.maxHeightPixels</name>
-            </preference>
-        </portlet-preferences>
-    </portlet>
-
-    <portlet>
         <!--
          | Descriptor of every web-component channel (portlet type "Web Component"). The portal
          | renders those channels itself, as a custom element plus its ES module script (see
