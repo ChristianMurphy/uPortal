@@ -95,7 +95,9 @@ public class PortalAdministrationControllerTest {
         final Document page = show();
 
         assertEquals(0, page.select("h3, li a[href]").size());
-        assertEquals("You may not open any of the administration tools.", page.select("p").text());
+        assertEquals(
+                "You may not open any of the administration tools.",
+                page.select("p.no-tools:not([hidden])").text());
     }
 
     /** The skin's portlet shows it and gives it its address. */
