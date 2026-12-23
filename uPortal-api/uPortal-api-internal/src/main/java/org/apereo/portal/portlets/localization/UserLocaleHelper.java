@@ -34,7 +34,7 @@ import org.apereo.portal.user.IUserInstanceManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-/** UserLocaleHelper contains helper methods for the user locales webflow. */
+/** Reads and changes the locale of a user, for the REST API, the Translator and the Snooper. */
 @Service
 public class UserLocaleHelper {
 

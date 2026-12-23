@@ -450,25 +450,6 @@
     </portlet>
 
     <portlet>
-        <portlet-name>UserLocale</portlet-name>
-        <display-name xml:lang="en">User Locale</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
-        <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/UserLocale-portlet.xml</value>
-        </init-param>
-        <expiration-cache>0</expiration-cache>
-        <supports>
-            <mime-type>text/html</mime-type>
-            <portlet-mode>VIEW</portlet-mode>
-        </supports>
-        <supported-locale>en</supported-locale>
-        <portlet-info>
-            <title>User Locale</title>
-        </portlet-info>
-    </portlet>
-
-    <portlet>
         <portlet-name>ToggleResourcesAggregation</portlet-name>
         <display-name xml:lang="en">Toggle CSS/JavaScript Aggregation</display-name>
         <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
