@@ -39,8 +39,17 @@ public class PersonFormValidator {
 
     public void validateEditLocalAccount(PersonForm person, MessageContext context) {
 
+        if (person.getId() < 0 && looksBlank(person.getUsername())) {
+            context.addMessage(
+                    new MessageBuilder()
+                            .error()
+                            .source("username")
+                            .code("please.enter.username")
+                            .build());
+        }
+
         // ensure that this username isn't already taken
-        if (person.getId() < 0 && accountDao.getPerson(person.getUsername()) != null) {
+        else if (person.getId() < 0 && accountDao.getPerson(person.getUsername()) != null) {
             context.addMessage(
                     new MessageBuilder()
                             .error()
@@ -98,5 +107,12 @@ public class PersonFormValidator {
                                 .build());
             }
         }
+    }
+
+    /** Whether a name shows nothing, also when it has only no-break spaces. */
+    private static boolean looksBlank(String name) {
+        return name == null
+                || name.codePoints()
+                        .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
 }
