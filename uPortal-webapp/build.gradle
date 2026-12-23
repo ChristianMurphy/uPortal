@@ -337,6 +337,26 @@ tasks.register('compressSkinFiles') {
 }
 processResources.dependsOn('compressSkinFiles')
 
+// Some tests read files by path that aren't on their classpath. Without these inputs, `test` is up
+// to date after a change to such a file, for example to a JSP. Add the files of a new test here.
+tasks.named('test') {
+    // The deployment descriptors, web flows, tags and JSPs
+    inputs.files(fileTree('src/main/webapp/WEB-INF'))
+            .withPropertyName('webInf').withPathSensitivity(PathSensitivity.RELATIVE)
+    // CacheConfigurationCoverageTest and HibernateCacheRegionsTest search the main sources of the
+    // whole repository, with the sample code in docs. One tree per module, as in
+    // uPortal-webcomponents/build.gradle. The XML files include the skin.xml files that
+    // CopiedResourceServerClassesTest reads.
+    inputs.files(rootProject.subprojects.collect { module ->
+        fileTree(module.file('src/main')) { include '**/*.java', '**/*.xml' }
+    }, fileTree(rootProject.file('docs')) {
+        include '**/src/main/**/*.java', '**/src/main/**/*.xml'
+    }).withPropertyName('mainSources').withPathSensitivity(PathSensitivity.RELATIVE)
+    // The generated skin files that PrecompressedSkinFilesTest serves, each with its .gz copy
+    inputs.files(precompressedSkinFiles, fileTree(skinWebappDir) { include '**/*.gz' })
+            .withPropertyName('precompressedSkin').withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 war {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     // Gradle 9 makes archives reproducible by default, giving every entry the same fixed
