@@ -361,6 +361,24 @@ public class PickersTest {
     }
 
     @Test
+    public void linksTheUserNameWhenTheDisplayNameShowsNothing() throws Exception {
+        final List<String> blanks = List.of("", " ", "\u00a0");
+        when(people.searchForPeople(any(), any()))
+                .thenReturn(
+                        blanks.stream()
+                                .map(
+                                        blank ->
+                                                new NamedPersonImpl(
+                                                        "kim",
+                                                        Map.of("displayName", List.of(blank))))
+                                .collect(Collectors.toList()));
+
+        assertEquals(
+                List.of("kim", "kim", "kim"),
+                mvc.content(search("", "kim")).select("tbody a").eachText());
+    }
+
+    @Test
     public void searchesOnlyTheAttributesOfThePreferences() throws Exception {
         assertTrue(show(URL).select("table, [role=status]").isEmpty());
         mvc.perform(ADMIN, get(URL).param("attribute", "password").param("q", "x"))

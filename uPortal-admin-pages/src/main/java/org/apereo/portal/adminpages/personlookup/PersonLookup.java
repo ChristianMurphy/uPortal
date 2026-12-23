@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import javax.portlet.PortletPreferences;
 import org.apereo.portal.portlets.lookup.IPersonLookupHelper;
 import org.apereo.portal.security.IPerson;
+import org.apereo.portal.utils.BlankText;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -134,10 +135,12 @@ public class PersonLookup {
             return results;
         }
 
-        /** The display name, or the user name of a person without one. */
+        /** The display name, or the user name of a person whose display name shows nothing. */
         public String name(IPersonAttributes person) {
             final Object name = person.getAttributeValue("displayName");
-            return name != null ? name.toString() : person.getName();
+            return name == null || BlankText.looksBlank(name.toString())
+                    ? person.getName()
+                    : name.toString();
         }
     }
 }
