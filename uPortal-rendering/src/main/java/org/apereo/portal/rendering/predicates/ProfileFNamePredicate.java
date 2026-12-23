@@ -70,7 +70,7 @@ public class ProfileFNamePredicate implements Predicate<HttpServletRequest>, Ini
 
     @Autowired
     public void setUserInstanceManager(final IUserInstanceManager userInstanceManager) {
-        Assert.notNull(userInstanceManager);
+        Assert.notNull(userInstanceManager, "userInstanceManager must not be null");
         this.userInstanceManager = userInstanceManager;
     }
 

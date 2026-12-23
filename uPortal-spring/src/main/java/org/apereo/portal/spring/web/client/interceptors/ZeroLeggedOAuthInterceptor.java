@@ -64,8 +64,8 @@ public class ZeroLeggedOAuthInterceptor implements ClientHttpRequestInterceptor,
     @Override
     public ClientHttpResponse intercept(
             HttpRequest req, byte[] body, ClientHttpRequestExecution execution) throws IOException {
-        Assert.notNull(propertyResolver);
-        Assert.notNull(id);
+        Assert.notNull(propertyResolver, "propertyResolver must not be null");
+        Assert.notNull(id, "id must not be null");
 
         try {
             String authString = getOAuthAuthString(req);

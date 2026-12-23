@@ -61,7 +61,7 @@ public class RedirectRenderingPipelineTerminator
      */
     public void setRedirectTo(final String targetPath) {
 
-        Assert.notNull(targetPath);
+        Assert.notNull(targetPath, "targetPath must not be null");
 
         this.redirectTo = targetPath;
     }

@@ -83,8 +83,8 @@ public class AwsS3DynamicSkinService extends AbstractDynamicSkinService {
                 uniqueTokenGenerator,
                 namer,
                 CacheLookup.requireCache(cacheManager, FAILURE_CACHE_NAME));
-        Assert.notNull(client);
-        Assert.notNull(config);
+        Assert.notNull(client, "client must not be null");
+        Assert.notNull(config, "config must not be null");
         this.amazonS3Client = client;
         this.awsS3BucketConfig = config;
         log.info("DynamicSkinAwsS3BucketConfig provided: {}", config);
