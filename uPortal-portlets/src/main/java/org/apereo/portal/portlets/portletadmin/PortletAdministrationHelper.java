@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TimeZone;
@@ -59,6 +60,7 @@ import org.apereo.portal.portlet.registry.IPortletTypeRegistry;
 import org.apereo.portal.portlet.rendering.IPortletRenderer;
 import org.apereo.portal.portletpublishing.xml.PortletPublishingDefinition;
 import org.apereo.portal.portlets.BooleanAttribute;
+import org.apereo.portal.portlets.StringListAttribute;
 import org.apereo.portal.portlets.fragmentadmin.FragmentAdministrationHelper;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.portlets.portletadmin.xmlsupport.IChannelPublishingDefinitionDao;
@@ -399,25 +401,33 @@ public final class PortletAdministrationHelper implements ServletContextAware {
             String value = form.getParameters().get(key).getValue();
             if (!StringUtils.isBlank(value)) {
                 portletDef.addParameter(key, value);
-            } else {
+            } else if (portletDef.getParameter(key) != null
+                    && StringUtils.isNotBlank(portletDef.getParameter(key).getValue())) {
                 portletDef.removeParameter(key);
             }
         }
-        portletDef.addParameter(
-                IPortletDefinition.EDITABLE_PARAM, Boolean.toString(form.isEditable()));
-        portletDef.addParameter(
-                IPortletDefinition.CONFIGURABLE_PARAM, Boolean.toString(form.isConfigurable()));
-        portletDef.addParameter(
-                IPortletDefinition.HAS_HELP_PARAM, Boolean.toString(form.isHasHelp()));
-        portletDef.addParameter(
-                IPortletDefinition.HAS_ABOUT_PARAM, Boolean.toString(form.isHasAbout()));
+        setFlag(portletDef, IPortletDefinition.EDITABLE_PARAM, form.isEditable(), false);
+        setFlag(portletDef, IPortletDefinition.CONFIGURABLE_PARAM, form.isConfigurable(), false);
+        setFlag(portletDef, IPortletDefinition.HAS_HELP_PARAM, form.isHasHelp(), false);
+        setFlag(portletDef, IPortletDefinition.HAS_ABOUT_PARAM, form.isHasAbout(), false);
 
         // Now add portlet preferences
         List<IPortletPreference> preferenceList = new ArrayList<>();
         for (String key : form.getPortletPreferences().keySet()) {
-            List<String> prefValues = form.getPortletPreferences().get(key).getValue();
-            if (prefValues != null && prefValues.size() > 0) {
-                String[] values = prefValues.toArray(new String[0]);
+            final StringListAttribute entered = form.getPortletPreferences().get(key);
+            // The form leaves out empty values, so a preference that didn't change keeps its own
+            final Optional<IPortletPreference> unchanged =
+                    portletDef.getPortletPreferences().stream()
+                            .filter(stored -> key.equals(stored.getName()))
+                            .filter(
+                                    stored ->
+                                            entered.equals(PortletDefinitionForm.valuesOf(stored)))
+                            .findFirst();
+            if (unchanged.isPresent() || !entered.getValue().isEmpty()) {
+                final String[] values =
+                        unchanged.isPresent()
+                                ? unchanged.get().getValues()
+                                : entered.getValue().toArray(new String[0]);
                 BooleanAttribute readOnly = form.getPortletPreferenceReadOnly().get(key);
                 preferenceList.add(new PortletPreferenceImpl(key, readOnly.getValue(), values));
             }
@@ -444,6 +454,14 @@ public final class PortletAdministrationHelper implements ServletContextAware {
                 IPermission.PORTLET_MODE_CONFIG);
         return this.createPortletDefinitionForm(
                 publisher, portletDef.getPortletDefinitionId().getStringId());
+    }
+
+    /** Leaves out the default, unless the portlet has the parameter already. */
+    private static void setFlag(
+            IPortletDefinition portletDef, String name, boolean value, boolean defaultValue) {
+        if (value != defaultValue || portletDef.getParameter(name) != null) {
+            portletDef.addParameter(name, Boolean.toString(value));
+        }
     }
 
     /*
@@ -927,7 +945,7 @@ public final class PortletAdministrationHelper implements ServletContextAware {
         Date now = Calendar.getInstance(TimeZone.getTimeZone("UTC")).getTime();
         Date stopDate = null;
         Date restartDate = null;
-        portletDef.addParameter("stopImmediately", stopImmediately ? "true" : "false");
+        setFlag(portletDef, "stopImmediately", stopImmediately, true);
         if (stopImmediately) {
             portletDef.removeParameter(PortletLifecycleState.MAINTENANCE_STOP_DATE);
             portletDef.removeParameter(PortletLifecycleState.MAINTENANCE_STOP_TIME);
@@ -942,7 +960,7 @@ public final class PortletAdministrationHelper implements ServletContextAware {
                 logger.warn("Invalid stopDate");
             }
         }
-        portletDef.addParameter("restartManually", restartManually ? "true" : "false");
+        setFlag(portletDef, "restartManually", restartManually, true);
         if (restartManually) {
             portletDef.removeParameter(PortletLifecycleState.MAINTENANCE_RESTART_DATE);
             portletDef.removeParameter(PortletLifecycleState.MAINTENANCE_RESTART_TIME);
@@ -957,9 +975,11 @@ public final class PortletAdministrationHelper implements ServletContextAware {
                 logger.warn("Invalid restartDate");
             }
         }
-        portletDef.addParameter(
-                PortletLifecycleState.MAINTENANCE_TIMEZONE_OFFSET_IN_HOURS,
-                form.getTimezoneOffsetInHours());
+        if (!stopImmediately || !restartManually) {
+            portletDef.addParameter(
+                    PortletLifecycleState.MAINTENANCE_TIMEZONE_OFFSET_IN_HOURS,
+                    form.getTimezoneOffsetInHours());
+        }
 
         /*
          * Step One:  update the current lifecycle state, even if it isn't changing.
