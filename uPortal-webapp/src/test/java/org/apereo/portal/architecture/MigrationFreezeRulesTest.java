@@ -25,6 +25,7 @@ import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.properties.HasName;
+import com.tngtech.archunit.core.domain.properties.HasParameterTypes;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
@@ -92,6 +93,10 @@ public class MigrationFreezeRulesTest {
             HasName.Predicates.nameMatching(
                     "org\\.hibernate\\.(Session|SharedSessionContract|StatelessSession)");
 
+    private static final DescribedPredicate<HasParameterTypes> HAS_ONE_PARAMETER =
+            DescribedPredicate.describe(
+                    "have one parameter", method -> method.getRawParameterTypes().size() == 1);
+
     private static JavaClasses portalClasses;
 
     @BeforeClass
@@ -146,6 +151,34 @@ public class MigrationFreezeRulesTest {
                         "org.springframework.web.servlet.handler.HandlerInterceptorAdapter")
                 .as("no Spring HandlerInterceptorAdapter usage")
                 .because("Spring 6 removed it; implement HandlerInterceptor instead")
+                .check(portalClasses);
+    }
+
+    /** Spring 6 removed {@code @Required} and the bean post-processor that checked it. */
+    @Test
+    public void noRequiredAnnotation() {
+        noClasses()
+                .should()
+                .dependOnClassesThat()
+                .haveNameMatching(
+                        "org\\.springframework\\.beans\\.factory\\.annotation\\.Required(Annotation.*)?")
+                .as("no Spring @Required usage")
+                .because(
+                        "Spring 6 removed it; take the property in the constructor or check it in"
+                                + " afterPropertiesSet")
+                .check(portalClasses);
+    }
+
+    /** Spring 6 removed the methods of {@code Assert} that take only the value to check. */
+    @Test
+    public void noAssertWithoutMessage() {
+        noClasses()
+                .should()
+                .callMethodWhere(
+                        target(owner(name("org.springframework.util.Assert")))
+                                .and(target(HAS_ONE_PARAMETER)))
+                .as("no call to Spring's Assert without a message")
+                .because("Spring 6 removed those methods; pass a message as the last argument")
                 .check(portalClasses);
     }
 
