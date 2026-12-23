@@ -103,6 +103,8 @@ public class PortalCacheManagerFactoryBeanTest {
         context.addApplicationListener(factory);
         context.refresh();
         try {
+            // The entry overfill leaves would push this one out
+            cacheManager.getCache("small").clear();
             cacheManager.getCache("small").put("fits", "1");
             cacheManager.getCache("small").clear();
             cacheManager.cleanUp();
