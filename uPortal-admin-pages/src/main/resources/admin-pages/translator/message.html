@@ -26,6 +26,7 @@
     <form th:action="@{|${adminPage.path}/message/{language}|(language=${language.code})}" method="post">
         <input type="hidden" name="added" th:value="${added}">
         <input th:unless="${added}" type="hidden" name="code" th:value="${code.value}">
+        <input th:if="${!added and value.shown != null}" type="hidden" name="shownValue" th:value="${value.shown}">
         <div th:if="${added}" class="form-field">
             <label class="form-label" for="code" th:text="#{code}">Title</label>
             <input type="text" id="code" name="code" class="form-control"

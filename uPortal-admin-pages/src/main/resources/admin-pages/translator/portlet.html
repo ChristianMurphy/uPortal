@@ -25,6 +25,10 @@
     <p th:text="#{admin.translator.portlet-help(${language.displayLanguage})}">Enter the texts in French.</p>
     <form th:action="@{|${adminPage.path}/portlet/{language}/{fname}|(language=${language.code},fname=${portlet.fName})}"
           method="post">
+        <!--/* What the form shows now, to save only what the user changes */-->
+        <input th:if="${title.shown != null}" type="hidden" name="shownTitle" th:value="${title.shown}">
+        <input th:if="${name.shown != null}" type="hidden" name="shownName" th:value="${name.shown}">
+        <input th:if="${description.shown != null}" type="hidden" name="shownDescription" th:value="${description.shown}">
         <div class="form-field">
             <label class="form-label" for="title" th:text="#{title}">Title</label>
             <p id="title-original"><strong th:text="|#{translator.original.message}:|">Original Message:</strong>

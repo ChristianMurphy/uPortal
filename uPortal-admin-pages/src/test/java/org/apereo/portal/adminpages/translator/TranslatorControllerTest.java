@@ -21,6 +21,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,6 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Consumer;
+import javax.persistence.PersistenceException;
 import javax.portlet.PortletPreferences;
 import org.apereo.portal.adminpages.AdminPagesMvc;
 import org.apereo.portal.i18n.Message;
@@ -67,6 +71,7 @@ public class TranslatorControllerTest {
     private final Message message = mock(Message.class);
     private final IPortletDefinition calendar = portlet("calendar", "Calendar <1>");
     private final IPortletDefinition news = portlet("news", "News");
+    private final UserLocaleHelper locales = mock(UserLocaleHelper.class);
     private AdminPagesMvc mvc;
 
     @Before
@@ -74,10 +79,17 @@ public class TranslatorControllerTest {
         when(portlets.getPortletDefinitions()).thenReturn(List.of(news, calendar));
         when(portlets.getPortletDefinitionByFname("calendar")).thenReturn(calendar);
         when(portlets.getPortletDefinitionByFname("news")).thenReturn(news);
+        doAnswer(
+                        call -> {
+                            call.<Consumer<IPortletDefinition>>getArgument(1)
+                                    .accept(call.getArgument(0));
+                            return null;
+                        })
+                .when(portlets)
+                .changeTranslations(any(), any());
         when(message.getValue()).thenReturn(ANY_TEXT);
         when(messages.getCodes()).thenReturn(Set.of("b/c?&", "a"));
         when(messages.getMessage("b/c?&", Locale.FRENCH)).thenReturn(message);
-        final UserLocaleHelper locales = mock(UserLocaleHelper.class);
         when(locales.getLocales(any()))
                 .thenReturn(
                         List.of(
@@ -179,12 +191,69 @@ public class TranslatorControllerTest {
         verify(calendar).addLocalizedTitle("fr", ANY_TEXT);
         verify(calendar).addLocalizedName("fr", null);
         verify(calendar).addLocalizedDescription("fr", null);
-        verify(portlets).savePortletDefinition(calendar);
+        verify(portlets).changeTranslations(eq(calendar), any());
         assertEquals(
                 "Portlet definition translation has been successfully saved",
                 show(ADMIN, get(URL).queryParam("kind", "portlet").queryParam("language", "fr"))
                         .select("[role=status]")
                         .text());
+    }
+
+    /** Another user may have changed the other texts since the form was opened. */
+    @Test
+    public void savesOnlyWhatTheUserChanged() throws Exception {
+        when(calendar.getDescription("fr")).thenReturn("One\nTwo");
+        final Document form = show(ADMIN, get(CALENDAR));
+        assertEquals(ANY_TEXT, form.select("input[name=shownTitle]").val());
+
+        send(
+                        ADMIN,
+                        post(CALENDAR)
+                                .param("title", ANY_TEXT)
+                                .param("shownTitle", ANY_TEXT)
+                                .param("name", "Nom")
+                                .param("shownName", "Name of calendar")
+                                .param("description", "One\r\nTwo")
+                                .param("shownDescription", "One\nTwo"))
+                .andExpect(status().isFound());
+
+        verify(calendar).addLocalizedName("fr", "Nom");
+        verify(calendar, never()).addLocalizedTitle(any(), any());
+        verify(calendar, never()).addLocalizedDescription(any(), any());
+    }
+
+    @Test
+    public void savesNothingWhenNothingChanged() throws Exception {
+        send(
+                        ADMIN,
+                        post(CALENDAR)
+                                .param("title", "a")
+                                .param("shownTitle", "a")
+                                .param("shownName", "")
+                                .param("shownDescription", ""))
+                .andExpect(status().isFound());
+        send(
+                        ADMIN,
+                        post(MESSAGES)
+                                .param("code", "b/c?&")
+                                .param("value", "a")
+                                .param("shownValue", "a"))
+                .andExpect(status().isFound());
+
+        verifyNothingSaved();
+    }
+
+    @Test
+    public void keepsWhatTheFormShowedAfterAnError() throws Exception {
+        final Document page =
+                content(
+                        send(
+                                ADMIN,
+                                post(CALENDAR)
+                                        .param("title", "x".repeat(129))
+                                        .param("shownTitle", "before")));
+
+        assertEquals("before", page.select("input[name=shownTitle]").val());
     }
 
     @Test
@@ -193,7 +262,7 @@ public class TranslatorControllerTest {
         send(DEVELOPER, post(NEWS).param("title", "Nouvelles")).andExpect(status().isFound());
 
         verify(news).addLocalizedTitle("fr", "Nouvelles");
-        verify(portlets).savePortletDefinition(news);
+        verify(portlets).changeTranslations(eq(news), any());
     }
 
     @Test
@@ -257,6 +326,19 @@ public class TranslatorControllerTest {
                 .andExpect(redirectedUrl(URL + "?kind=message&language=fr"));
 
         verify(messages).createMessage("new.code", Locale.FRENCH, ANY_TEXT);
+    }
+
+    @Test
+    public void changesAMessageThatAnotherUserAddedAtTheSameMoment() throws Exception {
+        when(messages.getMessage("new.code", Locale.FRENCH)).thenReturn(null, message);
+        when(messages.createMessage(any(), any(), any()))
+                .thenThrow(new PersistenceException("exists"));
+
+        send(ADMIN, post(MESSAGES).param("code", "new.code").param("value", "new"))
+                .andExpect(redirectedUrl(URL + "?kind=message&language=fr"));
+
+        verify(message).setValue("new");
+        verify(messages).updateMessage(message);
     }
 
     @Test
@@ -328,7 +410,7 @@ public class TranslatorControllerTest {
     }
 
     private void verifyNothingSaved() {
-        verify(portlets, never()).savePortletDefinition(any());
+        verify(portlets, never()).changeTranslations(any(), any());
         verify(calendar, never()).addLocalizedTitle(anyString(), any());
         verify(messages, never()).updateMessage(any());
         verify(messages, never()).createMessage(any(), any(), any());

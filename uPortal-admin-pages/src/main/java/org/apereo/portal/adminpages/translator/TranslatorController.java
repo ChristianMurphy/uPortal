@@ -19,6 +19,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
+import javax.persistence.PersistenceException;
 import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.portal.adminpages.AdminPage;
@@ -117,12 +118,19 @@ public class TranslatorController {
         return showPortlet(
                 language,
                 portlet,
-                portlet.getTitle(code),
-                portlet.getName(code),
-                portlet.getDescription(code),
+                field(portlet.getTitle(code), TITLE_LENGTH, null),
+                field(portlet.getName(code), TITLE_LENGTH, null),
+                field(
+                        StringUtils.defaultString(portlet.getDescription(code)),
+                        DESCRIPTION_LENGTH,
+                        null),
                 model);
     }
 
+    /**
+     * Saves only the texts that differ from the ones that the form showed ({@code shownTitle} and
+     * so on). Another user may have changed the other ones since.
+     */
     @PostMapping("/portlet/{language}/{fname}")
     public String savePortlet(
             @PathVariable("language") String languageCode,
@@ -130,6 +138,9 @@ public class TranslatorController {
             @RequestParam(defaultValue = "") String title,
             @RequestParam(defaultValue = "") String name,
             @RequestParam(defaultValue = "") String description,
+            @RequestParam(required = false) @Nullable String shownTitle,
+            @RequestParam(required = false) @Nullable String shownName,
+            @RequestParam(required = false) @Nullable String shownDescription,
             HttpServletRequest request,
             Locale locale,
             AdminPageFrame page,
@@ -137,16 +148,30 @@ public class TranslatorController {
             RedirectAttributes redirectAttributes) {
         final LocaleBean language = getLanguage(languageCode, locale);
         final IPortletDefinition portlet = getPortlet(fname, request);
-        if (title.length() > TITLE_LENGTH
-                || name.length() > TITLE_LENGTH
-                || description.length() > DESCRIPTION_LENGTH) {
-            return showPortlet(language, portlet, title, name, description, model);
+        final Field titleField = new Field(title, TITLE_LENGTH, null, shownTitle);
+        final Field nameField = new Field(name, TITLE_LENGTH, null, shownName);
+        final Field descriptionField =
+                new Field(description, DESCRIPTION_LENGTH, null, shownDescription);
+        if (titleField.isInvalid() || nameField.isInvalid() || descriptionField.isInvalid()) {
+            return showPortlet(language, portlet, titleField, nameField, descriptionField, model);
         }
         final String code = language.getCode();
-        portlet.addLocalizedTitle(code, translation(title, portlet.getTitle()));
-        portlet.addLocalizedName(code, translation(name, portlet.getName()));
-        portlet.addLocalizedDescription(code, translation(description, portlet.getDescription()));
-        portletDefinitionDao.savePortletDefinition(portlet);
+        if (titleField.isChanged() || nameField.isChanged() || descriptionField.isChanged()) {
+            portletDefinitionDao.changeTranslations(
+                    portlet,
+                    stored -> {
+                        if (titleField.isChanged()) {
+                            stored.addLocalizedTitle(code, translation(title, stored.getTitle()));
+                        }
+                        if (nameField.isChanged()) {
+                            stored.addLocalizedName(code, translation(name, stored.getName()));
+                        }
+                        if (descriptionField.isChanged()) {
+                            stored.addLocalizedDescription(
+                                    code, translation(description, stored.getDescription()));
+                        }
+                    });
+        }
         return saved(
                 PORTLET,
                 language,
@@ -181,6 +206,7 @@ public class TranslatorController {
             @RequestParam(defaultValue = "false") boolean added,
             @RequestParam(defaultValue = "") String code,
             @RequestParam(defaultValue = "") String value,
+            @RequestParam(required = false) @Nullable String shownValue,
             HttpServletRequest request,
             Locale locale,
             AdminPageFrame page,
@@ -194,16 +220,19 @@ public class TranslatorController {
                         newCode,
                         CODE_LENGTH,
                         newCode.isEmpty() ? "admin.translator.code-missing" : null);
-        final Field valueField = field(value, VALUE_LENGTH, findProblem(value));
+        final Field valueField = new Field(value, VALUE_LENGTH, findProblem(value), shownValue);
         if (codeField.isInvalid() || valueField.isInvalid()) {
             return showMessage(language, added, codeField, valueField, model);
         }
-        final Message message = messageDao.getMessage(newCode, language.getLocale());
-        if (message != null) {
-            message.setValue(value);
-            messageDao.updateMessage(message);
-        } else {
-            messageDao.createMessage(newCode, language.getLocale(), value);
+        if (valueField.isChanged() && !updateMessage(newCode, language, value)) {
+            try {
+                messageDao.createMessage(newCode, language.getLocale(), value);
+            } catch (PersistenceException e) {
+                // Another user has added the message at the same moment
+                if (!updateMessage(newCode, language, value)) {
+                    throw e;
+                }
+            }
         }
         return saved(
                 MESSAGE,
@@ -213,20 +242,29 @@ public class TranslatorController {
                 redirectAttributes);
     }
 
+    /** Returns {@code false} when there is no such message. */
+    private boolean updateMessage(String code, LocaleBean language, String value) {
+        final Message message = messageDao.getMessage(code, language.getLocale());
+        if (message == null) {
+            return false;
+        }
+        message.setValue(value);
+        messageDao.updateMessage(message);
+        return true;
+    }
+
     private static String showPortlet(
             LocaleBean language,
             IPortletDefinition portlet,
-            String title,
-            String name,
-            @Nullable String description,
+            Field title,
+            Field name,
+            Field description,
             Model model) {
         model.addAttribute("language", language);
         model.addAttribute("portlet", portlet);
-        model.addAttribute("title", field(title, TITLE_LENGTH, null));
-        model.addAttribute("name", field(name, TITLE_LENGTH, null));
-        model.addAttribute(
-                "description",
-                field(StringUtils.defaultString(description), DESCRIPTION_LENGTH, null));
+        model.addAttribute("title", title);
+        model.addAttribute("name", name);
+        model.addAttribute("description", description);
         return "translator/portlet";
     }
 
@@ -260,8 +298,7 @@ public class TranslatorController {
     }
 
     private static Field field(String value, int length, @Nullable String error) {
-        return new Field(
-                value, length, error == null && value.length() > length ? TOO_LONG : error);
+        return new Field(value, length, error, value);
     }
 
     /** The portal reads a message with arguments as a MessageFormat, and fails on a wrong one. */
@@ -306,11 +343,16 @@ public class TranslatorController {
         private final String value;
         private final int length;
         private final @Nullable String error;
+        private final @Nullable String shown;
 
-        private Field(String value, int length, @Nullable String error) {
+        /**
+         * @param shown the value that the form had before the user changed it, or {@code null}
+         */
+        private Field(String value, int length, @Nullable String error, @Nullable String shown) {
             this.value = value;
             this.length = length;
-            this.error = error;
+            this.error = error == null && value.length() > length ? TOO_LONG : error;
+            this.shown = shown;
         }
 
         public String getValue() {
@@ -329,6 +371,19 @@ public class TranslatorController {
 
         public boolean isInvalid() {
             return error != null;
+        }
+
+        public @Nullable String getShown() {
+            return shown;
+        }
+
+        private boolean isChanged() {
+            return shown == null || !withoutReturns(value).equals(withoutReturns(shown));
+        }
+
+        /** A browser sends each line break of a text as two characters. */
+        private static String withoutReturns(String text) {
+            return text.replace("\r\n", "\n");
         }
     }
 }
