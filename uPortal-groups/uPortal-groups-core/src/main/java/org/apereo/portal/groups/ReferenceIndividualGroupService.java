@@ -18,9 +18,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.concurrency.CachingException;
 import org.apereo.portal.concurrency.IEntityLock;
@@ -72,8 +74,11 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
     @Override
     public void deleteGroup(IEntityGroup group) throws GroupsException {
         throwExceptionIfNotInternallyManaged();
+        final Set<IGroupMember> members = new HashSet<>(group.getChildren());
         synchronizeGroupMembersOnDelete(group);
         getGroupStore().delete(group);
+        // Again, because a reader may have cached the members' groups before the delete
+        ((GroupMemberImpl) group).invalidateInParentGroupsCache(members);
         if (cacheInUse()) {
             cacheRemove(group);
         }
