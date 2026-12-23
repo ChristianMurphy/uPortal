@@ -28,7 +28,9 @@ import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPerson;
+import org.apereo.services.persondir.IPersonAttributeDao;
 import org.jspecify.annotations.Nullable;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
@@ -40,7 +42,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * passes on what the user adds and removes.
  *
  * <p>A user finds and chooses only what they have permission to view, as in the REST API that the
- * portlets' selector uses.
+ * portlets' selector uses. {@link #getSelected} checks this once more before a page stores
+ * anything.
  */
 @Component
 public class EntitySelector {
@@ -50,11 +53,15 @@ public class EntitySelector {
 
     private final IGroupListHelper groupListHelper;
     private final IAuthorizationService authorizationService;
+    private final IPersonAttributeDao personAttributeDao;
 
     public EntitySelector(
-            IGroupListHelper groupListHelper, IAuthorizationService authorizationService) {
+            IGroupListHelper groupListHelper,
+            IAuthorizationService authorizationService,
+            @Qualifier("personAttributeDao") IPersonAttributeDao personAttributeDao) {
         this.groupListHelper = groupListHelper;
         this.authorizationService = authorizationService;
+        this.personAttributeDao = personAttributeDao;
     }
 
     /**
@@ -78,9 +85,9 @@ public class EntitySelector {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
             // Someone who may view only some groups can still search for them
-            return new View(selection, null, atRoot, search(selection, query, person), query);
+            return newView(selection, null, atRoot, query, person);
         }
-        return new View(selection, browsed, atRoot, search(selection, query, person), query);
+        return newView(selection, browsed, atRoot, query, person);
     }
 
     /** Adds or removes what the user asked for, once it was checked that they may. */
@@ -92,7 +99,7 @@ public class EntitySelector {
         final String add = change.add;
         if (add != null) {
             final JsonEntityBean entity = find(add, false);
-            if (entity == null || !selection.canSelect(entity)) {
+            if (entity == null || !selection.canSelect(entity) || !exists(entity)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
             }
             if (!canView(person, entity)) {
@@ -102,16 +109,79 @@ public class EntitySelector {
         }
     }
 
-    /** The current entities behind the selection. One that was deleted since is left out. */
-    public List<JsonEntityBean> getSelected(EntitySelection selection) {
+    /**
+     * The entities to store. What was deleted since it was chosen is left out, and so is what the
+     * user chose and may not view any more. What was stored before stays, or the user would remove
+     * it without knowing.
+     */
+    public List<JsonEntityBean> getSelected(EntitySelection selection, IPerson person) {
         final List<JsonEntityBean> result = new ArrayList<>();
         for (final String key : selection.getKeys()) {
             final JsonEntityBean entity = find(key, false);
-            if (entity != null) {
+            if (entity != null
+                    && (selection.isStored(key) || exists(entity) && canView(person, entity))) {
                 result.add(entity);
             }
         }
         return result;
+    }
+
+    private View newView(
+            EntitySelection selection,
+            @Nullable JsonEntityBean entity,
+            boolean atRoot,
+            @Nullable String query,
+            IPerson person) {
+        final List<JsonEntityBean> children =
+                entity == null
+                        ? List.of()
+                        : entity.getChildren().stream()
+                                .filter(child -> canView(person, child))
+                                .sorted(BY_NAME)
+                                .collect(Collectors.toList());
+        final Map<String, String> chosen = new LinkedHashMap<>();
+        for (final Map.Entry<String, String> entry : selection.getNamesByKey().entrySet()) {
+            // The user has seen what they chose, but not always what was stored before
+            final JsonEntityBean stored =
+                    selection.isStored(entry.getKey()) ? find(entry.getKey(), false) : null;
+            if (stored == null || canView(person, stored)) {
+                chosen.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return new View(
+                selection,
+                entity,
+                atRoot,
+                children,
+                chosen,
+                search(selection, query, person),
+                query,
+                selection.hasCustomGroups()
+                        && entity != null
+                        && entity.getEntityType() == EntityEnum.GROUP
+                        && canCreateGroupIn(person, entity));
+    }
+
+    /**
+     * Whether the entity is more than a key. The group service makes a member for every user name,
+     * also when there is no such person.
+     */
+    public boolean exists(JsonEntityBean entity) {
+        return entity.getEntityType() != EntityEnum.PERSON
+                || personAttributeDao.getPerson(entity.getId(), null) != null;
+    }
+
+    private boolean canCreateGroupIn(IPerson person, JsonEntityBean group) {
+        return getPrincipal(person)
+                .hasPermission(
+                        IPermission.PORTAL_GROUPS,
+                        IPermission.CREATE_GROUP_ACTIVITY,
+                        group.getTargetString());
+    }
+
+    private IAuthorizationPrincipal getPrincipal(IPerson person) {
+        return authorizationService.newPrincipal(
+                person.getEntityIdentifier().getKey(), person.getEntityIdentifier().getType());
     }
 
     private List<JsonEntityBean> search(
@@ -137,10 +207,7 @@ public class EntitySelector {
 
     /** The same rules as PortalPermissionEvaluator has for the REST API. */
     public boolean canView(IPerson person, JsonEntityBean entity) {
-        final IAuthorizationPrincipal principal =
-                authorizationService.newPrincipal(
-                        person.getEntityIdentifier().getKey(),
-                        person.getEntityIdentifier().getType());
+        final IAuthorizationPrincipal principal = getPrincipal(person);
         final String target = entity.getTargetString();
         switch (entity.getEntityType()) {
             case PERSON:
@@ -168,20 +235,29 @@ public class EntitySelector {
         private final EntitySelection selection;
         private final @Nullable JsonEntityBean entity;
         private final boolean atRoot;
+        private final List<JsonEntityBean> children;
+        private final Map<String, String> chosen;
         private final List<JsonEntityBean> results;
         private final @Nullable String query;
+        private final boolean customGroups;
 
         private View(
                 EntitySelection selection,
                 @Nullable JsonEntityBean entity,
                 boolean atRoot,
+                List<JsonEntityBean> children,
+                Map<String, String> chosen,
                 List<JsonEntityBean> results,
-                @Nullable String query) {
+                @Nullable String query,
+                boolean customGroups) {
             this.selection = selection;
             this.entity = entity;
             this.atRoot = atRoot;
+            this.children = children;
+            this.chosen = chosen;
             this.results = results;
             this.query = query;
+            this.customGroups = customGroups;
         }
 
         public EntitySelection getSelection() {
@@ -197,17 +273,33 @@ public class EntitySelector {
             return atRoot;
         }
 
-        /** What the browsed group contains, by type. A type without members has an empty list. */
+        /** The names of the chosen entities that the user may view, by key. */
+        public Map<String, String> getChosen() {
+            return chosen;
+        }
+
+        /** How many entities were stored before that the user may not view. */
+        public int getHiddenCount() {
+            return selection.getNamesByKey().size() - chosen.size();
+        }
+
+        /** Whether the user can create a custom group in the browsed group. */
+        public boolean isCustomGroups() {
+            return customGroups;
+        }
+
+        /**
+         * What the browsed group contains and the user may view, by type. A type without members
+         * has an empty list.
+         */
         public Map<String, List<JsonEntityBean>> getMembers() {
             final Map<String, List<JsonEntityBean>> result = new LinkedHashMap<>();
-            final JsonEntityBean group = entity;
-            if (group != null) {
+            if (entity != null) {
                 for (final EntityEnum type : selection.getTypes()) {
                     result.put(
                             type.toString(),
-                            group.getChildren().stream()
+                            children.stream()
                                     .filter(child -> child.getEntityType() == type)
-                                    .sorted(BY_NAME)
                                     .collect(Collectors.toList()));
                 }
             }

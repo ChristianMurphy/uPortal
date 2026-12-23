@@ -17,6 +17,7 @@ package org.apereo.portal.adminpages.entityselector;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -38,6 +39,11 @@ public class EntitySelection implements Serializable {
     private final String root;
     private final LinkedHashMap<String, String> namesByKey = new LinkedHashMap<>();
 
+    /** What the page put in, because it was chosen and stored before. */
+    private final Set<String> stored = new HashSet<>();
+
+    private boolean customGroups;
+
     /**
      * @param types the types of entity that can be chosen
      * @param multiple whether more than one can be chosen. If not, a choice replaces the last one
@@ -53,19 +59,52 @@ public class EntitySelection implements Serializable {
         return entity.getEntityType() + ":" + entity.getId();
     }
 
-    public void add(JsonEntityBean entity) {
+    /**
+     * Offers to create a custom group in the group that is browsed. The page needs a subclass of
+     * {@link org.apereo.portal.adminpages.customgroup.CustomGroupController}.
+     */
+    public EntitySelection withCustomGroups() {
+        customGroups = true;
+        return this;
+    }
+
+    boolean hasCustomGroups() {
+        return customGroups;
+    }
+
+    /**
+     * Puts in what was stored before, such as the members that a group has. It stays in the
+     * selection until the user takes it out, also when the user may not view it.
+     */
+    public void addStored(JsonEntityBean entity) {
+        put(entity);
+        stored.add(keyOf(entity));
+    }
+
+    boolean isStored(String key) {
+        return stored.contains(key);
+    }
+
+    /** Puts in what the user chose. The {@link EntitySelector} checks that they may. */
+    void add(JsonEntityBean entity) {
+        put(entity);
+    }
+
+    private void put(JsonEntityBean entity) {
         if (!canSelect(entity)) {
             throw new IllegalArgumentException("Can't select a " + entity.getEntityType());
         }
         if (!multiple) {
             namesByKey.clear();
+            stored.clear();
         }
         final String name = entity.getName();
         namesByKey.put(keyOf(entity), name != null ? name : entity.getId());
     }
 
-    public void remove(String key) {
+    void remove(String key) {
         namesByKey.remove(key);
+        stored.remove(key);
     }
 
     public boolean canSelect(JsonEntityBean entity) {

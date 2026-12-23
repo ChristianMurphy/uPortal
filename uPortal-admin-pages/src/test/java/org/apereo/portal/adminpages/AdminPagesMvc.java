@@ -48,6 +48,8 @@ import org.apereo.portal.security.csrf.PortalCsrfSecurityRequestMatcher;
 import org.apereo.portal.url.LoginRefUrlEncoder;
 import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
+import org.apereo.services.persondir.IPersonAttributeDao;
+import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.springframework.context.MessageSource;
@@ -83,6 +85,9 @@ public final class AdminPagesMvc {
     public static final String ADMIN = "admin";
     public static final String STUDENT = "student";
     public static final String GUEST = "guest";
+
+    /** The only user name that no person has. */
+    public static final String GHOST = "ghost";
 
     public static final String STYLESHEET = "/uPortal/webcomponents/assets/up-admin-pages-1.css";
     public static final String LOGIN_URL = "/uPortal/p/login?refUrl=";
@@ -123,6 +128,14 @@ public final class AdminPagesMvc {
         withBean("adminPageRegistry", AdminPageRegistry.class, adminPageRegistry);
         withBean("definitionRegistry", IPortletDefinitionRegistry.class, definitionRegistry);
         withBean("preferencesFactory", PortletPreferencesFactory.class, preferencesFactory);
+        final IPersonAttributeDao personAttributeDao = mock(IPersonAttributeDao.class);
+        when(personAttributeDao.getPerson(anyString(), any()))
+                .thenAnswer(
+                        call ->
+                                GHOST.equals(call.getArgument(0))
+                                        ? null
+                                        : new NamedPersonImpl(call.getArgument(0), Map.of()));
+        withBean("personAttributeDao", IPersonAttributeDao.class, personAttributeDao);
         withBean("localeStore", ILocaleStore.class, mock(ILocaleStore.class));
         withBean("messageSource", MessageSource.class, portalMessages());
         withBean(
