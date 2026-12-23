@@ -49,15 +49,6 @@
 
     <bean id="userLocaleHelper" class="org.apereo.portal.portlets.localization.UserLocaleHelper"/>
 
-
-    <!-- Beans for the attribute-swapper flow -->
-    <bean id="attributeSwapperHelper" class="org.apereo.portal.portlets.swapper.AttributeSwapperHelperImpl">
-        <property name="personAttributeDao" ref="personAttributeDao" />
-    </bean>
-    <bean id="attributeSwapRequestValidator" class="org.apereo.portal.portlets.swapper.AttributeSwapRequestValidator">
-        <property name="attributeSwapperHelper" ref="attributeSwapperHelper" />
-    </bean>
-
     <bean id="portalConversionService"
         class="org.apereo.portal.utils.web.flow.PortalConversionService"/>
 

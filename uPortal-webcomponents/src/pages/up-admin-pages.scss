@@ -5,6 +5,7 @@
 @use '../lib/styles/bootstrap';
 @use 'bootstrap/scss/breadcrumb';
 @use 'bootstrap/scss/content/lists';
+@use 'bootstrap/scss/forms/check';
 
 // The host defaults of the components (hostStyles in shared-styles.ts)
 :host {
@@ -149,6 +150,15 @@
                 grid-column: 1 / -1;
                 border-block-end: 0;
             }
+        }
+    }
+
+    // A wide table scrolls sideways on a phone and keeps its words whole
+    .table-responsive {
+        overflow-wrap: break-word;
+
+        .form-control {
+            min-width: 10rem;
         }
     }
 }
