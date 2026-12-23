@@ -291,8 +291,8 @@ uPortal now runs on these versions:
 Nothing in the portal used Spring-WS, so it is no longer in the web application. A portlet that
 needs it brings it in its own WAR.
 
-Spring Security keeps its 5.x defaults. Its settings that prepare for Spring Security 6 come in
-later releases.
+Spring Security 5.8 runs with the defaults of Spring Security 6. See
+[Spring Security uses the defaults of version 6](#spring-security-uses-the-defaults-of-version-6).
 
 If your overlay or a portlet deployed inside the portal web application has its own Java code or
 Spring XML, check it against the Spring Framework 5 and Spring Security 5 migration notes. Spring 5
@@ -1683,6 +1683,36 @@ starts a guest session as in 5.x, so the race can still happen there. Setting
 The check is the filter `replacedSessionFilter` in uPortal's `web.xml`, right after
 `ExceptionLoggingFilter`. If your overlay replaces `web.xml`, add the filter there too.
 
+## Spring Security uses the defaults of version 6
+
+Spring Security 5.8 can run with the defaults of version 6, and uPortal now does. Check these
+points if you changed `securityContext.xml`, or if your overlay has filters or controllers of its
+own:
+
+* **Your own `securityContext.xml`.** Take over the attributes of `<security:http>`, the elements
+  in it, and the beans `securityContextRepository`, `requestCache` and `csrfTokenRequestHandler`.
+  `portalPreAuthenticationFilter` needs the `securityContextRepository` property, because
+  sign-in and sign-out change the saved context through it.
+* **A filter or controller that signs a user in** must save the security context itself, with
+  `saveContext` of the `securityContextRepository` bean. Before, Spring Security saved a changed
+  context at the end of each request. A filter that adds a user to a running session must also
+  change the session's id, because `SessionManagementFilter` is gone.
+* **URL rules.** An `<security:intercept-url>` needs an `access` attribute. A URL without a rule
+  is refused to users who aren't signed in, so keep the rule for `**` with `permitAll` last. The
+  rules also apply to forwards, includes and error pages when the filter chain runs for them.
+  Patterns match as they do in Spring MVC.
+* **Method annotations.** `<security:method-security>` replaces
+  `<security:global-method-security>`. The portal's `hasPermission` works as before.
+* **The CSRF token's text** is 96 characters long and is another one on each page. Code that
+  compares two texts of the token, or that expects a UUID, has to change. Read the token from the
+  page or from the `_csrf` request attribute, not from the session: the text in the session is
+  refused.
+* **Portlet resource URLs** hold the CSRF token, so they are now different on each page. A browser
+  can't reuse the answer it got for a resource URL of an earlier page.
+* **Your own rendering pipeline.** The theme gets a placeholder in its `CSRF_TOKEN` parameter.
+  `csrfTokenIncorporationComponent`, right after `themeCachingComponent`, replaces it with the
+  token. A theme that writes the parameter into the page doesn't have to change.
+
 ## Unsafe requests to `/api` need the CSRF token
 
 Every POST, PUT, PATCH and DELETE under `/api` now needs Spring Security's CSRF token, as
@@ -1698,7 +1728,8 @@ A client sends the token in the `X-CSRF-TOKEN` header, or as a `_csrf` request p
 Respondr page has the session's token in `<meta name="_csrf">` and the header name in
 `<meta name="_csrf_header">`. Scripts on the page get both with `up.csrfHeaders()` from
 `modern-util.js`. A client outside the page reads the meta tags of a portal page that it loaded
-with the same session; the token changes when the session does, at login and logout.
+with the same session. The token changes when the session does, at login and logout. Its text is
+another one on each page, and each text of a session's token works until that session ends.
 
 These requests don't need the CSRF token:
 
