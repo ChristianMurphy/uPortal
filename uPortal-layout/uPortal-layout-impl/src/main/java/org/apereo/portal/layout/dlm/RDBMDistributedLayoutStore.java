@@ -254,6 +254,11 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                 continue;
             }
 
+            // An owner without a layout still signs in, and has no nodes for these preferences
+            if (userView.getLayout() == null) {
+                continue;
+            }
+
             // IStylesheetUserPreferences only exist if something was actually set
             final IStylesheetUserPreferences fragmentStylesheetUserPreferences =
                     this.stylesheetUserPreferencesDao.getStylesheetUserPreferences(

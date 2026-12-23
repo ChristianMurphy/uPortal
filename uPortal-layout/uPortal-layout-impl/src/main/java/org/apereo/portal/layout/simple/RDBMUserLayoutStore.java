@@ -1624,18 +1624,20 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
      * Refuses to read the layout of another user, such as a fragment's owner, whose profile was
      * imported and whose layout wasn't yet. The system's layout in its place would make the users
      * of the fragment lose their changes to it.
+     *
+     * @param profile only its fname counts, as it can be the system's profile in place of the
+     *     owner's
      */
     protected void requireImportedLayout(IPerson owner, IUserProfile profile) {
-        if (profile.getLayoutId() != 0
-                && jdbcOperations
-                        .queryForList(
-                                "SELECT UUP.LAYOUT_ID FROM UP_USER_PROFILE UUP WHERE UUP.USER_ID=?"
-                                        + " AND UUP.LAYOUT_ID=? AND "
-                                        + LAYOUT_EXISTS,
-                                Integer.class,
-                                owner.getID(),
-                                profile.getLayoutId())
-                        .isEmpty()) {
+        if (!jdbcOperations
+                .queryForList(
+                        "SELECT UUP.LAYOUT_ID FROM UP_USER_PROFILE UUP WHERE UUP.USER_ID=?"
+                                + " AND UUP.PROFILE_FNAME=? AND UUP.LAYOUT_ID<>0 AND NOT "
+                                + LAYOUT_EXISTS,
+                        Integer.class,
+                        owner.getID(),
+                        profile.getProfileFname())
+                .isEmpty()) {
             throw new PortalException(
                     "User '"
                             + owner.getUserName()
