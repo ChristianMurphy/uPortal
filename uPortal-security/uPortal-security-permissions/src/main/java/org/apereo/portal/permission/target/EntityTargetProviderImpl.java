@@ -14,8 +14,12 @@
 package org.apereo.portal.permission.target;
 
 import java.io.Serializable;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -58,7 +62,20 @@ public class EntityTargetProviderImpl implements IPermissionTargetProvider, Seri
 
     private static final long serialVersionUID = 1L;
 
-    private Set<TargetType> allowedTargetTypes = new HashSet<>();
+    /**
+     * The order in which a key is looked up. The group service makes a member for every key that it
+     * is asked for, also when there is no such person or portlet, so the types whose lookup can
+     * find nothing come first.
+     */
+    private static final List<TargetType> LOOKUP_ORDER =
+            Collections.unmodifiableList(
+                    Arrays.asList(
+                            TargetType.GROUP,
+                            TargetType.CATEGORY,
+                            TargetType.PORTLET,
+                            TargetType.PERSON));
+
+    private Set<TargetType> allowedTargetTypes = new LinkedHashSet<>();
 
     protected final transient Log log = LogFactory.getLog(getClass());
 
@@ -98,6 +115,9 @@ public class EntityTargetProviderImpl implements IPermissionTargetProvider, Seri
                     throw new RuntimeException(msg);
             }
         }
+        final Set<TargetType> ordered = new LinkedHashSet<>(LOOKUP_ORDER);
+        ordered.retainAll(allowedTargetTypes);
+        allowedTargetTypes = ordered;
     }
 
     /**
@@ -132,10 +152,8 @@ public class EntityTargetProviderImpl implements IPermissionTargetProvider, Seri
 
         /*
          * Attempt to find a matching entity for each allowed entity type.  This
-         * implementation will return the first entity that it finds. If the
-         * portal contains duplicate entity keys across multiple types, it's
-         * possible that this implementation would demonstrate inconsistent
-         * behavior.
+         * implementation will return the first entity that it finds, in the
+         * order of LOOKUP_ORDER.
          */
         for (TargetType targetType : allowedTargetTypes) {
             JsonEntityBean entity = groupListHelper.getEntity(targetType.toString(), key, false);
