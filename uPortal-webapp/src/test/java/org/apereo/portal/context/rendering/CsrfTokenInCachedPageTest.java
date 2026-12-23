@@ -17,6 +17,7 @@ package org.apereo.portal.context.rendering;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -142,6 +143,16 @@ public class CsrfTokenInCachedPageTest {
 
         assertEquals(String.format(META, "one"), text(component, requestWith("one")));
         assertEquals(String.format(META, "two"), text(component, requestWith("two")));
+    }
+
+    @Test
+    public void onlyThePlaceholderOfTheThemeIsReplaced() {
+        final String placeholder = CsrfTokenPlaceholderEventSource.PLACEHOLDER;
+        assertTrue(placeholder, placeholder.matches("\\{up-csrf-token-[0-9a-f-]{36}\\}"));
+
+        final String link = "<a href=\"https://example.org/?a={up-csrf-token}\">";
+
+        assertEquals(1, chunk(link).size());
     }
 
     /** Splits the text at the placeholder, as the serializer of the theme does. */

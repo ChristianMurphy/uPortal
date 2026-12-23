@@ -15,6 +15,7 @@
 package org.apereo.portal.rendering;
 
 import java.util.Collection;
+import java.util.UUID;
 import java.util.regex.MatchResult;
 import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.character.stream.BasePlaceholderEventSource;
@@ -24,8 +25,12 @@ import org.apereo.portal.character.stream.events.CsrfTokenPlaceholderEvent;
 /** Finds the text that the theme writes in place of the session's CSRF token. */
 public class CsrfTokenPlaceholderEventSource extends BasePlaceholderEventSource {
 
-    /** The value of the theme's {@code CSRF_TOKEN} parameter. */
-    public static final String PLACEHOLDER = "{up-csrf-token}";
+    /**
+     * The value of the theme's {@code CSRF_TOKEN} parameter. It is another one after each start, so
+     * that only the theme can write it. Text from elsewhere in the page, such as the URL of a
+     * portlet's publisher, never has it. The cache of the pages has an event in its place.
+     */
+    public static final String PLACEHOLDER = "{up-csrf-token-" + UUID.randomUUID() + "}";
 
     @Override
     public void generateCharacterEvents(
