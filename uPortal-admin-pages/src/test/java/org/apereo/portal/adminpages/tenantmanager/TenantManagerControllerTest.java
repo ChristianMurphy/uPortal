@@ -223,28 +223,46 @@ public class TenantManagerControllerTest {
     }
 
     @Test
-    public void changesTheAttributes() throws Exception {
+    public void changesTheAttributesAfterAQuestion() throws Exception {
         final Document form = show(get(PHYSICS));
         assertEquals("Tenant Details: Physics & Co", form.select("h3").text());
         assertEquals(ANY_TEXT, form.select("#tenantOrg").val());
         assertEquals(RESEND, form.select("form a").get(0).attr("href"));
 
-        send(post(PHYSICS).param("tenantOrg", "new").param("adminContactUsername", " "))
+        final Document question =
+                content(
+                        send(
+                                post(PHYSICS)
+                                        .param("tenantOrg", ANY_TEXT)
+                                        .param("adminContactUsername", " ")));
+        assertTrue(
+                question.text(),
+                question.text().contains("Do you want to update tenant Physics & Co?"));
+        assertEquals(PHYSICS + "/update", question.select("form").attr("action"));
+        assertEquals(mvc.csrfToken(), question.select("form input[name=_csrf]").val());
+        assertEquals(ANY_TEXT, question.select("form input[name=tenantOrg]").val());
+        assertTrue(question.select("form input[name=adminContactUsername]").isEmpty());
+        assertEquals(PHYSICS, question.select("form a").attr("href"));
+        verifyNothingChanged();
+
+        send(post(PHYSICS + "/update").param("tenantOrg", ANY_TEXT))
                 .andExpect(redirectedUrl(URL + "/report"));
 
-        verify(service).updateTenant(eq(tenant), eq(Map.of("tenantOrg", "new")), any());
+        verify(service).updateTenant(eq(tenant), eq(Map.of("tenantOrg", ANY_TEXT)), any());
         final Document report = show(get(URL + "/report"));
         assertEquals("Report: Update Attributes", report.select("h3").text());
-        // Only a new tenant has to wait for the groups
-        assertEquals(1, report.select("p a").size());
+        // The groups were imported again
+        assertEquals("/uPortal/p/cache-manager", report.select("p a").get(0).attr("href"));
     }
 
     @Test
     public void refusesAnUpdateWithoutARequiredAttribute() throws Exception {
-        final Document page = content(send(post(PHYSICS).param("tenantOrg", "")));
+        for (final String url : List.of(PHYSICS, PHYSICS + "/update")) {
+            final Document page = content(send(post(url).param("tenantOrg", "")));
 
-        assertEquals("tenantOrg", page.select("[aria-invalid=true]").attr("id"));
-        assertEquals(PHYSICS, page.select("form").attr("action"));
+            assertEquals("tenantOrg", page.select("[aria-invalid=true]").attr("id"));
+            assertEquals(PHYSICS, page.select("form").attr("action"));
+        }
         verifyNothingChanged();
     }
 
@@ -305,6 +323,8 @@ public class TenantManagerControllerTest {
             mvc.perform(ADMIN, get(url)).andExpect(status().isNotFound());
             send(post(url).param("tenantOrg", "x")).andExpect(status().isNotFound());
         }
+        send(post(URL + "/tenant/missing/update").param("tenantOrg", "x"))
+                .andExpect(status().isNotFound());
         verifyNothingChanged();
     }
 
@@ -346,6 +366,7 @@ public class TenantManagerControllerTest {
         return List.of(
                 add("Some Name", ""),
                 post(PHYSICS).param("tenantOrg", "x"),
+                post(PHYSICS + "/update").param("tenantOrg", "x"),
                 post(PHYSICS + "/remove"),
                 post(RESEND));
     }
