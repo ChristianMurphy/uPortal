@@ -14,22 +14,41 @@
  */
 package org.apereo.portal.adminpages.portaladministration;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
+import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPersonManager;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/** Lists links to the administration tools. */
+/** Lists links to the administration tools that the user may open. */
 @AdminPage("portal-administration")
 public class PortalAdministrationController {
 
-    static final String SKIN_FNAME = "dynamic-respondr-skin";
+    /** The fnames of the tools in each section of the page. */
+    private static final Map<String, List<String>> SECTIONS =
+            Map.of(
+                    "entities",
+                    List.of(
+                            "user-administration",
+                            "portlet-admin",
+                            "groupsmanager",
+                            "permissionsmanager",
+                            "fragment-admin",
+                            "tenant-manager"),
+                    "portal",
+                    List.of("cache-manager", "toggle-resources-aggregation", "fragment-audit"),
+                    "import-export",
+                    List.of("ImportExportPortlet"));
 
     private final IPortletDefinitionRegistry portletDefinitionRegistry;
     private final IPersonManager personManager;
@@ -46,20 +65,28 @@ public class PortalAdministrationController {
 
     @GetMapping
     public String show(HttpServletRequest request, Model model) {
-        model.addAttribute("skinSettings", canConfigureSkin(request));
+        final EntityIdentifier identity =
+                Objects.requireNonNull(personManager.getPerson(request)).getEntityIdentifier();
+        final IAuthorizationPrincipal principal =
+                authorizationService.newPrincipal(identity.getKey(), identity.getType());
+        final Set<String> tools =
+                SECTIONS.values().stream()
+                        .flatMap(List::stream)
+                        .filter(fname -> canOpen(principal, fname))
+                        .collect(Collectors.toSet());
+        model.addAttribute("tools", tools);
+        model.addAttribute(
+                "sections",
+                SECTIONS.entrySet().stream()
+                        .filter(section -> section.getValue().stream().anyMatch(tools::contains))
+                        .map(Map.Entry::getKey)
+                        .collect(Collectors.toList()));
         return "portal-administration/show";
     }
 
-    private boolean canConfigureSkin(HttpServletRequest request) {
-        final IPortletDefinition skin =
-                portletDefinitionRegistry.getPortletDefinitionByFname(SKIN_FNAME);
-        if (skin == null) {
-            return false;
-        }
-        final EntityIdentifier identity =
-                Objects.requireNonNull(personManager.getPerson(request)).getEntityIdentifier();
-        return authorizationService
-                .newPrincipal(identity.getKey(), identity.getType())
-                .canConfigure(skin.getPortletDefinitionId().getStringId());
+    private boolean canOpen(IAuthorizationPrincipal principal, String fname) {
+        final IPortletDefinition tool =
+                portletDefinitionRegistry.getPortletDefinitionByFname(fname);
+        return tool != null && principal.canRender(tool.getPortletDefinitionId().getStringId());
     }
 }
