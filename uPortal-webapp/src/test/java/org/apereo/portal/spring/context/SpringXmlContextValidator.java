@@ -45,6 +45,7 @@ import org.springframework.beans.factory.support.MethodOverride;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.support.GenericXmlApplicationContext;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.core.io.Resource;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.ReflectionUtils;
@@ -61,10 +62,10 @@ import org.springframework.util.ReflectionUtils;
  * placeholders are resolved). No singleton is created.
  *
  * <p>{@link #validate} then checks what a full refresh would trip over when it wires the beans:
- * every bean class and factory method exists, every {@code <property>} has a setter, every
- * constructor argument list matches a constructor, every bean reference names a bean, and every
- * init, destroy and lookup method exists. Inner beans and beans inside lists, sets and maps are
- * checked too.
+ * every bean class and factory method exists, the libraries that a bean class names in its members
+ * are present, every {@code <property>} has a setter, every constructor argument list matches a
+ * constructor, every bean reference names a bean, and every init, destroy and lookup method exists.
+ * Inner beans and beans inside lists, sets and maps are checked too.
  */
 public final class SpringXmlContextValidator {
 
@@ -181,6 +182,9 @@ public final class SpringXmlContextValidator {
                 problem(beanName, "class " + bd.getBeanClassName() + " cannot be loaded: " + e);
                 return;
             }
+            if (!checkMembers(beanName, beanClass)) {
+                return;
+            }
         }
 
         final Class<?> targetClass = checkInstantiation(beanName, bd, beanClass);
@@ -204,6 +208,32 @@ public final class SpringXmlContextValidator {
                                 + targetClass.getName());
             }
         }
+    }
+
+    /**
+     * A class loads without the libraries that its members name. Spring reads the members when it
+     * creates the bean, and that fails when a library is missing.
+     */
+    private boolean checkMembers(String beanName, Class<?> beanClass) {
+        for (Class<?> type = beanClass; type != null; type = type.getSuperclass()) {
+            try {
+                ReflectionUtils.doWithLocalMethods(type, method -> {});
+                ReflectionUtils.doWithLocalFields(type, field -> {});
+                for (final Constructor<?> constructor : type.getDeclaredConstructors()) {
+                    constructor.getParameterTypes();
+                }
+            } catch (IllegalStateException | LinkageError e) {
+                // ReflectionUtils wraps the error
+                problem(
+                        beanName,
+                        "class "
+                                + type.getName()
+                                + " needs a missing class: "
+                                + NestedExceptionUtils.getMostSpecificCause(e));
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
