@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.rendering.predicates;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.function.Predicate;
-import javax.annotation.PostConstruct;
-import javax.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Required;
 
 /**

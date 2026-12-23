@@ -197,7 +197,7 @@ allprojects {
             // Honour an explicit @Nullable on a return value in code that isn't null-marked yet
             option('NullAway:AcknowledgeRestrictiveAnnotations', 'true')
             // The servlet container calls init before any other method of a filter
-            option('NullAway:KnownInitializers', 'javax.servlet.Filter.init')
+            option('NullAway:KnownInitializers', 'jakarta.servlet.Filter.init')
             disable('NullAway')
         }
     }

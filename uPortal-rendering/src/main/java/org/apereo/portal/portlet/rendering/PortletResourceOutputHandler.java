@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.portlet.rendering;
 
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Locale;
 import javax.portlet.ResourceResponse;
-import javax.servlet.ServletResponse;
-import javax.servlet.http.HttpServletResponse;
 
 /** Used to handle output from portlet resource requests. */
 public interface PortletResourceOutputHandler extends PortletOutputHandler {

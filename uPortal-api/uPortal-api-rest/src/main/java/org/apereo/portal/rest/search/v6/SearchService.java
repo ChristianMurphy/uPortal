@@ -15,6 +15,7 @@
 package org.apereo.portal.rest.search.v6;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -25,7 +26,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.rest.search.ISearchStrategy;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;

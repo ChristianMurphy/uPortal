@@ -26,6 +26,12 @@ import java.util.TimerTask;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import jakarta.servlet.ServletConfig;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import javax.portlet.ActionRequest;
 import javax.portlet.ActionResponse;
 import javax.portlet.EventPortlet;
@@ -42,12 +48,6 @@ import javax.portlet.ResourceRequest;
 import javax.portlet.ResourceResponse;
 import javax.portlet.ResourceServingPortlet;
 import javax.portlet.UnavailableException;
-import javax.servlet.ServletConfig;
-import javax.servlet.ServletContext;
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 
 import org.apache.pluto.container.FilterManager;
 import org.apache.pluto.container.PortletContainerException;
@@ -379,13 +379,13 @@ public class PortletServlet extends HttpServlet
             // holds the servlet unavailable for UNAVAILABLE_SECONDS only.
             if (!awaitRegistration())
             {
-                throw new javax.servlet.UnavailableException("Portlet "+portletName+" unavailable",
+                throw new jakarta.servlet.UnavailableException("Portlet "+portletName+" unavailable",
                         UNAVAILABLE_SECONDS);
             }
             if (portlet == null)
             {
                 // The portlet failed to start; attemptRegistration() logged why
-                throw new javax.servlet.UnavailableException("Portlet "+portletName+" unavailable");
+                throw new jakarta.servlet.UnavailableException("Portlet "+portletName+" unavailable");
             }
         }
 
@@ -500,7 +500,7 @@ public class PortletServlet extends HttpServlet
             portlet = null;
 
             // TODO: Handle everything as permanently for now.
-            throw new javax.servlet.UnavailableException(ex.getMessage());
+            throw new jakarta.servlet.UnavailableException(ex.getMessage());
 
         }
         catch (PortletException ex)

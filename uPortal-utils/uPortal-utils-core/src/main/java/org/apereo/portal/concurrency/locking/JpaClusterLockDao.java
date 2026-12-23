@@ -14,11 +14,11 @@
  */
 package org.apereo.portal.concurrency.locking;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.PersistenceException;
+import jakarta.persistence.RollbackException;
 import java.time.Duration;
-import javax.persistence.EntityManager;
-import javax.persistence.OptimisticLockException;
-import javax.persistence.PersistenceException;
-import javax.persistence.RollbackException;
 import org.apereo.portal.IPortalInfoProvider;
 import org.apereo.portal.jpa.BasePortalJpaDao;
 import org.apereo.portal.jpa.cache.EntityManagerCache;

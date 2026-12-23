@@ -24,8 +24,8 @@
 
 package javax.portlet.filter;
 
+import jakarta.servlet.http.Cookie;
 import javax.portlet.PortletResponse;
-import javax.servlet.http.Cookie;
 
 /**
  * The <code>PortletResponseWrapper</code> provides a convenient 

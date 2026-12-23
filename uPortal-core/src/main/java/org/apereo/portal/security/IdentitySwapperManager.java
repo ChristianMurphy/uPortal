@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.security;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import javax.portlet.PortletRequest;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
 import org.springframework.security.core.Authentication;
 
 /** Manages workflow around use of the identity swapper features. */

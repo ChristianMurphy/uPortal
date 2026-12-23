@@ -17,9 +17,9 @@ package org.apereo.portal.layout.profile;
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.when;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.security.IPerson;
 import org.junit.Before;
 import org.junit.Test;

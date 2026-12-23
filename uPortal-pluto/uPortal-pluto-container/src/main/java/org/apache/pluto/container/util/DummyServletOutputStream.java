@@ -18,7 +18,7 @@ package org.apache.pluto.container.util;
 
 import java.io.IOException;
 
-import javax.servlet.ServletOutputStream;
+import jakarta.servlet.ServletOutputStream;
 
 public final class DummyServletOutputStream extends ServletOutputStream{
 

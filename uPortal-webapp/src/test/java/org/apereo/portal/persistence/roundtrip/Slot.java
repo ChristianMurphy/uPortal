@@ -14,19 +14,19 @@
  */
 package org.apereo.portal.persistence.roundtrip;
 
+import jakarta.persistence.Column;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Lob;
+import jakarta.persistence.MapKeyColumn;
+import jakarta.persistence.Temporal;
+import jakarta.persistence.TemporalType;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
-import javax.persistence.Column;
-import javax.persistence.EnumType;
-import javax.persistence.Enumerated;
-import javax.persistence.Lob;
-import javax.persistence.MapKeyColumn;
-import javax.persistence.Temporal;
-import javax.persistence.TemporalType;
 
 /**
  * One mapped value: a basic attribute, a collection element or a map key, with what its mapping

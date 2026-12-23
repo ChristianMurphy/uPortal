@@ -15,13 +15,13 @@
 package org.apereo.portal.jgroups.auth;
 
 import com.google.common.collect.ImmutableMap;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
 import java.io.Serializable;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Collections;
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.persistence.Id;
 import javax.sql.DataSource;
 import org.apereo.portal.utils.JdbcUtils;
 import org.apereo.portal.utils.RandomTokenGenerator;

@@ -6,7 +6,7 @@ dependencies {
     api project(':uPortal-web')
 
     implementation "software.amazon.awssdk:s3:${awsVersion}"
-    implementation "javax.mail:mail:${javaxMailVersion}"
+    implementation "org.eclipse.angus:angus-mail:${javaxMailVersion}"
     api "org.antlr:ST4:${stringtemplateVersion}"
     api("org.lesscss:lesscss:${lesscssVersion}") {
         exclude group: 'org.slf4j', module: 'slf4j-simple'

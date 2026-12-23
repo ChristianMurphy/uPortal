@@ -46,11 +46,11 @@ public class IdentityImportExportAggrEventsTest extends BaseAggrEventsJpaDaoTest
         TIME_ZONE_TEST_UTILS.afterTest();
     }
 
-    @javax.annotation.Resource(name = "eventAggregationConfigurationImporterExporter")
+    @jakarta.annotation.Resource(name = "eventAggregationConfigurationImporterExporter")
     private IDataImporter<ExternalEventAggregationConfiguration>
             eventAggregationConfigurationImporter;
 
-    @javax.annotation.Resource(name = "eventAggregationConfigurationImporterExporter")
+    @jakarta.annotation.Resource(name = "eventAggregationConfigurationImporterExporter")
     private IDataExporter<ExternalEventAggregationConfiguration>
             eventAggregationConfigurationExporter;
 

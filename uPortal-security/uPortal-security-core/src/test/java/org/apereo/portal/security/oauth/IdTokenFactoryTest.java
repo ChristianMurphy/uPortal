@@ -27,8 +27,8 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Base64;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.soffit.service.AbstractJwtService;
 import org.apereo.portal.soffit.service.JwtSignatureAlgorithmFactory;

@@ -14,11 +14,11 @@
  */
 package org.apereo.portal.spring.web.client.interceptors;
 
+import jakarta.annotation.Resource;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Objects;
-import javax.annotation.Resource;
 import net.oauth.OAuthAccessor;
 import net.oauth.OAuthConsumer;
 import net.oauth.OAuthException;

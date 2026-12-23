@@ -19,9 +19,9 @@ package org.apache.pluto.driver.url;
 import java.util.Collection;
 import java.util.Map;
 
+import jakarta.servlet.ServletContext;
 import javax.portlet.PortletMode;
 import javax.portlet.WindowState;
-import javax.servlet.ServletContext;
 
 import org.apache.pluto.driver.services.portal.PageConfig;
 

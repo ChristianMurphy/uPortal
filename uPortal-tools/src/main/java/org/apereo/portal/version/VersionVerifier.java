@@ -15,8 +15,8 @@
 package org.apereo.portal.version;
 
 import com.google.common.collect.ImmutableMap;
+import jakarta.annotation.Resource;
 import java.util.Map;
-import javax.annotation.Resource;
 import org.apereo.portal.shell.PortalShellBuildHelper;
 import org.apereo.portal.version.dao.VersionDao;
 import org.apereo.portal.version.om.Version;

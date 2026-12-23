@@ -16,8 +16,8 @@ package org.apereo.portal.aop;
 
 import static org.junit.Assert.assertEquals;
 
+import jakarta.annotation.Resource;
 import java.lang.reflect.Method;
-import javax.annotation.Resource;
 import org.aopalliance.aop.Advice;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.junit.Before;

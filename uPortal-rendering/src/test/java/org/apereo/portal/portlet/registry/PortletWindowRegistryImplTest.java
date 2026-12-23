@@ -23,7 +23,7 @@ import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import org.apereo.portal.portlet.om.AbstractObjectId;
 import org.apereo.portal.portlet.om.IPortletEntityId;
 import org.apereo.portal.url.IPortalRequestUtils;

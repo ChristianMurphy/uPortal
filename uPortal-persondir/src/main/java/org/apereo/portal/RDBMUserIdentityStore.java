@@ -120,7 +120,7 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
         this.transactionOperations = new TransactionTemplate(platformTransactionManager);
     }
 
-    @javax.annotation.Resource(name = BasePortalJpaDao.PERSISTENCE_UNIT_NAME)
+    @jakarta.annotation.Resource(name = BasePortalJpaDao.PERSISTENCE_UNIT_NAME)
     public void setDataSource(DataSource dataSource) {
         this.jdbcOperations = new JdbcTemplate(dataSource);
     }

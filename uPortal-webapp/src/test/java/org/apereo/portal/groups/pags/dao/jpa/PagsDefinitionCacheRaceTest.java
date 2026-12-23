@@ -16,13 +16,13 @@ package org.apereo.portal.groups.pags.dao.jpa;
 
 import static org.junit.Assert.assertEquals;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import javax.persistence.EntityManagerFactory;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupDefinition;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupDefinitionDao;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupTestDefinition;

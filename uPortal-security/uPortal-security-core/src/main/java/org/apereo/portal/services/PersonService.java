@@ -14,7 +14,7 @@
  */
 package org.apereo.portal.services;
 
-import javax.annotation.Resource;
+import jakarta.annotation.Resource;
 import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.provider.PersonImpl;

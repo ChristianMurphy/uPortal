@@ -17,13 +17,13 @@ package org.apereo.portal.utils.cache;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Persistence;
 import java.time.MonthDay;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
-import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
-import javax.persistence.Persistence;
 import net.sf.ehcache.CacheException;
 import net.sf.ehcache.CacheManager;
 import net.sf.ehcache.Ehcache;
@@ -193,12 +193,12 @@ public class AggregationTimestampsReplicationTest {
 
     private static EntityManagerFactory boot(CacheManager cacheManager, Map<String, Object> extra) {
         final Map<String, Object> properties = new HashMap<>();
-        properties.put("javax.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
+        properties.put("jakarta.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
         properties.put(
-                "javax.persistence.jdbc.url",
+                "jakarta.persistence.jdbc.url",
                 "jdbc:hsqldb:mem:AggregationTimestampsReplicationTest");
-        properties.put("javax.persistence.jdbc.user", "sa");
-        properties.put("javax.persistence.jdbc.password", "");
+        properties.put("jakarta.persistence.jdbc.user", "sa");
+        properties.put("jakarta.persistence.jdbc.password", "");
         properties.put(
                 "hibernate.cache.region.factory_class",
                 SpringBeanEhCacheRegionFactory.class.getName());

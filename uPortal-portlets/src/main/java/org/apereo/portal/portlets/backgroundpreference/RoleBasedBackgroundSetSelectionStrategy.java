@@ -14,12 +14,12 @@
  */
 package org.apereo.portal.portlets.backgroundpreference;
 
+import jakarta.annotation.PostConstruct;
+import jakarta.servlet.ServletContext;
 import java.util.Arrays;
-import javax.annotation.PostConstruct;
 import javax.portlet.ActionRequest;
 import javax.portlet.PortletPreferences;
 import javax.portlet.PortletRequest;
-import javax.servlet.ServletContext;
 import org.apache.commons.lang.StringUtils;
 import org.apereo.portal.spring.spel.IPortalSpELService;
 import org.apereo.portal.spring.spel.PortalSpELServiceImpl;

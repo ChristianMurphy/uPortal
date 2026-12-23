@@ -899,7 +899,7 @@ public interface PortletRequest
    *          <code>null</code> if no cookies exist.
    * @see MimeResponse#addProperty(Cookie) 
    */
-  public javax.servlet.http.Cookie[] getCookies();
+  public jakarta.servlet.http.Cookie[] getCookies();
   
   /**
    * Returns a <code>Map</code> of the private parameters of this request.

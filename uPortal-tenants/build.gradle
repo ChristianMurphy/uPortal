@@ -8,9 +8,9 @@ dependencies {
     api project(':uPortal-api:uPortal-api-internal')
     api project(':uPortal-io:uPortal-io-types')
 
-    implementation "javax.mail:mail:${javaxMailVersion}"
+    implementation "org.eclipse.angus:angus-mail:${javaxMailVersion}"
 
-    annotationProcessor "org.hibernate:hibernate-jpamodelgen:${hibernateJpamodelgenVersion}" // Required for javac -s
+    annotationProcessor "org.hibernate:hibernate-jpamodelgen-jakarta:${hibernateJpamodelgenVersion}" // Required for javac -s
     compileOnly "${servletApiDependency}"
 }
 

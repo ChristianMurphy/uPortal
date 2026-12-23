@@ -7,7 +7,7 @@ ext {
 dependencies {
     api project(':uPortal-security:uPortal-security-core')
 
-    annotationProcessor "org.hibernate:hibernate-jpamodelgen:${hibernateJpamodelgenVersion}"
+    annotationProcessor "org.hibernate:hibernate-jpamodelgen-jakarta:${hibernateJpamodelgenVersion}"
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
     compileOnly "${servletApiDependency}"
 

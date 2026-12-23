@@ -19,6 +19,7 @@ import static org.apereo.portal.url.PortalConstants.*;
 import com.google.common.base.Function;
 import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.Sets;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.*;
@@ -27,7 +28,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.portlet.PortletMode;
 import javax.portlet.WindowState;
-import javax.servlet.http.HttpServletRequest;
 import javax.xml.xpath.XPathExpression;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.Validate;
@@ -284,7 +284,7 @@ public class UrlSyntaxProviderImpl implements IUrlSyntaxProvider {
     }
 
     /* (non-Javadoc)
-     * @see org.apereo.portal.url.IPortalUrlProvider#getPortalRequestInfo(javax.servlet.http.HttpServletRequest)
+     * @see org.apereo.portal.url.IPortalUrlProvider#getPortalRequestInfo(jakarta.servlet.http.HttpServletRequest)
      */
     @Override
     public IPortalRequestInfo getPortalRequestInfo(HttpServletRequest request) {

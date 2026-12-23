@@ -14,7 +14,7 @@
  */
 package org.apereo.portal.utils.web.resource;
 
-import javax.servlet.ServletContext;
+import jakarta.servlet.ServletContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

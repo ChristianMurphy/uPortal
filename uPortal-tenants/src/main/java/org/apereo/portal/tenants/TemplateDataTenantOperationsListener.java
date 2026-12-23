@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.tenants;
 
+import jakarta.annotation.PostConstruct;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
@@ -24,7 +25,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import javax.annotation.PostConstruct;
 import javax.xml.transform.Source;
 import org.apereo.portal.io.xml.IDataTemplatingStrategy;
 import org.apereo.portal.io.xml.IPortalDataHandlerService;

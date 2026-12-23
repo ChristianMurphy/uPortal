@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.portlet.rendering.worker;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import javax.portlet.Event;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.portlet.om.IPortletWindowId;
 
 /**

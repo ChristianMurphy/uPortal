@@ -24,14 +24,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.http.HttpSession;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import javax.portlet.WindowState;
-import javax.servlet.ServletContext;
-import javax.servlet.http.HttpSession;
 import org.apereo.portal.events.IPortletExecutionEventFactory;
 import org.apereo.portal.i18n.LocaleManager;
 import org.apereo.portal.portlet.om.IPortletDefinition;

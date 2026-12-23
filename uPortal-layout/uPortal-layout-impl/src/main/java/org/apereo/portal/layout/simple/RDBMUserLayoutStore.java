@@ -15,6 +15,7 @@
 package org.apereo.portal.layout.simple;
 
 import com.google.common.cache.Cache;
+import jakarta.annotation.Resource;
 import java.sql.Connection;
 import java.sql.Date;
 import java.sql.PreparedStatement;
@@ -32,7 +33,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import javax.annotation.Resource;
 import javax.sql.DataSource;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.IUserProfile;

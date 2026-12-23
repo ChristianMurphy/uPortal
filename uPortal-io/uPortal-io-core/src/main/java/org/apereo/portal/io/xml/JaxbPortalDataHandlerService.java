@@ -16,6 +16,7 @@ package org.apereo.portal.io.xml;
 
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.collect.ImmutableSet;
+import jakarta.annotation.PostConstruct;
 import java.io.BufferedInputStream;
 import java.io.BufferedWriter;
 import java.io.File;
@@ -49,7 +50,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
-import javax.annotation.PostConstruct;
 import javax.xml.stream.XMLEventReader;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
@@ -221,7 +221,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
     }
 
     /** Ant path matching patterns that files must match to be included */
-    @javax.annotation.Resource(name = "dataFileIncludes")
+    @jakarta.annotation.Resource(name = "dataFileIncludes")
     public void setDataFileIncludes(Set<String> dataFileIncludes) {
         this.dataFileIncludes = dataFileIncludes;
     }

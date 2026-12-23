@@ -41,7 +41,7 @@ import java.util.stream.Stream;
  * catalog ({@code generators.tsv}) that {@link GeneratorCatalog} loads.
  *
  * <p>Annotations are read reflectively by simple name, so the scanner works for {@code
- * javax.persistence} and {@code jakarta.persistence} alike and needs no JPA API at compile time.
+ * jakarta.persistence} and {@code jakarta.persistence} alike and needs no JPA API at compile time.
  * When an entity declares a {@code @SequenceGenerator} and a {@code @TableGenerator} under the same
  * name (49 do in 5.17), the sequence is what Hibernate uses on every vendor: on vendors without
  * sequences it becomes a one-row table of the sequence's name (MOD-I23).

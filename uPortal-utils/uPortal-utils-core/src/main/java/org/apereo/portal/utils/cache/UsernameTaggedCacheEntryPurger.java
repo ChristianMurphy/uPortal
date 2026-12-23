@@ -15,9 +15,9 @@
 package org.apereo.portal.utils.cache;
 
 import com.google.common.collect.ImmutableSet;
+import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.Set;
-import javax.annotation.Resource;
 import org.apereo.portal.events.LogoutEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationListener;

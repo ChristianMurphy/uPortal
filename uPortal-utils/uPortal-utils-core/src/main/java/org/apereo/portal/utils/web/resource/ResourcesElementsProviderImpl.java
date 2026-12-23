@@ -15,15 +15,15 @@
 package org.apereo.portal.utils.web.resource;
 
 import com.google.common.cache.CacheBuilder;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.xml.bind.JAXBContext;
 import java.io.File;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.Map;
-import javax.servlet.ServletContext;
-import javax.servlet.http.HttpServletRequest;
-import javax.xml.bind.JAXBContext;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -245,7 +245,7 @@ public class ResourcesElementsProviderImpl
     }
 
     /* (non-Javadoc)
-     * @see org.jasig.resource.aggr.util.ResourcesElementsProvider#getIncludedType(javax.servlet.http.HttpServletRequest, java.lang.String)
+     * @see org.jasig.resource.aggr.util.ResourcesElementsProvider#getIncludedType(jakarta.servlet.http.HttpServletRequest, java.lang.String)
      */
     @Override
     public Included getIncludedType(HttpServletRequest request) {
@@ -253,7 +253,7 @@ public class ResourcesElementsProviderImpl
     }
 
     /* (non-Javadoc)
-     * @see org.jasig.resource.aggr.util.ResourcesElementsProvider#getResourcesParameter(javax.servlet.http.HttpServletRequest, java.lang.String, java.lang.String)
+     * @see org.jasig.resource.aggr.util.ResourcesElementsProvider#getResourcesParameter(jakarta.servlet.http.HttpServletRequest, java.lang.String, java.lang.String)
      */
     @Override
     public String getResourcesParameter(HttpServletRequest request, String skinXml, String name) {

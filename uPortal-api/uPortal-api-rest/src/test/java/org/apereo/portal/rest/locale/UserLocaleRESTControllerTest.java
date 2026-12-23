@@ -26,8 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.security.csrf.PortalCsrfSecurityRequestMatcher;
 import org.junit.Before;
 import org.junit.Test;

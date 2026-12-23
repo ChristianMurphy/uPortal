@@ -17,6 +17,9 @@ package org.apereo.portal.utils.cache;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Persistence;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,9 +36,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
-import javax.persistence.Persistence;
 import net.sf.ehcache.CacheManager;
 import net.sf.ehcache.config.Configuration;
 import net.sf.ehcache.config.ConfigurationFactory;
@@ -277,10 +277,10 @@ public class HibernateCacheRegionsTest {
     private static EntityManagerFactory boot(
             String unit, String prefix, CacheManager cacheManager, Map<String, Object> extra) {
         final Map<String, Object> properties = new HashMap<>();
-        properties.put("javax.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
-        properties.put("javax.persistence.jdbc.url", "jdbc:hsqldb:mem:HibernateCacheRegionsTest");
-        properties.put("javax.persistence.jdbc.user", "sa");
-        properties.put("javax.persistence.jdbc.password", "");
+        properties.put("jakarta.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
+        properties.put("jakarta.persistence.jdbc.url", "jdbc:hsqldb:mem:HibernateCacheRegionsTest");
+        properties.put("jakarta.persistence.jdbc.user", "sa");
+        properties.put("jakarta.persistence.jdbc.password", "");
         properties.put(
                 "hibernate.cache.region.factory_class",
                 SpringBeanEhCacheRegionFactory.class.getName());

@@ -19,10 +19,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import javax.portlet.PortletContext;
 import javax.portlet.PortletSession;
-import javax.servlet.http.HttpSession;
 import org.apache.pluto.container.PortletWindow;
 import org.apereo.portal.portlet.om.IPortletEntityId;
 import org.apereo.portal.spring.web.portlet.DispatcherPortlet;

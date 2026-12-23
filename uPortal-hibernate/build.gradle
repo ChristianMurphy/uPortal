@@ -3,7 +3,7 @@ description = "Apereo uPortal Hibernate Utilities"
 dependencies {
     implementation "commons-lang:commons-lang:${commonsLangVersion}"
     implementation "net.sf.ehcache:ehcache-core:${ehcacheVersion}"
-    implementation("org.hibernate:hibernate-core:${hibernateVersion}") {
+    implementation("org.hibernate:hibernate-core-jakarta:${hibernateVersion}") {
         // One JAXB runtime in the web application: see uPortal-core/build.gradle
         exclude group: 'org.glassfish.jaxb', module: 'jaxb-runtime'
     }

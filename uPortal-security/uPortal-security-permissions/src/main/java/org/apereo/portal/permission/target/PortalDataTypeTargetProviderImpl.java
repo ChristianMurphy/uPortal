@@ -13,12 +13,12 @@
  */
 package org.apereo.portal.permission.target;
 
+import jakarta.annotation.PostConstruct;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import javax.annotation.PostConstruct;
 import org.apereo.portal.io.xml.IPortalDataHandlerService;
 import org.apereo.portal.io.xml.IPortalDataType;
 import org.springframework.beans.factory.annotation.Autowired;

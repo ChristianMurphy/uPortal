@@ -18,9 +18,9 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.mockito.Mockito.mock;
 
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import javax.servlet.http.Cookie;
 import org.apereo.portal.portlet.om.IPortalCookie;
 import org.junit.Test;
 

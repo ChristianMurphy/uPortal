@@ -14,6 +14,10 @@
  */
 package org.apereo.portal.test.golden;
 
+import jakarta.persistence.metamodel.Attribute;
+import jakarta.persistence.metamodel.ManagedType;
+import jakarta.persistence.metamodel.Metamodel;
+import jakarta.persistence.metamodel.SingularAttribute;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -33,10 +37,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
-import javax.persistence.metamodel.Attribute;
-import javax.persistence.metamodel.ManagedType;
-import javax.persistence.metamodel.Metamodel;
-import javax.persistence.metamodel.SingularAttribute;
 import org.hibernate.proxy.HibernateProxy;
 
 /**
@@ -173,8 +173,8 @@ public final class GoldenRenderer {
         }
         for (final Annotation annotation : field.getAnnotations()) {
             final String name = annotation.annotationType().getName();
-            if (name.equals("javax.persistence.OrderColumn")
-                    || name.equals("javax.persistence.OrderBy")
+            if (name.equals("jakarta.persistence.OrderColumn")
+                    || name.equals("jakarta.persistence.OrderBy")
                     || name.equals("org.hibernate.annotations.IndexColumn")) {
                 return true;
             }
@@ -304,12 +304,12 @@ public final class GoldenRenderer {
                 return true;
             }
             if (singular.isId()
-                    && field.isAnnotationPresent(javax.persistence.GeneratedValue.class)) {
+                    && field.isAnnotationPresent(jakarta.persistence.GeneratedValue.class)) {
                 return true;
             }
         }
-        final javax.persistence.OneToMany oneToMany =
-                field.getAnnotation(javax.persistence.OneToMany.class);
+        final jakarta.persistence.OneToMany oneToMany =
+                field.getAnnotation(jakarta.persistence.OneToMany.class);
         return oneToMany != null && !oneToMany.mappedBy().isEmpty();
     }
 

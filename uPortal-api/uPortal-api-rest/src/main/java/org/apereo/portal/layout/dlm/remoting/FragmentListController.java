@@ -14,13 +14,13 @@
  */
 package org.apereo.portal.layout.dlm.remoting;
 
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import javax.servlet.ServletException;
-import javax.servlet.http.HttpServletRequest;
 import javax.xml.xpath.XPathConstants;
 import org.apache.commons.lang3.Validate;
 import org.apache.commons.logging.Log;

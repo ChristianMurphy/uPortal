@@ -14,6 +14,14 @@
  */
 package org.apereo.portal.persistence.roundtrip;
 
+import jakarta.persistence.PersistenceUnitUtil;
+import jakarta.persistence.metamodel.Attribute;
+import jakarta.persistence.metamodel.ManagedType;
+import jakarta.persistence.metamodel.MapAttribute;
+import jakarta.persistence.metamodel.Metamodel;
+import jakarta.persistence.metamodel.PluralAttribute;
+import jakarta.persistence.metamodel.SingularAttribute;
+import jakarta.persistence.metamodel.Type.PersistenceType;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -33,14 +41,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
-import javax.persistence.PersistenceUnitUtil;
-import javax.persistence.metamodel.Attribute;
-import javax.persistence.metamodel.ManagedType;
-import javax.persistence.metamodel.MapAttribute;
-import javax.persistence.metamodel.Metamodel;
-import javax.persistence.metamodel.PluralAttribute;
-import javax.persistence.metamodel.SingularAttribute;
-import javax.persistence.metamodel.Type.PersistenceType;
 import org.apereo.portal.test.golden.DatabaseVendor;
 import org.apereo.portal.test.golden.GoldenRenderer;
 
@@ -310,10 +310,10 @@ final class EntityGraphComparator {
                 actual instanceof Map
                         ? new ArrayList<>(((Map<?, ?>) actual).values())
                         : list(actual);
-        final javax.persistence.OneToMany oneToMany =
-                field.getAnnotation(javax.persistence.OneToMany.class);
-        final javax.persistence.ManyToMany manyToMany =
-                field.getAnnotation(javax.persistence.ManyToMany.class);
+        final jakarta.persistence.OneToMany oneToMany =
+                field.getAnnotation(jakarta.persistence.OneToMany.class);
+        final jakarta.persistence.ManyToMany manyToMany =
+                field.getAnnotation(jakarta.persistence.ManyToMany.class);
         final String mappedBy = oneToMany != null ? oneToMany.mappedBy() : manyToMany.mappedBy();
         final boolean owned =
                 EntityGraphBuilder.cascades(
@@ -354,7 +354,7 @@ final class EntityGraphComparator {
             actualIds.add(persistenceUnitUtil.getIdentifier(Proxies.unproxy(element)));
         }
         final boolean ordered =
-                isOrdered(field) || field.getAnnotation(javax.persistence.OrderBy.class) != null;
+                isOrdered(field) || field.getAnnotation(jakarta.persistence.OrderBy.class) != null;
         if (ordered
                 ? !expectedIds.equals(actualIds)
                 : !new java.util.HashSet<>(expectedIds).equals(new java.util.HashSet<>(actualIds))
@@ -397,7 +397,7 @@ final class EntityGraphComparator {
      */
     static boolean isOrdered(Field field) {
         return GoldenRenderer.isOrdered(field)
-                && field.getAnnotation(javax.persistence.OrderBy.class) == null;
+                && field.getAnnotation(jakarta.persistence.OrderBy.class) == null;
     }
 
     /**
@@ -407,8 +407,8 @@ final class EntityGraphComparator {
      * they are.
      */
     private List<Object> inOrderBy(String path, Field field, List<Object> elements) {
-        final javax.persistence.OrderBy orderBy =
-                field.getAnnotation(javax.persistence.OrderBy.class);
+        final jakarta.persistence.OrderBy orderBy =
+                field.getAnnotation(jakarta.persistence.OrderBy.class);
         if (orderBy == null) {
             return elements;
         }
@@ -455,8 +455,8 @@ final class EntityGraphComparator {
     private static Field orderByField(Class<?> type, String name) {
         for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             for (final Field candidate : c.getDeclaredFields()) {
-                final javax.persistence.Column column =
-                        candidate.getAnnotation(javax.persistence.Column.class);
+                final jakarta.persistence.Column column =
+                        candidate.getAnnotation(jakarta.persistence.Column.class);
                 if (candidate.getName().equals(name)
                         || (column != null && column.name().equalsIgnoreCase(name))) {
                     candidate.setAccessible(true);
