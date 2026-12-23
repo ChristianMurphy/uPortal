@@ -1183,9 +1183,13 @@ its type and its stored values. Change your overlay in these cases:
   static methods. `NullSafeStringColumnMapper.NOT_NULL_PREFIX` is now
   `NullSafeStringColumnConverter.NOT_NULL_PREFIX`.
 * **It catches the exception for an invalid fname.** A query or a save with an fname that has other
-  characters than `A-Z`, `a-z`, `0-9`, `_` and `-` now fails with a
-  `javax.persistence.PersistenceException`. It was an `IllegalArgumentException`. The message is
+  characters than `A-Z`, `a-z`, `0-9`, `_` and `-` now fails with another exception. The message is
   the same.
+
+  | Where it fails | uPortal 5.17 | uPortal 6.0 |
+  | --- | --- | --- |
+  | In a call to Hibernate, such as a query | `java.lang.IllegalArgumentException` | `javax.persistence.PersistenceException` |
+  | Where Spring translates the exception, such as at the commit of a transaction | `org.springframework.dao.InvalidDataAccessApiUsageException` | `org.springframework.orm.jpa.JpaSystemException` |
 
 ## spring-modules-cache is gone; the user attribute cache uses Spring's cache API
 
