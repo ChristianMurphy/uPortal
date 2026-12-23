@@ -53,3 +53,6 @@ the type category". The first one was in `feat/admin-permissions` before.
   `PermissionDefinitionForm` with its validator can go.
 * The list of assignments looks up the name of each principal and target, as the REST call does. For a
   permission with thousands of assignments that takes long.
+* The lookup shows every assignment of a person or group on one page and looks up the name of each target.
+  With 2,000 of them, the first request after a start took 15 seconds on a local portal, and later ones took
+  about 1. The page could split its list, as the list of assignments does.
