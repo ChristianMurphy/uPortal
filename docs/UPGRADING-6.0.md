@@ -2410,7 +2410,8 @@ now answers 500 when its save fails, where it answered 200. `addTab` and `change
 for a column width that isn't a number of up to four digits, with or without a fraction. With fewer
 widths than columns and no `deleted[]`, `changeColumns` deletes the last columns and moves their
 portlets to the last one that stays. It answers 403 if the user may not delete or move enough of
-them. `addTab` saves the tab together with its columns.
+them. A request with `deleted[]` can get a 403 now too: when the user may not delete one of those
+columns or move a portlet out of it. In 5.x the request went on, and the portlet could be lost. `addTab` saves the tab together with its columns.
 
 ## Portlet resources send Cache-Control
 
