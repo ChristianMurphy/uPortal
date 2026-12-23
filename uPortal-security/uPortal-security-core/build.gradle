@@ -13,6 +13,7 @@ dependencies {
             "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
     implementation "org.jasypt:jasypt:${jasyptVersion}"
 
+    testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
     testImplementation "${servletApiDependency}"
 
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
