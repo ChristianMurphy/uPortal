@@ -67,4 +67,4 @@ portal. The test contexts of the second-level cache now switch that aspect on to
 
 | Row | Area | Issue | Proposed status |
 | --- | --- | --- | --- |
-| MOD-I? | Portlets | Reading all portlets failed with `EntityNotFoundException` when one was deleted during the read, or on another server. Portlet Administration answered 500. | Fixed on `fix/list-portlets-while-one-is-deleted`. 5.17 has it too. |
+| MOD-I651 | Portlets | Reading all portlets failed with `EntityNotFoundException` when one was deleted during the read, or on another server. Portlet Administration answered 500. | Fixed on `fix/list-portlets-while-one-is-deleted`. 5.17 has it too. |

@@ -133,11 +133,11 @@ from this branch.
 * Nobody has looked at the page in Firefox, in Safari or with a screen reader. LDAP and CAS users were
   covered in unit tests only.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | User Administration | The section "Custom Attributes" of the form never stored a change. | **Fixed** by leaving it out. The page offers the attributes in `accountEditAttributes`. |
-| MOD-I? | User Administration | After "Create a User" the flow failed until the cached lookup expired (MOD-I57). | **Fixed** for the page, which goes back to its start with a message. The cached lookup itself is open. |
-| MOD-I? | Admin pages | The person lookup had a link without text for an account without a first and a last name. | **Fixed** in the first commit of this branch. `PickersTest` fails without it. |
+| MOD-I639 | User Administration | The section "Custom Attributes" of the form never stored a change. | **Fixed** by leaving it out. The page offers the attributes in `accountEditAttributes`. |
+| MOD-I640 | User Administration | After "Create a User" the flow failed until the cached lookup expired (MOD-I57). | **Fixed** for the page, which goes back to its start with a message. The cached lookup itself is open. |
+| MOD-I641 | Admin pages | The person lookup had a link without text for an account without a first and a last name. | **Fixed** in the first commit of this branch. `PickersTest` fails without it. |
 | MOD-I195 | Security | "Create a User" with a taken name. | **Closed** for the page: `AccountControllerTest.refusesATakenUserName` and the old spec. |

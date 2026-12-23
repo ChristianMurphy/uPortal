@@ -192,9 +192,9 @@ This branch rewrote that test over `TwoLinkedServers`. It doesn't touch `Authori
 
 ## Proposed rows for the log
 
-* `MOD-I?` (fixed here): a removal whose key the filter refuses empties the cache on the other
+* `MOD-I655` (fixed here): a removal whose key the filter refuses empties the cache on the other
   servers.
-* `MOD-I?` (fixed here): after a change on one server, the others didn't use the cached queries of
+* `MOD-I656` (fixed here): after a change on one server, the others didn't use the cached queries of
   that table for 60 s.
-* `MOD-I?` (fixed here): a lock that a late removal took away leaves the old row on another server
+* `MOD-I657` (fixed here): a lock that a late removal took away leaves the old row on another server
   until its `ttl`.

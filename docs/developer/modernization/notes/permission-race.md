@@ -271,7 +271,7 @@ the old answer for its key. A session that asks once a second asks inside a 26 m
 once in 40 changes, the same order as one failure in 24 runs with two changes each. The logs of
 run 42458398202 don't show how long node B's removals took there.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |

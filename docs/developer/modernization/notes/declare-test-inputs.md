@@ -99,10 +99,13 @@ A deleted skin file stayed in the war, with its CSS and `.gz`, until a clean bui
 unpacked uPortal's war over the old folder. It now empties the folder first.
 `skinDeployFiles`, which copies the skin into a running Tomcat, still leaves deleted files there.
 
+A site that keeps its own `*.aggr.*` or `.gz` files among the skin's sources loses them from the
+war, because the build makes these files itself.
+
 ## LOG rows
 
 | ID | Area | Finding | Status |
 | --- | --- | --- | --- |
 | MOD-I616 | Tests | `:uPortal-webapp:test` was up to date after a change to a JSP, `web.xml` or another module's sources, although tests read these files | **Fixed** (`build/declare-test-inputs`): the files are inputs of the task |
 | MOD-I617 | Build | After an SCSS edit without `clean`, the `.gz` copy of the skin's CSS was from the build before, and old aggregated files stayed in the war | **Fixed** (`fix/skin-gz-one-build-behind`): the skin tasks declare what they read and write |
-| MOD-I? | uPortal-start | A skin file that a site deleted stayed in `uPortal.war` until a clean build | **Fixed** (`fix/skin-gz-one-build-behind`): the work folder is emptied first |
+| MOD-I646 | uPortal-start | A skin file that a site deleted stayed in `uPortal.war` until a clean build | **Fixed** (`fix/skin-gz-one-build-behind`): the work folder is emptied first |

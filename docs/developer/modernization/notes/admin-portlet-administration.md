@@ -120,15 +120,15 @@ objects, such as a button in place of a link.
   until the owner decides.
 * Nobody has looked at the page in Firefox, in Safari or with a screen reader.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Portlets | A parameter that an administrator cleared in Portlet Administration kept its value. The code of December 2010, for uPortal 4.0, has the fault already. | **Fixed** ("fix(portlets): remove a parameter that an administrator clears"). |
-| MOD-I? | Portlets | A portlet planned for 00:30 was published at 12:30, and one for 12:30 a day later. | **Fixed** ("fix(portlets): keep noon and midnight in publishing dates"). |
-| MOD-I? | Portlets | An approved portlet with a planned publication and expiration lost both at the next save. The old form had the fault too. | **Fixed** ("fix(portlets): keep a planned publication with an expiration"). |
-| MOD-I? | Portlets | A new portlet with a planned maintenance had no lifecycle state. Saving a published one after its maintenance should have started failed. | **Fixed** ("fix(portlets): give a portlet with planned maintenance its state"). |
-| MOD-I? | Portlets | A maintenance could not be planned in a browser east of UTC, because the stored offset has no place for a minus. | **Fixed** by the page, which stores UTC. |
-| MOD-I? | API, Portlets | One portlet without a lifecycle state made `/api/portlets.json` and the admin list answer 500. It couldn't be saved or removed, and the planned maintenance of the portlets after it didn't start or end. | **Fixed** ("fix(api): list a portlet that has no lifecycle state" and "fix(portlets): save and remove a portlet without a lifecycle state"). |
-| MOD-I? | Portlets | Saving a portlet unchanged stored the first choice of each list without a value, and added parameters with their defaults. It also dropped empty preference values. | **Fixed** by the page and "fix(portlets): change only what the form of a portlet changed". |
-| MOD-I? | Portlets | Types such as App Launcher hid the preferences that an administrator had added, and dropped them at the next save. A text area that a type describes was never saved. | **Fixed** by the page. |
+| MOD-I631 | Portlets | A parameter that an administrator cleared in Portlet Administration kept its value. The code of December 2010, for uPortal 4.0, has the fault already. | **Fixed** ("fix(portlets): remove a parameter that an administrator clears"). |
+| MOD-I632 | Portlets | A portlet planned for 00:30 was published at 12:30, and one for 12:30 a day later. | **Fixed** ("fix(portlets): keep noon and midnight in publishing dates"). |
+| MOD-I633 | Portlets | An approved portlet with a planned publication and expiration lost both at the next save. The old form had the fault too. | **Fixed** ("fix(portlets): keep a planned publication with an expiration"). |
+| MOD-I634 | Portlets | A new portlet with a planned maintenance had no lifecycle state. Saving a published one after its maintenance should have started failed. | **Fixed** ("fix(portlets): give a portlet with planned maintenance its state"). |
+| MOD-I635 | Portlets | A maintenance could not be planned in a browser east of UTC, because the stored offset has no place for a minus. | **Fixed** by the page, which stores UTC. |
+| MOD-I636 | API, Portlets | One portlet without a lifecycle state made `/api/portlets.json` and the admin list answer 500. It couldn't be saved or removed, and the planned maintenance of the portlets after it didn't start or end. | **Fixed** ("fix(api): list a portlet that has no lifecycle state" and "fix(portlets): save and remove a portlet without a lifecycle state"). |
+| MOD-I637 | Portlets | Saving a portlet unchanged stored the first choice of each list without a value, and added parameters with their defaults. It also dropped empty preference values. | **Fixed** by the page and "fix(portlets): change only what the form of a portlet changed". |
+| MOD-I638 | Portlets | Types such as App Launcher hid the preferences that an administrator had added, and dropped them at the next save. A text area that a type describes was never saved. | **Fixed** by the page. |

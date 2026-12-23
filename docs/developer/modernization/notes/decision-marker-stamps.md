@@ -162,7 +162,7 @@ the same 26 runs fail. The others are from the version for Ehcache.
 * Group changes, and the target categories in `AuthorizationImpl.ENTITY_PARENTS_CACHE`, are covered by
   `fix/group-changes-refresh-decisions-r2` (`group-changes-refresh-decisions.md`).
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |

@@ -71,10 +71,10 @@ the style (`loginForm.jsp`). The browser sizes them for 20 characters of its own
 wide and end 12 px outside their column. They are still on the screen. GitHub's
 runs have other fonts and pass. I haven't changed it.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Accessibility | "Configure" of a portlet in a region couldn't be reached with a keyboard. | Fixed on `fix/configure-link-keyboard`, in place of the open row in `config-window-focus.md`. The released 5.17.9 has the same markup and script. |
-| MOD-I? | Accessibility | The X of windows and messages couldn't be seen, and on a phone the window with a portlet's settings was wider than the screen. | Fixed on `fix/configure-link-keyboard`. |
-| MOD-I? | Layout | The login form's fields have no width of their own, and can be wider than their column at 320 px. | Open. Depends on the fonts of the device. |
+| MOD-I624 | Accessibility | "Configure" of a portlet in a region couldn't be reached with a keyboard. | Fixed on `fix/configure-link-keyboard`, in place of the open row in `config-window-focus.md`. The released 5.17.9 has the same markup and script. |
+| MOD-I625 | Accessibility | The X of windows and messages couldn't be seen, and on a phone the window with a portlet's settings was wider than the screen. | Fixed on `fix/configure-link-keyboard`. |
+| MOD-I615 | Layout | The login form's fields have no width of their own, and can be wider than their column at 320 px. | Open. Depends on the fonts of the device. |

@@ -61,5 +61,5 @@ Portlet Administration, the marketplace, the entity picker and import and export
 
 | Row | Area | Issue | Proposed status |
 | --- | --- | --- | --- |
-| MOD-I? | Groups | A reader of the portlet registry removed the category of a portlet that was being imported. | Fixed on `fix/category-of-portlet-being-imported`. 5.17 has the same code. |
-| MOD-I? | API | A delete of a portlet through `/api/entity` left its category and permissions, and failed for a portlet with a rating. | Fixed on the same branch. |
+| MOD-I642 | Groups | A reader of the portlet registry removed the category of a portlet that was being imported. | Fixed on `fix/category-of-portlet-being-imported`. 5.17 has the same code. |
+| MOD-I643 | API | A delete of a portlet through `/api/entity` left its category and permissions, and failed for a portlet with a rating. | Fixed on the same branch. |

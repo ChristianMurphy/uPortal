@@ -38,9 +38,9 @@ A value stored for a parameter of a user's own portlet is never read, because th
 flag was removed in 2010 (a51ff9fa9a, UP-2656). No page of uPortal sets one. This won't be fixed. Storing
 these values could stop later.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
-| MOD-I? | Layout | A portlet parameter without a value made the save of a layout and the portlet lists fail. | **Fixed** |
-| MOD-I? | Layout | A value stored for a parameter of a user's own portlet is never read. No page of uPortal sets one. | Won't fix. Storing these values could stop later |
+| MOD-I626 | Layout | A portlet parameter without a value made the save of a layout and the portlet lists fail. | **Fixed** |
+| MOD-I627 | Layout | A value stored for a parameter of a user's own portlet is never read. No page of uPortal sets one. | Won't fix. Storing these values could stop later |

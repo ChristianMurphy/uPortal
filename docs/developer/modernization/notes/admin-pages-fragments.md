@@ -74,13 +74,13 @@ tried.
   places show the same window. The old exit portlet did the same.
 * An axe check of a page that needs an earlier step, such as the bar of a fragment's owner.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Fragment Administration | "Go" without a choice signed an administrator in as a new user called NONE. | **Fixed** by the page, which accepts only the owners in its list. |
-| MOD-I? | Attribute Swapper | An update left values of the update before it on the signed-in person. | **Fixed** by the page. |
-| MOD-I? | Admin pages | A channel that isn't maximized shows only a link, which isn't enough for the Exit button. | **Fixed** with `AdminPageChannel`. The owner confirms the design. |
+| MOD-I628 | Fragment Administration | "Go" without a choice signed an administrator in as a new user called NONE. | **Fixed** by the page, which accepts only the owners in its list. |
+| MOD-I629 | Attribute Swapper | An update left values of the update before it on the signed-in person. | **Fixed** by the page. |
+| MOD-I630 | Admin pages | A channel that isn't maximized shows only a link, which isn't enough for the Exit button. | **Fixed** with `AdminPageChannel`. The owner confirms the design. |
 
 ## Expected conflict
 

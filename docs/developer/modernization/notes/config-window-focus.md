@@ -42,10 +42,10 @@ the window with the skin's settings. Both failed on the build without the fix, a
 A script had shown the lost focus and the dead Cancel before. With the fix they passed 8 of 8 times. The specs of
 the smoke, skin and Simple Content tests passed too (179). Local portal on JDK 21, HSQLDB, Chromium 1243.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Accessibility | The window with a portlet's settings lost the focus, and Cancel in the skin's settings did nothing. | Fixed on `fix/config-window-focus`. 5.17.9 has both faults, so the fix can go upstream. |
-| MOD-I? | Accessibility | "Configure" of a portlet in a region can't be reached with a keyboard. | Open |
-| MOD-I? | Portlets | The settings of Google Analytics can't work in the window, because their script doesn't run there. | Open. Read from the code. |
+| MOD-I644 | Accessibility | The window with a portlet's settings lost the focus, and Cancel in the skin's settings did nothing. | Fixed on `fix/config-window-focus`. 5.17.9 has both faults, so the fix can go upstream. |
+| MOD-I624 | Accessibility | "Configure" of a portlet in a region can't be reached with a keyboard. | Open |
+| MOD-I645 | Portlets | The settings of Google Analytics can't work in the window, because their script doesn't run there. | Open. Read from the code. |

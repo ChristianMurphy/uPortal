@@ -148,12 +148,12 @@ the DAOs, the aggregation, the goldens and the Spring contexts passed, with 5 of
 
 * **MOD-I414**: done on this branch. Attribute converters replace the types that mappings
   use. The other four types, `global.hbm.xml` and Jadira are gone.
-* **MOD-I?**: four string `@Type` names (see above) must go before Hibernate 6. Those on
+* **MOD-I658**: four string `@Type` names (see above) must go before Hibernate 6. Those on
   `PortletPreferenceImpl` can probably be deleted, because a `String` has this type by default. The
   two `class` ones need a converter or `@JavaType`, and the event tables are large, which makes
   their stored text matter. Open.
 * **MOD-I426, MOD-I515**: fixed by this branch together with `feat/cache-provider-caffeine-r3`.
   `PortalDb` copies its timestamps, and no `.Query` region replicates.
-* **MOD-I?**: a cached query with a converter in its key broke the replication of other caches.
+* **MOD-I659**: a cached query with a converter in its key broke the replication of other caches.
   `DateDimensionImpl.Query` had this fault on the integration branch. Fixed on this branch.
-* **MOD-I?**: `commons-math3` belongs in the modules that use it. Open.
+* **MOD-I660**: `commons-math3` belongs in the modules that use it. Open.

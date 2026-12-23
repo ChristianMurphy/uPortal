@@ -83,11 +83,11 @@ saved a layout. That isn't decided yet.
   sets. By the code, an older portal ignores the name and stores all of them for `default`, where
   a later one replaces an earlier one. So those of `default` would have to come last.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
-| MOD-I? | Layout | After a reset of a fragment owner's layout, the next sign-in of a subscriber loses the changes to that fragment. | Open |
-| MOD-I? | Data | After the import of a profile file, a user without a layout got error 500 at sign-in. | **Fixed**. A layout id without a layout counts as none |
-| MOD-I? | Layout | A portlet parameter without a value makes the save of a layout with that portlet fail, and with it the sign-in. | Open |
-| MOD-I? | Data | An exported layout lacks the style preferences of every profile but `default`. | Open. The file needs a profile name on its attribute elements |
+| MOD-I652 | Layout | After a reset of a fragment owner's layout, the next sign-in of a subscriber loses the changes to that fragment. | Open |
+| MOD-I653 | Data | After the import of a profile file, a user without a layout got error 500 at sign-in. | **Fixed**. A layout id without a layout counts as none |
+| MOD-I626 | Layout | A portlet parameter without a value makes the save of a layout with that portlet fail, and with it the sign-in. | Open |
+| MOD-I654 | Data | An exported layout lacks the style preferences of every profile but `default`. | Open. The file needs a profile name on its attribute elements |
