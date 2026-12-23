@@ -146,6 +146,11 @@ afterEach(() => {
     container?.remove();
 });
 
+/** A tab that is narrower than some words and may break them. */
+function narrowTab(text: string): string {
+    return `${FITS}<div role="tab" style="width: 60px; overflow-wrap: anywhere">${text}</div>`;
+}
+
 describe('layout checks', () => {
     it('find nothing on markup that fits', () => {
         render(FITS);
@@ -165,6 +170,22 @@ describe('layout checks', () => {
     it('allow links that wrap beside each other', () => {
         render(FITS + WRAPPED_LINKS);
         expect(layoutProblems()).toEqual([]);
+    });
+
+    it('find a word broken in two on a phone', async () => {
+        await page.viewport(320, 568);
+        try {
+            render(narrowTab('Two words'));
+            expect(layoutProblems()).toEqual([]);
+            container?.remove();
+
+            render(narrowTab('Effectiveness'));
+            expect(layoutProblems()).toEqual([
+                { check: 'wrap', node: 'div', detail: 'breaks "Effectiveness"' },
+            ]);
+        } finally {
+            await page.viewport(1024, 768);
+        }
     });
 
     it.each(FAULTS)('%s finds %s', (check, _name, node, fault) => {

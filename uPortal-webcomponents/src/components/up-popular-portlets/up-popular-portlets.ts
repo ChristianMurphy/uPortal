@@ -149,6 +149,8 @@ export class UpPopularPortlets extends UpElement {
                 padding: var(--spacer-2);
                 font-weight: inherit;
                 text-align: start;
+                /* Not in the middle of a word, as the host allows for long titles */
+                overflow-wrap: break-word;
                 color: inherit;
                 background: none;
                 border: 0;
