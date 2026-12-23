@@ -179,10 +179,28 @@ public class FavoritesServiceTest {
     // getFavorites
 
     @Test
-    public void refusesGuests() {
+    public void showsGuestsTheFavoritesOfTheirLayoutLocked() {
+        when(person.isGuest()).thenReturn(true);
+        assertTrue(service.getFavorites(request).getPortlets().isEmpty());
+
+        collection("u12l1s7", "News");
+        favorite("u12l1n20", "calendar", "20");
+        final Favorites favorites = service.getFavorites(request);
+
+        final FavoriteCollection news = favorites.getCollections().get(0);
+        assertEquals("News", news.getName());
+        assertFalse(news.isMoveAllowed());
+        assertFalse(news.isDeleteAllowed());
+        final FavoritePortlet calendar = favorites.getPortlets().get(0);
+        assertEquals("calendar", calendar.getFname());
+        assertFalse(calendar.isMoveAllowed());
+        assertFalse(calendar.isDeleteAllowed());
+    }
+
+    @Test
+    public void refusesChangesByGuests() {
         when(person.isGuest()).thenReturn(true);
 
-        assertEquals(HttpStatus.UNAUTHORIZED, refusal(() -> service.getFavorites(request)));
         assertEquals(
                 HttpStatus.UNAUTHORIZED, refusal(() -> service.addFavorite(request, "calendar")));
         assertEquals(HttpStatus.UNAUTHORIZED, refusal(() -> service.removeFavorite(request, "n1")));

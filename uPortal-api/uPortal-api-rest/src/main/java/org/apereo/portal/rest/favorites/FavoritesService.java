@@ -117,9 +117,16 @@ public class FavoritesService {
                         : marketplaceFname.trim();
     }
 
-    /** The user's favorites; portlets the user may not render are left out. */
+    /**
+     * The user's favorites; portlets the user may not render are left out. A guest gets those of
+     * the guest layout, which a guest can't change.
+     */
     public Favorites getFavorites(HttpServletRequest request) {
-        final IPerson person = requireUser(request);
+        final IPerson person = personManager.getPerson(request);
+        if (person == null) {
+            throw signIn();
+        }
+        final boolean mayChange = !person.isGuest();
         final IUserLayout layout = getLayoutManager(request).getUserLayout();
         final String contextPath = request.getContextPath();
 
@@ -131,8 +138,8 @@ public class FavoritesService {
                             node.getId(),
                             node.getName(),
                             contextPath + "/f/" + node.getId() + "/render.uP",
-                            node.isMoveAllowed(),
-                            node.isDeleteAllowed()));
+                            mayChange && node.isMoveAllowed(),
+                            mayChange && node.isDeleteAllowed()));
         }
 
         final IAuthorizationPrincipal principal = getPrincipal(person);
@@ -145,7 +152,7 @@ public class FavoritesService {
         final List<FavoritePortlet> portlets = new ArrayList<>();
         for (final IUserLayoutChannelDescription channel :
                 FavoritesUtils.filterChannelFavoritesToUnique(channels)) {
-            portlets.add(toFavoritePortlet(channel, contextPath));
+            portlets.add(toFavoritePortlet(channel, contextPath, mayChange));
         }
 
         final String marketplaceUrl =
@@ -284,9 +291,13 @@ public class FavoritesService {
     private IPerson requireUser(HttpServletRequest request) {
         final IPerson person = personManager.getPerson(request);
         if (person == null || person.isGuest()) {
-            throw new FavoritesException(HttpStatus.UNAUTHORIZED, "Sign in to use favorites");
+            throw signIn();
         }
         return person;
+    }
+
+    private static FavoritesException signIn() {
+        return new FavoritesException(HttpStatus.UNAUTHORIZED, "Sign in to use favorites");
     }
 
     private IAuthorizationPrincipal getPrincipal(IPerson person) {
@@ -366,6 +377,11 @@ public class FavoritesService {
 
     private static FavoritePortlet toFavoritePortlet(
             IUserLayoutChannelDescription channel, String contextPath) {
+        return toFavoritePortlet(channel, contextPath, true);
+    }
+
+    private static FavoritePortlet toFavoritePortlet(
+            IUserLayoutChannelDescription channel, String contextPath, boolean mayChange) {
         final String alternativeLink = parameter(channel, IPortletDefinition.ALT_MAX_LINK_PARAM);
         final String url;
         final String target;
@@ -387,8 +403,8 @@ public class FavoritesService {
                 url,
                 target,
                 parameter(channel, "iconUrl"),
-                channel.isMoveAllowed(),
-                channel.isDeleteAllowed());
+                mayChange && channel.isMoveAllowed(),
+                mayChange && channel.isDeleteAllowed());
     }
 
     /** A publishing parameter of the channel, or null when it is missing or blank. */
