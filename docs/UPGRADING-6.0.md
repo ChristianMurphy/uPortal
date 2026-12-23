@@ -914,6 +914,14 @@ a value with a unit, such as `1.4px`, makes every size in the components invalid
 leaves the root at the browser's 16px doesn't need to set it, because the components' default is
 1.
 
+## Web components need a browser with `light-dark()`
+
+The web components follow the color scheme of the portal page, also on a computer in dark mode. They
+use the CSS function `light-dark()` for that. The first versions with it are Chrome and Edge 123,
+Firefox 120 and Safari 17.5, all from May 2024 or earlier. An older browser leaves out some colors of
+the components, such as the background of an input. uPortal supports the latest version of each
+browser and the one before ([Supported Browsers](SUPPORTED_BROWSERS.md)).
+
 ## Joda-Time replaced by `java.time` (outside the database mappings)
 
 Spring 6 dropped its Joda-Time support, so uPortal moves to `java.time`. This section covers the
