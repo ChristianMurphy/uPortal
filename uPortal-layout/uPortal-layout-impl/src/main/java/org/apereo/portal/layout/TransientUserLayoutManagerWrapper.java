@@ -62,8 +62,9 @@ public class TransientUserLayoutManagerWrapper implements IUserLayoutManager {
     private Map<String, IPortletDefinition> mChanMap =
             Collections.synchronizedMap(new HashMap<String, IPortletDefinition>());
 
-    // current root/focused subscribe id
-    private String mFocusedId = "";
+    // The focused subscribe id of the request that the current thread handles. A session has one
+    // layout manager for all of its requests, and each request focuses on its own channel or none.
+    private final ThreadLocal<String> mFocusedId = new ThreadLocal<>();
     // subscription id counter for generating subscribe ids
     private int mSubId = 0;
 
@@ -404,18 +405,19 @@ public class TransientUserLayoutManagerWrapper implements IUserLayoutManager {
         return this.man.getSubscribeId(parentFolderId, fname);
     }
 
-    /** Get the current focused layout subscribe id. */
+    /** Get the focused layout subscribe id of the current request. */
     public String getFocusedId() {
-        return mFocusedId;
+        return mFocusedId.get();
     }
 
     /**
-     * Set the current focused layout subscribe id.
+     * Set the focused layout subscribe id of the current request. Every request that renders sets
+     * it, so a value that an earlier request left on the thread isn't used.
      *
      * @param subscribeId Id to be set as focused.
      */
     public void setFocusedId(String subscribeId) {
-        mFocusedId = subscribeId;
+        mFocusedId.set(subscribeId);
     }
 
     /**
