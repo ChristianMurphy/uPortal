@@ -2325,7 +2325,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   found two unit tests and a spec that didn't fit every database, and a table and a list that were
   too wide for a phone. Commits of this landing correct them. The first run on `staging/landing-31b`
   found a cache test that counted too early, and headers of the portlet list that broke in the
-  middle of a word at 320 px. Both are corrected.
+  middle of a word at 320 px. Both are corrected. On `ec3c698712` (uPortal) and
+  `1faeb1e723` (uPortal-start) each job passed but the one on a Mac (MOD-D65).
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -2474,6 +2475,18 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   manually on a topic branch.
 * **Why:** a topic's slow runs were repeated in full on its staging branch, and with about
   70 runs waiting for runners they held back the staging runs.
+
+### MOD-D65: a landing doesn't wait for a Mac
+
+* **Decision (project owner, 2026-12-23):** landings 27 to 31 go in without a Mac result, and
+  `land-push.sh` runs without its check for complete staging runs. In landing 32 the macOS job moves
+  to the nightly run in both repositories.
+* **Why:** GitHub had no Mac for uPortal from landing 27 on, and none for uPortal-start in landings
+  30 and 31. The jobs were cancelled before a test ran. An Intel Mac ran landing 30
+  (`test/landing-30-mac-intel`), and both repositories passed. For landing 31 there was no Intel Mac
+  either.
+* **Cost:** the changes of landing 31 haven't run on a Mac. A fault that only a Mac shows is found
+  by the nightly run, once GitHub has a Mac.
 
 ## Issues
 
