@@ -14,7 +14,9 @@
  */
 package org.apereo.portal.layout.dlm.providers;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,11 +24,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.layout.dlm.Evaluator;
 import org.apereo.portal.layout.dlm.FragmentDefinition;
+import org.apereo.portal.layout.dlm.MissingGroupException;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.provider.PersonImpl;
 import org.apereo.portal.services.GroupService;
@@ -94,6 +99,27 @@ public class MissingGroupTest {
                                 paren(Paren.Type.AND, missing(), group("other", false)))));
     }
 
+    /** The administrator has to learn about each of them */
+    @Test
+    public void namesEveryMissingGroup() {
+        final MissingGroupException e =
+                assertThrows(
+                        MissingGroupException.class,
+                        () ->
+                                paren(
+                                                Paren.Type.OR,
+                                                missing("first"),
+                                                paren(Paren.Type.NOT, missing("second")),
+                                                missing("first"))
+                                        .isApplicable(new PersonImpl()));
+
+        assertEquals(
+                Arrays.asList(
+                        "The group 'first' (key local.first) wasn't found",
+                        "The group 'second' (key local.second) wasn't found"),
+                new ArrayList<>(e.getGroups()));
+    }
+
     private static boolean isShown(Evaluator audience) {
         final FragmentDefinition fragment = new FragmentDefinition("Marketing") {};
         fragment.addEvaluator(audience);
@@ -109,8 +135,12 @@ public class MissingGroupTest {
     }
 
     private Evaluator missing() {
-        final Evaluator evaluator = group("deleted", false);
-        groupService.when(() -> GroupService.findGroup("local.deleted")).thenReturn(null);
+        return missing("deleted");
+    }
+
+    private Evaluator missing(String name) {
+        final Evaluator evaluator = group(name, false);
+        groupService.when(() -> GroupService.findGroup("local." + name)).thenReturn(null);
         return evaluator;
     }
 

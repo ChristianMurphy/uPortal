@@ -79,8 +79,8 @@ public class Paren extends EvaluatorGroup {
     /**
      * Whether one of the evaluators gives that answer, which decides the result.
      *
-     * @throws MissingGroupException if none does, and one of them can't tell because its group is
-     *     missing
+     * @throws MissingGroupException if none does, and some can't tell because their groups are
+     *     missing. It names all of these groups.
      */
     private boolean hasAnswer(IPerson person, boolean answer) {
         MissingGroupException missing = null;
@@ -90,7 +90,7 @@ public class Paren extends EvaluatorGroup {
                     return true;
                 }
             } catch (MissingGroupException e) {
-                missing = e;
+                missing = e.and(missing);
             }
         }
         if (missing != null) {

@@ -301,14 +301,7 @@ public class FragmentDefinition extends EvaluatorGroup {
         try {
             return evaluator.isApplicable(p);
         } catch (MissingGroupException e) {
-            if (REPORTED.add(name + ": " + e.getMessage())) {
-                LOG.warn(
-                        "The audience of the fragment '"
-                                + name
-                                + "' can't be told for everyone. "
-                                + e.getMessage()
-                                + ". Import the fragment's definition with an audience that exists.");
-            }
+            report(e);
             return false;
         }
     }
@@ -352,6 +345,20 @@ public class FragmentDefinition extends EvaluatorGroup {
         }
 
         return isApplicable;
+    }
+
+    private void report(MissingGroupException e) {
+        for (final String group : e.getGroups()) {
+            if (REPORTED.add(name + ": " + group)) {
+                LOG.warn(
+                        "The audience of the fragment '"
+                                + name
+                                + "' can't be told for everyone. "
+                                + group
+                                + ". If it was deleted, import the fragment's definition with another"
+                                + " audience.");
+            }
+        }
     }
 
     private String loadAttribute(String name, NamedNodeMap atts, boolean required, Element e) {

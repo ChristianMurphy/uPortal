@@ -14,14 +14,46 @@
  */
 package org.apereo.portal.layout.dlm;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /**
- * The audience of a fragment names a group that no longer exists. Nobody can tell who was a member,
- * so the answer isn't "no": under a NOT, that would show the fragment to more people than before.
+ * The audience of a fragment names a group that isn't found, for example because it was deleted.
+ * Nobody can tell who is a member, so the answer isn't "no": under a NOT, that would show the
+ * fragment to more people than before.
+ *
+ * <p>This is not for a group that is found and whose source then fails to answer who is a member.
+ * Some group stores answer "no" in that case.
  */
 public class MissingGroupException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
+    private final Set<String> groups;
+
     public MissingGroupException(String groupName, String groupKey) {
-        super("The group '" + groupName + "' (key " + groupKey + ") doesn't exist");
+        this(
+                Collections.singleton(
+                        "The group '" + groupName + "' (key " + groupKey + ") wasn't found"));
+    }
+
+    private MissingGroupException(Set<String> groups) {
+        super(String.join(". ", groups));
+        this.groups = Collections.unmodifiableSet(groups);
+    }
+
+    /** An exception for the groups of both. The other one can be null. */
+    public MissingGroupException and(MissingGroupException other) {
+        if (other == null) {
+            return this;
+        }
+        final Set<String> both = new LinkedHashSet<>(other.groups);
+        both.addAll(groups);
+        return new MissingGroupException(both);
+    }
+
+    /** One sentence for each missing group */
+    public Set<String> getGroups() {
+        return groups;
     }
 }
