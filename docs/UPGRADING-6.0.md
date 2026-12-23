@@ -2061,3 +2061,19 @@ points under "Toggle Resources Aggregation is an admin page" apply to it as well
 * A user who may open the page and isn't a portal administrator sees a sentence that says why there is
   no list. The portlet showed an empty one.
 * `/api/fragmentList` stays, with the same JSON. The page doesn't call it.
+
+## Tenant Manager is an admin page
+
+The Tenant Manager portlet is now a server-rendered page at `/uPortal/admin/tenant-manager`. The points
+under "Toggle Resources Aggregation is an admin page" apply to it as well. `TenantService`, the
+tenants, their template data and the settings in `servicesContext.xml` stay as they are.
+
+* The JSPs in `WEB-INF/jsp/TenantManager/` and the context `TenantManager-portlet.xml` are gone. A site
+  that changed a JSP moves its change to a copy of the template in `admin-pages/tenant-manager/`.
+* Removing a tenant, and an action such as sending the contact's email again, now has a page of its
+  own with the question. The portlet asked with a script. An update of the attributes no longer has
+  a question.
+* A new tenant can't have the name or the fname of another one.
+* The report shows the messages of your own `ITenantOperationsListener` classes as text. It keeps the
+  entries of an HTML list and leaves out other markup. The message of an
+  `ITenantManagementAction` is shown as text too, so take icons out of it.
