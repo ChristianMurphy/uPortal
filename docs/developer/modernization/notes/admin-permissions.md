@@ -18,6 +18,12 @@ It replaces the branch `feat/admin-permissions`. It converts the flow `permissio
 * **The list of assignments needs `VIEW_PERMISSIONS`.** A site may have to grant it.
 * **The answer lists only the permission that was asked for.** Its heading in the portlet said the same,
   and the list had every permission. A link leads to the full list.
+* **Someone who has `ALL_PERMISSIONS` may do everything.** The answer says so, and names the people or groups
+  that the permission was granted to. It follows the groups as the permission policy does.
+* **Removing `ALL_PERMISSIONS` has a warning.** A second one appears when the administrator who removes it
+  would lose it too. The page doesn't forbid it.
+* **Delete removes only what was confirmed.** When the assignment has changed or is gone, the page shows the
+  current list with a message.
 * **An assignment whose person, group or target was deleted** shows the stored key, and can be deleted.
 
 ## Evidence
@@ -25,7 +31,7 @@ It replaces the branch `feat/admin-permissions`. It converts the flow `permissio
 * `permissions-manager.spec.ts` and `permissions-lookup.spec.ts` passed on the portlet with its page object
   and pass on the page. The locators changed, and so did the part that recorded two defects of the
   lookup.
-* `PermissionsAdministrationTest` has 10 tests. They cover each step for a student and a guest, a user
+* `PermissionsAdministrationTest` has 13 tests. They cover each step for a student and a guest, a user
   without `VIEW_PERMISSIONS`, one without `EDIT_PERMISSIONS`, deleted principals and targets, a
   person with the name of a group, and 120 assignments on three pages.
 * A browser granted a permission on one group, on one category, on all groups and on all

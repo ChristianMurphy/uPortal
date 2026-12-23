@@ -2050,8 +2050,8 @@ and its links stay as they are. The page works without JavaScript.
 
 These things work differently:
 
-* The list of assignments needs the `VIEW_PERMISSIONS` permission. A site may have to grant it to the
-  people who use the page.
+* The list of assignments and the question who has a permission need `VIEW_PERMISSIONS` on `ALL`. A change
+  needs `EDIT_PERMISSIONS` on `ALL` as well. A site may have to grant them to the people who use the page.
 * The target of a new assignment is found with a search in place of a field that suggests names. The
   same goes for the question whether someone has a permission.
 * The answer to that question lists the targets of the permission that was asked for. The portlet listed
