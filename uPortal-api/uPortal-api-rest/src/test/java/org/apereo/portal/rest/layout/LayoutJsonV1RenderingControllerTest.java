@@ -29,7 +29,7 @@ import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 
 public class LayoutJsonV1RenderingControllerTest {
-    @InjectMocks LayoutJsonV43RenderingController controller;
+    @InjectMocks LayoutJsonV1RenderingController controller;
     @Mock private HttpServletRequest req;
     @Mock private HttpServletResponse res;
     @Mock private IPortalRenderingPipeline portalRenderingPipeline;
@@ -38,13 +38,17 @@ public class LayoutJsonV1RenderingControllerTest {
 
     @Before
     public void setup() {
-        controller = new LayoutJsonV43RenderingController();
+        controller = new LayoutJsonV1RenderingController();
         MockitoAnnotations.initMocks(this);
     }
 
     @Test
     public void testRenderRequest() throws IOException, ServletException {
-        controller.renderRequest(req, res);
+        controller.v1RenderRequest(req, res);
+        // Both have to be in the default data, or the address answers 500
+        Mockito.verify(stylesheetUserPrefService)
+                .setStructureStylesheetOverride(req, "DLMTabsColumnsJS");
+        Mockito.verify(stylesheetUserPrefService).setThemeStyleSheetOverride(req, "JsonLayout");
         Mockito.verify(portletWindowRegistry).disablePersistentWindowStates(req);
         Mockito.verify(portalRenderingPipeline).renderState(req, res);
     }
