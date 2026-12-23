@@ -24,6 +24,10 @@ export default defineConfig({
         outDir: 'build/dist',
         emptyOutDir: true,
         target: 'es2023',
+        // The first versions with light-dark(). For older ones the build turns it into variables
+        // that follow the operating system's dark mode, and then a component is dark on a light
+        // portal page.
+        cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5'],
         // build/dist/manifest.json maps each entry name to its content-hashed file
         manifest: 'manifest.json',
         rolldownOptions: {
