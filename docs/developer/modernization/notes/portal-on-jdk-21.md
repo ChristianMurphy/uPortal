@@ -27,7 +27,7 @@ same commit.
 | `.sdkmanrc`, the Docker images, README, AGENTS and the test docs of uPortal-start | 11 for the portal, 21 for Gradle | 21 for both |
 | The CI jobs that start the portal under test | 11 in `JAVA_HOME` | 21 |
 | Classes compiled in an overlay | `--release 11` | `--release 21` |
-| `javaVersionCheck` | checked Gradle's JVM, before a compile only | checks the JDK in `JAVA_HOME` before each task that starts Tomcat, HSQLDB or a data tool |
+| `javaVersionCheck` | checked Gradle's JVM, before a compile only | checks the JDK in `JAVA_HOME` before a compile. Every use of `portalJava` makes the same check, and `tomcatStart` checks the Java that Tomcat picks |
 | Replay entry `preferences-api-npe-message-java14` | local runs only | applies in CI |
 
 The steps of the workflows that show Gradle the JDK 21 (`installations.fromEnv`) are redundant
@@ -52,8 +52,8 @@ OpenJDK 21.0.13.1, HSQLDB, uPortal `09b5ceb37` (bytecode level 21), Chromium 124
 
 * `portalInit` and `tomcatStart` pass, and every portlet registers.
 * `tests/ux/smoke` and `tests/ux/auth` pass on the first try (177 tests, one worker).
-* `JAVA_HOME` on JDK 11: `javaVersionCheck` stops with "The portal can't run on Java 11". The
-  task runs before `hsqlStart`, `tomcatStart`, `dataInit` and `dataExport`.
+* `JAVA_HOME` on JDK 11: `hsqlStart`, uPortal's `dataList` and the NewsReaderPortlet's `dataExport`
+  stop with "The portal can't run on Java 11". On JDK 21 `hsqlStart` and `dataList` pass.
 
 CI runs of uPortal-start `5ced2df2d` with this uPortal branch:
 
@@ -69,6 +69,30 @@ uPortal CI run 51225523528: the JDK 25 cell passed. The JDK 21 cell failed in on
 `InvalidationClusterTest.aRemovalByTagRemovesTheTaggedEntriesOnEveryNode`, line 478. This branch
 doesn't change that module. The test waits until node B dropped `student:groups` and then expects
 `student:attributes` to be gone too, but `removeTaggedLocally` removes the entries one at a time.
+
+## Which Java each task uses
+
+The first version of the check had a list of task names. It missed `dataList`, which failed with
+`UnsupportedClassVersionError`. Now `portalJava` checks the version when a task reads it, so a new
+task that starts Java with it is covered without a list.
+
+Tomcat picks its Java itself. `setclasspath.sh` and `setclasspath.bat` of 9.0.122 use `_RUNJAVA`
+first, then `JRE_HOME`, then `JAVA_HOME`, and `setenv` can set any of them. With `JAVA_HOME` on 21
+and `JRE_HOME` on 11, `catalina.sh version` reports JVM 11. So `tomcatStart` runs
+`catalina version` first and refuses an unsupported version. With that pair it stops before Tomcat
+starts. The Windows command isn't tested. `daemon.sh` and the Windows service don't go through this
+check.
+
+## Default charset and localized times
+
+Measured on JDK 11 and 21 in the `C` locale: the default charset goes from US-ASCII to UTF-8, and
+`DateFormat.getTimeInstance(SHORT, US)` goes from `3:00 PM` to `3:00\u202FPM`. The new format
+doesn't parse the old text. The pattern `h:mm a` keeps the ordinary space.
+
+uPortal's Java, JSP and XSL sources and tests have no localized time format, and no test compares
+such a time. Its date patterns are explicit and have no AM or PM. The one main class that reads or
+writes text in the default charset is Pluto's `PageAdminPortlet`, which uPortal doesn't register.
+uPortal-start's specs have no AM or PM text.
 
 ## JDK 25 as the runtime
 

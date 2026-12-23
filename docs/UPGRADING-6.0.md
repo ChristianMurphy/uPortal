@@ -365,6 +365,8 @@ uPortal 6.0 is compiled for Java 21. On an older Java, Tomcat can't start the po
 
 * Point `JAVA_HOME` at a JDK 21 for Tomcat, HSQLDB and the data import and export tools.
   uPortal-start stops with a message when `JAVA_HOME` is older. Its Docker images use Java 21.
+* If `JRE_HOME` is set, Tomcat uses it and ignores `JAVA_HOME`. Unset it, or point it at the same
+  JDK 21. uPortal-start's `tomcatStart` checks the Java that Tomcat's own script picks.
 * Your own overlay code is now compiled for Java 21 as well. A project that compiles against
   uPortal's jars, such as a Soffit application that uses `uPortal-soffit-renderer`, needs Java 21.
 * Tomcat's `catalina.sh` and `catalina.bat` open the JDK packages that some portlets need. Another
@@ -373,6 +375,20 @@ uPortal 6.0 is compiled for Java 21. On an older Java, Tomcat can't start the po
   `daemon.sh`.
 * A server error that prints the message of a `NullPointerException` now names the null field,
   where Java 11 gave an empty message.
+
+If you have portlets or other Java code of your own, check these changes between Java 11 and 21:
+
+* The default charset is UTF-8 on every platform (since Java 18). Java 11 took it from the operating
+  system, such as windows-1252 on Windows or US-ASCII in the `C` locale. Code that reads or writes
+  text without naming a charset, such as `new FileReader(file)` or `text.getBytes()`, can misread
+  files that were written in the old charset. Pass the charset in the code.
+  `-Dfile.encoding=COMPAT` brings the old default back for the whole JVM.
+* Times in the US English style have a narrow no-break space (U+202F) before AM and PM (since Java
+  20), where Java 11 had an ordinary space. This affects `DateFormat.getTimeInstance` and
+  `DateTimeFormatter.ofLocalizedTime`, and JSPs that use `timeStyle`. A comparison with `3:00 PM`
+  fails, and so does parsing it with those formats. A pattern of your own, such as `h:mm a`, still
+  writes and reads an ordinary space. uPortal itself doesn't use the
+  localized formats.
 
 ## uPortal-start runs Tomcat 9
 
