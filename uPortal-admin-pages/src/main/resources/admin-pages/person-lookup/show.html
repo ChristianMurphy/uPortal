@@ -1,0 +1,66 @@
+<!--/*
+
+    Licensed to Apereo under one or more contributor license
+    agreements. See the NOTICE file distributed with this work
+    for additional information regarding copyright ownership.
+    Apereo licenses this file to you under the Apache License,
+    Version 2.0 (the "License"); you may not use this file
+    except in compliance with the License.  You may obtain a
+    copy of the License at the following location:
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing,
+    software distributed under the License is distributed on an
+    "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+    KIND, either express or implied.  See the License for the
+    specific language governing permissions and limitations
+    under the License.
+
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::content})}">
+<body>
+<div th:fragment="content">
+    <h3 th:text="#{search.for.users}">Search for Users</h3>
+    <form th:action="@{|${adminPage.path}/person|}" method="get" role="search">
+        <div class="form-field">
+            <label class="form-label" for="attribute" th:text="#{type}">Type</label>
+            <select id="attribute" name="attribute" class="form-control">
+                <option value="" th:text="#{default.directory.attributes}">Default</option>
+                <option th:each="name : ${attributes}" th:value="${name}"
+                        th:selected="${name == attribute}"
+                        th:text="${#messages.msgOrNull('attribute.displayName.' + name) ?: name}">mail</option>
+            </select>
+        </div>
+        <div class="form-field">
+            <label class="form-label" for="terms" th:text="#{search.terms}">Search Terms</label>
+            <input id="terms" type="search" name="terms" class="form-control" required
+                   th:value="${terms}">
+        </div>
+        <p>
+            <button type="submit" class="btn-solid theme-primary" th:text="#{search}">Search</button>
+            <a class="btn-outline theme-primary" th:href="@{${adminPage.path}}"
+               th:text="#{cancel}">Cancel</a>
+        </p>
+    </form>
+    <p th:if="${people != null and people.empty}" role="status"
+       th:text="#{no.matching.users}">No matching users</p>
+    <table th:unless="${#lists.isEmpty(people)}" class="table">
+        <thead>
+            <tr>
+                <th scope="col" th:text="#{name}">Name</th>
+                <th scope="col" th:text="#{username}">Username</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="found : ${people}">
+                <td><a th:href="@{${adminPage.path}(person=${found.username})}"
+                       th:text="${found.displayName}">Amy Administrator</a></td>
+                <td><a th:href="@{${adminPage.path}(person=${found.username})}"
+                       th:text="${found.username}">amy</a></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+</body>
+</html>

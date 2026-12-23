@@ -2003,3 +2003,19 @@ Check these points:
 * The page needs Chrome or Edge 111, Firefox 123, or Safari 16.4. An older browser shows the portal
   page with nothing in it. uPortal supports the latest version of each browser and the one before
   ([Supported Browsers](SUPPORTED_BROWSERS.md)).
+
+## Attribute Swapper is an admin page
+
+The Attribute Swapper portlet is now a server-rendered page at `/uPortal/admin/AttributeSwapper`. The
+points under "Toggle Resources Aggregation is an admin page" apply to it as well. The portlet
+definition stays, with its permissions and its `attribute-swapper.*` and `person-lookup.*`
+preferences.
+
+* The flow `WEB-INF/flows/attribute-swapper/`, the context `attributeSwapperContext.xml` and the
+  classes in `org.apereo.portal.portlets.swapper` that belonged to the flow are gone. The bean
+  `attributeSwapperHelper` went with them. A site that changed the JSP moves its change to a copy of
+  `admin-pages/attribute-swapper/show.html`, and for the search for a person to a copy of
+  `admin-pages/person-lookup/show.html`.
+* The search for a person shows every result in one table. The portlet had pages of ten results and
+  filters. `org.apereo.portal.portlets.lookup.PersonLookup.maxResults` still limits the number of
+  results, to 25 by default.

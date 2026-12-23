@@ -49,15 +49,6 @@
 
     <bean id="userLocaleHelper" class="org.apereo.portal.portlets.localization.UserLocaleHelper"/>
 
-
-    <!-- Beans for the attribute-swapper flow -->
-    <bean id="attributeSwapperHelper" class="org.apereo.portal.portlets.swapper.AttributeSwapperHelperImpl">
-        <property name="personAttributeDao" ref="personAttributeDao" />
-    </bean>
-    <bean id="attributeSwapRequestValidator" class="org.apereo.portal.portlets.swapper.AttributeSwapRequestValidator">
-        <property name="attributeSwapperHelper" ref="attributeSwapperHelper" />
-    </bean>
-
     <bean id="personValidator" class="org.apereo.portal.portlets.account.PersonFormValidator"/>
     <!-- Web Flow looks for a validator named after the view-state's model ("<model>Validator").
          The self-edit-account and edit-account flows call their model accountForm. -->

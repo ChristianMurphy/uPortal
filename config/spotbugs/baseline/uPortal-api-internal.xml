@@ -12,8 +12,5 @@
     <Match><Class name="org.apereo.portal.portlets.account.UserAccountHelper"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.portlets.account.UserAccountHelper"/><Method name="getRandomToken"/><Bug pattern="PREDICTABLE_RANDOM"/></Match>
     <Match><Class name="org.apereo.portal.portlets.groupadmin.GroupAdministrationHelper"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.swapper.AttributeSwapperHelperImpl"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.swapper.AttributeSwapperHelperImpl"/><Method name="resetAttributes"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
-    <Match><Class name="org.apereo.portal.portlets.swapper.AttributeSwapperHelperImpl"/><Method name="swapAttributes"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="~org\.apereo\.portal\.portlets\.favorites\.FavoritesUtils\$\d+"/><Method name="getLongId"/><Bug pattern="DM_BOXED_PRIMITIVE_FOR_PARSING"/></Match>
 </FindBugsFilter>
