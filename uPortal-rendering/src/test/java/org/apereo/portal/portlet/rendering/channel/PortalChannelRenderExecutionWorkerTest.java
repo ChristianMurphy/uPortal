@@ -12,7 +12,7 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apereo.portal.portlet.rendering.webcomponent;
+package org.apereo.portal.portlet.rendering.channel;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -39,11 +39,11 @@ import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-public class WebComponentRenderExecutionWorkerTest {
+public class PortalChannelRenderExecutionWorkerTest {
 
     private static final String OUTPUT = "<up-demo locale=\"en\"></up-demo>";
 
-    private WebComponentChannelRenderer renderer;
+    private PortalChannelRenderer renderer;
     private MockHttpServletRequest request;
     private MockHttpServletResponse response;
     private IPortletWindow window;
@@ -51,7 +51,7 @@ public class WebComponentRenderExecutionWorkerTest {
 
     @Before
     public void setUp() {
-        renderer = mock(WebComponentChannelRenderer.class);
+        renderer = mock(PortalChannelRenderer.class);
         request = new MockHttpServletRequest();
         response = new MockHttpServletResponse();
         windowId = mock(IPortletWindowId.class);
@@ -66,13 +66,13 @@ public class WebComponentRenderExecutionWorkerTest {
         when(renderer.render(request, window)).thenReturn(OUTPUT);
     }
 
-    private WebComponentRenderExecutionWorker worker() {
-        return new WebComponentRenderExecutionWorker(renderer, request, response, window);
+    private PortalChannelRenderExecutionWorker worker() {
+        return new PortalChannelRenderExecutionWorker(renderer, request, response, window);
     }
 
     @Test
     public void rendersOnFirstRetrievalNotOnSubmit() throws Exception {
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
 
         worker.submit();
 
@@ -99,7 +99,7 @@ public class WebComponentRenderExecutionWorkerTest {
 
     @Test
     public void reportsTheDefinitionTitleAndNoNewItemsOrLink() throws Exception {
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
         worker.submit();
 
         final PortletRenderResult result = worker.get(1000);
@@ -115,7 +115,7 @@ public class WebComponentRenderExecutionWorkerTest {
     public void rethrowsTheRenderingFailureOnEveryRetrieval() {
         final IllegalArgumentException failure = new IllegalArgumentException("bad channel");
         when(renderer.render(request, window)).thenThrow(failure);
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
         worker.submit();
 
         assertSame(failure, assertThrows(IllegalArgumentException.class, () -> worker.get(1000)));
@@ -129,7 +129,7 @@ public class WebComponentRenderExecutionWorkerTest {
     @Test
     public void writesTheOutputToTheResponseInTheExclusiveWindowState() throws Exception {
         when(window.getWindowState()).thenReturn(IPortletRenderer.EXCLUSIVE);
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
         worker.submit();
 
         worker.getOutput(1000);
@@ -143,7 +143,7 @@ public class WebComponentRenderExecutionWorkerTest {
     public void keepsAContentTypeAlreadySet() throws Exception {
         when(window.getWindowState()).thenReturn(IPortletRenderer.EXCLUSIVE);
         response.setContentType("text/html;charset=ISO-8859-1");
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
         worker.submit();
 
         worker.getOutput(1000);
@@ -153,7 +153,7 @@ public class WebComponentRenderExecutionWorkerTest {
 
     @Test
     public void mustBeSubmittedExactlyOnce() {
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
 
         assertThrows(IllegalStateException.class, () -> worker.get(1000));
 
@@ -163,7 +163,7 @@ public class WebComponentRenderExecutionWorkerTest {
 
     @Test
     public void describesTheExecution() {
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
 
         assertEquals(ExecutionType.RENDER, worker.getExecutionType());
         assertSame(windowId, worker.getPortletWindowId());
@@ -171,7 +171,7 @@ public class WebComponentRenderExecutionWorkerTest {
         assertEquals(-1, worker.getApplicableTimeout());
         assertEquals(0, worker.getWait());
         assertEquals(0, worker.getDuration());
-        assertTrue(worker.toString().contains("WebComponentRenderExecutionWorker"));
+        assertTrue(worker.toString().contains("PortalChannelRenderExecutionWorker"));
 
         worker.cancel();
         assertEquals(0, worker.getCancelCount());
@@ -179,7 +179,7 @@ public class WebComponentRenderExecutionWorkerTest {
 
     @Test
     public void keepsExecutionAttributes() {
-        final WebComponentRenderExecutionWorker worker = worker();
+        final PortalChannelRenderExecutionWorker worker = worker();
 
         assertNull(worker.setExecutionAttribute("a", "1"));
         assertEquals("1", worker.getExecutionAttribute("a"));
