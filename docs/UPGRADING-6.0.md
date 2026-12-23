@@ -2283,3 +2283,30 @@ The calls `/api/assignments/principal/{principal}.json`, `/api/assignments/{enti
 
 They need the same permission as before. A permission that belongs to a deleted person or group is left
 out.
+
+## Groups Administration is an admin page
+
+The Groups Administration portlet (`groupsmanager`) is now a server-rendered page at
+`/uPortal/admin/groupsmanager`. As for the page of Toggle Resources Aggregation above, the portlet
+definition, its permissions and its links stay as they are. The page works without JavaScript.
+
+These things work differently:
+
+* "View Permissions" is shown only to users with the `VIEW_PERMISSIONS` permission. The portlet showed
+  it to everybody, with empty tables for users without the permission.
+* The permission editor has a Save button. The portlet stored each choice at once.
+* A custom group is created in steps of its own, in place of the dialog. The user gives its name, and
+  then chooses the groups to include and the groups to exclude. It needs at least one group. The
+  description that the portal writes for it is in the language of the user who creates it.
+* The names of member groups are links to those groups.
+* "Edit", "Delete" and "Create Member Group" are shown only for a group that its store can change. A
+  group from PAGS or LDAP doesn't have them.
+* Saving the members changes only what the user added or removed. What someone else changed in the
+  meantime stays.
+* A group can't get a member that contains it. The page says which one it is, and the group stays as it was.
+
+The flows `WEB-INF/flows/groups-manager/` and `WEB-INF/flows/edit-group/`, the context
+`GroupsAdministration-portlet.xml` and the class `GroupFormValidator` are gone.
+`GroupAdministrationHelper.updateGroupMembers` takes the members to add and to remove, and not a form. The templates are in
+`admin-pages/` in the folders `groups-manager`, `entity-selector`, `custom-group` and `permission-editor`. The
+flows `entity-selector` and `edit-permission` stay for the portlets that still use them.
