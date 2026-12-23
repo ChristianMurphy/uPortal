@@ -1000,8 +1000,15 @@ public final class PortletAdministrationHelper implements ServletContextAware {
         return states;
     }
 
+    /**
+     * Whether the person may manage portlets of the state in one of the categories.
+     *
+     * @param current the state, or {@code null} for a portlet that was never fully created
+     */
     public boolean hasLifecyclePermission(
-            IPerson person, PortletLifecycleState state, SortedSet<JsonEntityBean> categories) {
+            IPerson person, PortletLifecycleState current, SortedSet<JsonEntityBean> categories) {
+        final PortletLifecycleState state =
+                current != null ? current : PortletLifecycleState.CREATED;
         EntityIdentifier ei = person.getEntityIdentifier();
         IAuthorizationPrincipal ap = authorizationService.newPrincipal(ei.getKey(), ei.getType());
 
