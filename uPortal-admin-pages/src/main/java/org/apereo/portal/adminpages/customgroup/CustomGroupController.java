@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.adminpages.customgroup;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -153,6 +154,14 @@ public abstract class CustomGroupController {
         model.addAttribute("name", group.getName());
         model.addAttribute("description", describe(group, page.getPerson()));
         model.addAttribute("incomplete", isIncomplete(group, page.getPerson()));
+        final List<String> lost = new ArrayList<>();
+        for (final EntitySelection selection : List.of(group.getIncludes(), group.getExcludes())) {
+            lost.addAll(customGroups.entitySelector.getLostNames(selection, page.getPerson()));
+        }
+        model.addAttribute("lost", String.join(", ", lost));
+        final List<List<String>> names = getAllNames(group, page.getPerson());
+        customGroups.drafts.change(
+                session, draft, CustomGroupDraft.class, changed -> changed.setReviewed(names));
         return "custom-group/review";
     }
 
@@ -169,6 +178,11 @@ public abstract class CustomGroupController {
         final CustomGroupDraft group =
                 customGroups.drafts.get(session, draft, CustomGroupDraft.class);
         customGroups.checkParent(page.getPerson(), group.getParentKey());
+        if (!getAllNames(group, page.getPerson()).equals(group.getReviewed())) {
+            // Without a group to exclude, for example, more people would be in the new group
+            model.addAttribute("changed", true);
+            return review(draft, page, session, model);
+        }
         if (isIncomplete(group, page.getPerson())) {
             return redirect(page, draft, "");
         }
@@ -242,6 +256,11 @@ public abstract class CustomGroupController {
                 ? description
                 : description.substring(0, description.offsetByCodePoints(0, MAX_DESCRIPTION - 1))
                         + "…";
+    }
+
+    private List<List<String>> getAllNames(CustomGroupDraft group, IPerson person) {
+        return List.of(
+                getNames(group.getIncludes(), person), getNames(group.getExcludes(), person));
     }
 
     private List<String> getNames(EntitySelection selection, IPerson person) {

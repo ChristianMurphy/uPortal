@@ -15,6 +15,7 @@
 package org.apereo.portal.adminpages.customgroup;
 
 import java.io.Serializable;
+import java.util.List;
 import org.apereo.portal.adminpages.entityselector.EntitySelection;
 
 /** A group whose members follow from other groups, until the user saves it. */
@@ -27,6 +28,7 @@ class CustomGroupDraft implements Serializable {
     private final EntitySelection includes;
     private final EntitySelection excludes;
     private String name;
+    private List<List<String>> reviewed = List.of();
 
     CustomGroupDraft(
             String parentKey,
@@ -56,6 +58,15 @@ class CustomGroupDraft implements Serializable {
 
     void setName(String name) {
         this.name = name;
+    }
+
+    /** The names of the groups to include and to exclude that the user has seen in the review. */
+    List<List<String>> getReviewed() {
+        return reviewed;
+    }
+
+    void setReviewed(List<List<String>> reviewed) {
+        this.reviewed = reviewed;
     }
 
     /** The groups that a member has to be in. */
