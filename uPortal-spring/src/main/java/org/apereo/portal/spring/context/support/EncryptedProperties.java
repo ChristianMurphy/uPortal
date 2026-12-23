@@ -63,7 +63,9 @@ class EncryptedProperties extends Properties {
                             + name
                             + " can't be decrypted with the key in "
                             + PortalPropertySourcesPlaceholderConfigurer
-                                    .JAYSYPT_ENCRYPTION_KEY_VARIABLE,
+                                    .JAYSYPT_ENCRYPTION_KEY_VARIABLE
+                            + ". It must be made with jasypt's default algorithm and"
+                            + " stringOutputType, and without an ivGenerator",
                     e);
         }
     }

@@ -18,6 +18,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -104,6 +105,17 @@ public class PasswordBasedTextEncryptorTest {
                 made.getProperty("text.jwt"),
                 encryptor("standard", "plain")
                         .decrypt(encrypted.substring(0, 76) + "\r\n" + encrypted.substring(76)));
+    }
+
+    @Test
+    public void hexadecimalOutputIsRefusedByName() {
+        final PasswordBasedTextEncryptor encryptor = new PasswordBasedTextEncryptor();
+        encryptor.setStringOutputType("base64");
+        final IllegalArgumentException e =
+                assertThrows(
+                        IllegalArgumentException.class,
+                        () -> encryptor.setStringOutputType("hexadecimal"));
+        assertTrue(e.getMessage(), e.getMessage().startsWith("stringOutputType "));
     }
 
     @Test

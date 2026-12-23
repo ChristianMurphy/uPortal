@@ -155,6 +155,7 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         final IllegalArgumentException e =
                 assertThrows(IllegalArgumentException.class, () -> merged.getProperty("secret"));
         assertTrue(e.getMessage(), e.getMessage().contains("property secret "));
+        assertTrue(e.getMessage(), e.getMessage().contains("ivGenerator"));
         assertFalse(e.getMessage(), e.getMessage().contains("another key"));
     }
 }

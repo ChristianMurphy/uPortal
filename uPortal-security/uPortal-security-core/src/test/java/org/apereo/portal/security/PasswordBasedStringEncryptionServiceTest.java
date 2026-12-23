@@ -1,0 +1,70 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.security;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
+import org.apereo.portal.soffit.service.PasswordBasedTextEncryptor;
+import org.junit.Test;
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.beans.factory.support.BeanDefinitionBuilder;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+
+/** The service as securityContext.xml configures it. */
+public class PasswordBasedStringEncryptionServiceTest {
+
+    private static IStringEncryptionService service(String property, Object value) {
+        final BeanDefinitionBuilder encryptor =
+                BeanDefinitionBuilder.genericBeanDefinition(PasswordBasedTextEncryptor.class)
+                        .addPropertyValue("password", "CHANGEME")
+                        .addPropertyValue(property, value);
+        final DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+        beans.registerBeanDefinition(
+                "stringEncryptionService",
+                BeanDefinitionBuilder.genericBeanDefinition(
+                                PasswordBasedStringEncryptionService.class)
+                        .addPropertyValue("stringEncryptor", encryptor.getBeanDefinition())
+                        .getBeanDefinition());
+        return beans.getBean(IStringEncryptionService.class);
+    }
+
+    @Test
+    public void readsWhatJasyptWrote() {
+        final IStringEncryptionService service = service("keyObtentionIterations", "1000");
+        assertEquals("secret", service.decrypt("oZmRK3mEJJdiw95guAEIsg=="));
+        assertEquals("secret", service.decrypt(service.encrypt("secret")));
+    }
+
+    /**
+     * A setting of jasypt that has no counterpart stops the start, and the message has its name.
+     */
+    @Test
+    public void aSettingWithoutACounterpartIsNamed() {
+        final Object ivGenerator =
+                BeanDefinitionBuilder.genericBeanDefinition("org.jasypt.iv.RandomIvGenerator")
+                        .getBeanDefinition();
+        assertNamed("ivGenerator", ivGenerator);
+        assertNamed("saltGenerator", "any");
+        assertNamed("stringOutputType", "hexadecimal");
+    }
+
+    private static void assertNamed(String property, Object value) {
+        final BeanCreationException e =
+                assertThrows(BeanCreationException.class, () -> service(property, value));
+        assertTrue(e.getMessage(), e.getMessage().contains(property));
+    }
+}
