@@ -1,0 +1,78 @@
+# Handoff: Cache Manager, SQL Query and Snooper as admin pages
+
+Branch `feat/admin-pages-tools` in uPortal and uPortal-start, from `feat/admin-pages-foundation-r2`
+(uPortal `5eb96b8`, uPortal-start `f9fc023c`). In uPortal-start the
+branch starts from `test/admin-portlet-specs` (`fa627b99`), which has the specs of these portlets,
+and repeats the two commits of the foundation. The commit check refuses a merge of the two. It also
+refuses `bb08c298`, the last commit of the spec branch, because its subject has 73 characters. The
+guide is `docs/developer/admin-pages/README.md`.
+
+## Cache Manager: converted
+
+The page is at `/uPortal/admin/cache-manager` and has the four views of the flow: the list, the
+statistics of one cache, and the questions before one cache or all are emptied. Differences from the portlet:
+
+* It says that a cache was emptied.
+* The name of a cache that doesn't exist gets 404. The portlet showed empty statistics.
+* The Spanish and French texts are new, because the old ones were hard to understand. German,
+  Japanese, Latvian, Macedonian and Swedish keep their old texts under the new keys.
+* On a phone each cache name has a line of its own. The table was too wide with the text spacing of
+  WCAG 1.4.12.
+
+The page uses only `CacheManagementHelper`. `feat/cache-provider-caffeine` (`e8c5ba5`) doesn't
+change that class, `CacheDetails` or `CacheStatisticsProvider`. It replaces the code
+behind them. With that branch merged into this one, the
+module compiles and its 54 tests pass. The page hasn't run on such a portal. There, a cache without a limit
+shows 0 as its maximum, and the disk counts are always 0.
+
+The shared stylesheet has one new class, `table-long-names`, for a table of four columns with long
+names in the first.
+
+## SQL Query: not converted, a decision is needed
+
+It isn't a tool for administrators. A site publishes it for a group of users, and its query holds
+expressions such as `${userInfo['user.login.id']}`. Each user sees their own rows in a tab. An admin
+page would leave only a link in that tab. `SqlQuery.cpd.xml` offers it as a general type of portlet,
+and the quickstart doesn't publish it.
+
+I propose a web component with a REST endpoint that gives the rows of one definition. ADR 0012 has
+this rule for widgets. The form of the CONFIG mode becomes an admin page. Open question:
+the `view` preference names a JSP, which can be a site's own. A component can offer a table and
+charts (ADR 0015), and a site's own JSP can't be carried over.
+
+## Snooper: dropping it is proposed
+
+It shows Portal Developers the request that the portal got, its headers, and the languages of the
+portal. It is on the Development tab of the quickstart. A browser's developer tools show the
+request. They don't show what a proxy changed, such as the scheme, the server name and the remote address.
+Tomcat's `RequestDumperFilter` logs those. The portlet is unchanged on this branch.
+
+## Evidence
+
+Local portal on JDK 11 and HSQLDB, Chromium 1243, about 9 GB of memory available.
+
+* The specs of the three portlets and `user-administration.spec.ts`, which empties a cache, passed
+  on the old portlets (10 tests). The tests of `cache-manager.spec.ts` then passed on the page, and no selector or
+  assertion had to change. New tests cover the page without JavaScript, and 403 for
+  student, staff and faculty on each of its URLs.
+* `CacheManagerControllerTest` covers an administrator, a student and a guest for each GET and POST,
+  and a POST without the CSRF token.
+* axe finds nothing on the four views. The layout checks find nothing at the six widths. The first
+  version failed them at 768 and 1024 pixels (headers in two lines) and at 320 pixels (text
+  spacing).
+* In Spanish and French, each view fits at the six widths.
+* "Empty All Caches" on the running portal took the number of entries from 12060 to 140, and the
+  home page and Portlet Administration loaded after that.
+* The replay of 2387 requests found one difference, which is now registered. An administrator's
+  `/p/cache-manager` redirects to the page. With the entries the replay passes.
+
+## Next step
+
+The owner decides about SQL Query and Snooper. The branch is complete without them.
+
+## Proposed LOG rows
+
+| ID | Area | Issue | Status |
+| --- | --- | --- | --- |
+| MOD-I? | Portlets | ADR 0012 lists SQL Query as an admin page. It shows data to end users in tabs. | **Proposed.** It becomes a web component with a REST API, and its configuration an admin page. The owner decides. |
+| MOD-I? | Portlets | ADR 0012 leaves open whether Snooper is dropped. | **Proposed.** Drop it, with a note in UPGRADING-6.0 about `RequestDumperFilter`. The owner decides. |
