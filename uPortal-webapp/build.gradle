@@ -5,7 +5,7 @@ buildscript {
     }
     dependencies {
         classpath "org.jasig.resourceserver:resource-server-core:${resourceServerVersion}"
-        classpath "javax.xml.bind:jaxb-api:${jaxbApiVersion}"
+        classpath "javax.xml.bind:jaxb-api:${resourceServerJaxbApiVersion}"
         classpath 'com.sun.xml.bind:jaxb-xjc:2.3.9'
         classpath 'com.sun.xml.bind:jaxb-impl:2.3.9'
     }
@@ -87,7 +87,7 @@ dependencies {
     compileOnly "${servletApiDependency}"
 
     // EmailPasswordResetNotificationImplTest reads the message that the portal sends
-    testImplementation "org.eclipse.angus:angus-mail:${javaxMailVersion}"
+    testImplementation "org.eclipse.angus:angus-mail:${angusMailVersion}"
     testImplementation "com.tngtech.archunit:archunit-junit4:${archunitVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-driver-api')
@@ -95,7 +95,7 @@ dependencies {
     testImplementation "org.apache.groovy:groovy-test:${groovyTestVersion}"
     testImplementation "org.spockframework:spock-core:${spockVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
-    // First, as in Tomcat, for its own Servlet 4.0 API, which a forward in Tomcat needs
+    // First, as in Tomcat, for its own Servlet 6.0 API, which a forward in Tomcat needs
     testImplementation "org.apache.tomcat.embed:tomcat-embed-core:${tomcatEmbedVersion}"
     testImplementation "${servletApiDependency}"
     testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"
@@ -435,8 +435,8 @@ war {
 
 
 /*
- * Every Spring jar in WEB-INF/lib comes from the Spring 5.3 bloc at the versions in
- * gradle.properties (P4-1). Third-party jars (cernunnos, Pluto 2.1's POMs,
+ * Every Spring jar in WEB-INF/lib comes from the Spring 6.2 bloc at the versions in
+ * gradle.properties (P6-1). Third-party jars (cernunnos, Pluto 2.1's POMs,
  * portlet-jdbc-util) declare Spring 2.0 to 4.3; a module that nothing newer
  * requests would otherwise keep that old version.
  */
@@ -468,7 +468,7 @@ def checkWarSpringJars = tasks.register('checkWarSpringJars') {
             def (artifact, version) = [matcher.group(1), matcher.group(2)]
             def rule = expected.find { pattern, v -> artifact ==~ pattern }
             if (rule == null) {
-                problems << "${entry.name}: not part of the Spring 5.3 bloc this build expects"
+                problems << "${entry.name}: not part of the Spring 6.2 bloc this build expects"
             } else if (rule.value != null && version != rule.value) {
                 problems << "${entry.name}: expected version ${rule.value}"
             }

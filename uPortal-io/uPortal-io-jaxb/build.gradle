@@ -12,11 +12,10 @@ ext {
 }
 
 dependencies {
-    jaxb 'com.sun.xml.bind:jaxb-xjc:2.3.9'
-    jaxb 'com.sun.xml.bind:jaxb-impl:2.3.9'
+    jaxb "com.sun.xml.bind:jaxb-xjc:${jaxbImplVersion}"
+    jaxb "com.sun.xml.bind:jaxb-impl:${jaxbImplVersion}"
     jaxb "jakarta.xml.bind:jakarta.xml.bind-api:${jaxbApiVersion}"
-    jaxb 'org.jvnet.jaxb:jaxb-plugins:1.11.1'
-    jaxb 'org.jvnet.jaxb2_commons:jaxb2-basics-annotate:1.1.0'
+    jaxb "org.jvnet.jaxb:jaxb-plugins:${jaxb2basicsVersion}"
     api "jakarta.xml.bind:jakarta.xml.bind-api:${jaxbApiVersion}"
     api "org.jvnet.jaxb:jaxb-plugins-runtime:${jaxb2basicsVersion}"
 }

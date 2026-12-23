@@ -4,8 +4,8 @@ description = "Apereo uPortal Pluto: Apache Pluto Portlet Container 2.1.0-M3"
 // exclusion that its parent POM (org.apache.portals.pluto:pluto) manages
 dependencies {
     api "org.slf4j:slf4j-api:${slf4jVersion}"
-    api "jakarta.xml.bind:jakarta.xml.bind-api:${plutoJaxbApiVersion}"
-    api "com.sun.xml.bind:jaxb-impl:${plutoJaxbImplVersion}"
+    api "jakarta.xml.bind:jakarta.xml.bind-api:${jaxbApiVersion}"
+    api "com.sun.xml.bind:jaxb-impl:${jaxbImplVersion}"
     api("stax:stax:${plutoStaxVersion}") {
         exclude group: 'stax', module: 'stax-api'
     }
