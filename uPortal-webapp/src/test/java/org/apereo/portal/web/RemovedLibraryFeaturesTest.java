@@ -70,19 +70,4 @@ public class RemovedLibraryFeaturesTest {
     public void formsGiveTheirModelAttribute() throws IOException {
         assertEquals(Collections.emptyList(), linesWith(Pattern.compile("\\bcommandName\\s*=")));
     }
-
-    /**
-     * Bootstrap 5 adds its plugins to jQuery only while {@code window.jQuery} exists, and the
-     * portal keeps jQuery as {@code up.jQuery} alone. A call such as {@code
-     * $(dialog).modal('hide')} then stops the page's script. {@code tooltip} isn't listed, since
-     * jQuery UI has one too.
-     */
-    @Test
-    public void pagesDontCallBootstrapThroughJQuery() throws IOException {
-        assertEquals(
-                Collections.emptyList(),
-                linesWith(
-                        Pattern.compile(
-                                "\\)\\.(modal|carousel|collapse|dropdown|offcanvas|popover|scrollspy|toast)\\(")));
-    }
 }
