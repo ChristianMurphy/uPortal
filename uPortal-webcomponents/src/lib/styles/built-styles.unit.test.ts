@@ -30,4 +30,12 @@ describe('the built stylesheets', () => {
         expect(code).toContain('--control-select-bg-position:left');
         expect(code.match(/:lang\([^)]*\)/g) ?? []).toEqual([]);
     }, 60_000);
+
+    // Without a css target that has light-dark(), the minifier writes variables that a
+    // prefers-color-scheme media query sets, whatever color scheme the portal page has.
+    it('follow the color scheme of the page, not of the operating system', async () => {
+        const code = await builtCode();
+        expect(code).toContain('light-dark(');
+        expect(code).not.toContain('--lightningcss-');
+    }, 60_000);
 });
