@@ -20,29 +20,29 @@
     // A table with long names, such as class names, in the first of its four columns. :host lets a
     // word break anywhere, and the table then squeezes its short columns until their words break.
     // So only the names break that way. On a phone each name has a line of its own, above the
-    // other three cells of its row. The template gives the elements their table roles, which
-    // display takes away.
+    // other three cells of its row, which are as wide as their longest word at least. The template
+    // gives the elements their table roles, which display takes away.
     .table.table-long-names {
-        @media (width >= 768px) {
-            :is(th, td):not(:first-child) {
-                overflow-wrap: break-word;
-            }
+        :is(th, td):not(:first-child) {
+            overflow-wrap: break-word;
+        }
 
+        @media (width >= 768px) {
             thead th {
                 white-space: nowrap;
             }
         }
 
         @media (width < 768px) {
-            &,
-            thead,
-            tbody {
-                display: block;
-            }
+            display: grid;
+            grid-template-columns: repeat(3, minmax(min-content, 1fr));
 
+            thead,
+            tbody,
             tr {
                 display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-column: 1 / -1;
+                grid-template-columns: subgrid;
             }
 
             :is(th, td):first-child {
