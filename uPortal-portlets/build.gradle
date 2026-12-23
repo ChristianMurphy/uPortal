@@ -14,6 +14,7 @@ dependencies {
     api "org.springframework:spring-context-support:${springVersion}"
 
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
+    testImplementation project(':uPortal-pluto:uPortal-pluto-container-driver-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
     testImplementation "${servletApiDependency}"
     testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"

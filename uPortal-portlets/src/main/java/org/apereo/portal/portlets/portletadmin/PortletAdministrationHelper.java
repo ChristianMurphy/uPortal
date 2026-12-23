@@ -435,6 +435,8 @@ public final class PortletAdministrationHelper implements ServletContextAware {
             String value = form.getParameters().get(key).getValue();
             if (!StringUtils.isBlank(value)) {
                 portletDef.addParameter(key, value);
+            } else {
+                portletDef.removeParameter(key);
             }
         }
         portletDef.addParameter(
@@ -801,9 +803,8 @@ public final class PortletAdministrationHelper implements ServletContextAware {
             final String key = parameterEntry.getKey();
             final Attribute value = parameterEntry.getValue();
 
-            if (!parameterNames.contains(key)
-                    || value == null
-                    || StringUtils.isBlank(value.getValue())) {
+            // A blank value stays, because it tells the save to remove the parameter
+            if (!parameterNames.contains(key) || value == null) {
                 parameterEntryItr.remove();
             }
         }
