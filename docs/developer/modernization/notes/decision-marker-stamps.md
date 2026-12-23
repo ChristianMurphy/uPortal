@@ -152,12 +152,12 @@ Seeded faults, each in a copy of the code:
 * The Caffeine branch (`feat/cache-provider-caffeine`) has to add the region
   `org.apereo.portal.security.provider.DecisionCacheMarker` with removals sent and no time to live.
   `IPermissionSet` needs removals only. Its comments on the marker in `HAS_UNBLOCKED_GRANT` go.
-* This branch doesn't change other caches of results that depend on permissions. They expire: the
-  marketplace list per user after 300 s, and the target categories
-  (`AuthorizationImpl.ENTITY_PARENTS_CACHE`) after 180 s.
+* This branch doesn't change the marketplace list per user. It depends on permissions and expires after
+  300 s.
 * A bulk import of permissions removes the marker for each file. The permission sets are read from the
   database again as they are needed, and also between two files.
-* Decisions still don't follow a change of group membership until they expire. That is as before.
+* Group changes, and the target categories in `AuthorizationImpl.ENTITY_PARENTS_CACHE`, are covered by
+  `fix/group-changes-refresh-decisions` (`group-changes-refresh-decisions.md`).
 
 ## Proposed LOG rows
 

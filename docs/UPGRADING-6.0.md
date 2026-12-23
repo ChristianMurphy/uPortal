@@ -1874,8 +1874,7 @@ soon as the removal arrives.** Each node caches its permission decisions in
 `AuthorizationImpl.PRINCIPAL_HAS_PERMISSION` (180 s) and
 `AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT` (300 s). uPortal 6.0 clears both caches
 whenever a permission is added, removed or updated, and the other nodes clear theirs too. Each
-permission change now costs a round of fresh
-permission checks, on every node.
+permission change now costs a round of fresh permission checks, on every node.
 
 An answer from before a permission change isn't used after it. This applies at once on the node that
 made the change. The removal is sent to the other nodes asynchronously, and it applies there as soon
@@ -1895,10 +1894,18 @@ and the class `PermissionImporter` with its property for the beans `permissionSe
 method does nothing. An `IAuthorizationService` of your own that caches permissions needs its own
 version of it, and one that wraps uPortal's has to pass the call on.
 
+**Changes of group members take effect at once too.** When members are added to a local group or
+removed from it, or a local group is deleted, the cached permission answers are refreshed in the same
+way, on every node. Before, they followed when they expired, after some minutes. Each change of a
+group now costs a round of fresh permission checks. PAGS, LDAP and Grouper groups aren't covered:
+their changes apply when the caches expire, as before. Code of your own can listen for
+`GroupMembersChangedEvent`, which comes once for each change.
+
 An import from the command line runs in its own JVM. With
 `org.apereo.portal.cache.cluster.enabled=false` a running portal isn't told about it, so restart the
-portal after you import permissions. With clustering on, the import joins the JGroups cluster and sends its removals to the running nodes, if it uses the same
-database and can connect to their JGroups ports.
+portal after you import permissions. With clustering on, the import joins the JGroups cluster
+and sends its removals to the running nodes, if it uses the same database and can connect
+to their JGroups ports.
 
 The marker's cache has no time to live. When the marker goes, every permission decision and
 permission set is computed again. In your own properties, don't give it one, and keep
