@@ -19,49 +19,96 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
 import java.util.LinkedHashSet;
+import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
+import org.apereo.portal.permission.target.IPermissionTarget.TargetType;
+import org.apereo.portal.portlets.groupselector.EntityEnum;
+import org.apereo.portal.services.GroupService;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
+import org.mockito.MockedStatic;
 
 public class EntityTargetProviderImplTest {
 
     private final IGroupListHelper groupListHelper = mock(IGroupListHelper.class);
+    private MockedStatic<GroupService> groupService;
 
-    private void entity(String type, String key, String name) {
+    @Before
+    public void setUp() {
+        groupService = mockStatic(GroupService.class);
+        // The lookups of a person and of a portlet answer for any key
+        for (final String type : Arrays.asList("person", "portlet")) {
+            when(groupListHelper.getEntity(eq(type), anyString(), anyBoolean()))
+                    .thenAnswer(call -> entity(type, call.getArgument(1), call.getArgument(1)));
+        }
+        group("local.35", "Faculty", EntityEnum.GROUP);
+        group("local.25", "Demonstration", EntityEnum.CATEGORY);
+    }
+
+    @After
+    public void tearDown() {
+        groupService.close();
+    }
+
+    private static JsonEntityBean entity(String type, String key, String name) {
         final JsonEntityBean entity = new JsonEntityBean();
         entity.setEntityType(type);
         entity.setId(key);
         entity.setName(name);
-        when(groupListHelper.getEntity(eq(type), eq(key), anyBoolean())).thenReturn(entity);
+        return entity;
     }
 
-    /** The lookup of a person answers for any key, and says nothing about whether they exist. */
-    @Test
-    public void prefersTheTypeThatReallyHasTheKey() {
-        when(groupListHelper.getEntity(eq("person"), anyString(), anyBoolean()))
-                .thenAnswer(
-                        call -> {
-                            final JsonEntityBean person = new JsonEntityBean();
-                            person.setEntityType("person");
-                            person.setId(call.getArgument(1));
-                            person.setName(call.getArgument(1));
-                            return person;
-                        });
-        entity("group", "local.35", "Faculty");
-        entity("portlet", "PORTLET_ID.7", "Snooper");
-        final EntityTargetProviderImpl provider =
-                new EntityTargetProviderImpl(
-                        new LinkedHashSet<>(
-                                Arrays.asList("person", "portlet", "category", "group")));
-        provider.setGroupListHelper(groupListHelper);
+    /** The lookup of a group finds a category too, and the bean has the type that was asked for. */
+    private void group(String key, String name, EntityEnum type) {
+        final IEntityGroup group = mock(IEntityGroup.class);
+        groupService.when(() -> GroupService.findGroup(key)).thenReturn(group);
+        when(groupListHelper.getEntityType(group)).thenReturn(type);
+        for (final String asked : Arrays.asList("group", "category")) {
+            final JsonEntityBean bean = entity(asked, key, name);
+            when(groupListHelper.getEntity(eq(asked), eq(key), anyBoolean())).thenReturn(bean);
+        }
+    }
 
-        assertEquals("Faculty", provider.getTarget("local.35").getName());
-        assertEquals("Snooper", provider.getTarget("PORTLET_ID.7").getName());
-        assertEquals(
-                IPermissionTarget.TargetType.PERSON, provider.getTarget("amy").getTargetType());
+    private EntityTargetProviderImpl provider(String... types) {
+        final EntityTargetProviderImpl provider =
+                new EntityTargetProviderImpl(new LinkedHashSet<>(Arrays.asList(types)));
+        provider.setGroupListHelper(groupListHelper);
+        return provider;
+    }
+
+    private static void assertTarget(
+            String name, TargetType type, EntityTargetProviderImpl provider, String key) {
+        assertEquals(name, provider.getTarget(key).getName());
+        assertEquals(type, provider.getTarget(key).getTargetType());
+    }
+
+    @Test
+    public void givesACategoryTheTypeCategory() {
+        for (final EntityTargetProviderImpl provider :
+                Arrays.asList(
+                        provider("group", "category"),
+                        provider("category", "group"),
+                        provider("person", "portlet", "category", "group"),
+                        provider("group", "person"),
+                        provider("portlet", "category"))) {
+            assertTarget("Demonstration", TargetType.CATEGORY, provider, "local.25");
+            assertTarget("Faculty", TargetType.GROUP, provider, "local.35");
+        }
+    }
+
+    @Test
+    public void tellsAPersonFromAPortlet() {
+        final EntityTargetProviderImpl provider =
+                provider("portlet", "person", "category", "group");
+
+        assertTarget("amy", TargetType.PERSON, provider, "amy");
+        assertTarget("PORTLET_ID.7", TargetType.PORTLET, provider, "PORTLET_ID.7");
     }
 }
