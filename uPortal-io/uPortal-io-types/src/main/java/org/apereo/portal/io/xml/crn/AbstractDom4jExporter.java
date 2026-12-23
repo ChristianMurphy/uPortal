@@ -31,14 +31,15 @@ import org.dom4j.Element;
 import org.dom4j.io.DocumentSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.oxm.Marshaller;
 import org.springframework.oxm.XmlMappingException;
+import org.springframework.util.Assert;
 
 /** Base class used for exporting DOM4j data */
 public abstract class AbstractDom4jExporter
-        implements IDataExporter<Tuple<String, Element>>, Marshaller {
+        implements IDataExporter<Tuple<String, Element>>, Marshaller, InitializingBean {
     protected final Logger logger = LoggerFactory.getLogger(getClass());
 
     private XmlUtilities xmlUtilities;
@@ -50,15 +51,20 @@ public abstract class AbstractDom4jExporter
         this.xmlUtilities = xmlUtilities;
     }
 
-    @Required
     public void setPortalDataType(IPortalDataType portalDataType) {
         this.portalDataType = portalDataType;
     }
 
-    @Required
     public void setPortalDataRetriever(
             Function<IPortalDataType, Iterable<? extends IPortalData>> portalDataRetriever) {
         this.portalDataRetriever = portalDataRetriever;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        Assert.state(this.portalDataType != null, "The property 'portalDataType' is required");
+        Assert.state(
+                this.portalDataRetriever != null, "The property 'portalDataRetriever' is required");
     }
 
     /* (non-Javadoc)

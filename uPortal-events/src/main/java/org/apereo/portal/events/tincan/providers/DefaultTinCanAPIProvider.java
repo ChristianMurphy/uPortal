@@ -30,8 +30,8 @@ import org.apache.hc.core5.net.WWWFormCodec;
 import org.apereo.portal.events.tincan.om.LrsStatement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.PropertyResolver;
 import org.springframework.http.HttpEntity;
@@ -40,6 +40,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus.Series;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.Assert;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
@@ -135,7 +136,7 @@ import org.springframework.web.client.RestTemplate;
  *     </tr>
  * </table>
  */
-public class DefaultTinCanAPIProvider implements ITinCanAPIProvider {
+public class DefaultTinCanAPIProvider implements ITinCanAPIProvider, InitializingBean {
     protected static final String STATEMENTS_REST_ENDPOINT = "/statements";
     protected static final String STATES_REST_ENDPOINT = "/activities/state";
     private static final String ACTOR_FORMAT =
@@ -190,9 +191,13 @@ public class DefaultTinCanAPIProvider implements ITinCanAPIProvider {
      *
      * @param id the provider id.
      */
-    @Required
     public void setId(String id) {
         this.id = id;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        Assert.state(this.id != null, "The property 'id' is required");
     }
 
     /**

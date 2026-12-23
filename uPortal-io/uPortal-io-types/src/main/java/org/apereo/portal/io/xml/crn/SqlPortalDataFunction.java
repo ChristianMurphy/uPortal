@@ -21,17 +21,18 @@ import javax.sql.DataSource;
 import org.apereo.portal.io.xml.IPortalData;
 import org.apereo.portal.io.xml.IPortalDataType;
 import org.apereo.portal.io.xml.SimpleStringPortalData;
-import org.springframework.beans.factory.annotation.Required;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.util.Assert;
 
 /**
  * Simple Function for use in {@link CernunnosDataExporter#setPortalDataRetriever(Function)} that
  * uses a parameter-less sql query to build a list of IPortalData objects
  */
 public class SqlPortalDataFunction
-        implements Function<IPortalDataType, Iterable<? extends IPortalData>> {
+        implements Function<IPortalDataType, Iterable<? extends IPortalData>>, InitializingBean {
     private JdbcOperations jdbcOperations;
     private String query;
     private String idColumn;
@@ -41,7 +42,6 @@ public class SqlPortalDataFunction
     /**
      * @param query Query to run
      */
-    @Required
     public void setQuery(String query) {
         this.query = query;
     }
@@ -68,11 +68,16 @@ public class SqlPortalDataFunction
         this.descColumn = descColumn;
     }
 
-    @Required
     public void setDataSource(DataSource dataSource) {
         final JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
         jdbcTemplate.afterPropertiesSet();
         this.jdbcOperations = jdbcTemplate;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        Assert.state(this.query != null, "The property 'query' is required");
+        Assert.state(this.jdbcOperations != null, "The property 'dataSource' is required");
     }
 
     @Override

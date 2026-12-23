@@ -24,7 +24,7 @@ import net.oauth.OAuthConsumer;
 import net.oauth.OAuthException;
 import net.oauth.OAuthMessage;
 import net.oauth.OAuthServiceProvider;
-import org.springframework.beans.factory.annotation.Required;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.core.env.PropertyResolver;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
@@ -33,14 +33,18 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.Assert;
 
 /** Interceptor to add the authorization headers required for 0-legged oauth signing of requests. */
-public class ZeroLeggedOAuthInterceptor implements ClientHttpRequestInterceptor {
+public class ZeroLeggedOAuthInterceptor implements ClientHttpRequestInterceptor, InitializingBean {
     private String id;
     private PropertyResolver propertyResolver;
     private RealmOAuthConsumer consumer;
 
-    @Required
     public void setId(String id) {
         this.id = id;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        Assert.state(this.id != null, "The property 'id' is required");
     }
 
     @Resource(name = "propertyResolver")

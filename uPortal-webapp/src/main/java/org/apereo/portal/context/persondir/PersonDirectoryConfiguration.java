@@ -181,8 +181,8 @@ public class PersonDirectoryConfiguration {
     @Bean(name = "personAttributeDao")
     @Qualifier("personAttributeDao")
     public IPersonAttributeDao getPersonAttributeDao() {
-        final PortalRootPersonAttributeDao result = new PortalRootPersonAttributeDao();
-        result.setDelegatePersonAttributeDao(getRequestAttributeMergingDao());
+        final PortalRootPersonAttributeDao result =
+                new PortalRootPersonAttributeDao(getRequestAttributeMergingDao());
         result.setAttributeOverridesMap(getSessionAttributesOverridesMap());
         return result;
     }

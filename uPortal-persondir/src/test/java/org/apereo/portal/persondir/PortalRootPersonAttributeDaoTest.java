@@ -4,14 +4,18 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.apereo.services.persondir.support.IUsernameAttributeProvider;
 import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.apereo.services.persondir.support.SimpleUsernameAttributeProvider;
 import org.junit.Assert;
 import org.junit.Test;
+import org.mockito.Mockito;
 
 public class PortalRootPersonAttributeDaoTest extends PortalRootPersonAttributeDao {
+
+    private static final IPersonAttributeDao DELEGATE = Mockito.mock(IPersonAttributeDao.class);
 
     private static final String USERNAME = "nebuchadnezzar";
     private static final String FIRST_NAME = "Nebuchadnezzar";
@@ -20,10 +24,20 @@ public class PortalRootPersonAttributeDaoTest extends PortalRootPersonAttributeD
     private final IUsernameAttributeProvider usernameAttributeProvider =
             new SimpleUsernameAttributeProvider();
     private final PortalRootPersonAttributeDao portalRootPersonAttributeDao =
-            new PortalRootPersonAttributeDao();
+            new PortalRootPersonAttributeDao(DELEGATE);
 
     public PortalRootPersonAttributeDaoTest() {
+        super(DELEGATE);
         portalRootPersonAttributeDao.setUsernameAttributeProvider(usernameAttributeProvider);
+    }
+
+    @Test
+    public void theDelegateIsRequired() {
+        final Exception e =
+                Assert.assertThrows(
+                        IllegalArgumentException.class,
+                        () -> new PortalRootPersonAttributeDao(null));
+        Assert.assertEquals("delegatePersonAttributeDao can not be null", e.getMessage());
     }
 
     @Test
