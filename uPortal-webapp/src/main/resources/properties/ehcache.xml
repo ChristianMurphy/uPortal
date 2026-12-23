@@ -455,21 +455,35 @@
     <!--
      | Caches search results from findParentGroups() in RDBMEntityGroupStore.
      | - 1 x search criteria
+     | - removals replicated - RDBMEntityGroupStore removes a member's entry when its groups change
      +-->
     <cache name="org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntity"
         eternal="false" maxElementsInMemory="500" overflowToDisk="false" diskPersistent="false"
         timeToIdleSeconds="0" timeToLiveSeconds="300" memoryStoreEvictionPolicy="LRU" statistics="true" >
         <cacheEventListenerFactory class="org.apereo.portal.utils.cache.SpringCacheEventListenerFactory" properties="beanName=insufficientSizeCacheEventListener" listenFor="local" />
+        <cacheEventListenerFactory
+            class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
+            properties="replicateAsynchronously=true,
+                replicatePuts=false,
+                replicateUpdates=false,
+                replicateRemovals=true "/>
     </cache>
 
     <!--
      | Caches search results from findParentGroups() in RDBMEntityGroupStore.
      | - 1 x search criteria
+     | - removals replicated - RDBMEntityGroupStore removes a member's entry when its groups change
      +-->
     <cache name="org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntityGroup"
         eternal="false" maxElementsInMemory="500" overflowToDisk="false" diskPersistent="false"
         timeToIdleSeconds="0" timeToLiveSeconds="300" memoryStoreEvictionPolicy="LRU" statistics="true" >
         <cacheEventListenerFactory class="org.apereo.portal.utils.cache.SpringCacheEventListenerFactory" properties="beanName=insufficientSizeCacheEventListener" listenFor="local" />
+        <cacheEventListenerFactory
+            class="net.sf.ehcache.distribution.jgroups.JGroupsCacheReplicatorFactory"
+            properties="replicateAsynchronously=true,
+                replicatePuts=false,
+                replicateUpdates=false,
+                replicateRemovals=true "/>
     </cache>
 
     <!--
