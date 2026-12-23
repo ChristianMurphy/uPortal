@@ -130,6 +130,12 @@
   for the portal database are now copied to the other nodes, and the `.Query` caches don't
   send their removals any more. See [UPGRADING-6.0.md](UPGRADING-6.0.md).
 
+- **User Administration is a server-rendered page** at
+  `/uPortal/admin/user-administration` in place of a Web Flow portlet.
+  Links to the portlet lead to it. See "User Administration is an admin
+  page" in [UPGRADING-6.0.md](UPGRADING-6.0.md) for the permission that
+  each action needs and for what a site that changed the JSPs has to do.
+
 ## v5.17.3
 
 - substantial frontend modernization landed in [#2915](https://github.com/uPortal-Project/uPortal/pull/2915):

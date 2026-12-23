@@ -490,10 +490,10 @@
     <portlet>
         <portlet-name>UserAdministration</portlet-name>
         <display-name xml:lang="en">User Administration</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
+        <portlet-class>org.apereo.portal.adminpages.AdminPagePortlet</portlet-class>
         <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/UserAdministration-portlet.xml</value>
+            <name>adminPage</name>
+            <value>user-manager</value>
         </init-param>
         <expiration-cache>0</expiration-cache>
         <supports>

@@ -442,25 +442,7 @@ public class UserAccountHelper {
 
     public void updateAccount(IPerson currentUser, PersonForm form) {
 
-        ILocalAccountPerson account;
-
-        // if this is a new user, create an account object with the specified
-        // username
-        if (form.getId() < 0) {
-            account = accountDao.getPerson(form.getUsername());
-            if (account == null) {
-                /*
-                 * Should there be a permissions check to verify
-                 * the user is allowed to create new users?
-                 */
-                account = accountDao.createPerson(form.getUsername());
-            }
-        }
-
-        // otherwise, get the existing account from the database
-        else {
-            account = accountDao.getPerson(form.getId());
-        }
+        final ILocalAccountPerson account = accountDao.getPerson(form.getId());
 
         /*
          * SANITY CHECK #1:  Is the user permitted to modify this account?
