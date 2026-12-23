@@ -176,7 +176,7 @@ public class PortletDetails implements Serializable {
         form.setHasAbout(hasAbout);
     }
 
-    /** A planned date counts for the state that comes before it. */
+    /** A planned date counts for the states that come before it. */
     private void applyPlannedStates(
             PortletDefinitionForm form,
             PortletLifecycleState chosen,
@@ -192,11 +192,15 @@ public class PortletDetails implements Serializable {
         form.setPublishDateTime(publish != null ? Date.from(publish.toInstant()) : null);
 
         ZonedDateTime expiration = null;
-        if (chosen == PortletLifecycleState.PUBLISHED
+        if ((chosen == PortletLifecycleState.APPROVED || chosen == PortletLifecycleState.PUBLISHED)
                 && allowed.contains(PortletLifecycleState.EXPIRED)) {
             expiration = read("expirationDate", expirationDate, expirationTime, errors);
             checkFuture(
                     "expirationDate", expiration, now, "auto.expire.date.must.be.future", errors);
+            if (publish != null && expiration != null && !expiration.isAfter(publish)) {
+                errors.rejectValue(
+                        "expirationDate", "admin.portlet-administration.expire.after.publish");
+            }
         }
         form.setExpirationDateTime(expiration != null ? Date.from(expiration.toInstant()) : null);
     }

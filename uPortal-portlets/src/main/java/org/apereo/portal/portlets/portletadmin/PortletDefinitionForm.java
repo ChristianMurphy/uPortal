@@ -152,22 +152,18 @@ public class PortletDefinitionForm implements Serializable {
          */
         final PortletLifecycleState lifecycleState = def.getLifecycleState();
         this.setLifecycleState(lifecycleState);
-        final IPortletLifecycleEntry lastLifecycleEntry =
-                def.getLifecycle().isEmpty()
-                        ? null
-                        : def.getLifecycle().get(def.getLifecycle().size() - 1);
-        if (lastLifecycleEntry != null
-                && !lastLifecycleEntry.getLifecycleState().equals(lifecycleState)) {
-            /*
-             * We're in one state, but there's a future date
-             * where we automatically switch to another.
-             */
-            switch (lastLifecycleEntry.getLifecycleState()) {
+        // We're in one state, but there can be future dates where we automatically switch to others
+        final Date now = new Date();
+        for (final IPortletLifecycleEntry entry : def.getLifecycle()) {
+            if (entry.getDate().before(now)) {
+                continue;
+            }
+            switch (entry.getLifecycleState()) {
                 case PUBLISHED:
-                    this.setPublishDateTime(lastLifecycleEntry.getDate());
+                    this.setPublishDateTime(entry.getDate());
                     break;
                 case EXPIRED:
-                    this.setExpirationDateTime(lastLifecycleEntry.getDate());
+                    this.setExpirationDateTime(entry.getDate());
                     break;
                 default:
                     // Other lifecycle states are not affected by this consideration

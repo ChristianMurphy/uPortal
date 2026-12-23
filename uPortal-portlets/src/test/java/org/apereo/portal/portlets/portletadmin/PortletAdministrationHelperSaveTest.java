@@ -228,4 +228,25 @@ public class PortletAdministrationHelperSaveTest {
         assertEquals("true", definition.getParameter("editable").getValue());
         assertEquals("false", definition.getParameter("hasHelp").getValue());
     }
+
+    @Test
+    public void keepsThePlannedPublicationAndExpiration() {
+        final Date publish = new Date(System.currentTimeMillis() + 86_400_000);
+        final Date expire = new Date(publish.getTime() + 86_400_000);
+        setState(PortletLifecycleState.APPROVED);
+        definition.updateLifecycleState(PortletLifecycleState.PUBLISHED, admin, publish);
+        definition.updateLifecycleState(PortletLifecycleState.EXPIRED, admin, expire);
+        final PortletDefinitionForm form = new PortletDefinitionForm(definition);
+        assertEquals(PortletLifecycleState.APPROVED, form.getLifecycleState());
+
+        helper.savePortletRegistration(admin, form);
+
+        final List<IPortletLifecycleEntry> entries = definition.getLifecycle();
+        final IPortletLifecycleEntry published = entries.get(entries.size() - 2);
+        final IPortletLifecycleEntry expired = entries.get(entries.size() - 1);
+        assertEquals(PortletLifecycleState.PUBLISHED, published.getLifecycleState());
+        assertEquals(publish, published.getDate());
+        assertEquals(PortletLifecycleState.EXPIRED, expired.getLifecycleState());
+        assertEquals(expire, expired.getDate());
+    }
 }

@@ -935,6 +935,17 @@ public final class PortletAdministrationHelper implements ServletContextAware {
         return new Tuple<>(portletAppId, portletName);
     }
 
+    private void planExpiration(
+            PortletDefinitionForm form, IPortletDefinition portletDef, IPerson publisher) {
+        if (form.getExpirationDateTime() != null
+                && hasLifecyclePermission(
+                        publisher, PortletLifecycleState.EXPIRED, form.getCategories())) {
+            // We are also the 'expirer' if we scheduled the portlet for (future) expiration...
+            portletDef.updateLifecycleState(
+                    PortletLifecycleState.EXPIRED, publisher, form.getExpirationDateTime());
+        }
+    }
+
     private void updateLifecycleState(
             PortletDefinitionForm form, IPortletDefinition portletDef, IPerson publisher) {
 
@@ -1013,17 +1024,10 @@ public final class PortletAdministrationHelper implements ServletContextAware {
                     portletDef.updateLifecycleState(
                             PortletLifecycleState.PUBLISHED, publisher, form.getPublishDateTime());
                 }
+                planExpiration(form, portletDef, publisher);
                 break;
             case PUBLISHED:
-                // Check for an expiration date...
-                if (form.getExpirationDateTime() != null
-                        && hasLifecyclePermission(
-                                publisher, PortletLifecycleState.EXPIRED, form.getCategories())) {
-                    // We are also the 'expirer' if we scheduled the portlet for (future)
-                    // expiration...
-                    portletDef.updateLifecycleState(
-                            PortletLifecycleState.EXPIRED, publisher, form.getExpirationDateTime());
-                }
+                planExpiration(form, portletDef, publisher);
                 if (isInMaintenanceRange(stopDate, restartDate, now)) {
                     portletDef.updateLifecycleState(PortletLifecycleState.MAINTENANCE, publisher);
                 }
