@@ -74,6 +74,7 @@ import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.dlm.remoting.UpdatePreferencesServlet;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
+import org.apereo.portal.layout.node.IUserLayoutNodeDescription;
 import org.apereo.portal.layout.node.UserLayoutFolderDescription;
 import org.apereo.portal.layout.om.IStylesheetDescriptor;
 import org.apereo.portal.layout.om.IStylesheetUserPreferences;
@@ -1032,6 +1033,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final IUserLayoutFolderDescription renamed =
                 (IUserLayoutFolderDescription) second.getNode(left);
         renamed.setName("Renamed");
+        // Fetched here, because getNode waits too
+        final IUserLayoutNodeDescription leftNode = second.getNode(left);
 
         final Map<String, Callable<?>> operations = new LinkedHashMap<>();
         operations.put("updateNode", () -> second.updateNode(renamed));
@@ -1046,7 +1049,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         operations.put("getNextSiblingId", () -> second.getNextSiblingId(left));
         operations.put("getPreviousSiblingId", () -> second.getPreviousSiblingId(right));
         operations.put("getChildIds", () -> second.getChildIds(root));
-        operations.put("canAddNode", () -> second.canAddNode(second.getNode(left), root, right));
+        operations.put("canAddNode", () -> second.canAddNode(leftNode, root, right));
         operations.put("canMoveNode", () -> second.canMoveNode(right, root, left));
         operations.put("canDeleteNode", () -> second.canDeleteNode(right));
         operations.put("moveNode", () -> second.moveNode(right, root, left));
