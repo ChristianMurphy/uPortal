@@ -24,6 +24,7 @@ import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.JoinType;
 import javax.persistence.criteria.Root;
+import org.apereo.portal.dao.usertype.FunctionalNameType;
 import org.apereo.portal.jpa.BasePortalJpaDao;
 import org.apereo.portal.jpa.OpenEntityManager;
 import org.apereo.portal.permission.IPermissionActivity;
@@ -89,6 +90,10 @@ public class JpaPermissionOwnerDao extends BasePortalJpaDao implements IPermissi
     @OpenEntityManager(unitName = BasePortalJpaDao.PERSISTENCE_UNIT_NAME)
     @Override
     public IPermissionOwner getPermissionOwner(String fname) {
+        if (!FunctionalNameType.isValid(fname)) {
+            // The column's converter would refuse it with an exception
+            return null;
+        }
         final NaturalIdQuery<PermissionOwnerImpl> query =
                 this.createNaturalIdQuery(PermissionOwnerImpl.class);
         query.using(PermissionOwnerImpl_.fname, fname);

@@ -26,6 +26,7 @@ import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.ParameterExpression;
 import javax.persistence.criteria.Root;
 import org.apache.commons.lang.Validate;
+import org.apereo.portal.dao.usertype.FunctionalNameType;
 import org.apereo.portal.hibernate.DelegatingHibernateIntegrator.HibernateConfiguration;
 import org.apereo.portal.hibernate.HibernateConfigurationAware;
 import org.apereo.portal.jpa.BasePortalJpaDao;
@@ -245,6 +246,10 @@ public class JpaPortletDefinitionDao extends BasePortalJpaDao
     @PortalTransactionalReadOnly
     @OpenEntityManager(unitName = PERSISTENCE_UNIT_NAME)
     public IPortletDefinition getPortletDefinitionByFname(String fname) {
+        if (!FunctionalNameType.isValid(fname)) {
+            // The column's converter would refuse it with an exception
+            return null;
+        }
         final NaturalIdQuery<PortletDefinitionImpl> query =
                 this.createNaturalIdQuery(PortletDefinitionImpl.class);
         query.using(PortletDefinitionImpl_.fname, fname);

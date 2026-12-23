@@ -395,7 +395,7 @@ public class StringColumnTypesTest extends BasePortalJpaDaoTest {
                 () -> createTenant("", Collections.emptyMap()));
         assertFailsWith(
                 "Value being stored 'not valid' does not validate against pattern: ",
-                () -> this.execute(() -> permissionOwnerDao.getPermissionOwner("not valid")));
+                () -> this.execute(() -> findTenants("not valid")));
         assertEquals(
                 Integer.valueOf(0),
                 jdbc.queryForObject("SELECT COUNT(*) FROM UP_TENANT", Integer.class));
@@ -417,11 +417,18 @@ public class StringColumnTypesTest extends BasePortalJpaDaoTest {
                         assertThrows(
                                 "In a call to Hibernate",
                                 PersistenceException.class,
-                                () -> permissionOwnerDao.getPermissionOwner("not valid")));
+                                () -> findTenants("not valid")));
         assertThrows(
                 "At the commit, where Spring translates it",
                 JpaSystemException.class,
                 () -> createTenant("not valid", Collections.emptyMap()));
+    }
+
+    private List<?> findTenants(String fname) {
+        return getEntityManager()
+                .createQuery("SELECT t.fname FROM JpaTenant t WHERE t.fname = :fname")
+                .setParameter("fname", fname)
+                .getResultList();
     }
 
     /** How many statements Hibernate prepares to write what the action changed */
