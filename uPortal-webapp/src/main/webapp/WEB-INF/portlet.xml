@@ -533,25 +533,6 @@
     </portlet>
 
     <portlet>
-        <portlet-name>SelfEditAccount</portlet-name>
-        <display-name xml:lang="en">Edit My Portal Account</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
-        <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/SelfEditAccount-portlet.xml</value>
-        </init-param>
-        <expiration-cache>0</expiration-cache>
-        <supports>
-            <mime-type>text/html</mime-type>
-            <portlet-mode>VIEW</portlet-mode>
-        </supports>
-        <supported-locale>en</supported-locale>
-        <portlet-info>
-            <title>Edit My Portal Account</title>
-        </portlet-info>
-    </portlet>
-
-    <portlet>
         <portlet-name>FragmentAudit</portlet-name>
         <display-name xml:lang="en">Audit DLM Fragments</display-name>
         <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
