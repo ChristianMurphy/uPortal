@@ -568,6 +568,9 @@ public class ChannelListController {
                             + iconUrl.getName();
             throw new IllegalArgumentException(msg);
         }
+        if (iconUrl.getValue() == null) {
+            return iconUrl; // an import can store a parameter without a value
+        }
         final String value = spELService.parseString(iconUrl.getValue(), req);
         return new IPortletDefinitionParameter() {
             @Override
