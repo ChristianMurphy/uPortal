@@ -2,7 +2,7 @@
 
 `SourceUnchangedIT` runs a dry run, a copy and a verification with a source account that may only read,
 for each database server. It compares the source before and after each of them. UPGRADING-6.0 lists
-the rights as the test grants them. The copy tool needed no change.
+the rights as the test grants them. The copy tool itself isn't changed.
 
 ## By hand, on databases that 5.17.9 had created and filled
 
