@@ -99,6 +99,11 @@
   [UPGRADING-6.0.md](UPGRADING-6.0.md).
 - **dom4j 1.6.1 → 2.2.0**, now `org.dom4j:dom4j`. The packages are the
   same. Exclude `dom4j:dom4j` if a library in your overlay brings it.
+  dom4j no longer loads external DTDs, and leaves out their entities
+  without an error: see [UPGRADING-6.0.md](UPGRADING-6.0.md).
+- **Unused libraries removed.** `spring-ldap-core-tiger`,
+  `webjars-locator-core`, `classgraph` and `xml-apis` are no longer in
+  the web application. An overlay that uses one must declare it.
 - **Joda-Time removed from the database mappings and the event
   aggregation API.** The event, event aggregation and cookie entities
   map `java.time` types, and Joda-Time, Jadira's Joda-Time types and
