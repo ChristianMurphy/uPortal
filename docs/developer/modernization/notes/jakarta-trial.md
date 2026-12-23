@@ -88,12 +88,19 @@ answers of the two portals with each other gives 579 equal answers, 1,753 that d
 | 1 | `/basiclti-portlet/pages/proxy.jsp` says UTF-8 and not ISO-8859-1 | not looked for |
 | 3 | The namespace prefixes in `/api/entity` answers have other numbers | JAXB 4. The namespaces are the same |
 
-The security matrix has 39 changed cells, all from the first two rows. No role gains access, and the
+Before that fix, the security matrix has 39 changed cells, all from the first two rows. No role gains access, and the
 CSRF and sign-in checks give the same results as on `javax`.
 
-**The trailing slash needs a decision before the switch.** A client that sends it gets 404. Spring 6.2
-has `UrlHandlerFilter`, which can redirect or accept such an address. The other choice is a section in
-UPGRADING-6.0. I didn't try the filter.
+**Addresses with a slash at the end keep working** (owner, 2026-12-23). Spring 6.2's
+`UrlHandlerFilter` does it, in `TrailingSlashConfiguration` and `web.xml`. With it, the replay has no
+lost access. The first row of the table is gone, and so is the guest's `/api/v5-0/people/me/`. The other
+30 differences stay. About the filter:
+
+* Its patterns are compared with the whole path, `/uPortal` included. The form in Spring's
+  documentation, `/api/**`, matches only a portal at the root, and does nothing here without an error.
+* `/api/portlet-list/` is mapped with the slash. The patterns leave it out.
+* It has to run after Spring Security. It throws on an address with a doubled slash, which then answers
+  500. Spring Security refuses that address with 400 first.
 
 ## Failures by class
 
@@ -105,7 +112,7 @@ UPGRADING-6.0. I didn't try the filter.
 | CSRF token | 1 cause, 26 failed tests | first POST | Security 6 expects a masked token. Set `CsrfTokenRequestAttributeHandler` |
 | `intercept-url` without `access` | 1 line | boot | Security 6 refuses it. Say `access="permitAll"` |
 | Injection by generic type | 10 places in 8 files. 1 failed, and I found the others by reading | first request to the REST servlet, or first use of the portlet | Spring 6.2 matches type arguments strictly. The beans are typed `LoginAggregationDao<LoginAggregationImpl>`, and the callers ask for `LoginAggregationDao<LoginAggregation>`. Ask for `<? extends LoginAggregation>` |
-| Trailing slash | 5 routes in the replay | first request by a client that sends it | see the replay above |
+| Trailing slash | 5 routes in the replay | first request by a client that sends it | `UrlHandlerFilter`, see the replay above |
 | Message of a nested exception | 3 failed tests and 1 more | log output | `NestedRuntimeException.getMessage()` leaves out the cause since Spring 6. The schema tool logged it, and now asks for the most specific cause |
 | `@Required` | 26 files, 2 XML files | compile | removed in Spring 6 |
 | `Assert` without a message | 20 calls, 13 files | compile | removed in Spring 6 |
@@ -189,8 +196,7 @@ The rewrite can come after the switch.
 
 1. The removed APIs and the runtime breaks (`refactor/spring-6-removed-apis` and
    `refactor/spring-6-runtime-breaks`).
-2. The trailing slash and `X-XSS-Protection`, once the owner has decided. On `javax`, the replay then
-   shows only that change.
+2. `X-XSS-Protection`, once the owner has decided. On `javax`, the replay then shows only that change.
 3. Caffeine. Without it the switch needs the copied Spring classes and two extra jars.
 4. The runtime JDK 21 for the portal (P4-2), in CI and in the Docker images. After it, class files for
    Java 17. Both have to be done before the switch, because Spring 6.2 is compiled for Java 17.
@@ -203,7 +209,7 @@ first two don't compile alone:
 1. The output of `rename.sh`, run on the tip of that day
 2. The library versions, the XJC coordinates and the excludes for the second dom4j,
    `jakarta.servlet-api` and mail 1.4.1
-3. The edits that need the new APIs: the scheduler, the request wrapper and Pluto's removed methods,
+3. The trailing slash filter, and the edits that need the new APIs: the scheduler, the request wrapper and Pluto's removed methods,
    `determineTransactionManager`, `initBinder`, and the comparison tests that go
 
 In uPortal-start: `tomcatVersion`, `jakartaTransform=true`, the portlet API in `shared/lib`, the class
@@ -262,7 +268,8 @@ uPortal's WAR holds `jakarta.servlet-api` 6.0.0, from the Jakarta Tags API. Excl
 
 | ID | Row |
 | --- | --- |
-| MOD-I? | Spring 6 answers 404 for an address with a slash at the end, such as `/api/groups/`. The HTTP replay finds it on five routes. The owner chooses between `UrlHandlerFilter` and a section in UPGRADING-6.0. |
+| MOD-I? | Spring 6 answers 404 for an address with a slash at the end, such as `/api/groups/`. The HTTP replay finds it on five routes. |
+| MOD-D? | API addresses with a slash at the end keep working after the switch, through `UrlHandlerFilter` (owner, 2026-12-23). |
 | MOD-I? | On Jakarta the PostgreSQL schema has zero drift from 5.17, and CAS sign-in and proxy tickets work with CAS client 4.0.4 and CAS 8.0.2. |
 | MOD-I? | uPortal runs on Spring 6.2.19, `hibernate-core-jakarta` 5.6.15 and Tomcat 10.1.63 on HSQLDB, with the 14 other bundled WARs converted. 467 Playwright tests pass (`notes/jakarta-trial.md`). |
 | MOD-I? | `dataExport` of layouts fails on a layout that needs a request (`No ServletRequestAttributes`). Not related to Jakarta. |
