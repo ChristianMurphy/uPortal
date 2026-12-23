@@ -2025,8 +2025,20 @@ The actions are `renameTab`, `removeElement`, `moveElement`, `movePortlet`, `mov
 `moveTab`, `changeColumns`, `addPortlet`, `addFolder` and `updateAttributes`. `updatePermissions`
 already answered 400 with `{"error": "Invalid node id <id>"}`.
 
-The page doesn't tell the user that the change failed, and it shows the change until the page is
-loaded again.
+The page still shows the change until it is loaded again, and now says that the change wasn't
+saved (see the next section).
+
+## A layout change that fails is reported and taken back
+
+When the page can't save a change to the layout, it now shows "Your change to the page wasn't
+saved. Reload the page to see your saved layout." until the user closes the message. In 5.x the
+user didn't see a message. The text is the key `error.persisting.layout.change`, in English, Spanish and
+French. A site that has its own text for that key should check that it still fits.
+
+The portal also reads the user's saved layout again after a failed action. Before, the part of the
+change that had worked stayed in the session, and the user's next change saved it.
+`changeColumns` now answers 500 when its save fails, where it answered 200. `addTab` answers 400 for
+a column width that isn't a number, and saves the tab together with its columns.
 
 ## Portlet resources send Cache-Control
 
