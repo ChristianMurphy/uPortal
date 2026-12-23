@@ -18,6 +18,7 @@ import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import javax.servlet.http.HttpSession;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
@@ -95,9 +96,10 @@ public class GroupsController {
         }
         final EntitySelection selection =
                 new EntitySelection(
-                        List.of(groupType),
-                        false,
-                        groupListHelper.getRootEntity(groupType.toString()));
+                                List.of(groupType),
+                                false,
+                                groupListHelper.getRootEntity(groupType.toString()))
+                        .withCustomGroups();
         return "redirect:"
                 + page.getPath()
                 + "/select/"
@@ -113,7 +115,7 @@ public class GroupsController {
             HttpSession session,
             Model model) {
         final EntitySelection selection = drafts.get(session, draft, GroupChoice.class).selection;
-        model.addAttribute("draft", draft);
+        model.addAttribute("path", "/select/" + draft);
         model.addAttribute("selector", entitySelector.view(selection, entity, q, page.getPerson()));
         return "groups-manager/select";
     }
@@ -138,7 +140,7 @@ public class GroupsController {
         final EntitySelection selection = drafts.get(session, draft, GroupChoice.class).selection;
         if (change.goesOn() && !selection.isEmpty()) {
             final JsonEntityBean group =
-                    entitySelector.getSelected(selection).stream()
+                    entitySelector.getSelected(selection, page.getPerson()).stream()
                             .findFirst()
                             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             drafts.remove(session, draft);
@@ -155,6 +157,12 @@ public class GroupsController {
         final GroupForm group = access.getViewableGroup(page.getPerson(), key);
         final IPerson person = page.getPerson();
         model.addAttribute("group", group);
+        final List<JsonEntityBean> members =
+                group.getMembers().stream()
+                        .filter(member -> entitySelector.canView(page.getPerson(), member))
+                        .collect(Collectors.toList());
+        model.addAttribute("members", members);
+        model.addAttribute("hiddenCount", group.getMembers().size() - members.size());
         model.addAttribute("canEdit", helper.canEditGroup(person, key));
         model.addAttribute("canDelete", helper.canDeleteGroup(person, key));
         model.addAttribute("canCreateMember", helper.canCreateMemberGroup(person, key));

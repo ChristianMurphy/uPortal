@@ -109,6 +109,19 @@ public class GroupDraftControllerTest {
     }
 
     @Test
+    public void keepsAMemberThatTheUserMayNotView() throws Exception {
+        groups.mvc.denying("amy");
+        final String members = groups.start(get(URL + "/group/members").param("key", EVERYONE));
+        assertEquals(Set.of("group:local.14"), keys(groups.show(members)));
+
+        groups.post(post(members).param("next", ""));
+
+        final ArgumentCaptor<GroupForm> saved = ArgumentCaptor.forClass(GroupForm.class);
+        verify(groups.helper).updateGroupMembers(saved.capture(), any());
+        assertEquals(List.of(groups.staff, groups.amy), saved.getValue().getMembers());
+    }
+
+    @Test
     public void cancelsWithoutAChange() throws Exception {
         final String members = groups.start(get(URL + "/group/members").param("key", STAFF));
 

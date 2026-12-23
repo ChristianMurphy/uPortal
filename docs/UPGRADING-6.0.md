@@ -2022,5 +2022,5 @@ These things work differently:
 
 The flows `WEB-INF/flows/groups-manager/` and `WEB-INF/flows/edit-group/`, the context
 `GroupsAdministration-portlet.xml` and the class `GroupFormValidator` are gone. The templates are in
-`admin-pages/groups-manager/`, `admin-pages/entity-selector/` and `admin-pages/permission-editor/`. The
+`admin-pages/` in the folders `groups-manager`, `entity-selector`, `custom-group` and `permission-editor`. The
 flows `entity-selector` and `edit-permission` stay for the portlets that still use them.

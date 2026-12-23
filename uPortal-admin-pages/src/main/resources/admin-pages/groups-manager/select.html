@@ -20,9 +20,8 @@
 */-->
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::content})}">
 <body>
-<div th:fragment="content" th:with="path=|/select/${draft}|">
+<div th:fragment="content">
     <div th:replace="~{entity-selector/selector :: selector(${path}, #{select.group}, #{select.group.to.manage}, #{next}, true)}"></div>
-    <th:block th:replace="~{groups-manager/custom-link :: link(|select/${draft}|)}"></th:block>
 </div>
 </body>
 </html>

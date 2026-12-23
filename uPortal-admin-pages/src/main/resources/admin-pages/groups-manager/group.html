@@ -34,11 +34,12 @@
     <h4 th:text="#{members}">Members</h4>
     <p th:if="${group.members.isEmpty()}" th:text="#{no.members}">No Members</p>
     <ul class="group-member">
-        <li th:each="member : ${group.members}">
+        <li th:each="member : ${members}">
             <a th:if="${member.entityType.group}" th:href="@{|${adminPage.path}/group|(key=${member.id})}" th:text="${member.name}">Staff</a>
             <span th:unless="${member.entityType.group}" th:text="${member.name ?: member.id}">Amy</span>
         </li>
     </ul>
+    <p th:if="${hiddenCount > 0}" th:text="#{admin.groups-manager.hidden(${hiddenCount})}">2 more that you may not view</p>
     <p th:if="${canEdit}"><a th:href="@{|${adminPage.path}/group/members|(key=${group.key})}" th:text="#{edit.members}">Edit Members</a></p>
 
     <p><a class="btn-solid theme-primary" th:href="@{${adminPage.path}}" th:text="#{done}">Done</a></p>

@@ -18,7 +18,7 @@ parts and has an older form of the URLs.
 | `confirmRemove` | `/group/delete?key=` |
 | `viewGroupPermissions` | `/group/permissions?key=` |
 | `edit-permission` (subflow) | `/permission`, the shared editor |
-| The dialog "Add Custom Group" | `/custom-group/` and its steps |
+| The dialog "Add Custom Group" | `/custom-group/`, the shared steps |
 
 ## Choices for the owner to confirm
 
@@ -32,7 +32,7 @@ parts and has an older form of the URLs.
   group with a person in it and deletes that group. Save, the search results and the
   selection are buttons on the page and links in the flow, so the spec and its helpers now accept
   both. The changed spec also passed on the portlet, in Integration run 51235486821.
-* Module tests: `uPortal-admin-pages` has 148. Those of the page send every GET and POST as an
+* Module tests: `uPortal-admin-pages` has 168. Those of the page send every GET and POST as an
   administrator, a student and a guest, and every POST without the CSRF token. They also cover
   missing single permissions, with the check at the last step. Names come in several scripts.
 * axe with the WCAG 2.1 A and AA rules finds nothing in 15 views of the page, the permission editor

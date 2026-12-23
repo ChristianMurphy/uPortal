@@ -150,7 +150,7 @@ public class GroupDraftController {
         form.setType(group.getType());
         form.setName(group.getDetails().getName());
         form.setDescription(group.getDetails().getDescription());
-        form.setMembers(entitySelector.getSelected(group.getMembers()));
+        form.setMembers(entitySelector.getSelected(group.getMembers(), page.getPerson()));
         final JsonEntityBean parent = groupListHelper.getEntity(group.getType(), parentKey, false);
         helper.createGroup(form, parent, page.getPerson());
         drafts.remove(session, draft);
@@ -166,7 +166,7 @@ public class GroupDraftController {
         final GroupForm group = access.getEditableGroup(page.getPerson(), key);
         final EntitySelection members = newSelection(group.getType());
         for (final JsonEntityBean member : group.getMembers()) {
-            members.add(member);
+            members.addStored(member);
         }
         return redirect(
                 page,
@@ -186,7 +186,7 @@ public class GroupDraftController {
             HttpSession session,
             Model model) {
         final GroupDraft group = drafts.get(session, draft, GroupDraft.class);
-        model.addAttribute("draft", draft);
+        model.addAttribute("path", "/draft/" + draft + "/members");
         model.addAttribute("name", group.getDetails().getName());
         model.addAttribute("isNew", group.getKey() == null);
         model.addAttribute(
@@ -224,7 +224,7 @@ public class GroupDraftController {
             return redirect(page, draft, "");
         }
         final GroupForm form = access.getEditableGroup(page.getPerson(), key);
-        form.setMembers(entitySelector.getSelected(group.getMembers()));
+        form.setMembers(entitySelector.getSelected(group.getMembers(), page.getPerson()));
         helper.updateGroupMembers(form, person);
         drafts.remove(session, draft);
         Notice.success(
@@ -238,7 +238,8 @@ public class GroupDraftController {
                 EntityEnum.GROUP.toString().equalsIgnoreCase(groupType)
                         ? List.of(EntityEnum.GROUP, EntityEnum.PERSON)
                         : List.of(EntityEnum.CATEGORY, EntityEnum.PORTLET);
-        return new EntitySelection(types, true, groupListHelper.getRootEntity(groupType));
+        return new EntitySelection(types, true, groupListHelper.getRootEntity(groupType))
+                .withCustomGroups();
     }
 
     private static String redirect(AdminPageFrame page, String draft, String step) {

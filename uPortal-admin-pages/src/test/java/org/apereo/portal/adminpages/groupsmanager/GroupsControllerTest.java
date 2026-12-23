@@ -153,6 +153,13 @@ public class GroupsControllerTest {
         final Document readOnly = groups.show(GROUP + "?key=" + EVERYONE);
         assertEquals("View Permissions", readOnly.select(".buttons a").text());
         assertTrue(readOnly.select("a[href*=members]").isEmpty());
+
+        groups.mvc.denying(STAFF);
+        assertEquals(
+                "Amy 1 more that you may not view.",
+                groups.show(GROUP + "?key=" + EVERYONE)
+                        .select(".group-member, .group-member + p")
+                        .text());
     }
 
     @Test
