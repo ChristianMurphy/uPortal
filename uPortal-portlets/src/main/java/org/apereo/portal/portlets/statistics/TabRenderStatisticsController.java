@@ -64,7 +64,7 @@ public class TabRenderStatisticsController
 
     @Autowired
     @Qualifier(value = "jpaTabRenderAggregationDao")
-    private TabRenderAggregationDao<TabRenderAggregation> tabRenderDao;
+    private TabRenderAggregationDao<? extends TabRenderAggregation> tabRenderDao;
 
     @Autowired
     @Qualifier(value = "jpaAggregatedGroupLookupDao")
@@ -131,7 +131,7 @@ public class TabRenderStatisticsController
     @Override
     protected BaseAggregationDao<TabRenderAggregation, TabRenderAggregationKey>
             getBaseAggregationDao() {
-        return this.tabRenderDao;
+        return (TabRenderAggregationDao<TabRenderAggregation>) tabRenderDao;
     }
 
     @Override

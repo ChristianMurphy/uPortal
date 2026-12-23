@@ -55,11 +55,11 @@ public class PopularPortletsService {
 
     @Autowired
     public PopularPortletsService(
-            PortletLayoutAggregationDao<PortletLayoutAggregation> portletLayoutDao,
+            PortletLayoutAggregationDao<? extends PortletLayoutAggregation> portletLayoutDao,
             AggregatedGroupLookupDao aggregatedGroupLookupDao,
             IPortletDefinitionDao portletDefinitionDao,
             IAuthorizationService authorizationService) {
-        this.portletLayoutDao = portletLayoutDao;
+        this.portletLayoutDao = (PortletLayoutAggregationDao<PortletLayoutAggregation>) portletLayoutDao;
         this.aggregatedGroupLookupDao = aggregatedGroupLookupDao;
         this.portletDefinitionDao = portletDefinitionDao;
         this.authorizationService = authorizationService;
