@@ -2284,6 +2284,12 @@ The calls `/api/assignments/principal/{principal}.json`, `/api/assignments/{enti
 They need the same permission as before. A permission that belongs to a deleted person or group is left
 out.
 
+## Rights on all groups don't cover portlet categories
+
+A permission such as `VIEW_GROUP` on `ALL_GROUPS` covers groups, and one on `ALL_CATEGORIES` covers
+portlet categories. If administrators who have a permission on `ALL_GROUPS` work with categories too,
+grant it on `ALL_CATEGORIES` as well.
+
 ## Groups Administration is an admin page
 
 The Groups Administration portlet (`groupsmanager`) is now a server-rendered page at
@@ -2314,8 +2320,8 @@ flows `entity-selector` and `edit-permission` stay for the portlets that still u
 ## Cache Manager is an admin page
 
 Cache Manager is now a server-rendered page at `/uPortal/admin/cache-manager`. The points of
-[the section above](#toggle-resources-aggregation-is-an-admin-page) apply to it as well. Your portlet definition and its permissions stay as
-they are, and `/p/cache-manager` leads to the page. The REST endpoint that empties all caches
+[Toggle Resources Aggregation](#toggle-resources-aggregation-is-an-admin-page) apply to it as well.
+Your portlet definition and its permissions stay as they are, and `/p/cache-manager` leads to the page. The REST endpoint that empties all caches
 hasn't changed.
 
 * After a cache is emptied, the page says so above the list.

@@ -34,8 +34,7 @@ One commit each, in this order.
 4. **Page cache.** The CSRF token was in the key of the theme cache. The theme now writes a
    placeholder, and a step after the cache puts the token in. Needed for the next commit only.
    The placeholder is random and changes with each start, so only the theme can write it. The cache
-   holds an event in its place and not the text. A cached page works on every node and after a
-   restart.
+   holds an event in its place and not the text.
 5. **BREACH protection.** `XorCsrfTokenRequestAttributeHandler`.
 6. **Request cache.** `matchingRequestParameterName` is `continue`.
 7. **AuthorizationFilter** for all dispatcher types, in place of `FilterSecurityInterceptor`.
