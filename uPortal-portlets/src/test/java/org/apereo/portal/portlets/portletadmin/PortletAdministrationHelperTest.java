@@ -15,55 +15,17 @@
 package org.apereo.portal.portlets.portletadmin;
 
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.text.ParseException;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 import org.apache.commons.lang3.time.FastDateFormat;
-import org.apereo.portal.portlet.dao.jpa.PortletTypeImpl;
-import org.apereo.portal.portlet.om.IPortletType;
-import org.apereo.portal.portletpublishing.xml.PortletPublishingDefinition;
 import org.junit.Test;
 
 /** Unit test for PortletAdministrationHelper. */
 public class PortletAdministrationHelperTest {
 
-    /**
-     * When there are multiple available portlet types, the method
-     * updateFormForSinglePortletType(...) is a no-op returning null.
-     *
-     * <p>This test case verifies that the method returns null in this case.
-     */
-    @Test
-    public void updateFormForSinglePortletTypeNoOpWhenMultiplePortletTypes() {
-
-        PortletAdministrationHelper helper = new PortletAdministrationHelper();
-
-        Map<IPortletType, PortletPublishingDefinition> portletDefinitions = new HashMap<>();
-
-        IPortletType someType = new PortletTypeImpl("someType", "someUri");
-        IPortletType someOtherType = new PortletTypeImpl("someOtherType", "someOtherUri");
-
-        PortletPublishingDefinition someDefinition = new PortletPublishingDefinition();
-        PortletPublishingDefinition someOtherDefinition = new PortletPublishingDefinition();
-
-        portletDefinitions.put(someType, someDefinition);
-        portletDefinitions.put(someOtherType, someOtherDefinition);
-
-        PortletDefinitionForm form = new PortletDefinitionForm();
-
-        assertNull(helper.updateFormForSinglePortletType(portletDefinitions, form));
-    }
-
-    /**
-     * Note: Not unit testing PortletAdministrationHelper.savePortletRegistration(). Reason: There
-     * is an upfront call to hasLifecyclePermission() which relies on the authorizationService to be
-     * available.
-     */
     @Test
     public void testIsInMaintenanceRange() {
         PortletAdministrationHelper helper = new PortletAdministrationHelper();

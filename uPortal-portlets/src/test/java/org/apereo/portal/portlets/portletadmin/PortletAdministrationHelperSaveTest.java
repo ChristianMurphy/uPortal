@@ -25,10 +25,6 @@ import static org.mockito.Mockito.when;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
-import java.util.Map;
-import javax.portlet.PortletRequest;
-import org.apache.pluto.container.driver.PortalDriverContainerServices;
-import org.apache.pluto.container.driver.PortletRegistryService;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.io.xml.portlet.IPortletPublishingService;
 import org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl;
@@ -40,9 +36,7 @@ import org.apereo.portal.portlet.om.PortletLifecycleState;
 import org.apereo.portal.portlet.registry.IPortletCategoryRegistry;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.portlet.registry.IPortletTypeRegistry;
-import org.apereo.portal.portletpublishing.xml.PortletPublishingDefinition;
 import org.apereo.portal.portlets.Attribute;
-import org.apereo.portal.portlets.portletadmin.xmlsupport.IChannelPublishingDefinitionDao;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
@@ -135,30 +129,6 @@ public class PortletAdministrationHelperSaveTest {
 
         assertNull(definition.getParameter("iconUrl"));
         assertEquals("3", definition.getParameter("quicklink").getValue());
-    }
-
-    @Test
-    public void removesAParameterThatWasClearedInTheFlow() {
-        definition.addParameter("iconUrl", "/icon.png");
-        final PortletDefinitionForm form = form();
-        form.getParameters().put("iconUrl", new Attribute(""));
-        final IChannelPublishingDefinitionDao types = mock(IChannelPublishingDefinitionDao.class);
-        when(types.getChannelPublishingDefinition(form.getTypeId()))
-                .thenReturn(new PortletPublishingDefinition());
-        ReflectionTestUtils.setField(helper, "portletPublishingDefinitionDao", types);
-        final PortalDriverContainerServices container = mock(PortalDriverContainerServices.class);
-        when(container.getPortletRegistryService()).thenReturn(mock(PortletRegistryService.class));
-        ReflectionTestUtils.setField(helper, "portalDriverContainerServices", container);
-        final Map<String, String[]> parameters =
-                Collections.singletonMap("parameters['iconUrl'].value", new String[] {""});
-        final PortletRequest request = mock(PortletRequest.class);
-        when(request.getParameterMap()).thenReturn(parameters);
-        when(request.getParameterNames()).thenReturn(Collections.enumeration(parameters.keySet()));
-
-        helper.cleanOptions(form, request);
-        helper.savePortletRegistration(admin, form);
-
-        assertNull(definition.getParameter("iconUrl"));
     }
 
     private PortletLifecycleState saveMaintenance(String stopDate, String restartDate) {

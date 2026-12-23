@@ -37,8 +37,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Set;
+import org.apache.commons.lang3.SerializationUtils;
 import org.apereo.portal.adminpages.AdminPagesMvc;
 import org.apereo.portal.portlet.om.PortletLifecycleState;
+import org.apereo.portal.portlets.StringListAttribute;
 import org.apereo.portal.portlets.portletadmin.PortletDefinitionForm;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
@@ -579,5 +581,20 @@ public class PortletDraftControllerTest {
 
         assertEquals(List.of(), portlets.saved);
         assertEquals(URL, portlets.follow(get(url)));
+    }
+
+    /** A site can keep its sessions in Redis. */
+    @Test
+    public void keepsADraftOutsideTheServer() {
+        final PortletDefinitionForm form = new PortletDefinitionForm();
+        form.setTitle("News");
+        form.addCategory(portlets.library);
+        form.getPortletPreferences().put("a", new StringListAttribute(new String[] {"1"}));
+
+        final PortletDraft copy = SerializationUtils.clone(new PortletDraft(form));
+
+        assertEquals("News", copy.getDetails().getTitle());
+        assertEquals(Set.of(portlets.library), copy.getForm().getCategories());
+        assertEquals("1", copy.getForm().getPortletPreferences().get("a").getValue().get(0));
     }
 }
