@@ -460,7 +460,7 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                 final boolean readOnly = isReadOnly(profile);
                                 int layoutId =
                                         readOnly
-                                                ? profile.getLayoutId()
+                                                ? existingLayoutId(userId, profile.getLayoutId())
                                                 : getLayoutID(userId, profile.getProfileId());
 
                                 // First time, grab the default layout for this user
@@ -1607,6 +1607,19 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
         public String getName() {
             return null;
         }
+    }
+
+    /** The layout id, or 0 if the user has no such layout */
+    private int existingLayoutId(final int userId, final int layoutId) {
+        return jdbcOperations
+                        .queryForList(
+                                "SELECT LAYOUT_ID FROM UP_USER_LAYOUT WHERE USER_ID=? AND LAYOUT_ID=?",
+                                Integer.class,
+                                userId,
+                                layoutId)
+                        .isEmpty()
+                ? 0
+                : layoutId;
     }
 
     /**

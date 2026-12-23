@@ -534,6 +534,19 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 "SELECT USER_NAME FROM UP_USER WHERE USER_ID = ?", String.class, userId);
     }
 
+    /** The export of a subscriber when a fragment owner's profile was imported without a layout */
+    @Test
+    public void exportOfASubscriberWhenTheFragmentOwnerHasNoLayout() {
+        importAll();
+        deleteLayout(FIXTURE_LO);
+        assertEquals(1, profile(FIXTURE_LO, "default").getLayoutId());
+        final List<String> rows = rows(FIXTURE_LO);
+
+        assertNotNull(export("fixture-zoe"));
+
+        assertEquals("the owner's rows", rows, rows(FIXTURE_LO));
+    }
+
     private void deleteLayout(int userId) {
         for (final String table :
                 new String[] {"UP_LAYOUT_PARAM", "UP_LAYOUT_STRUCT", "UP_USER_LAYOUT"}) {

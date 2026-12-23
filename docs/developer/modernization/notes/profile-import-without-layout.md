@@ -11,6 +11,10 @@ query are the same on `master`.
 system's layout, as at a first sign-in, and the first save stores a layout. It is one query as before,
 with a join. Rows that are stored already work too, so sites don't have to repair them.
 
+An export looks up layouts with a read-only profile, whose layout id doesn't come from that query. It
+makes the same check. Without it, the export of a subscriber failed when a fragment's owner had an
+imported profile and no layout.
+
 The import still writes 1. With 0, a user with a layout would lose it under any profile but `default`:
 the import stores the layout for `default` only, and the profiles come first. A test pins this.
 
