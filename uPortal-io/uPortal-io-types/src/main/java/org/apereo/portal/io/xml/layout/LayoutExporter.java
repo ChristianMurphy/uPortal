@@ -70,7 +70,7 @@ public class LayoutExporter extends AbstractDom4jExporter {
             this.userLayoutStore.setLayoutImportExportCache(profileCache);
 
             final IUserProfile userProfile =
-                    userLayoutStore.getUserProfileByFname(
+                    userLayoutStore.readUserProfileByFname(
                             person, UserProfile.DEFAULT_PROFILE_FNAME);
             final Element layoutElement = userLayoutStore.exportLayout(person, userProfile);
 
