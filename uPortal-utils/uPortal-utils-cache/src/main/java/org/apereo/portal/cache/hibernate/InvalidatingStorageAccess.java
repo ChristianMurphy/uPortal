@@ -15,6 +15,7 @@
 package org.apereo.portal.cache.hibernate;
 
 import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.hibernate.cache.spi.access.SoftLock;
 import org.hibernate.cache.spi.support.DomainDataStorageAccess;
 import org.hibernate.engine.spi.SharedSessionContractImplementor;
 import org.jspecify.annotations.Nullable;
@@ -37,7 +38,14 @@ final class InvalidatingStorageAccess implements DomainDataStorageAccess {
 
     @Override
     public void putIntoCache(Object key, Object value, SharedSessionContractImplementor session) {
-        cache.put(key, value);
+        if (value instanceof SoftLock) {
+            // Hibernate locks the entry before a change. After the commit it puts the new state, or
+            // another lock when the first one is gone, as after a late removal from another node.
+            // That lock replaces nothing here, but another node may have cached the old state.
+            cache.putAndRemoveElsewhere(key, value);
+        } else {
+            cache.put(key, value);
+        }
     }
 
     @Override
