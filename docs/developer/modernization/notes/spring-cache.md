@@ -324,14 +324,14 @@ check.
   listeners, the expired-element eviction job, the `Map` adapter, and third-party Ehcache
   users. They get thin uPortal interfaces in later PRs. spring-modules-cache is removed.
   Behaviour, sizes, TTLs and replication are unchanged.
-* **MOD-I? (Caching):** `CacheProviderFactory` (`CacheFactory`/`MapCacheFactoryBean`) creates
+* **MOD-I672 (Caching):** `CacheProviderFactory` (`CacheFactory`/`MapCacheFactoryBean`) creates
   any unconfigured cache from `defaultCache` (1000 entries, 600 s TTL, not replicated) with
   only a warning. Several Hibernate regions also have no entry and get the same defaults; they
   are listed in the note. Impact: a typo or rename silently changes size, TTL and replication.
   Plan: `CacheConfigurationCoverageTest` for the application names now, and P4-3 sets
   `missing_cache_strategy=fail` for Hibernate and makes `MapCacheProvider` fail on unknown
   names.
-* **MOD-I? (Caching):** `ehcache.xml` has entries that nothing references:
+* **MOD-I672 (Caching):** `ehcache.xml` has entries that nothing references:
   * `web.skin.Resources` and `web.skin.Resources_DocumentFragment`;
   * `layout.dlm.NODEREF_CACHE`;
   * the CAS `EhcacheBackedProxyGrantingTicketStorageImpl.cache`;

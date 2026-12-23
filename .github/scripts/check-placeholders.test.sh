@@ -53,26 +53,26 @@ save() { git add -A && git commit -q -m "$1"; }
 topic() { git checkout -q -b "$1" "$base"; }
 
 # The tip: the guide mentions a placeholder, and the note of a topic that has landed still has one.
-printf '# Guide\n\nThe coordinator numbers each `MOD-I?` row.\n' > docs/guide.md
-printf '# Old topic\n\n| MOD-I? | a row of a topic that has landed |\n' > docs/notes/old.md
+printf '# Guide\n\nThe coordinator numbers each `MOD-I672` row.\n' > docs/guide.md
+printf '# Old topic\n\n| MOD-I672 | a row of a topic that has landed |\n' > docs/notes/old.md
 printf 'code\n' > src/main.txt
 save 'the tip'
 base=$(git rev-parse HEAD)
 
 topic new-row
-printf '# New topic\n\n| MOD-I? | a new row |\n' > docs/notes/new.md
+printf '# New topic\n\n| MOD-I672 | a new row |\n' > docs/notes/new.md
 save 'a new row'
 topic mention
 printf 'Number each `MOD-D?` row before the landing.\n' >> docs/guide.md
 save 'a mention in backticks'
 topic all-kinds
-printf '| MOD-I? | a row |\n| MOD-D? | a decision |\nRuns: RUNS_PLACEHOLDER\nStart: START_SHA\n' >> docs/guide.md
+printf '| MOD-I672 | a row |\n| MOD-D? | a decision |\nRuns: RUNS_PLACEHOLDER\nStart: START_SHA\n' >> docs/guide.md
 save 'one placeholder of each kind'
 topic plus
-printf 'First line\n++ MOD-I? on a line that starts with two plus signs\n' > docs/notes/plus.md
+printf 'First line\n++ MOD-I672 on a line that starts with two plus signs\n' > docs/notes/plus.md
 save 'a line that starts with ++'
 topic space
-printf '| MOD-I? | a row |\n' > 'docs/notes/my note.md'
+printf '| MOD-I672 | a row |\n' > 'docs/notes/my note.md'
 save 'a file name with a space'
 topic upper-case
 printf 'Runs: RUNS_RESULT\nHead: HEAD_SHA\nTime: TIME7_RESULT\n' > docs/notes/upper.md
@@ -91,7 +91,7 @@ save 'number the old row'
 git checkout -q new-row
 
 row "placeholder added in a new file"                            "$R" 1 \
-    "::error file=docs/notes/new.md,line=3,title=Placeholder::MOD-I? is still a placeholder" "$base" new-row
+    "::error file=docs/notes/new.md,line=3,title=Placeholder::MOD-I672 is still a placeholder" "$base" new-row
 row "mention in backticks"                                       "$R" 0 "0 placeholder(s) found." "$base" mention
 row "one of each kind, appended to a file"                       "$R" 1 "4 placeholder(s) found." "$base" all-kinds
 row "line number of an appended line"                            "$R" 1 \

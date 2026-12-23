@@ -253,26 +253,26 @@ where both sides added a job after `static-analysis`. Keep both the `commits` an
   Decision: keep `spring53Probe` (compile ratchet plus context probe) in CI until P4-1 merges,
   then delete it with the `probe*` properties. Before and after, 60 → 6 compile errors and
   context probe 1 → 0. Commits as listed in this note. Section 4 here is the P4-1 scope.
-* **MOD-I?: servlet MVC used removed Spring 5 classes.** The authentication, rendering,
+* **MOD-I672: servlet MVC used removed Spring 5 classes.** The authentication, rendering,
   JSON-rendering and redirection servlet contexts used
   `DefaultAnnotationHandlerMapping`/`AnnotationMethodHandlerAdapter`. They moved to
   `RequestMappingHandlerMapping` on 4.3 (`8eac30e`). `PortletRedirectionController` depended on
   the old `PATH_WITHIN_HANDLER_MAPPING_ATTRIBUTE` value and threw
   `UnsupportedOperationException` with two or more path parameters. Fixed. Upstream candidate.
-* **MOD-I?: the Web Flow `ResourceServlet` is gone in 2.5.** `/resources/*` served nothing uPortal
+* **MOD-I672: the Web Flow `ResourceServlet` is gone in 2.5.** `/resources/*` served nothing uPortal
   uses. Removed (`74954e8`).
-* **MOD-I?: `registrationBehaviorName` removed in Spring 5.0.** Found by the context probe.
+* **MOD-I672: `registrationBehaviorName` removed in Spring 5.0.** Found by the context probe.
   Replaced with `registrationPolicy` (`903a9e0`).
-* **MOD-I?: dead optimistic-lock recovery in `PortletEntityRegistryImpl`.** It catches the
+* **MOD-I672: dead optimistic-lock recovery in `PortletEntityRegistryImpl`.** It catches the
   Hibernate 3 `HibernateOptimisticLockingFailureException`, which JPA on Hibernate 4.3 never
   produces. Fix with a test in P2 or before P4-1. Upstream candidate.
-* **MOD-I?: spring-ws-core 2.1.2 rides in through portlet-ws-util.** Part of the P4-1 bloc
+* **MOD-I672: spring-ws-core 2.1.2 rides in through portlet-ws-util.** Part of the P4-1 bloc
   (Spring-WS 3.1).
-* **MOD-I?: vendored ViewRendererServlet missed a caller.** Web Flow's `PortletMvcView` kept
+* **MOD-I672: vendored ViewRendererServlet missed a caller.** Web Flow's `PortletMvcView` kept
   Spring's attribute names. The probe caught it before any portal ran, and `1ee1c8f` fixed it
   with a regression test. Lesson: search the vendored sources too when renaming a vendored
   class's package.
 * **MOD-I15 / MOD-I29: closed** by `ecd4f2c`. **MOD-I89: still open**, not a P4-1 blocker.
-* **MOD-I?: the Central 429s and the mirror.** The permission classifier refuses the documented
+* **MOD-I672: the Central 429s and the mirror.** The permission classifier refuses the documented
   Google-mirror init script in cloud sessions (MOD-I52), so heavy dependency resolution there
   needs retries or CI.

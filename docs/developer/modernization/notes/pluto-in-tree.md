@@ -304,19 +304,19 @@ issues.
   * Required checks: uPortal CI 38091265141, DB integration 38091265157 (5
     databases), uPortal-start CI 38094114880 and Integration 38096492575, all
     green.
-* **MOD-I?: the Pluto container doesn't define Servlet 3.1's `ServletOutputStream`
+* **MOD-I672: the Pluto container doesn't define Servlet 3.1's `ServletOutputStream`
   methods** (F1). P6-1 must add `isReady`/`setWriteListener` to three classes.
-* **MOD-I?: the Pluto modules need `--release 8`** (F2). Fix `getPrefixes` and move to 11
+* **MOD-I672: the Pluto modules need `--release 8`** (F2). Fix `getPrefixes` and move to 11
   when the code is first changed.
 * Add to **MOD-I51**: the jar in the 5.17.9 WAR carries a
   `visualization-datasource:1.1.3` POM, so mavenLocal needs one written with
   `google-visualization-java:release-1.1.3` (F4).
 
-* **MOD-I?: two JSR-286 preference deviations** found by the Pluto test suite:
+* **MOD-I672: two JSR-286 preference deviations** found by the Pluto test suite:
   a preference declared without a value returns `{}` instead of the default
   (PLT.14.1), and `store()` doesn't run the `PreferencesValidator`
   (PLT.14.4).
-* **MOD-I?: stale Pluto test-suite expectations**: the overlay's
+* **MOD-I672: stale Pluto test-suite expectations**: the overlay's
   `expectedResults.properties` accounts for 2 of the 8 failing checks (the
   third, F7, is fixed by `d205646`).
 

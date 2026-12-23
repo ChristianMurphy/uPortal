@@ -441,7 +441,7 @@ The rules that agents hit most often:
   .github/scripts/check-placeholders.sh "$(git merge-base origin/feat/uportal-6 <topic head>)" <topic head>
   ```
 
-  It fails on a `MOD-I?`, `MOD-D?`, `RUNS_PLACEHOLDER` or `START_SHA` that the topic adds to a
+  It fails on a `MOD-I672`, `MOD-D?`, `RUNS_PLACEHOLDER` or `START_SHA` that the topic adds to a
   Markdown file, and exits 2 when it can't run, such as on a revision that isn't a commit. Use the
   merge base, as for `check-freeze-store.py`: with the tip as the first argument, the check
   blames the topic for placeholders that the tip has numbered since. Use `origin/` refs, because

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks that Markdown files hold no placeholder the coordinator must fill in before a landing:
-# MOD-I?, MOD-D?, and an upper-case name that ends in _PLACEHOLDER, _RESULT, _RESULTS, _SHA, _TODO,
+# MOD-I672, MOD-D?, and an upper-case name that ends in _PLACEHOLDER, _RESULT, _RESULTS, _SHA, _TODO,
 # _TBD or _FIXME, such as RUNS_PLACEHOLDER, START_SHA or RUNS_RESULT. A placeholder inside
 # backticks is a mention, such as in the agent guide, and is skipped.
 #

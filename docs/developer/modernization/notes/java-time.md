@@ -227,4 +227,4 @@ removed by deleting the call once the other side is `java.time`:
   entities goes through `JodaTimeConversions` only. The Marketplace JSON keeps epoch milliseconds.
   The entities, DAOs and the aggregation engine (61 files) remain, to be converted with the
   Hibernate 5.2 step behind the persistence and analytics goldens.
-* **MOD-I?: the `portal.properties` example `purgeDelay=P1H` was invalid** (fixed to `PT1H`).
+* **MOD-I672: the `portal.properties` example `purgeDelay=P1H` was invalid** (fixed to `PT1H`).

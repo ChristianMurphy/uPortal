@@ -41,7 +41,7 @@ in 9 and flaky tests in 10. `LOG.md` beside it is the record.
 
 ## Notes, evidence, report
 * Keep a note `docs/developer/modernization/notes/<topic>.md` on your branch with the cause, the
-  evidence and proposed LOG rows as `MOD-I?`. Don't edit `LOG.md`.
+  evidence and proposed LOG rows as `MOD-I672`. Don't edit `LOG.md`.
 * A fix needs a test or run that fails before and passes after. Push runs must pass; say which
   uPortal commit uPortal-start's runs built. Re-run once only a job that stopped before any test ran.
 * The coordinator reviews your topic with oss-review before it is merged, so keep the diff to its

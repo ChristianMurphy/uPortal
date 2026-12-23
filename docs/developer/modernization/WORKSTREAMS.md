@@ -41,7 +41,7 @@ behind it.
   `docs/developer/modernization/notes/<topic>.md`: what changed, results
   of the required checks with run IDs, findings, and what's left.
 * **Log entries:** workstreams propose LOG.md entries in their handoff
-  note, using placeholders (`MOD-I?`, `MOD-D?`). The integrator assigns
+  note, using placeholders (`MOD-I672`, `MOD-D?`). The integrator assigns
   the numbers when merging, so parallel branches don't collide. Local agents that started earlier
   keep reserved blocks: DB matrix MOD-I107 to I119, Hibernate 5.2
   I120 to I129, WS14 I130 to I139, persistence goldens I140 to I149, e2e

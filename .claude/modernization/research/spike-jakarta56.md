@@ -272,8 +272,8 @@ Proposed LOG rows (for the coordinator, not edited by me):
 * `MOD-D?` P6 is split: the namespace switch keeps Hibernate 5.6 through
   `hibernate-core-jakarta` 5.6.15 on Spring 6.2, and Hibernate 6.6 becomes P6-3. Evidence: this
   report.
-* `MOD-I?` There is no Jakarta build of `hibernate-ehcache`. The `javax` build fails on
+* `MOD-I672` There is no Jakarta build of `hibernate-ehcache`. The `javax` build fails on
   `hibernate-core-jakarta` with `ClassNotFoundException: javax.transaction.SystemException`
   unless a `javax` JTA API jar is present.
-* `MOD-I?` Caffeine's JCache provider warns `BadPath` for Hibernate's `##NaturalId` region
+* `MOD-I672` Caffeine's JCache provider warns `BadPath` for Hibernate's `##NaturalId` region
   names and falls back to defaults. S6b must create regions in code.
