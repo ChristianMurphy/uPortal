@@ -16,11 +16,11 @@ didn't check for null. They now answer 4xx. `UPGRADING-6.0.md` has the table.
 ## `/api/preferences` (MOD-I326)
 
 These addresses have answered 500 since they were added, because Spring never injects what the controller
-needs. Nothing in uPortal calls them, and they never worked, so remove them and the section in API.md.
+needs. Nothing in uPortal calls them, and they never worked, so they and the section in API.md are removed.
 
 ## LOG rows
 
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |
-| MOD-I? | REST API | Requests with unknown or unreadable input, or without the right, answered 500 | **Fixed** (`fix/api-error-answers`). They answer 400, 401, 403 or 404. |
+| MOD-I683 | REST API | Requests with unknown or unreadable input, or without the right, answered 500 | **Fixed** (`fix/api-error-answers`). They answer 400, 401, 403 or 404. |
 | MOD-I326 | REST API | `/api/preferences/**` answered 500, because the controller is never injected | **Fixed** (`fix/api-error-answers`). The addresses are removed. |
