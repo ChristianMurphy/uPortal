@@ -132,6 +132,9 @@ public class JpaMessageDao extends BasePortalJpaDao implements IMessageDao {
         final Message msg = new MessageImpl(code, locale, value);
 
         this.getEntityManager().persist(msg);
+        // Fails here, and not at the commit, when the message exists. The rollback then clears the
+        // persistence context, and the caller can go on.
+        this.getEntityManager().flush();
 
         return msg;
     }
