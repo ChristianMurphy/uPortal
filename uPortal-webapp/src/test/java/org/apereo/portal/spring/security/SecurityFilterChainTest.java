@@ -231,6 +231,18 @@ public class SecurityFilterChainTest {
         assertEquals("reads of the token", 0, reads.get());
     }
 
+    @Test
+    public void theSecurityHeadersKeepTheirValues() throws Exception {
+        final MockHttpServletResponse response = send(get("/index.jsp", null));
+
+        assertEquals("1; mode=block", response.getHeader("X-XSS-Protection"));
+        assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
+        assertEquals("DENY", response.getHeader("X-Frame-Options"));
+        assertEquals(
+                "no-cache, no-store, max-age=0, must-revalidate",
+                response.getHeader("Cache-Control"));
+    }
+
     /** As in Spring Security 6, in place of the deprecated FilterSecurityInterceptor. */
     @Test
     public void authorizationFilterLetsEveryRequestThrough() throws Exception {
