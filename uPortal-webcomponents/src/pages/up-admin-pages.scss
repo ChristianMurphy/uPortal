@@ -4,6 +4,7 @@
 // font size, as shared-styles.ts does for the components (see vite.config.ts).
 @use '../lib/styles/bootstrap';
 @use 'bootstrap/scss/content/lists';
+@use 'bootstrap/scss/forms/check';
 
 // The host defaults of the components (hostStyles in shared-styles.ts)
 :host {
@@ -95,5 +96,86 @@
 
     .selection-basket li {
         margin-block-end: 0.25rem;
+    }
+
+    // Parts of a form beside each other, one below the other on a small screen
+    .form-columns {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+        gap: 0 1.5rem;
+    }
+
+    legend {
+        font-size: 1rem;
+        font-weight: 500;
+    }
+
+    summary {
+        margin-block-end: 0.5rem;
+        font-weight: 500;
+    }
+
+    // A field with a button or a second field beside it
+    .date-and-time {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+
+        > .form-control {
+            flex: 0 1 14rem;
+            inline-size: auto;
+        }
+    }
+
+    // The search and the filters above a list
+    .portlet-filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1rem;
+        align-items: end;
+        margin-block-end: var(--spacer);
+
+        > .portlet-categories {
+            flex: 1 1 100%;
+            order: 1;
+
+            > fieldset {
+                columns: 14rem;
+            }
+        }
+
+        > button {
+            margin-block-end: var(--spacer);
+        }
+    }
+
+    // Words such as "Published" don't fit into a column of a phone
+    .portlet-table {
+        hyphens: auto;
+    }
+
+    .portlet-config section > button {
+        margin-block-end: var(--spacer);
+    }
+
+    .portlet-actions > a {
+        margin-inline-end: 0.75rem;
+    }
+
+    .setting textarea {
+        margin-block-end: 0.5rem;
+    }
+
+    // The dates that count only for one lifecycle state. A browser without :has() shows them all
+    @supports selector(:has(a)) {
+        .lifecycle > .planned {
+            display: none;
+        }
+
+        .lifecycle:has(#lifecycle-APPROVED:checked) > .for-approved,
+        .lifecycle:has(#lifecycle-PUBLISHED:checked) > .for-published,
+        .lifecycle:has(#lifecycle-MAINTENANCE:checked) > .for-maintenance {
+            display: block;
+        }
     }
 }
