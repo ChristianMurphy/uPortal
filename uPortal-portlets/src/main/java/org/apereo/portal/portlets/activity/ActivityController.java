@@ -21,8 +21,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.portlet.PortletPreferences;
 import javax.portlet.PortletRequest;
 import org.apereo.portal.events.aggr.AggregationInterval;
@@ -177,32 +179,44 @@ public class ActivityController {
 
         switch (timeframe) {
             case NOW:
+                final Set<ConcurrentUserAggregationKey> keys =
+                        new HashSet<ConcurrentUserAggregationKey>();
                 for (AggregatedGroupMapping group :
                         concurrentUserAggregationDao.getAggregatedGroupMappings()) {
+                    keys.add(new ConcurrentUserAggregationKeyImpl(interval, group));
+                }
 
-                    ConcurrentUserAggregationKey key =
-                            new ConcurrentUserAggregationKeyImpl(interval, group);
-                    final List<? extends ConcurrentUserAggregation> aggregations =
-                            concurrentUserAggregationDao.getAggregations(begin, end, key);
+                // The DAO needs at least one key, and nothing has been aggregated yet
+                if (keys.isEmpty()) {
+                    break;
+                }
 
-                    // NB:  We only care about the most recent entry (??)
-                    if (aggregations.size() != 0) {
-                        final ConcurrentUserAggregation aggregation = aggregations.get(0);
-                        int groupTotal = aggregation.getConcurrentUsers();
-                        absTotal += aggregation.getConcurrentUsers();
-                        if (group.getGroupName().equalsIgnoreCase(masterGroup)) {
-                            masterTotal = groupTotal;
-                        } else {
-                            subTotal += groupTotal;
-                        }
+                final List<? extends ConcurrentUserAggregation> concurrentUsers =
+                        concurrentUserAggregationDao.getAggregations(begin, end, keys);
 
-                        if (!group.getGroupName().equals(masterGroup)) {
-                            if (displayGroups.isEmpty()
-                                    || displayGroups.contains(group.getGroupName())) {
-                                final PortalGroupActivity groupActivity =
-                                        new PortalGroupActivity(group.getGroupName(), groupTotal);
-                                groupActivities.add(groupActivity);
-                            }
+                for (ConcurrentUserAggregation aggregation : concurrentUsers) {
+                    // NB:  Newest first. We only care about the newest interval that any group has.
+                    // A group without users in it has no entry there, and its older counts can't be
+                    // compared with the other groups' counts.
+                    if (!aggregation.getDateTime().equals(concurrentUsers.get(0).getDateTime())) {
+                        break;
+                    }
+
+                    final AggregatedGroupMapping group = aggregation.getAggregatedGroup();
+                    int groupTotal = aggregation.getConcurrentUsers();
+                    absTotal += groupTotal;
+                    if (group.getGroupName().equalsIgnoreCase(masterGroup)) {
+                        masterTotal = groupTotal;
+                    } else {
+                        subTotal += groupTotal;
+                    }
+
+                    if (!group.getGroupName().equals(masterGroup)) {
+                        if (displayGroups.isEmpty()
+                                || displayGroups.contains(group.getGroupName())) {
+                            final PortalGroupActivity groupActivity =
+                                    new PortalGroupActivity(group.getGroupName(), groupTotal);
+                            groupActivities.add(groupActivity);
                         }
                     }
                 }
