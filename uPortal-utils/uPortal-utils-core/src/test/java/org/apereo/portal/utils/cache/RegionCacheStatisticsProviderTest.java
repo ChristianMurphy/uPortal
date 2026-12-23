@@ -29,8 +29,7 @@ public class RegionCacheStatisticsProviderTest {
 
     private final InvalidatingCacheManager cacheManager =
             new InvalidatingCacheManager(
-                    Collections.singletonList(
-                            CacheRegion.named("counted").maximumSize(10).build()),
+                    Collections.singletonList(CacheRegion.named("counted").maximumSize(10).build()),
                     null);
     private final RegionCacheStatisticsProvider provider = new RegionCacheStatisticsProvider();
 
