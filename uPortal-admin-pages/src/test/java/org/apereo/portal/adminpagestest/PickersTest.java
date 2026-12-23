@@ -262,6 +262,8 @@ public class PickersTest {
                 "1 more that you may not view stay in the selection. Students <b> Remove"
                         + " Students <b> Staff Remove Staff",
                 basket(show(url)));
+        mvc.performWithCsrf(ADMIN, post(url).param("remove", "group:local.3"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
