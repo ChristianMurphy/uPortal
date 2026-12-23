@@ -622,6 +622,22 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(system, outline(store.getFragmentLayout(zoe, profile(zoe))));
     }
 
+    /** An export looks up the layouts of the fragments' owners, and stores no profile for them */
+    @Test
+    public void exportOfASubscriberWritesNothingForTheFragmentOwner() {
+        importAll();
+        final List<String> own = outline(dom(export("fixture-zoe")));
+        jdbc.update(
+                "UPDATE UP_USER_PROFILE SET PROFILE_FNAME = 'other' WHERE USER_ID = ?", FIXTURE_LO);
+        userViews.removeAll(); // as in the JVM of a dataExport
+        final List<String> rows = rows(FIXTURE_LO);
+
+        final List<String> exported = outline(dom(export("fixture-zoe")));
+
+        assertEquals("the owner's rows", rows, rows(FIXTURE_LO));
+        assertEquals("the subscriber's layout", own, exported);
+    }
+
     /** The user has a layout, but the "default" profile has the layout id 0 and another has 1 */
     private void saveTheLayoutUnderAnotherProfile(int userId) {
         jdbc.update(
