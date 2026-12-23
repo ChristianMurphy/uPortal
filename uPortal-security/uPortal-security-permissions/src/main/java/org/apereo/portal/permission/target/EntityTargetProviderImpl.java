@@ -20,6 +20,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -212,12 +213,12 @@ public class EntityTargetProviderImpl implements IPermissionTargetProvider, Seri
             }
         }
 
-        if (IPermission.ALL_CATEGORIES_TARGET.contains(term)) {
-            matching.add(ALL_CATEGORIES_TARGET);
-        } else if (IPermission.ALL_PORTLETS_TARGET.contains(term)) {
-            matching.add(ALL_PORTLETS_TARGET);
-        } else if (IPermission.ALL_GROUPS_TARGET.contains(term)) {
-            matching.add(ALL_GROUPS_TARGET);
+        final String upperTerm = term.toUpperCase(Locale.ROOT);
+        for (IPermissionTarget target :
+                Arrays.asList(ALL_CATEGORIES_TARGET, ALL_PORTLETS_TARGET, ALL_GROUPS_TARGET)) {
+            if (target.getKey().contains(upperTerm)) {
+                matching.add(target);
+            }
         }
 
         // return the list of matching targets
