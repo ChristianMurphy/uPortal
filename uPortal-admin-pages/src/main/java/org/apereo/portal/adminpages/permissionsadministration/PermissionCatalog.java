@@ -138,15 +138,14 @@ class PermissionCatalog {
         return result;
     }
 
-    StoredAssignment getAssignment(
+    @Nullable StoredAssignment findAssignment(
             String owner, IPermissionActivity activity, String principal, String target) {
         final IPermission[] stored =
                 permissionStore.select(owner, principal, activity.getFname(), target, null);
-        return found(
-                Arrays.stream(stored)
-                        .findFirst()
-                        .map(permission -> toAssignment(permission, activity))
-                        .orElse(null));
+        return Arrays.stream(stored)
+                .findFirst()
+                .map(permission -> toAssignment(permission, activity))
+                .orElse(null);
     }
 
     /** Works also for a principal or a target that was deleted. */

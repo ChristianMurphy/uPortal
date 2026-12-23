@@ -21,6 +21,10 @@ import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.adminpages.Notice;
 import org.apereo.portal.permission.IPermissionActivity;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IAuthorizationService;
+import org.apereo.portal.security.IPermission;
+import org.apereo.portal.security.IPerson;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,9 +39,16 @@ public class PermissionsController {
     static final int PAGE_SIZE = 50;
 
     private final PermissionCatalog catalog;
+    private final AllPermissions allPermissions;
+    private final IAuthorizationService authorizationService;
 
-    PermissionsController(PermissionCatalog catalog) {
+    PermissionsController(
+            PermissionCatalog catalog,
+            AllPermissions allPermissions,
+            IAuthorizationService authorizationService) {
         this.catalog = catalog;
+        this.allPermissions = allPermissions;
+        this.authorizationService = authorizationService;
     }
 
     @GetMapping
@@ -105,10 +116,24 @@ public class PermissionsController {
             @RequestParam String principal,
             @RequestParam String target,
             AdminPageFrame page,
-            Model model) {
+            Model model,
+            RedirectAttributes redirectAttributes) {
         catalog.checkMayEdit(page.getPerson());
-        final IPermissionActivity found = addActivity(owner, activity, model);
-        model.addAttribute("assignment", catalog.getAssignment(owner, found, principal, target));
+        final IPermissionActivity found = catalog.getActivity(owner, activity);
+        final StoredAssignment assignment = catalog.findAssignment(owner, found, principal, target);
+        if (assignment == null) {
+            return showCurrentList(owner, activity, page, redirectAttributes);
+        }
+        addActivity(owner, activity, model);
+        model.addAttribute("assignment", assignment);
+        final boolean all =
+                AllPermissions.OWNER.equals(owner)
+                        && AllPermissions.ACTIVITY.equals(activity)
+                        && IPermission.PERMISSION_TYPE_GRANT.equals(assignment.getType());
+        model.addAttribute("removesAll", all);
+        model.addAttribute(
+                "removesOwn",
+                all && allPermissions.dependsOn(getPrincipal(page.getPerson()), principal));
         return "permissions-administration/delete";
     }
 
@@ -118,17 +143,36 @@ public class PermissionsController {
             @RequestParam String activity,
             @RequestParam String principal,
             @RequestParam String target,
+            @RequestParam String type,
             AdminPageFrame page,
             RedirectAttributes redirectAttributes) {
         catalog.checkMayEdit(page.getPerson());
         final IPermissionActivity found = catalog.getActivity(owner, activity);
-        final StoredAssignment assignment = catalog.getAssignment(owner, found, principal, target);
+        final StoredAssignment assignment = catalog.findAssignment(owner, found, principal, target);
+        if (assignment == null || !assignment.getType().equals(type)) {
+            // Not what the user has confirmed
+            return showCurrentList(owner, activity, page, redirectAttributes);
+        }
         catalog.delete(owner, found, assignment);
         Notice.success(
                 redirectAttributes,
                 "admin.permissions-administration.deleted",
                 assignment.getPrincipalName());
         return "redirect:" + page.getPath() + pathOf(owner, activity);
+    }
+
+    private static String showCurrentList(
+            String owner,
+            String activity,
+            AdminPageFrame page,
+            RedirectAttributes redirectAttributes) {
+        Notice.warning(redirectAttributes, "admin.permissions-administration.changed");
+        return "redirect:" + page.getPath() + pathOf(owner, activity);
+    }
+
+    private IAuthorizationPrincipal getPrincipal(IPerson person) {
+        return authorizationService.newPrincipal(
+                person.getEntityIdentifier().getKey(), person.getEntityIdentifier().getType());
     }
 
     private IPermissionActivity addActivity(String owner, String activity, Model model) {

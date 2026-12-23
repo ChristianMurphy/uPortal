@@ -24,7 +24,11 @@
     <nav th:replace="~{permissions-administration/breadcrumbs :: trail(null, null)}"></nav>
     <h3 th:if="${activity}" th:text="#{activityName.permissions.assigned.to.principalName(${activity.name}, ${name})}">View user permissions assigned to Amy</h3>
     <h3 th:unless="${activity}" th:text="#{permissions.for.name(${name})}">Permissions assigned to Amy</h3>
-    <p th:if="${assignments.isEmpty()}" class="alert theme-info" th:text="#{admin.permissions-administration.none(${name})}">Amy doesn't have it.</p>
+    <p th:unless="${allFrom.isEmpty()}" class="alert theme-info">
+        <span th:text="#{admin.permissions-administration.everything(${name}, ${allFrom})}">Amy may do everything.</span>
+        <a th:href="@{|${adminPage.path}/activity|(owner='UP_SYSTEM', activity='ALL_PERMISSIONS')}" th:text="#{admin.permissions-administration.everything.show}">Show the assignments</a>
+    </p>
+    <p th:if="${assignments.isEmpty() and allFrom.isEmpty()}" class="alert theme-info" th:text="#{admin.permissions-administration.none(${name})}">Amy doesn't have it.</p>
     <div class="table-responsive" th:unless="${assignments.isEmpty()}">
         <table class="table">
             <thead>

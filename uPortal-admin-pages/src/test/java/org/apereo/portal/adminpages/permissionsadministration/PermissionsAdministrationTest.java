@@ -23,9 +23,11 @@ import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -39,6 +41,8 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.apereo.portal.adminpages.AdminPagesMvc;
+import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.groups.pags.dao.PagsService;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
@@ -54,6 +58,8 @@ import org.apereo.portal.portlets.groupadmin.GroupAdministrationHelper;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.portlets.permissionsadmin.IPermissionAdministrationHelper;
 import org.apereo.portal.rest.permissions.JsonPermission;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPermissionStore;
 import org.jsoup.nodes.Document;
@@ -73,6 +79,7 @@ public class PermissionsAdministrationTest {
             mock(IPermissionAdministrationHelper.class);
     private final IGroupListHelper groups = mock(IGroupListHelper.class);
     private final PermissionAssignments assignments = mock(PermissionAssignments.class);
+    private final IPermissionOwnerDao owners = mock(IPermissionOwnerDao.class);
     private AdminPagesMvc mvc;
 
     @Before
@@ -85,7 +92,6 @@ public class PermissionsAdministrationTest {
         when(owner.getFname()).thenReturn("UP_ERROR");
         when(owner.getName()).thenReturn("Error & Co");
         when(owner.getActivities()).thenReturn(Set.of(activity));
-        final IPermissionOwnerDao owners = mock(IPermissionOwnerDao.class);
         when(owners.getAllPermissionOwners()).thenReturn(List.of(owner));
         when(owners.getPermissionOwner("UP_ERROR")).thenReturn(owner);
         when(owners.getPermissionActivity("UP_ERROR", "VIEW")).thenReturn(activity);
@@ -275,7 +281,7 @@ public class PermissionsAdministrationTest {
                 show("/activity/delete" + STORED).select("h3 + p").text());
         verifyNothingWasDeleted();
 
-        mvc.performWithCsrf(ADMIN, delete("2.a,b", "DETAILS"))
+        mvc.performWithCsrf(ADMIN, delete("2.a,b", "DETAILS").param("type", "GRANT"))
                 .andExpect(redirectedUrl(URL + "/activity" + ACTIVITY));
 
         verify(mvc.authorizationService())
@@ -283,8 +289,32 @@ public class PermissionsAdministrationTest {
         assertEquals(
                 "The assignment for Amy was removed.",
                 show("/activity" + ACTIVITY).select(".alert[role=status]").text());
-        mvc.performWithCsrf(ADMIN, delete("2.gone", "OLD")).andExpect(status().isFound());
-        mvc.performWithCsrf(ADMIN, delete("2.other", "OLD")).andExpect(status().isNotFound());
+        mvc.performWithCsrf(ADMIN, delete("2.gone", "OLD").param("type", "DENY"))
+                .andExpect(status().isFound());
+        verify(mvc.authorizationService(), times(2)).removePermissions(any());
+    }
+
+    @Test
+    public void showsTheListWhenTheAssignmentHasChanged() throws Exception {
+        final String message =
+                "The assignment was changed or removed in the meantime. This is the current list.";
+        for (final MockHttpServletRequestBuilder request :
+                List.of(
+                        // The user confirmed a grant, and it is a deny now
+                        delete("2.gone", "OLD").param("type", "GRANT"),
+                        delete("2.other", "OLD").param("type", "GRANT"),
+                        get(
+                                URI.create(
+                                        URL
+                                                + "/activity/delete"
+                                                + ACTIVITY
+                                                + "&principal=2.x&target=y")))) {
+            mvc.performWithCsrf(ADMIN, request)
+                    .andExpect(redirectedUrl(URL + "/activity" + ACTIVITY));
+            assertEquals(
+                    message, show("/activity" + ACTIVITY).select(".alert[role=status]").text());
+        }
+        verifyNothingWasDeleted();
     }
 
     private static MockHttpServletRequestBuilder delete(String principal, String target) {
@@ -333,6 +363,9 @@ public class PermissionsAdministrationTest {
         when(groups.search("group", "amy")).thenReturn(Set.of(staff));
         final Document choice = show("/lookup?who=amy&what=view");
         assertEquals(
+                List.of("Amy (person)", "Amy's staff (group)"),
+                choice.select("label:has(input[name=principal])").eachText());
+        assertEquals(
                 List.of("person:a,b", "group:local.1"),
                 choice.select("input[name=principal]").eachAttr("value"));
         assertEquals(
@@ -340,6 +373,97 @@ public class PermissionsAdministrationTest {
         assertEquals(
                 "No permission has \"zz\" in the name.",
                 show("/lookup?who=amy&what=zz").select("[role=status]").text());
+    }
+
+    /** Amy is in Staff, which is in Everyone. The administrator is only in Everyone. */
+    private void grantAll(IPermission... permissions) throws Exception {
+        final IPermissionActivity all = mock(IPermissionActivity.class);
+        when(all.getName()).thenReturn("All permissions");
+        when(all.getFname()).thenReturn("ALL_PERMISSIONS");
+        when(all.getTargetProviderKey()).thenReturn("errors");
+        final IPermissionOwner system = mock(IPermissionOwner.class);
+        when(system.getFname()).thenReturn("UP_SYSTEM");
+        when(system.getName()).thenReturn("uPortal System");
+        when(owners.getPermissionOwner("UP_SYSTEM")).thenReturn(system);
+        when(owners.getPermissionActivity("UP_SYSTEM", "ALL_PERMISSIONS")).thenReturn(all);
+        when(store.select("UP_SYSTEM", null, "ALL_PERMISSIONS", "ALL", null))
+                .thenReturn(permissions);
+        for (final IPermission permission : permissions) {
+            when(store.select(
+                            "UP_SYSTEM", permission.getPrincipal(), "ALL_PERMISSIONS", "ALL", null))
+                    .thenReturn(new IPermission[] {permission});
+        }
+        final IEntityGroup staff = mock(IEntityGroup.class);
+        final IEntityGroup everyone = mock(IEntityGroup.class);
+        final IAuthorizationService service = mvc.authorizationService();
+        final IAuthorizationPrincipal staffPrincipal = principal("3.staff");
+        final IAuthorizationPrincipal everyonePrincipal = principal("3.everyone");
+        when(service.newPrincipal(staff)).thenReturn(staffPrincipal);
+        when(service.newPrincipal(everyone)).thenReturn(everyonePrincipal);
+        when(service.getGroupMember(staffPrincipal)).thenReturn(staff);
+        when(service.getGroupMember(everyonePrincipal)).thenReturn(everyone);
+        when(staff.getParentGroups()).thenReturn(Set.of(everyone));
+        when(everyone.getParentGroups()).thenReturn(Set.of());
+        entity(EntityEnum.GROUP, "staff", "Staff", "3.staff");
+        entity(EntityEnum.GROUP, "everyone", "Everyone", "3.everyone");
+
+        final IAuthorizationPrincipal amy = principal("2.a,b");
+        final IGroupMember amyMember = mock(IGroupMember.class);
+        when(amyMember.getParentGroups()).thenReturn(Set.of(staff));
+        when(service.getGroupMember(amy)).thenReturn(amyMember);
+        when(groups.getPrincipalForEntity(any())).thenReturn(amy);
+        // The test's administrator has a principal without a name
+        final IGroupMember admin = mock(IGroupMember.class);
+        when(admin.getParentGroups()).thenReturn(Set.of(everyone));
+        when(service.getGroupMember(argThat(p -> p != null && p.getPrincipalString() == null)))
+                .thenReturn(admin);
+    }
+
+    private static IAuthorizationPrincipal principal(String name) {
+        final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
+        when(principal.getPrincipalString()).thenReturn(name);
+        return principal;
+    }
+
+    @Test
+    public void saysWhoMayDoEverything() throws Exception {
+        final String[] answers = {
+            "/lookup/answer?principal=person:a%2Cb&permission=UP_ERROR:VIEW",
+            "/lookup/answer?principal=person:a%2Cb"
+        };
+        grantAll(permission("3.staff", "ALL", "GRANT"));
+        for (final String answer : answers) {
+            assertEquals(
+                    List.of(
+                            "Amy may do everything. The permission to do so is granted to: Staff"
+                                    + " Show who has it"),
+                    show(answer).select(".alert").eachText());
+        }
+
+        // A deny on the way to Everyone, which has the permission
+        grantAll(permission("3.staff", "ALL", "DENY"), permission("3.everyone", "ALL", "GRANT"));
+        assertEquals(
+                List.of("Amy doesn't have this permission on any target."),
+                show(answers[0]).select(".alert").eachText());
+    }
+
+    @Test
+    public void warnsBeforeAllPermissionsAreRemoved() throws Exception {
+        final String path =
+                "/activity/delete?owner=UP_SYSTEM&activity=ALL_PERMISSIONS&target=ALL&principal=";
+        final String all =
+                "This assignment gives every permission in the portal. Whoever has it only from here"
+                        + " loses all permissions that are not granted in another way.";
+        final String own =
+                "You have this permission only from this assignment. When you remove it, you lose it"
+                        + " yourself.";
+        grantAll(permission("3.staff", "ALL", "GRANT"), permission("3.everyone", "ALL", "GRANT"));
+        assertEquals(List.of(all), show(path + "3.staff").select(".alert").eachText());
+        assertEquals(List.of(all, own), show(path + "3.everyone").select(".alert").eachText());
+
+        grantAll(permission("3.staff", "ALL", "DENY"));
+        assertTrue(show(path + "3.staff").select(".alert").isEmpty());
+        assertTrue(show("/activity/delete" + STORED).select(".alert").isEmpty());
     }
 
     @Test
@@ -368,7 +492,8 @@ public class PermissionsAdministrationTest {
                 List.of("/activity/target" + ACTIVITY, "/activity/delete" + STORED)) {
             mvc.perform(ADMIN, get(URI.create(URL + path))).andExpect(status().isForbidden());
         }
-        mvc.performWithCsrf(ADMIN, delete("2.a,b", "DETAILS")).andExpect(status().isForbidden());
+        mvc.performWithCsrf(ADMIN, delete("2.a,b", "DETAILS").param("type", "GRANT"))
+                .andExpect(status().isForbidden());
         verifyNothingWasDeleted();
     }
 
@@ -386,7 +511,8 @@ public class PermissionsAdministrationTest {
                         "/lookup/answer?principal=person:a%2Cb")) {
             mvc.perform(ADMIN, get(URI.create(URL + path))).andExpect(status().isForbidden());
         }
-        mvc.performWithCsrf(ADMIN, delete("2.a,b", "DETAILS")).andExpect(status().isForbidden());
+        mvc.performWithCsrf(ADMIN, delete("2.a,b", "DETAILS").param("type", "GRANT"))
+                .andExpect(status().isForbidden());
         verifyNothingWasDeleted();
     }
 
