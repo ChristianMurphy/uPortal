@@ -55,7 +55,7 @@ public class LoginTotalsStatisticsController
     private static final String DATA_TABLE_RESOURCE_ID = "loginData";
     private static final String REPORT_NAME = "login.totals";
 
-    @Autowired private LoginAggregationDao<LoginAggregation> loginDao;
+    @Autowired private LoginAggregationDao<? extends LoginAggregation> loginDao;
 
     @Autowired private AggregatedGroupLookupDao aggregatedGroupDao;
 
@@ -80,7 +80,8 @@ public class LoginTotalsStatisticsController
     }
 
     @Override
-    protected BaseAggregationDao<LoginAggregation, LoginAggregationKey> getBaseAggregationDao() {
+    protected BaseAggregationDao<? extends LoginAggregation, LoginAggregationKey>
+            getBaseAggregationDao() {
         return this.loginDao;
     }
 

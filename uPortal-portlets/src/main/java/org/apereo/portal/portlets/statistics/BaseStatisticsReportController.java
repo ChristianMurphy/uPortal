@@ -272,7 +272,7 @@ public abstract class BaseStatisticsReportController<
     /**
      * @return The dao for the aggregation
      */
-    protected abstract BaseAggregationDao<T, K> getBaseAggregationDao();
+    protected abstract BaseAggregationDao<? extends T, K> getBaseAggregationDao();
 
     /**
      * Create a set of keys used to execute {@link BaseAggregationDao#getAggregations(ZonedDateTime,
@@ -468,8 +468,8 @@ public abstract class BaseStatisticsReportController<
         // Query for all aggregation data in the time range for all groups.  Only the
         // interval and discriminator data is used from the keys.
         final Set<K> keys = createAggregationsQueryKeyset(columnGroups, form);
-        final BaseAggregationDao<T, K> baseAggregationDao = this.getBaseAggregationDao();
-        final Collection<T> aggregations =
+        final BaseAggregationDao<? extends T, K> baseAggregationDao = this.getBaseAggregationDao();
+        final Collection<? extends T> aggregations =
                 baseAggregationDao.getAggregations(
                         startDateTime, endDateTime, keys, extractGroupsArray(columnGroups));
 
