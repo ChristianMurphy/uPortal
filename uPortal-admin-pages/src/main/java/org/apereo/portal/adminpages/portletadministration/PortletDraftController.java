@@ -355,11 +355,7 @@ public class PortletDraftController {
         final PortletDefinitionForm saved = helper.savePortletRegistration(person, form);
         drafts.remove(session, draft);
         if (configure && helper.supportsConfigMode(saved)) {
-            final IAuthorizationPrincipal principal =
-                    authorizationService.newPrincipal(
-                            person.getEntityIdentifier().getKey(),
-                            person.getEntityIdentifier().getType());
-            if (principal.canConfigure(saved.getId()) && principal.canRender(saved.getId())) {
+            if (canOpenConfiguration(person, saved.getId())) {
                 return "redirect:/p/"
                         + UriUtils.encodePathSegment(saved.getFname(), StandardCharsets.UTF_8)
                         + "/max/render.uP?pCm=config";
@@ -378,6 +374,15 @@ public class PortletDraftController {
             redirectAttributes.addFlashAttribute("layoutLink", true);
         }
         return "redirect:" + page.getPath();
+    }
+
+    /** The portlet opens at its own URL, so the user needs the permission to use it too. */
+    private boolean canOpenConfiguration(IPerson person, String portletId) {
+        final IAuthorizationPrincipal principal =
+                authorizationService.newPrincipal(
+                        person.getEntityIdentifier().getKey(),
+                        person.getEntityIdentifier().getType());
+        return principal.canConfigure(portletId) && principal.canRender(portletId);
     }
 
     /** The database has a rule for the name only, and the user would get an error page. */
@@ -457,6 +462,9 @@ public class PortletDraftController {
         model.addAttribute("hiddenPrincipals", form.getPrincipals().size() - principals.size());
         model.addAttribute("permissions", form.getPermissions());
         model.addAttribute("supportsConfig", helper.supportsConfigMode(form));
+        // The permissions on a new portlet are known only after it was saved
+        model.addAttribute(
+                "configurable", portletId == null || canOpenConfiguration(person, portletId));
         model.addAttribute("categories", categories);
         model.addAttribute("hiddenCategories", form.getCategories().size() - categories.size());
         model.addAttribute("states", getStates(portlet, person));

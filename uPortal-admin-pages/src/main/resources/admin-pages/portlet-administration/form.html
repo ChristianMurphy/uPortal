@@ -88,7 +88,8 @@
         </fieldset>
         </div>
 
-        <p th:if="${supportsConfig}" class="alert theme-info" th:text="#{this.portlet.supports.rich.config.message}">You can configure it after saving.</p>
+        <p th:if="${supportsConfig and !configurable}" class="alert theme-warning" th:text="#{admin.portlet-administration.configuration.needs}">You need more permissions.</p>
+        <p th:if="${supportsConfig and configurable}" class="alert theme-info" th:text="#{this.portlet.supports.rich.config.message}">You can configure it after saving.</p>
 
         <details th:open="${isNew or #fields.hasErrors('timeout') or !#fields.globalErrors().isEmpty()}">
             <summary th:text="#{admin.portlet-administration.advanced}">Advanced Options</summary>
@@ -276,7 +277,7 @@
         <div class="buttons">
             <th:block th:unless="${states.isEmpty()}">
                 <button type="submit" class="btn-solid theme-primary" name="save" th:text="#{save}">Save</button>
-                <button th:if="${supportsConfig}" type="submit" class="btn-outline theme-primary" name="configure" th:text="#{save.and.configure}">Save and Configure</button>
+                <button th:if="${supportsConfig and configurable}" type="submit" class="btn-outline theme-primary" name="configure" th:text="#{save.and.configure}">Save and Configure</button>
             </th:block>
             <button th:if="${isNew}" type="submit" class="btn-outline theme-secondary" name="back" th:text="#{back}">Back</button>
             <button type="submit" class="btn-text theme-secondary" name="cancel" th:text="#{cancel}">Cancel</button>
