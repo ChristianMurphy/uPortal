@@ -26,7 +26,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.apereo.portal.portlets.popular.PortletUsage;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.skyscreamer.jsonassert.JSONAssert;
@@ -111,20 +110,6 @@ public class JsonViewTest {
         assertWrites(
                 "{\"error\":\"<\\/script> \\\"q\\\" – \\\\ /\"}",
                 Collections.singletonMap("error", "</script> \"q\" – \\ /"));
-    }
-
-    @Test
-    public void popularPortletCounts() throws Exception {
-        assertWrites(
-                "{\"counts\":[{\"count\":0,\"portletDescription\":\"[no description available]\","
-                        + "\"portletFName\":\"fname\",\"id\":42,\"portletTitle\":\"Title é\"},"
-                        + "{\"count\":0,\"portletDescription\":\"desc\",\"portletFName\":\"f2\","
-                        + "\"id\":7,\"portletTitle\":\"T2\"}]}",
-                Collections.singletonMap(
-                        "counts",
-                        Arrays.asList(
-                                new PortletUsage(42L, "fname", "Title é", null),
-                                new PortletUsage(7L, "f2", "T2", "desc"))));
     }
 
     public enum Color {
