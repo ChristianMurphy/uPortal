@@ -1640,14 +1640,43 @@ that uses UTF-8 when the password has letters outside ASCII.
 
 **Local accounts.** uPortal 5 stored a password as an MD5 or SHA-256 hash made with jasypt. 6.0
 makes new hashes with Spring Security's PBKDF2 encoder. They start with
-`{pbkdf2@SpringSecurity_v5_8}` and are 124 characters long. The column `UP_PERSON_DIR.ENCRPTD_PSWD`
+`{pbkdf2-sha256-600000}` and are 118 characters long. The number is the count of iterations. The column `UP_PERSON_DIR.ENCRPTD_PSWD`
 has room for 256, so the schema doesn't change.
 
 You don't have to do anything for the accounts you have. An `(MD5)` or `(SHA256)` hash still works,
 also in imported user files. When the account's owner signs in, the portal replaces the hash. The
 date of the last password change doesn't change. An account whose owner never signs in keeps its
-old hash. A sign-in with a local account now takes the server a fraction of a second of CPU time,
-because the new hash is slow to compute on purpose.
+old hash.
+
+The new hash is slow to compute on purpose, so a sign-in with a user name and password costs the
+server a fraction of a second of CPU time. A site that signs users in through LDAP pays this too if
+the local context (`SimpleSecurityContextFactory`) also runs, because the portal computes a hash
+even when there is no local account with that name. Turn the local context off in
+`security.properties` if you don't need it.
+
+**CAS and other programs that read the hashes.** The CAS server of uPortal-start 5 (`overlays/cas`,
+class `PersonDirAuthenticationHandler`) reads `UP_PERSON_DIR.ENCRPTD_PSWD` and accepts only `(MD5)`
+and `(SHA256)`. It refuses a user whose hash is new, with the same message as for a wrong password.
+A script or an identity system of your own that reads this column has the same problem. If you have
+such a program, put this in `portal.properties` or `uPortal.properties` before you start 6.0:
+
+```properties
+org.apereo.portal.security.passwordHash=sha256
+```
+
+Then a sign-in replaces no hash, and new and changed passwords get an `(SHA256)` hash as in uPortal
+5, which that CAS server reads. These hashes are weaker. The portal logs a warning at the start.
+Move CAS to a user store of its own, or change the other program to read the new format. Remove the
+setting after that. The new format is the prefix and then, in hexadecimal, a salt of 16 bytes and the 32 bytes
+of PBKDF2 with HMAC-SHA-256. The password is in Unicode normal form C and UTF-8.
+
+If you started 6.0 without the setting, the users who signed in or changed their password since then
+have a new hash. The setting doesn't turn it back. They need a new password after you set it. This
+query finds them:
+
+```sql
+SELECT USER_NAME FROM UP_PERSON_DIR WHERE ENCRPTD_PSWD LIKE '{pbkdf2%'
+```
 
 uPortal 5 can't read a new hash. Keep the database backup from before the upgrade if you may go
 back, or reset the passwords there. uPortal 5 also refuses these hashes in user files that 6.0
@@ -1655,7 +1684,9 @@ exports.
 
 **Encrypted property values.** Values in `ENC(...)` that you encrypted with jasypt and the key in
 `UP_JASYPT_KEY` work as before, and so do new ones made with jasypt's command line tool in its
-default settings. If a value can't be decrypted, the error now has the property's name.
+default settings. A value made with a random IV (`ivGeneratorClassName`), hexadecimal output
+(`stringOutputType=hexadecimal`) or another algorithm can't be decrypted. uPortal 5 couldn't read
+those either. The error now has the property's name.
 
 **Soffits.** The encrypted tokens have the same format as before, so soffits built with an older
 `uPortal-soffit-renderer` can read them. `uPortal-soffit-core` no longer brings jasypt. Add
@@ -1669,6 +1700,13 @@ format too:
 | --- | --- |
 | `org.apereo.portal.security.JasyptPBEStringEncryptionServiceImpl` | `org.apereo.portal.security.PasswordBasedStringEncryptionService` |
 | `org.jasypt.encryption.pbe.StandardPBEStringEncryptor` | `org.apereo.portal.soffit.service.PasswordBasedTextEncryptor` |
+
+Other settings of jasypt, such as `ivGenerator`, `saltGenerator` and `stringOutputType`, have no
+replacement. If your bean has one, the portal doesn't start, and the error has the setting's name.
+Remove it. The service encrypts only passwords that the portal keeps in memory during a session, so
+no stored value is lost, unless your own code stores texts that it encrypted with this service.
+Texts with a random IV or in hexadecimal can't be decrypted by 6.0. Decrypt them with uPortal 5
+first.
 
 **Your own code.** An `ILocalAccountDao` of your own needs `upgradePasswordHash` for the upgrade at
 sign-in. Without it, old hashes remain.

@@ -28,9 +28,8 @@ The first commit adds only the hashes and a test that reads them, and that test 
 ## What replaces jasypt
 
 * `PortalPasswordServiceImpl` uses `DelegatingPasswordEncoder`, as LOG plans it. New hashes are
-  PBKDF2 with 310,000 iterations of HMAC-SHA-256 and a 16 byte salt
-  (`Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8`). `DigestPasswordEncoder` checks the old
-  hashes.
+  PBKDF2 with 600,000 iterations of HMAC-SHA-256 and a 16 byte salt. OWASP advises this count.
+  `DigestPasswordEncoder` checks the old hashes.
 * `SimpleSecurityContext` stores a new hash after a sign-in with an old one. One statement compares
   the old hash and stores the new one, so a password that changed in the meantime isn't touched.
   If it fails, the sign-in succeeds and the next one tries again.
@@ -43,7 +42,15 @@ The first commit adds only the hashes and a test that reads them, and that test 
 * **PBKDF2, not bcrypt.** bcrypt uses only the first 72 bytes of a password, which is 24 Chinese
   characters. The old hashes had no limit. PBKDF2 needs no further library.
 * **The column.** `UP_PERSON_DIR.ENCRPTD_PSWD` is a `VARCHAR(256)` for all vendors in the frozen
-  5.17 schema (uPortal-start `tests/db/snapshots/5.17`). A new hash has 124 characters.
+  5.17 schema (uPortal-start `tests/db/snapshots/5.17`). A new hash has 118 characters.
+* **An id of our own, `pbkdf2-sha256-600000`.** Spring Security's id for its 5.8 defaults means
+  310,000 iterations. With the count in the id, a later release can raise it with an
+  encoder under a new id. This one stays for the stored hashes, which a sign-in then replaces.
+* **One setting, `org.apereo.portal.security.passwordHash`.** The CAS 3.6 server of uPortal-start 5
+  reads the hashes from the portal's database and knows only the old ones. With `sha256` the portal
+  replaces no hash and makes new ones as uPortal 5 did. A switch for the upgrade alone would still
+  lock out each user who changes the password. uPortal-start 6 has no `overlays/cas`, and its
+  development CAS server has its own list of users, so nothing had to change there.
 * **The soffit format stays.** A soffit application is built with its own version of
   `uPortal-soffit-renderer` and decrypts the tokens itself, so a change on the portal's side alone
   would break it.
@@ -51,6 +58,8 @@ The first commit adds only the hashes and a test that reads them, and that test 
   answer doesn't depend on the kind of hash.
 * **The entity's version doesn't change** when a sign-in replaces a hash. Otherwise an
   administrator who has the account open couldn't save the form.
+* **Settings of jasypt without a replacement stop the start.** Spring names a property that a bean
+  doesn't have. `stringOutputType` has a setter only to refuse anything but `base64`.
 * `UP_JASYPT_KEY` keeps its name, because sites set it.
 
 ## Evidence
@@ -71,6 +80,7 @@ texts of 0 to 499 random characters. Every text came back unchanged, in both dir
 * uPortal-start's `gradle/tasks/perf.gradle` still makes its test accounts with jasypt. The portal
   reads those hashes.
 * Accounts whose owners don't sign in keep an old hash.
+* The `sha256` setting is for the move of CAS. A later major release can remove it.
 
 ## Program that made the fixtures
 
