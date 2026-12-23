@@ -93,6 +93,7 @@ dependencies {
     testImplementation "org.spockframework:spock-core:${spockVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
     testImplementation "${servletApiDependency}"
+    testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"
     testImplementation "org.apache.tomcat.embed:tomcat-embed-core:${tomcatEmbedVersion}"
     // The originals, for CopiedResourceServerClassesTest only
     testImplementation("org.jasig.resourceserver:resource-server-utils:${resourceServerVersion}") {

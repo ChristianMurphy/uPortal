@@ -16,20 +16,27 @@ package org.apereo.portal.io.xml.portlet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.hibernate.StaleCollectionReloadIntegrator;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.dao.IPortletTypeDao;
 import org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl;
 import org.apereo.portal.portlet.dao.jpa.PortletLifecycleEntryImpl;
+import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletLifecycleEntry;
 import org.apereo.portal.portlet.om.IPortletType;
 import org.apereo.portal.portlet.om.PortletLifecycleState;
@@ -44,9 +51,12 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * A re-import of a portlet whose lifecycle didn't change must leave its lifecycle rows in place.
@@ -165,18 +175,7 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
         final List<Long> rowsBefore = lifecycleRowIds(id);
 
         // What node B keeps through the split: the collection entry from before the import
-        final CollectionPersister lifecycle =
-                sessionFactory
-                        .getMetamodel()
-                        .collectionPersister(
-                                PortletDefinitionImpl.class.getName() + ".lifecycleEntries");
-        final CollectionDataAccess access = lifecycle.getCacheAccessStrategy();
-        final Object key = access.generateCacheKey(id, lifecycle, sessionFactory, null);
-        final Object staleCollection;
-        try (Session session = sessionFactory.openSession()) {
-            staleCollection = access.get((SharedSessionContractImplementor) session, key);
-        }
-        assertNotNull("the collection region holds the lifecycle ids", staleCollection);
+        final Object staleCollection = cachedLifecycle(id);
 
         // Node A re-imports the portlet with its lifecycle unchanged
         final EntityManager em = emf.createEntityManager();
@@ -191,14 +190,109 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
         }
         assertEquals("the lifecycle rows were kept", rowsBefore, lifecycleRowIds(id));
 
-        // Node B's caches: the old collection entry, and no lifecycle entries
+        restoreOnThisNode(id, staleCollection);
+
+        assertEquals(PortletLifecycleState.PUBLISHED, stateOnThisNode(id));
+    }
+
+    private CollectionPersister lifecyclePersister() {
+        return sessionFactory
+                .getMetamodel()
+                .collectionPersister(PortletDefinitionImpl.class.getName() + ".lifecycleEntries");
+    }
+
+    private Object cachedLifecycle(long definitionId) {
+        final CollectionPersister lifecycle = lifecyclePersister();
+        final CollectionDataAccess access = lifecycle.getCacheAccessStrategy();
+        final Object key = access.generateCacheKey(definitionId, lifecycle, sessionFactory, null);
+        try (Session session = sessionFactory.openSession()) {
+            final Object cached = access.get((SharedSessionContractImplementor) session, key);
+            assertNotNull("the collection region holds the lifecycle ids", cached);
+            return cached;
+        }
+    }
+
+    /** Node B's caches: the old collection entry, and no lifecycle entries */
+    private void restoreOnThisNode(long definitionId, Object staleCollection) {
+        final CollectionPersister lifecycle = lifecyclePersister();
+        final CollectionDataAccess access = lifecycle.getCacheAccessStrategy();
+        final Object key = access.generateCacheKey(definitionId, lifecycle, sessionFactory, null);
         try (Session session = sessionFactory.openSession()) {
             access.putFromLoad(
                     (SharedSessionContractImplementor) session, key, staleCollection, null);
         }
         sessionFactory.getCache().evictEntityData(PortletLifecycleEntryImpl.class);
+    }
 
+    /** Caches the lifecycle as published, and then changes it without this node noticing. */
+    private long createDefinitionWithAStaleLifecycle() {
+        final long id = createPublishedDefinition();
+        sessionFactory.getCache().evictAllRegions();
         assertEquals(PortletLifecycleState.PUBLISHED, stateOnThisNode(id));
+        final Object staleCollection = cachedLifecycle(id);
+        final List<Long> rowsBefore = lifecycleRowIds(id);
+
+        final Lifecycle changed = exportedLifecycle();
+        changed.getEntries().get(0).setName(PortletLifecycleState.APPROVED.toString());
+        final EntityManager em = emf.createEntityManager();
+        try {
+            em.getTransaction().begin();
+            unmarshaller.unmarshallLifecycle(changed, em.find(PortletDefinitionImpl.class, id));
+            em.getTransaction().commit();
+        } finally {
+            em.close();
+        }
+        assertTrue("the cached row is gone", Collections.disjoint(rowsBefore, lifecycleRowIds(id)));
+        restoreOnThisNode(id, staleCollection);
+        return id;
+    }
+
+    /**
+     * A changed lifecycle deletes rows. A node that missed the removal of its collection entry must
+     * read the lifecycle again, whichever way it loads the definition, and say so in the log once.
+     */
+    @Test
+    public void aNodeThatCachedTheIdOfADeletedRowReadsTheLifecycleAgain() {
+        final long id = createDefinitionWithAStaleLifecycle();
+        final ListAppender<ILoggingEvent> log = new ListAppender<>();
+        final Logger logger =
+                (Logger) LoggerFactory.getLogger(StaleCollectionReloadIntegrator.class);
+        log.start();
+        logger.addAppender(log);
+        try {
+            assertEquals(PortletLifecycleState.APPROVED, stateOnThisNode(id));
+            assertEquals(PortletLifecycleState.APPROVED, stateOnThisNode(id));
+        } finally {
+            logger.detachAppender(log);
+        }
+        assertEquals(log.list.toString(), 1, log.list.size());
+        final String message = log.list.get(0).getFormattedMessage();
+        assertTrue(message, message.contains(".lifecycleEntries of " + id + " "));
+    }
+
+    @Test
+    public void theDefinitionIsFoundByFunctionalNameToo() {
+        createDefinitionWithAStaleLifecycle();
+        // One EntityManager for the whole request, as in the portal
+        final EntityManager em = emf.createEntityManager();
+        TransactionSynchronizationManager.bindResource(emf, new EntityManagerHolder(em));
+        try {
+            final IPortletDefinition definition =
+                    portletDefinitionDao.getPortletDefinitionByFname("lifecycle-reimport");
+            assertNotNull("this node finds the portlet definition", definition);
+            assertEquals(PortletLifecycleState.APPROVED, definition.getLifecycleState());
+        } finally {
+            TransactionSynchronizationManager.unbindResource(emf);
+            em.close();
+        }
+    }
+
+    @Test
+    public void theDefinitionIsInTheListOfAllDefinitions() {
+        createDefinitionWithAStaleLifecycle();
+        final List<IPortletDefinition> definitions = portletDefinitionDao.getPortletDefinitions();
+        assertEquals(1, definitions.size());
+        assertEquals(PortletLifecycleState.APPROVED, definitions.get(0).getLifecycleState());
     }
 
     /** A changed lifecycle still replaces the entries, as the document says. */
