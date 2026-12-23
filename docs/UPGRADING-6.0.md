@@ -1976,8 +1976,10 @@ French. A site that has its own text for that key should check that it still fit
 
 The portal also reads the user's saved layout again after a failed action. Before, the part of the
 change that had worked stayed in the session, and the user's next change saved it.
-`changeColumns` now answers 500 when its save fails, where it answered 200. `addTab` answers 400 for
-a column width that isn't a number, and saves the tab together with its columns.
+`changeColumns` now answers 500 when its save fails, where it answered 200. `addTab` and
+`changeColumns` answer 400 for a column width that isn't a number of up to four digits, with or
+without a fraction. `changeColumns` needs a width for every column. `addTab` saves the tab together
+with its columns.
 
 ## Portlet resources send Cache-Control
 
