@@ -15,6 +15,7 @@
 package org.apereo.portal.web;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -59,5 +60,27 @@ public class MarketplacePageScriptsTest {
                         "\\)\\.(modal|carousel|collapse|dropdown|offcanvas|popover|scrollspy|toast)\\(");
         assertEquals(Collections.emptyList(), matches("entry.jsp", call));
         assertEquals(Collections.emptyList(), matches("view.jsp", call));
+    }
+
+    /**
+     * A title such as "What's new", a caption with an apostrophe or a review of several lines would
+     * end the script's string. The one message that isn't escaped here goes into another message.
+     */
+    @Test
+    public void textInAScriptIsEscapedForIt() throws IOException {
+        final List<String> tags =
+                matches(
+                        "entry.jsp",
+                        Pattern.compile("<(spring:message|c:out).*?/>", Pattern.DOTALL));
+        assertFalse(tags.isEmpty());
+        tags.removeIf(
+                tag ->
+                        tag.contains("javaScriptEscape=\"true\"")
+                                || tag.contains("var=\"success\""));
+        assertEquals(Collections.emptyList(), tags);
+
+        final Pattern raw =
+                Pattern.compile("['\"]\\$\\{(caption|screenShot|marketplaceRating)[^}]*}");
+        assertEquals(Collections.emptyList(), matches("entry.jsp", raw));
     }
 }
