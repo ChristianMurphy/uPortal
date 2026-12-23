@@ -2016,6 +2016,7 @@ preferences.
   `attributeSwapperHelper` went with them. A site that changed the JSP moves its change to a copy of
   `admin-pages/attribute-swapper/show.html`, and for the search for a person to a copy of
   `admin-pages/person-lookup/show.html`.
+* The page never offers the user name for a swap.
 * The search for a person shows every result in one table. The portlet had pages of ten results and
   filters. `org.apereo.portal.portlets.lookup.PersonLookup.maxResults` still limits the number of
   results, to 25 by default.
