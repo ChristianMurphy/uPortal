@@ -76,7 +76,6 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
                             PersonAttributesGroupStorePortalDataType.IMPORT_PAGS_41_DATA_KEY));
 
     private ApplicationContext applicationContext;
-    private SAXReader reader;
     private static final Logger log =
             LoggerFactory.getLogger(TemplateDataTenantOperationsListener.class);
 
@@ -99,8 +98,6 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
 
     public TemplateDataTenantOperationsListener() {
         super("template-data");
-        this.reader = new SAXReader();
-        this.reader.setMergeAdjacentText(true);
     }
 
     /**
@@ -371,6 +368,9 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
             final ITenant tenant, final Set<Resource> templates) throws Exception {
         final Map<PortalDataKey, Set<BucketTuple>> result = new HashMap<>();
         Resource rsc = null;
+        // Not shared, because a SAXReader can't read two documents at the same time
+        final SAXReader reader = new SAXReader();
+        reader.setMergeAdjacentText(true);
         try {
             for (Resource r : templates) {
                 rsc = r;
