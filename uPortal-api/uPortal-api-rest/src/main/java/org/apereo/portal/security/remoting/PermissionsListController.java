@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import org.apache.commons.logging.Log;
@@ -46,6 +47,9 @@ import org.springframework.web.servlet.ModelAndView;
 public class PermissionsListController extends AbstractPermissionsController {
 
     private static final String PRINCIPAL_SEPARATOR = "\\.";
+
+    /** The number of the entity type, then the key. The store can't read anything else. */
+    private static final Pattern PRINCIPAL = Pattern.compile("\\d{1,9}\\..+", Pattern.DOTALL);
 
     protected final Log log = LogFactory.getLog(getClass());
 
@@ -92,6 +96,12 @@ public class PermissionsListController extends AbstractPermissionsController {
         // TODO: remove dependency on permission portlet subscription permission
         if (!this.isAuthorized(req)) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return null;
+        }
+
+        // The store reads a principal as its type number and key; anything else is no principal
+        if (principalParam != null && !PRINCIPAL.matcher(principalParam).matches()) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return null;
         }
 

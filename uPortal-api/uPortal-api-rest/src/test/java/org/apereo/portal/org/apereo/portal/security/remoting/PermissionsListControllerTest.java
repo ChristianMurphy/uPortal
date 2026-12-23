@@ -15,8 +15,14 @@
 package org.apereo.portal.org.apereo.portal.security.remoting;
 
 import junit.framework.Assert;
+import org.apereo.portal.portlet.om.IPortletDefinition;
+import org.apereo.portal.portlet.om.IPortletDefinitionId;
+import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.ISecurityContext;
 import org.apereo.portal.security.provider.PersonImpl;
 import org.apereo.portal.security.remoting.PermissionsListController;
 import org.junit.Before;
@@ -38,6 +44,10 @@ public class PermissionsListControllerTest {
 
     @Mock private IPersonManager personManager;
 
+    @Mock private IAuthorizationService authorizationService;
+
+    @Mock private IPortletDefinitionRegistry portletDefinitionRegistry;
+
     @Before
     public void setup() {
         permissionsListController = new PermissionsListController();
@@ -58,5 +68,33 @@ public class PermissionsListControllerTest {
                         "owner", "principal", "activity", "target", req, res);
 
         Assert.assertNull(modelAndView);
+    }
+
+    /** An authorized caller who asks about a principal the store can't read gets 404, not 500. */
+    @Test
+    public void testAnUnreadablePrincipalIsNotFound() throws Exception {
+        final IPerson person = Mockito.mock(IPerson.class);
+        final ISecurityContext securityContext = Mockito.mock(ISecurityContext.class);
+        Mockito.when(securityContext.isAuthenticated()).thenReturn(true);
+        Mockito.when(person.getSecurityContext()).thenReturn(securityContext);
+        Mockito.when(person.getAttribute(IPerson.USERNAME)).thenReturn("admin");
+        Mockito.when(personManager.getPerson(req)).thenReturn(person);
+
+        final IAuthorizationPrincipal principal = Mockito.mock(IAuthorizationPrincipal.class);
+        Mockito.when(authorizationService.newPrincipal("admin", IPerson.class))
+                .thenReturn(principal);
+        final IPortletDefinition portlet = Mockito.mock(IPortletDefinition.class);
+        final IPortletDefinitionId id = Mockito.mock(IPortletDefinitionId.class);
+        Mockito.when(id.getStringId()).thenReturn("42");
+        Mockito.when(portlet.getPortletDefinitionId()).thenReturn(id);
+        Mockito.when(portletDefinitionRegistry.getPortletDefinitionByFname("permissionsmanager"))
+                .thenReturn(portlet);
+        Mockito.when(authorizationService.canPrincipalSubscribe(principal, "42")).thenReturn(true);
+
+        final ModelAndView modelAndView =
+                permissionsListController.getAssignments(null, "e2e-no-such", null, null, req, res);
+
+        Assert.assertNull(modelAndView);
+        Assert.assertEquals(404, res.getStatus());
     }
 }
