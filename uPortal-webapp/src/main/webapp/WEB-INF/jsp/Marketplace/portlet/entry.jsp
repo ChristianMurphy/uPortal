@@ -799,7 +799,7 @@
                     <spring:message code="success" text="Success" var="success"/>
                     <spring:message code="marketplace.add.portlet.success"
                             text="{0} Portlet has been added to tab {1}"
-                            htmlEscape="false"
+                            htmlEscape="false" javaScriptEscape="true"
                             arguments="<strong>${success}!</strong>, <span class=\"tab-name\"></span>"
                             var="addPortletSuccessMsg"/>
                     var content = $('<div>${addPortletSuccessMsg}</div>');
@@ -814,7 +814,7 @@
                 promise.fail(function() {
                     <spring:message code="marketplace.add.portlet.error"
                             text="Portlet could not be added to tab {0}"
-                            htmlEscape="false"
+                            htmlEscape="false" javaScriptEscape="true"
                             arguments="<span class=\"tab-name\"></span>"
                             var="addPortletErrorMsg"/>
                     var content = $('<div>${addPortletErrorMsg}</div>');
@@ -902,7 +902,7 @@
             }, function() {
                 <spring:message code="marketplace.tablist.error"
                         text="An error occurred while loading the tab list"
-                        htmlEscape="false"
+                        htmlEscape="false" javaScriptEscape="true"
                         var="tabListErrorMsg"/>
                 $('#up-notification').noty({
                     text: '${tabListErrorMsg}',
@@ -916,10 +916,10 @@
         var screenShots = [
             <c:forEach var="screenShot" items="${marketplaceEntry.marketplaceScreenshots}">
             {
-                url: '${screenShot.url}',
+                url: '<spring:escapeBody htmlEscape="false" javaScriptEscape="true">${screenShot.url}</spring:escapeBody>',
                 captions: [
                     <c:forEach var="caption" items="${screenShot.captions}">
-                        '${caption}',
+                        '<spring:escapeBody htmlEscape="false" javaScriptEscape="true">${caption}</spring:escapeBody>',
                     </c:forEach>
                 ]
             },
@@ -1027,22 +1027,17 @@
                 }
             }
         }
-        var htmlDecode = function(input) {
-            var e = document.createElement('div');
-            e.innerHTML = input;
-            return e.childNodes.length === 0 ? "" : e.childNodes[0].nodeValue;
-        };
         if($("input[name=rating][type=radio]:checked").length > 0) {
             updateRatingInstructions('<spring:message code="rating.instructions.rated"
             text='You have already rated "{0}"; adjust your rating if you wish.'
             arguments="${marketplaceEntry.title}"
-            htmlEscape="true" />');
-            $("#${n}marketplace_user_review_input").val(htmlDecode("<c:out value="${marketplaceRating.review}"/>"));
+            htmlEscape="false" javaScriptEscape="true" />');
+            $("#${n}marketplace_user_review_input").val('<spring:escapeBody htmlEscape="false" javaScriptEscape="true">${marketplaceRating.review}</spring:escapeBody>');
         } else {
             updateRatingInstructions('<spring:message code="rating.instructions.unrated"
             text='You have not yet rated "{0}".'
             arguments="${marketplaceEntry.title}"
-            htmlEscape="true" />');
+            htmlEscape="false" javaScriptEscape="true" />');
         }
 
         <c:if test="${enableReviews}">
@@ -1056,7 +1051,7 @@
 
             // update remaining characters text
             var remainingCharsAvailable = defaults.textReviewCharLimit - textArea.val().length;
-            remainingIndicator.html('<spring:message code="characters.remaining" text="Characters Remaining: "/> &nbsp' + remainingCharsAvailable);
+            remainingIndicator.html('<spring:message code="characters.remaining" text="Characters Remaining: " javaScriptEscape="true"/> &nbsp' + remainingCharsAvailable);
 
             // visual and audio feedback on limit
             if (remainingCharsAvailable <= defaults.textReviewRemainingWarning) {
@@ -1082,7 +1077,7 @@
             if (!ratingVal) {
                 updateRatingInstructions('<spring:message code="rating.instructions.select"
                 text="Please select a star rating before submitting."
-                htmlEscape="true" />');
+                htmlEscape="false" javaScriptEscape="true" />');
                 return;
             }
             var reviewText = $("#${n}marketplace_user_review_input").val();
@@ -1096,19 +1091,19 @@
                 type: 'POST',
                 success: function() {
                     $('#up-notification').noty({
-                        text: '<spring:message code="rating.saved.successfully" text="Success"/>',
+                        text: '<spring:message code="rating.saved.successfully" text="Success" javaScriptEscape="true"/>',
                         layout: 'TopCenter',
                         type: 'success'
                     });
                     updateRatingInstructions('<spring:message code="rating.instructions.rated.now"
                      text='You have now rated "{0}"; update your rating if you wish.'
                      arguments="${marketplaceEntry.title}"
-                     htmlEscape="false"
+                     htmlEscape="false" javaScriptEscape="true"
                  />');
                 },
                 error: function() {
                     $('#up-notification').noty({
-                        text: '<spring:message code="rating.saved.unsuccessfully" text="Failure"/>',
+                        text: '<spring:message code="rating.saved.unsuccessfully" text="Failure" javaScriptEscape="true"/>',
                         layout: 'TopCenter',
                         type: 'error'
                     });
