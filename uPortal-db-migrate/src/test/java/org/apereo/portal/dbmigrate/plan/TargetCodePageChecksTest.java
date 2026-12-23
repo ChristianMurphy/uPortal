@@ -123,6 +123,37 @@ public class TargetCodePageChecksTest {
     }
 
     @Test
+    public void onlyTheLastOfTheseErrorsSaysWhatToDo() {
+        JdbcTemplate s = new JdbcTemplate(source);
+        s.update("UPDATE UP_THING SET TITLE = ?, CODE = ? WHERE THING_ID = 9", "\u7814", "\u7814");
+        MigrationPlan plan = plan();
+        TargetCodePageChecks.check(
+                plan,
+                s,
+                (table, column) -> List.of("CODE", "TITLE").contains(column.name()) ? CP1252 : null,
+                (table, column) -> null);
+        assertEquals(plan.errors().toString(), 2, plan.errors().size());
+        assertTrue(plan.errors().get(0), plan.errors().get(0).endsWith("has U+7814"));
+        assertTrue(
+                plan.errors().get(1),
+                plan.errors()
+                        .get(1)
+                        .endsWith(
+                                "has U+7814. To copy this data, replace those characters in the"
+                                        + " source and copy again, or copy to a database that"
+                                        + " stores every character"));
+    }
+
+    @Test
+    public void theAdviceForSqlServerNamesTheOtherDatabasesAndNvarchar() {
+        assertEquals(
+                "To copy this data, replace those characters in the source and copy again, or copy"
+                        + " to a database that stores every character (PostgreSQL, MySQL, MariaDB or"
+                        + " Oracle), or wait until uPortal creates nvarchar columns on SQL Server",
+                TargetCodePageChecks.advice(Vendor.SQLSERVER));
+    }
+
+    @Test
     public void aSourceColumnInTheSameCodePageIsNotRead() throws Exception {
         new JdbcTemplate(source)
                 .update("UPDATE UP_THING SET TITLE = 'Thing 9 🌱' WHERE THING_ID = 9");
@@ -189,7 +220,7 @@ public class TargetCodePageChecksTest {
         unpairedSurrogates();
         MigrationPlan plan = check(CP1252, TextEncoding.UTF16);
         assertEquals(plan.errors().toString(), 1, plan.errors().size());
-        assertTrue(plan.errors().get(0), plan.errors().get(0).endsWith("THING_ID = 9 has U+D800"));
+        assertTrue(plan.errors().get(0), plan.errors().get(0).contains("THING_ID = 9 has U+D800."));
     }
 
     /** Counts the reads of the source. */
@@ -228,9 +259,9 @@ public class TargetCodePageChecksTest {
                 plan.errors().get(0),
                 plan.errors()
                         .get(0)
-                        .endsWith(
+                        .contains(
                                 "1 source rows of UP_THING.CODE have other characters: the one"
-                                        + " with THING_ID = 10 has U+7814"));
+                                        + " with THING_ID = 10 has U+7814."));
         assertEquals(plan.warnings().toString(), 1, plan.warnings().size());
         assertTrue(
                 plan.warnings().get(0),
@@ -405,7 +436,7 @@ public class TargetCodePageChecksTest {
         assertEquals(plan.errors().toString(), 1, plan.errors().size());
         String error = plan.errors().get(0);
         assertTrue(error, error.contains("1 source rows of UP_SEQUENCE.SEQUENCE_NAME"));
-        assertTrue(error, error.endsWith("SEQUENCE_NAME = UP_GROUP \uD83C\uDF31 has U+1F331"));
+        assertTrue(error, error.contains("SEQUENCE_NAME = UP_GROUP \uD83C\uDF31 has U+1F331."));
     }
 
     /** Refuses ORDER BY a column name that the select list has twice, as Oracle does. */

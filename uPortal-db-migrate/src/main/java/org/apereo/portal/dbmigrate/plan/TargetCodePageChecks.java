@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.ToIntFunction;
+import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.schema.Column;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.schema.Names;
@@ -43,7 +44,7 @@ import org.springframework.jdbc.core.JdbcOperations;
  * Oracle database has one for all its columns. A character the target can't hold is stored as '?'
  * or refused, which verification only finds after the whole copy. A plan error names the target
  * column, its encoding, the number of source rows that don't fit, and the key and the first
- * unencodable character of one of them.
+ * unencodable character of one of them. The last of these errors also says what to do.
  *
  * <p>A source that stores UTF-16 ({@link TextEncoding#UTF16}) can hold a string with an unpaired
  * surrogate, which a UTF-8 target can't store. Such values get a plan warning, not an error, with
@@ -82,6 +83,7 @@ public final class TargetCodePageChecks {
             JdbcOperations source,
             Encodings targetEncodings,
             Encodings sourceEncodings) {
+        List<String> misfits = new ArrayList<>();
         for (TableMapping m : plan.tables()) {
             List<Probe> probes = new ArrayList<>();
             for (ColumnMapping cm : m.columns()) {
@@ -113,13 +115,30 @@ public final class TargetCodePageChecks {
             scan(plan.source().dialect(), source, m, probes);
             for (Probe p : probes) {
                 if (p.rows > 0) {
-                    report(plan, m, p);
+                    report(plan, m, p, misfits);
                 }
             }
         }
+        if (!misfits.isEmpty()) {
+            int last = misfits.size() - 1;
+            misfits.set(last, misfits.get(last) + ". " + advice(plan.target().vendor()));
+            misfits.forEach(plan::error);
+        }
     }
 
-    private static void report(MigrationPlan plan, TableMapping m, Probe p) {
+    /** What to do about text that the target can't hold. */
+    static String advice(Vendor target) {
+        String advice =
+                "To copy this data, replace those characters in the source and copy again, or copy"
+                        + " to a database that stores every character";
+        return target == Vendor.SQLSERVER
+                ? advice
+                        + " (PostgreSQL, MySQL, MariaDB or Oracle), or wait until uPortal creates"
+                        + " nvarchar columns on SQL Server"
+                : advice;
+    }
+
+    private static void report(MigrationPlan plan, TableMapping m, Probe p, List<String> misfits) {
         String sourceColumn = m.source().name() + "." + p.column.source().name();
         String targetColumn = m.target().name() + "." + p.column.target().name();
         if (p.encoding == null) {
@@ -136,7 +155,7 @@ public final class TargetCodePageChecks {
                             + " then copy; "
                             + p.example);
         } else {
-            plan.error(
+            misfits.add(
                     "Target column "
                             + targetColumn
                             + " holds "

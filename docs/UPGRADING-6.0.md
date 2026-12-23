@@ -28,7 +28,12 @@ into a new server of any supported vendor and checks every table after the copy.
 Before it writes a row, the copy tool also checks that the target can store your text. On SQL
 Server's default collation, `varchar` columns keep only windows-1252, so emoji or CJK text in
 group names, portlet titles, layout names or user attributes doesn't fit. The tool then stops
-and reports each such column, the number of rows and the key of one of them.
+and reports each such column, the number of rows, and the key and the first such character of one
+of them. You can then do one of these:
+
+* Replace those characters in the 5.17 database, and copy again. The portal shows the new text.
+* Copy to PostgreSQL, MySQL, MariaDB or Oracle, which store every character.
+* Wait until uPortal creates `nvarchar` columns on SQL Server (MOD-D44).
 
 A text value can also hold half of a character, an unpaired UTF-16 surrogate. HSQLDB and SQL
 Server's `nvarchar` columns can store one, and PostgreSQL, MySQL, MariaDB and Oracle can't. The
