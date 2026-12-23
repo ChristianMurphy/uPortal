@@ -20,6 +20,7 @@ import java.util.Set;
 import javax.persistence.Cacheable;
 import javax.persistence.CascadeType;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
@@ -29,6 +30,7 @@ import javax.persistence.OneToMany;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.Version;
+import org.apereo.portal.dao.usertype.FunctionalNameColumnConverter;
 import org.apereo.portal.permission.IPermissionActivity;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.hibernate.annotations.Cache;
@@ -37,7 +39,6 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.NaturalId;
 import org.hibernate.annotations.NaturalIdCache;
-import org.hibernate.annotations.Type;
 
 /**
  * PermissionOwnerImpl represents the default JPA implementation of IPermissionOwner.
@@ -68,7 +69,7 @@ class PermissionOwnerImpl implements IPermissionOwner, Serializable {
 
     @NaturalId
     @Column(name = "OWNER_FNAME", length = 128, nullable = false)
-    @Type(type = "fname")
+    @Convert(converter = FunctionalNameColumnConverter.class)
     private String fname;
 
     @Column(name = "OWNER_NAME", length = 128, nullable = false)

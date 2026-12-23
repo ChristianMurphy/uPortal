@@ -20,6 +20,7 @@ import java.util.Map;
 import javax.persistence.Cacheable;
 import javax.persistence.CollectionTable;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.ElementCollection;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
@@ -29,12 +30,12 @@ import javax.persistence.JoinColumn;
 import javax.persistence.MapKeyColumn;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
+import org.apereo.portal.dao.usertype.FunctionalNameColumnConverter;
+import org.apereo.portal.dao.usertype.NullSafeStringColumnConverter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
-import org.hibernate.annotations.MapKeyType;
-import org.hibernate.annotations.Type;
 
 /** JPA-backed implementation of {@link ITenant}. */
 @Entity
@@ -54,17 +55,16 @@ import org.hibernate.annotations.Type;
     private String name;
 
     @Column(name = "TENANT_FNAME", unique = true, nullable = false, length = 128)
-    @Type(type = "fname")
+    @Convert(converter = FunctionalNameColumnConverter.class)
     private String fname;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @MapKeyColumn(name = "ATTR_NAME", nullable = false, length = 500)
     @Column(name = "ATTR_VALUE", nullable = false, length = 2000)
-    // Hibernate 4.3 applied this @Type to the map keys as well, so existing rows store the keys
-    // with NullSafeStringType's "_" prefix too. Hibernate 5 applies @Type to the values only;
-    // @MapKeyType keeps the keys in the stored format.
-    @MapKeyType(@Type(type = "nullSafeString"))
-    @Type(type = "nullSafeString")
+    // Existing rows store the keys with the converter's "_" prefix too, because Hibernate 4.3
+    // applied the type of the values to them as well
+    @Convert(attributeName = "key", converter = NullSafeStringColumnConverter.class)
+    @Convert(attributeName = "value", converter = NullSafeStringColumnConverter.class)
     @CollectionTable(
             name = "UP_TENANT_ATTRIBUTES",
             joinColumns = @JoinColumn(name = "TENANT_ID", nullable = false))

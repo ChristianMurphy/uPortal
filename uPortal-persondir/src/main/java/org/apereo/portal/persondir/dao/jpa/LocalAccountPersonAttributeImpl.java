@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.persistence.Cacheable;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.ElementCollection;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
@@ -30,11 +31,11 @@ import javax.persistence.OrderColumn;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.Version;
+import org.apereo.portal.dao.usertype.NullSafeStringColumnConverter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
-import org.hibernate.annotations.Type;
 
 @Entity
 @Table(name = "UP_PERSON_ATTR")
@@ -61,7 +62,7 @@ class LocalAccountPersonAttributeImpl implements Serializable {
     @ElementCollection(fetch = FetchType.EAGER)
     @JoinTable(name = "UP_PERSON_ATTR_VALUES", joinColumns = @JoinColumn(name = "ATTR_ID"))
     @OrderColumn(name = "VALUE_ORDER")
-    @Type(type = "nullSafeString")
+    @Convert(converter = NullSafeStringColumnConverter.class)
     @Column(name = "ATTR_VALUE")
     @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)

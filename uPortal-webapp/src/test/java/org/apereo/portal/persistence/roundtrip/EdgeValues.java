@@ -176,9 +176,9 @@ final class EdgeValues {
 
     private String string(Slot slot, Variant variant, int seed) {
         final String tag = variant.name().charAt(0) + seedTag(seed);
-        // uPortal's nullSafeString type stores a '_' prefix, so its columns hold one character
+        // NullSafeStringColumnConverter stores a '_' prefix, so its columns hold one character
         // less than their declared length (a value of the declared length fails to insert)
-        final int length = "nullSafeString".equals(slot.userType) ? slot.length - 1 : slot.length;
+        final int length = slot.isNullSafeString() ? slot.length - 1 : slot.length;
         if (slot.isFname()) {
             switch (variant) {
                 case MAX:

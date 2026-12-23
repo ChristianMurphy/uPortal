@@ -301,9 +301,9 @@ public class JpaStylesheetDescriptorDaoTest extends BasePortalJpaDaoTest {
 
     /**
      * Keys of the stylesheet parameter and layout attribute maps are stored with the "_" prefix of
-     * NullSafeStringType, like their values: Hibernate 4.3 stored them that way in every existing
-     * uPortal database, and the portal looks them up by the unprefixed name (e.g. the externalId
-     * that maps /f/welcome to the guest's welcome tab).
+     * NullSafeStringColumnConverter, like their values: Hibernate 4.3 stored them that way in every
+     * existing uPortal database, and the portal looks them up by the unprefixed name (e.g. the
+     * externalId that maps /f/welcome to the guest's welcome tab).
      */
     @Test
     public void testStoredMapKeysKeepNullSafePrefix() throws Exception {

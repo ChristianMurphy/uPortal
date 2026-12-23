@@ -16,12 +16,13 @@ package org.apereo.portal.dao.usertype;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.jadira.usertype.spi.shared.AbstractSingleColumnUserType;
 
-/** Uses a regular expression to validate strings coming to/from the database. */
-public class FunctionalNameType
-        extends AbstractSingleColumnUserType<String, String, FunctionalNameColumnMapper> {
-    private static final long serialVersionUID = 1L;
+/**
+ * The rule for fnames, and the methods that check a string against it. {@link
+ * FunctionalNameColumnConverter} applies it to the fname columns.
+ */
+public final class FunctionalNameType {
+    private FunctionalNameType() {}
 
     /**
      * The characters of an fname, the one rule for fname columns, the import schema

@@ -106,7 +106,7 @@ final class VendorDifferences {
             if (slot.isFname()) {
                 return string;
             }
-            if ("nullSafeString".equals(slot.userType)) {
+            if (slot.isNullSafeString()) {
                 // Stored with a '_' prefix, so an empty string survives on Oracle too
                 return vendor == DatabaseVendor.SQLSERVER
                         ? DatabaseVendor.sqlServerVarchar(string)

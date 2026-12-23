@@ -14,24 +14,25 @@
  */
 package org.apereo.portal.persistence.roundtrip;
 
-import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
 import javax.persistence.Lob;
 import javax.persistence.MapKeyColumn;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
+import org.apereo.portal.dao.usertype.FunctionalNameColumnConverter;
+import org.apereo.portal.dao.usertype.NullSafeStringColumnConverter;
 
 /**
  * One mapped value: a basic attribute, a collection element or a map key, with what its mapping
- * says about the values it can hold. Read from the JPA annotations (and the name of uPortal's
- * Hibernate user type), so it does not depend on Hibernate's internal metadata API.
+ * says about the values it can hold. Read from the JPA annotations (and the class of a converter),
+ * so it does not depend on Hibernate's internal metadata API.
  */
 final class Slot {
     /** JPA's default {@code @Column(length)} */
@@ -48,8 +49,8 @@ final class Slot {
     final TemporalType temporal;
     final EnumType enumType;
 
-    /** The {@code @Type(type = ...)} name, e.g. "fname", "dateTime", "nullSafeString", or null */
-    final String userType;
+    /** The class of the {@code @Convert} annotation, or null */
+    final Class<?> converter;
 
     /** Position of the slot among the entity's slots of the same Java type */
     final int ordinal;
@@ -65,7 +66,7 @@ final class Slot {
             boolean lob,
             TemporalType temporal,
             EnumType enumType,
-            String userType,
+            Class<?> converter,
             int ordinal) {
         this.path = path;
         this.type = type;
@@ -77,7 +78,7 @@ final class Slot {
         this.lob = lob;
         this.temporal = temporal;
         this.enumType = enumType;
-        this.userType = userType;
+        this.converter = converter;
         this.ordinal = ordinal;
     }
 
@@ -97,7 +98,7 @@ final class Slot {
                 field.isAnnotationPresent(Lob.class),
                 temporal(field),
                 enumType(field),
-                userType(field),
+                converter(field, false),
                 ordinal);
     }
 
@@ -115,14 +116,13 @@ final class Slot {
                 field.isAnnotationPresent(Lob.class),
                 temporal(field),
                 enumType(field),
-                userType(field),
+                converter(field, false),
                 ordinal);
     }
 
     /**
-     * The keys of a map. Hibernate 4.3 applies the collection's {@code @Type} to the keys as well
-     * as the values (the "only applies to map values" comments in the entities are wrong for 4.3),
-     * so the keys of a nullSafeString map are stored with the '_' prefix too.
+     * The keys of a map. The keys of a map with {@code NullSafeStringColumnConverter} are stored
+     * with its '_' prefix, like the values: Hibernate 4.3 did that with one annotation for both.
      */
     static Slot ofKeys(String path, Field field, Class<?> keyType) {
         final MapKeyColumn column = field.getAnnotation(MapKeyColumn.class);
@@ -137,7 +137,7 @@ final class Slot {
                 false,
                 null,
                 null,
-                keyType == String.class ? userType(field) : null,
+                converter(field, true),
                 0);
     }
 
@@ -153,12 +153,16 @@ final class Slot {
                 lob,
                 temporal,
                 enumType,
-                userType,
+                converter,
                 ordinal);
     }
 
+    boolean isNullSafeString() {
+        return converter == NullSafeStringColumnConverter.class;
+    }
+
     boolean isFname() {
-        return "fname".equals(userType);
+        return converter == FunctionalNameColumnConverter.class;
     }
 
     /** The upper bound of a {@code Class<? extends X>} field, or Object */
@@ -195,26 +199,13 @@ final class Slot {
     }
 
     /**
-     * The Hibernate {@code @Type} name. Read reflectively: Hibernate 6 replaced {@code type} with a
-     * class-valued {@code value}, and this keeps the test source independent of either.
+     * The converter of the field's keys, or of its value or elements. A map names its converters
+     * "key" and "value", and any other field leaves the name empty.
      */
-    private static String userType(Field field) {
-        for (final Annotation annotation : field.getAnnotations()) {
-            if ("org.hibernate.annotations.Type".equals(annotation.annotationType().getName())) {
-                for (final String attribute : new String[] {"type", "value"}) {
-                    try {
-                        final Method method = annotation.annotationType().getMethod(attribute);
-                        final Object value = method.invoke(annotation);
-                        if (value instanceof String) {
-                            return (String) value;
-                        }
-                        if (value instanceof Class) {
-                            return ((Class<?>) value).getName();
-                        }
-                    } catch (ReflectiveOperationException e) {
-                        // try the next attribute name
-                    }
-                }
+    private static Class<?> converter(Field field, boolean keys) {
+        for (final Convert convert : field.getAnnotationsByType(Convert.class)) {
+            if ("key".equals(convert.attributeName()) == keys) {
+                return convert.converter();
             }
         }
         return null;

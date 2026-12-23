@@ -14,32 +14,40 @@
  */
 package org.apereo.portal.dao.usertype;
 
-import org.hibernate.HibernateException;
-import org.jadira.usertype.spi.shared.AbstractStringColumnMapper;
+import javax.persistence.AttributeConverter;
+import javax.persistence.Converter;
+import javax.persistence.PersistenceException;
 
-/** */
-public class NullSafeStringColumnMapper extends AbstractStringColumnMapper<String> {
-    private static final long serialVersionUID = 1L;
-
+/**
+ * Stores a string with a {@value #NOT_NULL_PREFIX} in front, so that an empty string and null stay
+ * apart on Oracle, which stores an empty string as NULL. Null is stored as NULL.
+ *
+ * <p>For a map of strings whose keys have the prefix too, add the converter twice, with the {@code
+ * attributeName} "key" and "value".
+ */
+@Converter
+public class NullSafeStringColumnConverter implements AttributeConverter<String, String> {
     public static final char NOT_NULL_PREFIX = '_';
 
     @Override
-    public String fromNonNullValue(String s) {
-        if (s.charAt(0) != NOT_NULL_PREFIX) {
-            throw new HibernateException(
-                    "Persistent storage of "
-                            + this.getClass().getName()
-                            + " corrupted, database contained string ["
-                            + s
-                            + "] which should be prefixed by: "
-                            + NOT_NULL_PREFIX);
-        }
-
-        return s.substring(1);
+    public String convertToDatabaseColumn(String attribute) {
+        return attribute == null ? null : NOT_NULL_PREFIX + attribute;
     }
 
     @Override
-    public String toNonNullValue(String value) {
-        return NOT_NULL_PREFIX + value;
+    public String convertToEntityAttribute(String column) {
+        if (column == null) {
+            return null;
+        }
+        if (column.isEmpty() || column.charAt(0) != NOT_NULL_PREFIX) {
+            throw new PersistenceException(
+                    "Persistent storage of "
+                            + this.getClass().getName()
+                            + " corrupted, database contained string ["
+                            + column
+                            + "] which should be prefixed by: "
+                            + NOT_NULL_PREFIX);
+        }
+        return column.substring(1);
     }
 }

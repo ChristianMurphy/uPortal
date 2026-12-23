@@ -19,6 +19,7 @@ import java.util.Map;
 import javax.persistence.Cacheable;
 import javax.persistence.CollectionTable;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.ElementCollection;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
@@ -31,12 +32,11 @@ import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.Version;
 import org.apache.commons.lang.Validate;
+import org.apereo.portal.dao.usertype.NullSafeStringColumnConverter;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
-import org.hibernate.annotations.MapKeyType;
-import org.hibernate.annotations.Type;
 
 @Entity
 // The index on the join column that StylesheetUserPreferencesImpl.layoutAttributes owns. Hibernate
@@ -67,11 +67,10 @@ class LayoutNodeAttributesImpl {
     @ElementCollection(fetch = FetchType.EAGER)
     @MapKeyColumn(name = "ATTR_NAME", nullable = false, length = 500)
     @Column(name = "ATTR_VALUE", nullable = false, length = 2000)
-    // Hibernate 4.3 applied this @Type to the map keys as well, so existing rows store the keys
-    // with NullSafeStringType's "_" prefix too (e.g. "_externalId"). Hibernate 5 applies @Type
-    // to the values only; @MapKeyType keeps the keys in the stored format.
-    @MapKeyType(@Type(type = "nullSafeString"))
-    @Type(type = "nullSafeString")
+    // Existing rows store the keys with the converter's "_" prefix too (e.g. "_externalId"),
+    // because Hibernate 4.3 applied the type of the values to them as well
+    @Convert(attributeName = "key", converter = NullSafeStringColumnConverter.class)
+    @Convert(attributeName = "value", converter = NullSafeStringColumnConverter.class)
     @CollectionTable(
             name = "UP_SS_USER_PREF_LAY_ATTR_VAL",
             joinColumns = @JoinColumn(name = "UP_SS_USER_PREF_LAY_ATTR_ID", nullable = false))

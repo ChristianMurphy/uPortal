@@ -29,8 +29,8 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 public class JpaTenantTest extends BasePortalJpaDaoTest {
 
     /**
-     * Attribute names are stored with the "_" prefix of NullSafeStringType, like the values, as
-     * Hibernate 4.3 stored them in existing uPortal databases.
+     * Attribute names are stored with the "_" prefix of NullSafeStringColumnConverter, like the
+     * values, as Hibernate 4.3 stored them in existing uPortal databases.
      */
     @Test
     public void attributeKeysKeepNullSafePrefix() {
