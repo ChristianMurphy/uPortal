@@ -12,6 +12,10 @@ dependencies {
 
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
-    compileOnly "${plutoServletApiDependency}"
+    compileOnly "${servletApiDependency}"
     compileOnly "javax.ccpp:ccpp:${ccppVersion}"
+
+    testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
+    testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
+    testImplementation "${servletApiDependency}"
 }

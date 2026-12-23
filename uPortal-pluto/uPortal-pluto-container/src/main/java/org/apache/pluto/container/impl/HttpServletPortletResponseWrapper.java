@@ -14,6 +14,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+/*
+ * Changed by uPortal (see uPortal-pluto/README.md): implements isReady and setWriteListener, which
+ * Servlet 3.1 added to ServletOutputStream.
+ */
 package org.apache.pluto.container.impl;
 
 import java.io.IOException;
@@ -27,6 +31,7 @@ import javax.portlet.PortletRequest;
 import javax.portlet.PortletResponse;
 import javax.portlet.ResourceResponse;
 import javax.servlet.ServletOutputStream;
+import javax.servlet.WriteListener;
 import javax.servlet.http.Cookie;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpServletResponseWrapper;
@@ -249,6 +254,18 @@ public class HttpServletPortletResponseWrapper extends HttpServletResponseWrappe
 					public void write(int b) throws IOException 
 					{
 						outputStream.write(b);
+					}
+
+					@Override
+					public boolean isReady()
+					{
+						return true;
+					}
+
+					@Override
+					public void setWriteListener(WriteListener writeListener)
+					{
+						throw new IllegalStateException("A portlet response doesn't support non-blocking output");
 					}
         		};
         	}
