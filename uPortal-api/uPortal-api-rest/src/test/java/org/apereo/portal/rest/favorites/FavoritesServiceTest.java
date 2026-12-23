@@ -59,6 +59,7 @@ import org.apereo.portal.user.IUserInstanceManager;
 import org.apereo.portal.utils.personalize.IPersonalizer;
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.function.ThrowingRunnable;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -177,6 +178,23 @@ public class FavoritesServiceTest {
     }
 
     // getFavorites
+
+    @Test
+    public void changesAreRefusedWhileAFragmentIsMissing() {
+        definition("weather", "7");
+        when(layoutManager.isFragmentMissing()).thenReturn(true);
+
+        final ThrowingRunnable[] changes = {
+            () -> service.addFavorite(request, "weather"),
+            () -> service.removeFavorite(request, "n1"),
+            () -> service.moveFavorite(request, "n1", "n2", null)
+        };
+        for (final ThrowingRunnable change : changes) {
+            final FavoritesException refused = assertThrows(FavoritesException.class, change);
+            assertEquals(HttpStatus.CONFLICT, refused.getStatus());
+        }
+        verify(layoutManager, never()).saveUserLayout();
+    }
 
     @Test
     public void showsGuestsTheFavoritesOfTheirLayoutLocked() {
