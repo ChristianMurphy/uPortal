@@ -20,7 +20,9 @@
 
 -->
 <beans xmlns="http://www.springframework.org/schema/beans" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-    xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+    xmlns:aop="http://www.springframework.org/schema/aop"
+    xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+        http://www.springframework.org/schema/aop http://www.springframework.org/schema/aop/spring-aop.xsd">
 
     <!--
      | jpaPortalTestApplicationContext.xml with Hibernate's second-level cache and its query cache
@@ -28,6 +30,9 @@
      | The entities' own @Cache annotations choose each region's concurrency strategy.
      +-->
     <import resource="classpath:jpaPortalTestApplicationContext.xml"/>
+
+    <!-- As in the portal: @OpenEntityManager keeps one entity manager for the whole method -->
+    <aop:aspectj-autoproxy/>
 
     <bean id="factoryBean" class="org.apereo.portal.jpa.EventingLocalContainerEntityManagerFactoryBean" depends-on="" autowire="byType">
         <property name="jpaVendorAdapter" ref="jpaVendorAdapter" />
