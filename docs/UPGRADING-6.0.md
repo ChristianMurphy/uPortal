@@ -2423,6 +2423,21 @@ There is one more difference from a copy. If the user signs in while they don't 
 to see a moved portlet, and its original column is gone, the portlet is lost. It doesn't come back
 with the permission, even after a short outage. The user has to add it again.
 
+## The first version of layout.json works again
+
+`/uPortal/api/v1/dlm/layout.json` and `/uPortal/layout.json`, which redirects to it, answer with JSON
+again. uPortal 5 answered 500, because it no longer had the stylesheet descriptor `DLMMobileColumns` that
+they asked for. They use `DLMTabsColumnsJS` now, as `/api/v4-3/dlm/layout.json` does. The fields of the
+JSON are the same as in uPortal 4.
+
+* If your database still has your own descriptor `DLMMobileColumns`, these addresses no longer use it.
+* Hidden tabs are left out. uPortal 4 listed them.
+* `header` and `footer` have the portlets of the folders with exactly that type. The default layouts of
+  uPortal use other regions, such as `header-left`, and both lists are empty for them.
+
+The first version is deprecated. Write new clients for `/uPortal/api/v4-3/dlm/layout.json`, which has the
+regions, the columns and the parameters of each portlet.
+
 ## Portlet resources send Cache-Control
 
 A portlet resource response with an expiration time now has a `Cache-Control` header, with the scope
