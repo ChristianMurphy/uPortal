@@ -225,6 +225,10 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             IUserProfile profile,
             long stylesheetDescriptorId,
             Set<String> fragmentNames) {
+        if (isReadOnly(profile)) {
+            // Reading them can store the user's preferences, and profiles of the fragments' owners
+            return new StylesheetUserPreferencesImpl();
+        }
         final boolean isFragmentOwner = this.isFragmentOwner(person);
 
         final Locale locale = profile.getLocaleManager().getLocales().get(0);
@@ -1299,7 +1303,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final IntegrationResult integrationResult = new IntegrationResult();
             ILF = this.createCompositeILF(person, PLF, applicableLayouts, integrationResult);
             // push optimizations made during merge back into db.
-            if (integrationResult.isChangedPLF()) {
+            if (integrationResult.isChangedPLF() && !isReadOnly(profile)) {
                 if (logger.isDebugEnabled()) {
                     logger.debug(
                             "Saving PLF for {} due to changes during merge.",
@@ -1910,8 +1914,9 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         person.setID(userId);
         person.setSecurityContext(new BrokenSecurityContext());
 
+        // FragmentActivator reads the layout of this profile too, so its layout id must be the same
         final IUserProfile profile =
-                this.getUserProfileByFname(person, UserProfile.DEFAULT_PROFILE_FNAME);
+                this.getReadOnlyProfile(person, UserProfile.DEFAULT_PROFILE_FNAME);
         final DistributedUserLayout userLayout = this.getUserLayout(person, profile);
 
         return new Tuple<>(userName, userLayout);
