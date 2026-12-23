@@ -2434,6 +2434,11 @@ JSON are the same as in uPortal 4.
 * Hidden tabs are left out. uPortal 4 listed them.
 * `header` and `footer` have the portlets of the folders with exactly that type. The default layouts of
   uPortal use other regions, such as `header-left`, and both lists are empty for them.
+* While an administrator impersonates the user, portlets with `blockImpersonation=true` are left out.
+  uPortal 4 listed them.
+
+In the current version, `layout.globals.userImpersonation` is `"true"` during impersonation. It was always
+`"false"`. That version still lists the blocked portlets.
 
 The first version is deprecated. Write new clients for `/uPortal/api/v4-3/dlm/layout.json`, which has the
 regions, the columns and the parameters of each portlet.

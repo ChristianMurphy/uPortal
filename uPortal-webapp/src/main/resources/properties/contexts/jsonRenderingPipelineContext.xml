@@ -51,6 +51,7 @@
                     <list>
                         <bean class="org.apereo.portal.rendering.xslt.StructureStylesheetDescriptorTransformerConfigurationSource"/>
                         <bean class="org.apereo.portal.rendering.xslt.StructureStylesheetUserPreferencesTransformerConfigurationSource"/>
+                        <bean class="org.apereo.portal.rendering.xslt.UserImpersonationTransformerConfigurationSource"/>
                         <bean class="org.apereo.portal.rendering.xslt.StaticTransformerConfigurationSource">
                             <property name="parameters">
                                 <map>
