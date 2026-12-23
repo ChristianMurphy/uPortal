@@ -112,7 +112,7 @@ jobs:
       matrix: >-
         ${{ fromJSON(
         inputs.nightly == true && '{"platform":["ubuntu-latest"],"java-distribution":["temurin","zulu","corretto"],"java-version":[21,25],"include":[{"platform":"windows-latest","java-distribution":"temurin","java-version":25},{"platform":"macos-latest","java-distribution":"temurin","java-version":25}]}'
-        || needs.staged.outputs.kind == 'topic' && github.event_name != 'workflow_dispatch' && '{"platform":["ubuntu-latest"],"java-distribution":["temurin"],"java-version":[21,25]}'
+        || needs.staged.outputs.kind == 'topic' && github.event_name != 'workflow_dispatch' && '{"include":[{"platform":"macos-15-intel","java-distribution":"temurin","java-version":25}]}'
         || '{"platform":["ubuntu-latest"],"java-distribution":["temurin"],"java-version":[21,25],"include":[{"platform":"windows-latest","java-distribution":"temurin","java-version":25},{"platform":"macos-latest","java-distribution":"temurin","java-version":25}]}') }}
     runs-on: ${{ matrix.platform }}
     permissions:
