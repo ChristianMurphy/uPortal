@@ -39,10 +39,10 @@ import org.springframework.web.bind.annotation.RestController;
  *       offered images.
  * </ul>
  *
- * <p>{@code fname} is the channel's: a Background Preference channel (the web component or the old
- * portlet), in the user's layout, that the user may render; otherwise 404. The choice is stored on
- * the user's own portlet entity of that channel; the request names no user or entity. Guests get
- * 401. The PUT needs Spring Security's CSRF token unless it carries a bearer token (see {@code
+ * <p>{@code fname} is the channel's: a Background Preference channel, in the user's layout, that
+ * the user may render; otherwise 404, or 401 for a guest. The choice is stored on the user's own
+ * portlet entity of that channel, a guest's in the session; the request names no user or entity.
+ * The PUT needs Spring Security's CSRF token unless it carries a bearer token (see {@code
  * PortalCsrfSecurityRequestMatcher}). Answers are not cached.
  */
 @RestController

@@ -18,7 +18,10 @@ export interface BackgroundPreference {
     /** The CSS selector of the element whose background the image becomes. */
     containerSelector: string;
     images: BackgroundImage[];
-    /** The URL of the chosen image, always one of `images`; undefined for none. */
+    /**
+     * The URL of the chosen image; undefined for none. It isn't among `images` when the channel
+     * has a default of its own, or no longer offers the image.
+     */
     selected: string | undefined;
 }
 
@@ -59,15 +62,11 @@ export function validateBackgroundPreference(body: unknown): BackgroundPreferenc
     if (!Array.isArray(list)) {
         throw new TypeError('images is not an array');
     }
-    const images = list.map(toImage);
     const selected = document['selected'] ?? undefined;
-    if (selected !== undefined && !images.some((image) => image.url === selected)) {
-        throw new TypeError('selected is not one of the images');
-    }
     return {
         containerSelector: string(document, 'containerSelector'),
-        images,
-        selected: images.find((image) => image.url === selected)?.url,
+        images: list.map(toImage),
+        selected: selected === undefined ? undefined : string(document, 'selected'),
     };
 }
 
