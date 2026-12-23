@@ -56,5 +56,9 @@ public enum CharacterEventTypes {
     /**
      * @see PageAnalyticsDataPlaceholderEvent
      */
-    PAGE_ANALYTICS_DATA;
+    PAGE_ANALYTICS_DATA,
+    /**
+     * @see CsrfTokenPlaceholderEvent
+     */
+    CSRF_TOKEN;
 }
