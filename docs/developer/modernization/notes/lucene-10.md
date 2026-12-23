@@ -35,6 +35,13 @@ modules compile against the Lucene 10 jars on JDK 21 and their Lucene tests pass
 
 ## Left
 
+* Lucene 10 counts the clauses of nested queries towards its limit of 1024, and the portlet search
+  asks six fields for each word. A search of 171 different words fails with
+  `IndexSearcher.TooManyClauses`. Lucene 8.11.4 took 1024 words. `PortletsSearchStrategy` catches
+  the exception, returns no portlets and logs a warning with the stack trace for each such search.
+  The 200 characters that `/api/v6-0/search` allows are enough with Chinese text: 195 different
+  characters and one more word fail. `/api/v5-0/portal/search` has no length limit. The code is
+  unchanged.
 * Lucene logs at startup that Java's vector module isn't readable, and the JVM warns
   about `java.lang.foreign.Linker`. The search doesn't use vectors. A later JDK needs
   `--enable-native-access=ALL-UNNAMED`.

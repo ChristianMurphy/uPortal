@@ -360,8 +360,20 @@ uPortal 6.0 is compiled for Java 21. On an older Java, Tomcat can't start the po
 The portlet search uses Lucene 10.6 instead of 8.11. Lucene 10 can't read an index that Lucene 8
 wrote. When uPortal starts, it deletes such an index, logs a warning ("The search index in ... is
 from an older Lucene version and is built again") and writes a new one from the portlet registry.
-You don't have to do anything. The index is in `/WEB-INF/index`, or in the directory that
-`org.apereo.portal.index.relativePath` gives. uPortal deletes only Lucene's files there.
+The index is in `/WEB-INF/index`, or in the directory that `org.apereo.portal.index.relativePath`
+gives. uPortal deletes only Lucene's files there. Usually you don't have to do anything, but check
+these cases:
+
+* The user that runs Tomcat must be able to write to the index directory. If it can't, uPortal logs
+  "Unable to update index" with an `AccessDeniedException` every minute, and the portlet search
+  finds nothing. uPortal 5.17 could still search an existing index in a read-only directory.
+* By default each node has its own index directory. If your nodes share one, the portlet search on
+  the 5.17 nodes finds nothing once the first 6.0 node has started, and they log
+  `IndexFormatTooNewException`. They don't damage the new index. Their search works again when you
+  upgrade them.
+* A portlet search for more than about 170 different words finds nothing, and uPortal logs a warning
+  with `TooManyClauses`. In 5.17 the limit was 1024 words. In Chinese or Japanese text, each
+  character can count as a word.
 
 uPortal 5.17 can't read the new index. If you go back to 5.17 on the same web application
 directory, delete the index directory first.
