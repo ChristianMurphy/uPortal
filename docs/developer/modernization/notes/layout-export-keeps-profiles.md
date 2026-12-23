@@ -14,20 +14,57 @@ user's other profiles. Without that id, the export of a user who has only a `res
 hold the system's layout. The method has a default that calls `getUserProfileByFname`, so an
 adopter's own layout store still compiles and behaves as before.
 
-With such a profile the store also leaves `UP_USER.NEXT_STRUCT_ID` alone. The export raised it for a
-user with layout rows and no profile.
+The store writes nothing for such a profile. It used to raise `UP_USER.NEXT_STRUCT_ID` for a user with
+layout rows and no layout id.
+
+The review found cases that the first version missed:
+
+* **A `default` profile with the layout id 0**, as older exports stored it, for a user whose first save
+  was under another profile. Only that other profile gets the layout id 1. The export held the
+  system's layout. It now takes the layout id of the user's other profiles. A sign-in under `default`
+  still reads the system's layout, as before, and a test pins that.
+* **The owners of fragments.** The export of a subscriber looks up their layouts
+  (`getUserLayoutTuple`), which stored a `default` profile for an owner without one. Reading the
+  layout's style preferences did so too, through `FragmentActivator`. The lookup is now read-only and
+  leaves them out, because its callers only use the layout. It keeps the layout id of the stored
+  `default`, since `FragmentActivator` shows that layout.
+
+One export has one cache of layouts. A read-only profile has a key of its own there, because an owner's
+export and a subscriber's lookup of the same owner can need different layouts.
+
+## Limits
+
+* The export has the style preferences of `default` only, such as column widths. A user or owner whose
+  layout is under another profile loses them in the file. It was so before.
+* A layout node can come from a fragment that was removed since. For its former owner, the lookup
+  merges the layouts of the other fragments, and `FragmentActivator` can still store a `default` profile for an owner
+  without one. This comes from reading the code. It wasn't tested.
+* An export that runs during a user's very first save can hold the system's layout: the layout rows and
+  the profile's layout id are read one after the other.
 
 ## Evidence
 
 | Check | Result |
 | --- | --- |
-| Export of a user without a layout, with a layout and only another profile, and with a layout and no profile (`RDBMDistributedLayoutStoreCharacterizationTest`) | the rows of the user are the same before and after. The exported layout equals the one with a stored profile. The tests fail without the fix |
+| `RDBMDistributedLayoutStoreCharacterizationTest`: a user with no layout, with no `default`, with no profile at all or with an empty `default`; an owner with no `default`, and one with an empty `default` after a subscriber | the rows are the same before and after. The exported layout is the user's own where the user has one. Each test fails without its fix |
 | Import of the layout of a user who had only another profile | the page is the same, apart from the numbers of the user's own nodes, which every import assigns again |
 | `dataExport` of all 14 types on a database that 5.17.9 had created and filled (HSQLDB) | no row and no sequence of its 90 tables changes. As a control, the build without the fix adds eight rows to `UP_USER_PROFILE` and moves its counter |
-| Migration equivalence in place on HSQLDB, with 5.17's own exports left out | the export equals the reference in all 266 files. Without the fix it has eight files more |
+| The same on a database after 5.17.9's exports, with eight `default` profiles of layout id 0, a user whose layout is under `respondr` only, and an owner without `default` | no row and no sequence changes, and that user's file has the user's own layout. As a control, the first version of this fix exports another layout and changes `NEXT_STRUCT_ID` |
+| Migration equivalence in place on HSQLDB, with 5.17's own exports left out (first version of the fix) | the export equals the reference in all 266 files. Without the fix it has eight files more |
 
-The check of all types was made by hand and isn't in CI. 5.17.9 keeps the fault, so the equivalence
+The checks of all types were made by hand and aren't in CI. 5.17.9 keeps the fault, so the equivalence
 check still exports twice with it.
+
+## For a port to upstream
+
+The code commits are 8d0ea63d4, b545ff0aa and e8bb10796, to be applied in that order. On `master` at
+657741e9b3:
+
+* `RDBMUserLayoutStore` conflicts in the first commit. It needs the branch that
+  skips `addUserProfile`, the layout id in `getPersonalUserLayout`, and its update of
+  `NEXT_STRUCT_ID`. The surrounding JDBC code differs.
+* The tests extend `RDBMDistributedLayoutStoreCharacterizationTest`, which `master` lacks. They need
+  that class with its fixtures, or a home of their own.
 
 ## Proposed LOG rows
 

@@ -2204,8 +2204,16 @@ still lack the preferences of the user's own portlets.
 
 An export of the layouts used to store a `default` profile for every user without one, as a copy of
 the system user's. It added a row to `UP_USER_PROFILE` for each, and a later export of the profiles
-wrote a file for each. An export now only reads. The exported layouts are the same as before. The
-profiles that earlier exports stored stay, and do no harm.
+wrote a file for each. An export now writes nothing to these tables.
+
+Those stored profiles have the layout id 0. If a user with such a profile first saved a layout under
+another profile, such as `respondr`, an export wrote the system's layout in place of the user's. It
+now writes the user's own. Files that 5.17 exported can still have the wrong layout for such users.
+Export them again with 6.0 before you import them. The profiles that earlier exports stored can stay
+in the database.
+
+If your site has its own `IUserLayoutStore`, an export stores these profiles until the store
+overrides `readUserProfileByFname`.
 
 ## Layout actions on a node the layout no longer has answer 400
 
