@@ -71,6 +71,18 @@ public class PasswordBasedTextEncryptor {
         this.provider = provider;
     }
 
+    /**
+     * For a configuration that was written for jasypt, which could also write hexadecimal text.
+     *
+     * @throws IllegalArgumentException for anything but {@code base64}
+     */
+    public void setStringOutputType(String stringOutputType) {
+        Validate.isTrue(
+                "base64".equalsIgnoreCase(stringOutputType),
+                "stringOutputType can only be base64, but is %s",
+                stringOutputType);
+    }
+
     public void setPassword(String password) {
         this.password = Normalizer.normalize(Validate.notEmpty(password), Normalizer.Form.NFC);
     }
