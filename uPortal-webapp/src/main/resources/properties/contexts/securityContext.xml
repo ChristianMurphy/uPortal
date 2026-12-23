@@ -33,6 +33,7 @@
 
     <!-- Spring Security pre-authentication -->
     <security:http auto-config='true'
+                   request-matcher="mvc"
                    use-authorization-manager="true"
                    filter-all-dispatcher-types="true"
                    security-context-explicit-save="true"
