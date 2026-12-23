@@ -50,6 +50,8 @@ class ModernTranslatorPortlet {
                     'Message translation has been successfully saved',
                 portletTranslationSaved:
                     'Portlet definition translation has been successfully saved',
+                translationNotSaved:
+                    'The translation could not be saved. Try again later.',
             },
             ...options,
         };
@@ -146,6 +148,7 @@ class ModernTranslatorPortlet {
     }
 
     refreshEntities(data) {
+        this.showErrorMessage('');
         this.formContainer.style.display = 'none';
 
         this.addMessageBtn.style.display =
@@ -192,6 +195,7 @@ class ModernTranslatorPortlet {
     }
 
     updateForm() {
+        this.showErrorMessage('');
         if (this.options.entity) {
             if (this.options.entityType === 'portlet') {
                 this.fillPortletForm();
@@ -287,6 +291,7 @@ class ModernTranslatorPortlet {
     }
 
     addMessage() {
+        this.showErrorMessage('');
         this.options.entity = null;
 
         // Fill form with empty values for new message
@@ -302,23 +307,34 @@ class ModernTranslatorPortlet {
         this.messageForm.style.display = 'block';
     }
 
+    postForm(form) {
+        this.showErrorMessage('');
+        // form.action is the hidden field called "action", not the address
+        return fetch(form.getAttribute('action'), {
+            method: 'POST',
+            // The portlet refuses multipart/form-data, which FormData alone would send
+            body: new URLSearchParams(new FormData(form)),
+        });
+    }
+
     async submitPortletForm(event_) {
         event_.preventDefault();
 
         try {
-            const formData = new FormData(this.portletForm);
-            const response = await fetch(this.portletForm.action, {
-                method: 'POST',
-                body: formData,
-            });
+            const response = await this.postForm(this.portletForm);
 
             if (response.ok) {
                 this.showSuccessMessage(
                     this.options.messages.portletTranslationSaved
                 );
+            } else {
+                this.showErrorMessage(
+                    this.options.messages.translationNotSaved
+                );
             }
         } catch (error) {
             console.error('Error submitting portlet form:', error);
+            this.showErrorMessage(this.options.messages.translationNotSaved);
         }
 
         return false;
@@ -328,11 +344,7 @@ class ModernTranslatorPortlet {
         event_.preventDefault();
 
         try {
-            const formData = new FormData(this.messageForm);
-            const response = await fetch(this.messageForm.action, {
-                method: 'POST',
-                body: formData,
-            });
+            const response = await this.postForm(this.messageForm);
 
             if (response.ok) {
                 // If this was a new message (entity was null), reload entity list
@@ -342,17 +354,22 @@ class ModernTranslatorPortlet {
                 this.showSuccessMessage(
                     this.options.messages.messageTranslationSaved
                 );
+            } else {
+                this.showErrorMessage(
+                    this.options.messages.translationNotSaved
+                );
             }
         } catch (error) {
             console.error('Error submitting message form:', error);
+            this.showErrorMessage(this.options.messages.translationNotSaved);
         }
 
         return false;
     }
 
     setFormValue(selector, value) {
-        const element = this.container.querySelector(selector);
-        if (element) {
+        // A heading and a field can show the same value
+        for (const element of this.container.querySelectorAll(selector)) {
             if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
                 element.value = value || '';
             } else {
@@ -361,8 +378,18 @@ class ModernTranslatorPortlet {
         }
     }
 
+    /** Shows an error, or hides the last one when the message is empty. */
+    showErrorMessage(message) {
+        const messageElement =
+            this.container.querySelector('.portlet-msg-error');
+        if (messageElement) {
+            messageElement.textContent = message;
+            messageElement.style.display = message ? 'block' : 'none';
+        }
+    }
+
     showSuccessMessage(message) {
-        const messageElement = this.formContainer.querySelector(
+        const messageElement = this.container.querySelector(
             '.portlet-msg-success'
         );
         if (messageElement) {
