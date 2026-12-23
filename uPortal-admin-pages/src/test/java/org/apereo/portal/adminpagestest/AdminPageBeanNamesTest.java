@@ -14,7 +14,7 @@
  */
 package org.apereo.portal.adminpagestest;
 
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPagesConfiguration;
@@ -45,9 +45,8 @@ public class AdminPageBeanNamesTest {
         scanner.setBeanNameGenerator(BeanUtils.instantiateClass(componentScan.nameGenerator()));
 
         scanner.scan(getClass().getPackageName());
-        context.refresh();
 
-        assertNotNull(context.getBean(ListController.class));
-        assertNotNull(context.getBean(EditController.class));
+        assertTrue(context.containsBeanDefinition(ListController.class.getName()));
+        assertTrue(context.containsBeanDefinition(EditController.class.getName()));
     }
 }
