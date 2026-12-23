@@ -3,6 +3,7 @@ package org.apereo.portal.groups;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -313,33 +314,38 @@ public class RDBMSEntityGroupStoreTest {
     }
 
     @Test
-    public void testFailedConnectionIsReportedWithTheMessageOfTheDatabase() {
+    public void testFailedConnectionIsReportedWithItsCauseAttached() {
         try (MockStaticUtil util = new MockStaticUtil()) {
             store = new RDBMEntityGroupStore();
-            util.rdbmServices
-                    .when(RDBMServices::getConnection)
-                    .thenThrow(
-                            new DataAccessResourceFailureException(
-                                    "no connection", new SQLException("pool is empty")));
-            final String cause = "java.sql.SQLException: pool is empty";
+            final Exception cause =
+                    new DataAccessResourceFailureException(
+                            "no connection", new SQLException("pool is empty"));
+            util.rdbmServices.when(RDBMServices::getConnection).thenThrow(cause);
 
             assertGroupsException(
-                    "Problem retrieving containing groups: " + cause,
+                    "Problem retrieving containing groups",
+                    cause,
                     () -> store.findParentGroups(entity));
             assertGroupsException(
-                    "Problem retrieving containing groups: " + cause,
+                    "Problem retrieving containing groups",
+                    cause,
                     () -> store.findParentGroups(entityGroup));
             assertGroupsException(
-                    "Problem retrieving member group keys: " + cause,
+                    "Problem retrieving member group keys",
+                    cause,
                     () -> store.findMemberGroupKeys(entityGroup));
             assertGroupsException(
-                    "Problem retrieving member groups: " + cause,
+                    "Problem retrieving member groups",
+                    cause,
                     () -> store.findMemberGroups(entityGroup));
         }
     }
 
-    private static void assertGroupsException(String message, ThrowingRunnable call) {
-        assertEquals(message, assertThrows(GroupsException.class, call).getMessage());
+    private static void assertGroupsException(
+            String message, Exception cause, ThrowingRunnable call) {
+        final GroupsException e = assertThrows(GroupsException.class, call);
+        assertEquals(message, e.getMessage());
+        assertSame(cause, e.getCause());
     }
 
     class MockStaticUtil implements AutoCloseable {

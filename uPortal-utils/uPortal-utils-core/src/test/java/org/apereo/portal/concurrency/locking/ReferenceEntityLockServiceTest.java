@@ -15,6 +15,7 @@
 package org.apereo.portal.concurrency.locking;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.mockStatic;
 
@@ -29,7 +30,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 public class ReferenceEntityLockServiceTest {
 
     @Test
-    public void failedLockStoreIsReportedWithTheMessageOfTheDatabase() {
+    public void failedLockStoreIsReportedWithItsCauseAttached() {
         try (MockedStatic<PropertiesManager> properties = mockStatic(PropertiesManager.class);
                 MockedStatic<RDBMServices> rdbm = mockStatic(RDBMServices.class)) {
             properties
@@ -38,18 +39,19 @@ public class ReferenceEntityLockServiceTest {
                                     PropertiesManager.getPropertyAsBoolean(
                                             "org.apereo.portal.concurrency.multiServer", false))
                     .thenReturn(true);
-            rdbm.when(RDBMServices::getConnection)
-                    .thenThrow(
-                            new DataAccessResourceFailureException(
-                                    "no connection", new SQLException("pool is empty")));
+            final DataAccessResourceFailureException cause =
+                    new DataAccessResourceFailureException(
+                            "no connection", new SQLException("pool is empty"));
+            rdbm.when(RDBMServices::getConnection).thenThrow(cause);
 
             final LockingException e =
                     assertThrows(LockingException.class, ReferenceEntityLockService::new);
 
             assertEquals(
                     "ReferenceEntityLockingService.initialize(): Failed to instantiate entity lock"
-                            + " store. java.sql.SQLException: pool is empty",
+                            + " store.",
                     e.getMessage());
+            assertSame(cause, e.getCause());
         }
     }
 }
