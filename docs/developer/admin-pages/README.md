@@ -235,6 +235,97 @@ The example is a portlet `Demo` with the fname `demo-page`.
 10. **Tell the sites** in `docs/UPGRADING-6.0.md`: a site that has changed the JSPs has to move its
     changes to the templates.
 
+## Parts that pages share
+
+Several portlets used the flows `entity-selector`, `person-lookup` and `edit-permission`. These are now
+parts that a page puts into its own templates and controllers. Each of them checks on the server
+what the user may see and change. The page's own checks come on top of that.
+
+`PickersTest` and `PermissionEditorControllerTest` have a small page with each of them, which is a
+short example to copy.
+
+### Steps and drafts
+
+A task with several steps, such as creating a group, keeps what the user enters in a draft until the
+last step saves it. `Drafts` holds the drafts in the session. The draft's id is in the URL of each
+step, so two tabs don't disturb each other.
+
+```java
+final String id = drafts.add(session, new GroupDraft(...));          // the first step
+return "redirect:" + page.getPath() + "/draft/" + id + "/members";
+
+final GroupDraft draft = drafts.get(session, id, GroupDraft.class);  // a later step reads it
+drafts.change(session, id, GroupDraft.class, d -> d.setName(name));  // and changes it
+drafts.remove(session, id);                                          // the last step has saved it
+```
+
+* A draft's class is `Serializable`, because a site can keep its sessions in Redis. Change a draft only
+  in `change`, or Redis doesn't get the change.
+* When the draft is gone, such as after the Back button, the user is sent to the start of the page with
+  a message. The controller doesn't have to do anything for this.
+* The last step checks the permission again.
+
+### Choosing people, groups, categories and portlets
+
+`EntitySelector` and the template `entity-selector/selector.html` replace the flow `entity-selector`. A
+draft holds an `EntitySelection`, which says what can be chosen and what was.
+
+```java
+model.addAttribute("path", "/draft/" + id + "/members");                                   // GET
+model.addAttribute("selector", entitySelector.view(selection, entity, q, page.getPerson()));
+
+entitySelector.apply(change, selection, page.getPerson());                                 // POST
+```
+
+The page's template puts it in, with its texts and the button that goes on:
+
+```html
+<div th:replace="~{entity-selector/selector :: selector(${path}, #{title}, #{subtitle}, #{next}, true)}"></div>
+```
+
+The template posts one of `add`, `remove`, `next`, `back` and `cancel`, which `EntitySelector.Change`
+receives. The selector shows and accepts only what the user has permission to view.
+
+### Finding a person
+
+`PersonLookup` and the template `person-lookup/lookup.html` replace the flow `person-lookup`.
+
+```java
+model.addAttribute("lookup", personLookup.view(preferences, attribute, q, page.getPerson()));  // the search
+
+final IPersonAttributes found = personLookup.find(username, page.getPerson());  // the page it links to
+```
+
+```html
+<div th:replace="~{person-lookup/lookup :: lookup('', '/user')}"></div>
+```
+
+The first argument is the path that shows the lookup, and the second is the path that a person's link
+leads to, with the parameter `username`. Both start after the page's own path. The preferences
+`person-lookup.personLookup.queryAttributes` and `person-lookup.personLookup.queryAttributes.exclude`
+of the page's definition choose the attributes to search. `find` answers 404 for a person whom the
+user may not view.
+
+### Changing who has a permission
+
+`PermissionEditorController` replaces the flow `edit-permission`. A page gets the editor with this
+empty class in its own package:
+
+```java
+@AdminPage("demo-page")
+public class DemoPermissionController extends PermissionEditorController {
+    public DemoPermissionController(PermissionEditor editor) {
+        super(editor);
+    }
+}
+```
+
+The editor is at `/permission` below the page's path, so the page can't use this path for something
+else. The page links to `new PermissionReference(owner, activity, target, back).getUrl(page)`. The Back
+link of the editor leads to `back`, which starts after the page's own path. The user needs
+`VIEW_PERMISSIONS` to open the editor and `EDIT_PERMISSIONS` to save, as in Permissions
+Administration. `PermissionAssignments` lists the permissions on a target or of a principal.
+
 ### The files that a conversion touches
 
 | File | Shared with other conversions? |
