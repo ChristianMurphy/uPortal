@@ -15,12 +15,23 @@
 package org.apereo.portal.events.tincan.providers;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import java.net.URI;
 import java.util.Arrays;
 import org.apache.hc.core5.http.message.BasicNameValuePair;
 import org.junit.Test;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.client.RestTemplate;
 
 /**
  * P5-d: the provider form-encodes GET parameters with HttpCore 5. HttpCore 4 encoded "~" as "%7E"
@@ -61,5 +72,28 @@ public class DefaultTinCanAPIProviderTest {
         final URI uri =
                 ReflectionTestUtils.invokeMethod(provider, "buildRequestURI", "/statements", null);
         assertEquals("https://lrs.invalid/xAPI/statements", uri.toString());
+    }
+
+    /** Only a 2xx answer counts as sent. RestTemplate itself throws on 4xx and 5xx. */
+    @Test
+    public void sendEventAcceptsOnly2xx() {
+        assertTrue(sendEvent(HttpStatus.OK));
+        assertTrue(sendEvent(HttpStatus.NO_CONTENT));
+        assertFalse(sendEvent(HttpStatus.FOUND));
+    }
+
+    private static boolean sendEvent(HttpStatus answer) {
+        final RestTemplate restTemplate = mock(RestTemplate.class);
+        when(restTemplate.exchange(
+                        any(URI.class),
+                        eq(HttpMethod.POST),
+                        any(HttpEntity.class),
+                        eq(Object.class)))
+                .thenReturn(new ResponseEntity<>(answer));
+        final DefaultTinCanAPIProvider provider = new DefaultTinCanAPIProvider();
+        provider.setRestTemplate(restTemplate);
+        provider.setEnabled(true);
+        ReflectionTestUtils.setField(provider, "LRSUrl", "https://lrs.invalid/xAPI");
+        return provider.sendEvent(null);
     }
 }
