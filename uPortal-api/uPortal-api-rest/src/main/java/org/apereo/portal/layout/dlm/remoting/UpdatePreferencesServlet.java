@@ -537,6 +537,9 @@ public class UpdatePreferencesServlet {
         final UserPreferencesManager upm = (UserPreferencesManager) ui.getPreferencesManager();
         final IUserLayoutManager ulm = upm.getUserLayoutManager();
 
+        if (hasInvalidWidth(widths)) {
+            return invalidWidths(response);
+        }
         if (isMissing(ulm, tabId)) {
             return nodeNotFound(response, tabId);
         }
@@ -610,37 +613,42 @@ public class UpdatePreferencesServlet {
                     response, goneSinceCheck(request, e, nodeIds.toArray(new String[0])));
         }
 
+        if (columnList.size() > widths.length) {
+            return invalidWidths(response);
+        }
+
         /*
          * Now that the number of columns is established, the appearance and behavior of the columns
          * on the page is determined by Structure Stylesheet User Preferences.  "Classic" uPortal
          * columns use a 'width' attribute, while the new(er) columns based on CSS Flex use a
          * 'flexColumns' attribute.
          */
-        resetColumnStylesheetUserPreferences(
-                request, person, ulm, columnList); // Clear previous selections
+        // A single column with a width parameter greater than 100(%) signals that we want the
+        // flexColumns strategy.
+        final boolean useFlexStrategy =
+                columnList.size() == 1 && (int) Double.parseDouble(widths[0]) > 100;
 
-        // Choose a column layout strategy...
-        boolean useFlexStrategy = false; // default is "classic"
-        if (columnList.size() == 1) {
-            int firstColumnWidthAsInt = Integer.parseInt(widths[0]);
-            if (firstColumnWidthAsInt > 100) {
-                // A single column with a width parameter creater than 100(%)
-                // signals that we want the flexColumns strategy.
-                useFlexStrategy = true;
-            }
-        }
-
-        // Update Structure Stylesheet User Preferences based on the selected strategy
-        if (useFlexStrategy) {
-            updateColumnStylesheetUserPreferencesFlex(request, person, ulm, columnList, widths);
-        } else {
-            updateColumnStylesheetUserPreferencesClassic(request, person, ulm, columnList, widths);
-        }
-
+        // This part is saved with the layout, and the widths themselves are not. They come after
+        // the save, because a failed action doesn't take them back.
+        markColumnPreferences(
+                ulm,
+                person,
+                columnList,
+                useFlexStrategy
+                        ? FLEX_COLUMNS_COUNT_USER_PREFERENCE_NAME
+                        : CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME);
         try {
             ulm.saveUserLayout();
         } catch (PortalException e) {
             return handlePersistError(request, response, e);
+        }
+
+        // Clear previous selections, and then store the new ones
+        resetColumnStylesheetUserPreferences(request, columnList);
+        if (useFlexStrategy) {
+            updateColumnStylesheetUserPreferencesFlex(request, columnList, widths);
+        } else {
+            updateColumnStylesheetUserPreferencesClassic(request, columnList, widths);
         }
 
         return new ModelAndView("jsonView", model);
@@ -1095,12 +1103,8 @@ public class UpdatePreferencesServlet {
                     "jsonView", Collections.singletonMap("error", "Add tab disabled"));
         }
 
-        for (final String width : widths) {
-            if (!COLUMN_WIDTH.matcher(width).matches()) {
-                response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-                return new ModelAndView(
-                        "jsonView", Collections.singletonMap("error", "Invalid column width"));
-            }
+        if (hasInvalidWidth(widths)) {
+            return invalidWidths(response);
         }
 
         // construct a brand new tab
@@ -1474,10 +1478,7 @@ public class UpdatePreferencesServlet {
     }
 
     private void resetColumnStylesheetUserPreferences(
-            HttpServletRequest request,
-            IPerson person,
-            IUserLayoutManager ulm,
-            List<String> columnList) {
+            HttpServletRequest request, List<String> columnList) {
 
         for (String columnId : columnList) {
             // Remove pre-existing "width" user preference...
@@ -1495,14 +1496,26 @@ public class UpdatePreferencesServlet {
         }
     }
 
-    private void updateColumnStylesheetUserPreferencesFlex(
-            HttpServletRequest request,
-            IPerson person,
-            IUserLayoutManager ulm,
-            List<String> columnList,
-            String[] widths) {
+    /**
+     * For fragment-based column nodes, signals to DLM that it will need to replay the user's
+     * selection of the attribute.
+     */
+    private void markColumnPreferences(
+            IUserLayoutManager ulm, IPerson person, List<String> columnList, String attribute) {
+        for (String columnId : columnList) {
+            try {
+                UserPrefsHandler.setUserPreference(
+                        ulm.getUserLayoutDOM(), columnId, attribute, person);
+            } catch (Exception e) {
+                logger.error("Error saving new column layout", e);
+            }
+        }
+    }
 
-        final int flexColumnsIntValue = Integer.parseInt(widths[0]) - 100;
+    private void updateColumnStylesheetUserPreferencesFlex(
+            HttpServletRequest request, List<String> columnList, String[] widths) {
+
+        final int flexColumnsIntValue = (int) Double.parseDouble(widths[0]) - 100;
         String flexColumns; // Allowable values are 6, 4, 3, and 2
         switch (flexColumnsIntValue) {
             case 6:
@@ -1527,26 +1540,11 @@ public class UpdatePreferencesServlet {
                     columnId,
                     FLEX_COLUMNS_COUNT_USER_PREFERENCE_NAME,
                     flexColumns);
-            try {
-                // For fragment-based column nodes, signal to DLM that it will need
-                // to replay the user's selection of the "flexColumns" attribute...
-                UserPrefsHandler.setUserPreference(
-                        ulm.getUserLayoutDOM(),
-                        columnId,
-                        FLEX_COLUMNS_COUNT_USER_PREFERENCE_NAME,
-                        person);
-            } catch (Exception e) {
-                logger.error("Error saving new column layout", e);
-            }
         }
     }
 
     private void updateColumnStylesheetUserPreferencesClassic(
-            HttpServletRequest request,
-            IPerson person,
-            IUserLayoutManager ulm,
-            List<String> columnList,
-            String[] widths) {
+            HttpServletRequest request, List<String> columnList, String[] widths) {
 
         int count = 0;
         for (String columnId : columnList) {
@@ -1556,17 +1554,6 @@ public class UpdatePreferencesServlet {
                     columnId,
                     CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME,
                     widths[count] + "%");
-            try {
-                // For fragment-based column nodes, signal to DLM that it will need
-                // to replay the user's selection of the "width" attribute...
-                UserPrefsHandler.setUserPreference(
-                        ulm.getUserLayoutDOM(),
-                        columnId,
-                        CLASSIC_COLUMNS_WIDTH_USER_PREFERENCE_NAME,
-                        person);
-            } catch (Exception e) {
-                logger.error("Error saving new column layout", e);
-            }
             ++count;
         }
     }
@@ -1858,6 +1845,16 @@ public class UpdatePreferencesServlet {
                                 "error.add.element",
                                 "Unable to add element",
                                 RequestContextUtils.getLocale(request))));
+    }
+
+    private static boolean hasInvalidWidth(String[] widths) {
+        return !Arrays.stream(widths).allMatch(width -> COLUMN_WIDTH.matcher(width).matches());
+    }
+
+    private static ModelAndView invalidWidths(HttpServletResponse response) {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        return new ModelAndView(
+                "jsonView", Collections.singletonMap("error", "Invalid column width"));
     }
 
     private ModelAndView tabNameTooLong(HttpServletRequest request, HttpServletResponse response) {
