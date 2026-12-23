@@ -220,6 +220,11 @@ The example is a portlet `Demo` with the fname `demo-page`.
      too wide. A table then squeezes its short columns until "Flush" takes two lines. The class
      `table-long-names` prevents that in a table of four columns with long names in the first. Another
      table needs a rule of its own in `up-admin-pages.scss`.
+   * Don't link to another portlet in its `CONFIG` mode at `/p/<fname>/max/render.uP?pCm=config` when
+     that portlet is also in a region of the page. It then shows the form in the region as well. The
+     skin's portlet is in a region of every page and writes the skin's CSS, and the form took the place of
+     the CSS. Open such a form in the portal's window instead. A link with `data-lightbox-url` does
+     that, also inside a page, with the `EXCLUSIVE` state in the address.
 5. **Add the messages** to `Messages.properties`, `Messages_es.properties` and
    `Messages_fr.properties` as `admin.demo-page.<name>`. Reuse a key that the JSPs already use when
    its text fits. Write each apostrophe twice. When you replace the key of a
