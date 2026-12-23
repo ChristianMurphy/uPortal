@@ -28,7 +28,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -229,11 +228,12 @@ public class HibernateCacheRegionsTest {
     }
 
     /**
-     * The channel reads only the key classes it knows (InvalidationChannel's key filter). A removal
-     * whose key it refuses would leave the old entry on the other server.
+     * The channel reads only the key classes it knows (InvalidationChannel's key filter). A key it
+     * refuses empties the whole cache on the other server. This sends the real keys of every cache
+     * with a {@code cluster} setting: Hibernate's and those of the portal's own code.
      */
     @Test
-    public void theKeysOfEverySentRegionReachTheOtherServer() {
+    public void theKeysOfEverySentCacheReachTheOtherServer() throws Exception {
         try (TwoLinkedServers servers = new TwoLinkedServers()) {
             final Set<String> checked = new TreeSet<>();
             final List<String> emptied = new ArrayList<>();
@@ -257,11 +257,27 @@ public class HibernateCacheRegionsTest {
                     entityManagerFactory.close();
                 }
             }
+            PortalCacheKeys.all(servers.a())
+                    .forEach(
+                            (name, keys) -> {
+                                checked.add(name);
+                                for (Object key : keys) {
+                                    if (!removedAloneOnB(servers, name, key)) {
+                                        emptied.add(name + " for " + key);
+                                    }
+                                }
+                            });
             assertEquals(
-                    "Regions emptied, as the other server refused the key",
-                    Collections.emptyList(),
-                    emptied);
-            assertTrue("Checked only these: " + checked, checked.size() >= 60);
+                    "Caches emptied, as the other server refused the key",
+                    "",
+                    String.join("\n", emptied));
+
+            final Set<String> sent = new TreeSet<>(servers.a().getCacheNames());
+            sent.removeIf(
+                    name ->
+                            servers.a().getCache(name).getRegion().getReplication()
+                                    == ReplicationMode.LOCAL);
+            assertEquals("The caches with a cluster setting, and those checked", sent, checked);
         }
     }
 
