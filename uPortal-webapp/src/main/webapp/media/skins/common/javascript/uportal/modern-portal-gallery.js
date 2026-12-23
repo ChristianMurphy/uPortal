@@ -516,15 +516,9 @@ class LayoutPane extends GalleryPane {
                             widths: layout.columns,
                         };
 
-                        persistence.update(options, (data) => {
-                            if (data && data.error) {
-                                console.error(
-                                    'Layout update error:',
-                                    data.error
-                                );
-                            } else {
-                                window.location.reload();
-                            }
+                        return persistence.update(options, (data) => {
+                            if (data?.error) throw new Error(data.error);
+                            window.location.reload();
                         });
                     },
                 });
@@ -744,6 +738,21 @@ class LayoutSelector {
         }
     }
 
+    /** Marks the layout that the page has. */
+    showCurrentLayout() {
+        this.currentLayout = this.getCurrentLayout().slice();
+        const elements = this.container.querySelectorAll('.layouts-list > li');
+        for (const [index, element] of elements.entries()) {
+            element.classList.toggle(
+                'selected',
+                this.layoutsMatch(
+                    this.currentLayout,
+                    this.layouts[index].columns
+                )
+            );
+        }
+    }
+
     createLayoutElement(layout) {
         const layoutElement = document.createElement('li');
         const isSelected = this.layoutsMatch(
@@ -776,7 +785,7 @@ class LayoutSelector {
 
         const linkElement = layoutElement.querySelector('.layout-link');
         if (linkElement) {
-            linkElement.addEventListener('click', (event_) => {
+            linkElement.addEventListener('click', async (event_) => {
                 event_.preventDefault();
 
                 // Check if this is already the current layout
@@ -793,13 +802,15 @@ class LayoutSelector {
                 // Add selected class to clicked layout
                 layoutElement.classList.add('selected');
 
-                // Fire selection event BEFORE updating current layout
-                if (this.options.onLayoutSelect) {
-                    this.options.onLayoutSelect(layout);
-                }
-
-                // Update current layout after successful callback
+                // A second click on it doesn't send the change again
                 this.currentLayout = layout.columns.slice();
+
+                try {
+                    await this.options.onLayoutSelect?.(layout);
+                } catch {
+                    // The user has seen the message by now, and can choose again
+                    this.showCurrentLayout();
+                }
             });
         }
 
