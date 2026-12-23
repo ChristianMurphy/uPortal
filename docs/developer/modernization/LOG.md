@@ -2345,6 +2345,11 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   * The first version of `layout.json` works again (MOD-I672, `notes/layout-json-v1.md`). The owner
     chose that over its removal.
   * Portal Activity counts one interval for all groups (MOD-I671).
+* **Landing 34 (coordinator, 2026-12-23):** staged on `staging/landing-34`, in both repositories:
+  * The attribute group API and `/api/ajax-success` answer with JSON, and `layout.json` escapes the
+    names of parameters (MOD-I680, MOD-I681).
+  * A profile whose theme has a stylesheet parameter can be exported (MOD-I682).
+  * The upgrade guide says how to repair a damaged export of a layout (MOD-I674).
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -3104,6 +3109,9 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I677 | Layout | After a reset, a new node of the owner can get a user's change to an old node with the same id. | Open |
 | MOD-I678 | Data | The exporter's cache of layouts never expires. `GET /api/entity/layout/<user>` gives an old file after a change: `admin` was exported, got a new tab and was exported again, with the same text. | Open |
 | MOD-I679 | Data | A full export skips all later types when one object of a type fails. | Open |
+| MOD-I680 | REST | The errors of `/api/v4-3/pags` and the answer of `/api/ajax-success` had single quotes, so they weren't JSON. An error text with a quote in it broke them further. | **Fixed** in landing 34 |
+| MOD-I681 | REST | `layout.json` (v4-3) didn't escape the name of a portlet's parameter, so a quote in it made the document unreadable. | **Fixed** in landing 34 |
+| MOD-I682 | Data | The export of a profile failed when its theme had a stylesheet parameter, such as a chosen skin. A full export then skipped all later types (MOD-I679). | **Fixed** in landing 34 |
 
 ## Open questions
 
