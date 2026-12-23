@@ -17,7 +17,7 @@ dependencies {
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-driver-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-taglib')
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
-    compileOnly "${plutoServletApiDependency}"
+    compileOnly "${servletApiDependency}"
     compileOnly "javax.ccpp:ccpp:${ccppVersion}"
     compileOnly "javax.servlet.jsp:javax.servlet.jsp-api:${jspApiVersion}"
 

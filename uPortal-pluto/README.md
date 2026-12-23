@@ -59,13 +59,15 @@ and lists uPortal's changes once there are some.
   `api`), with uPortal's version where uPortal has one (Spring, SLF4J,
   Commons IO, CC/PP, JSP API) and the upstream version otherwise
   (`plutoJaxbApiVersion`, `plutoJaxbImplVersion`, `plutoJstlVersion`,
-  `plutoStaxVersion` and `plutoServletApiDependency` in `gradle.properties`;
+  `plutoStaxVersion` in `gradle.properties`;
   `jaxb-api` keeps upstream's 2.1 because uPortal's 2.3.1 would change one
-  compile classpath). Every resolved configuration of the build is the same as
-  with the Maven Central artifacts.
-* **Servlet 2.4:** the code compiles against `javax.servlet:servlet-api:2.4`,
-  as upstream did. Its `ServletOutputStream` subclasses don't implement the
-  abstract methods that Servlet 3.1 added.
+  compile classpath). Apart from the Servlet API, every resolved configuration
+  of the build is the same as with the Maven Central artifacts.
+* **Servlet 3.1:** the code compiles against the Servlet API that the rest of
+  uPortal uses (`servletApiDependency`). Upstream used 2.4. The three
+  `ServletOutputStream` subclasses implement `isReady` (always true) and
+  `setWriteListener` (throws `IllegalStateException`), which Servlet 3.1 added:
+  a portlet's output stream has no non-blocking mode.
 * **Resource filtering:** Pluto's Maven build filled in the placeholders of
   the portal driver's `pluto-configuration.properties` (container name and
   version, Portlet spec version), which `PortletContext.getServerInfo()`,
