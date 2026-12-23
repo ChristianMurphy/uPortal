@@ -1551,7 +1551,8 @@ settings.
 
 ## Clusters: permission changes and portal events
 
-**Permission changes take effect at once, on every node.** uPortal 5 cached each permission
+**Permission changes take effect at once on the node that makes them, and on the other nodes as
+soon as the removal arrives.** uPortal 5 cached each permission
 decision on the node that made it, in `AuthorizationImpl.PRINCIPAL_HAS_PERMISSION` (180 s) and
 `AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT` (300 s), and kept it after a grant or a
 revocation. A revoked permission was still granted for up to 5 minutes to sessions that had
@@ -1562,12 +1563,21 @@ with `replicatePuts=false, replicateUpdates=false, replicateRemovals=true` (see 
 copy). Each permission change now costs a round of fresh permission checks, on every
 node.
 
-An answer from before a permission change isn't used after it, on any node. The new cache
-`org.apereo.portal.security.provider.DecisionCacheMarker` has one entry, a random marker. A check
-reads the marker first, and caches its result together with it. A cached result is used only while
-the same marker is in the cache. When a permission changes, the marker goes on every node, and no
-result or permission set cached before is used any more. This also holds for a check that is still
-running during the change and caches its result later.
+An answer from before a permission change isn't used after it. This applies at once on the node that
+made the change. The removal is sent to the other nodes asynchronously, and it applies there as soon
+as it arrives.
+
+The new cache `org.apereo.portal.security.provider.DecisionCacheMarker` has one entry, a random
+marker. A check reads the marker first, and caches its result together with it. The result is used
+while that marker is in the cache. When a permission changes, the node removes its marker and sends
+the removal to the others. A node that removed the marker reads the permissions from the database
+again. It doesn't use a result that a check started before the change and caches later.
+
+The cached answers are also refreshed after an import of permissions and after a user is removed. If
+you have your own copy of `importExportContext.xml`, take over the class `PermissionImporter` and its
+`authorizationService` property for the beans `permissionSet31Importer`, `permissionSet50Importer`
+and `permission26Importer`. Code of your own that writes to `UP_PERMISSION` without
+`IAuthorizationService` has to call its new method `forgetPermissionDecisions()`.
 
 In your own `ehcache.xml`:
 
