@@ -1225,7 +1225,12 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
         final Cache<Tuple<String, String>, Document> layoutCache = getLayoutImportExportCache();
         if (layoutCache != null) {
-            key = new Tuple<>(person.getUserName(), profile.getProfileFname());
+            // A read-only profile can have another layout than the stored one of the same name
+            final String name =
+                    isReadOnly(profile)
+                            ? profile.getProfileFname() + " layout " + profile.getLayoutId()
+                            : profile.getProfileFname();
+            key = new Tuple<>(person.getUserName(), name);
             layoutDoc = layoutCache.getIfPresent(key);
             if (layoutDoc != null) {
                 return (Document) layoutDoc.cloneNode(true);

@@ -457,11 +457,11 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                 // just do this:
                                 //        int layoutId=profile.getLayoutId();
                                 // but for now:
-                                final boolean stored = profile.getProfileId() != NOT_STORED;
+                                final boolean readOnly = isReadOnly(profile);
                                 int layoutId =
-                                        stored
-                                                ? getLayoutID(userId, profile.getProfileId())
-                                                : profile.getLayoutId();
+                                        readOnly
+                                                ? profile.getLayoutId()
+                                                : getLayoutID(userId, profile.getProfileId());
 
                                 // First time, grab the default layout for this user
                                 if (layoutId == 0) {
@@ -617,7 +617,7 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                                                                             }
                                                                                         }
 
-                                                                                        if (stored
+                                                                                        if (!readOnly
                                                                                                 && nextStructId
                                                                                                         > realNextStructId) {
                                                                                             sQuery =
@@ -951,7 +951,31 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
 
     @Override
     public UserProfile readUserProfileByFname(final IPerson person, final String profileFname) {
-        return getUserProfileByFname(person, profileFname, false);
+        final UserProfile profile = getReadOnlyProfile(person, profileFname);
+        // The profile may be older than the layout, which the user saved under another profile
+        if (profile.getLayoutId() == 0) {
+            profile.setLayoutId(getLayoutId(person, profile));
+        }
+        return profile;
+    }
+
+    /** The profile that a sign-in would get, for a caller that must not write */
+    protected UserProfile getReadOnlyProfile(final IPerson person, final String profileFname) {
+        return new ReadOnlyProfile(getUserProfileByFname(person, profileFname, false));
+    }
+
+    /** Whether nothing may be stored for this profile, which may not be in the database */
+    protected static boolean isReadOnly(final IUserProfile profile) {
+        return profile instanceof ReadOnlyProfile;
+    }
+
+    private static final class ReadOnlyProfile extends UserProfile {
+        private static final long serialVersionUID = 1L;
+
+        ReadOnlyProfile(UserProfile profile) {
+            super(profile);
+            setLocaleManager(profile.getLocaleManager());
+        }
     }
 
     /**
@@ -961,8 +985,9 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
     private UserProfile getUserProfileByFname(
             final IPerson person, final String profileFname, final boolean store) {
         Tuple<String, String> key = null;
+        // The cached profiles are for callers that need a stored one
         final Cache<Tuple<String, String>, UserProfile> profileCache =
-                getProfileImportExportCache();
+                store ? getProfileImportExportCache() : null;
         if (profileCache != null) {
             key = new Tuple<>(person.getUserName(), profileFname);
             final UserProfile profile = profileCache.getIfPresent(key);
@@ -1102,8 +1127,7 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                         pstmt.close();
                                     }
                                 });
-        // A caller that needs a stored profile may use the same cache
-        if (profileCache != null && userProfile.getProfileId() != NOT_STORED) {
+        if (profileCache != null) {
             profileCache.put(key, userProfile);
         }
         return userProfile;

@@ -567,6 +567,75 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * A user whose "default" profile has no layout, as an older export stored it, and who saved a
+     * layout under another profile: the export has the user's own layout, not the system's.
+     */
+    @Test
+    public void exportOfADefaultProfileWithoutALayoutHasTheUsersOwnLayout() {
+        importAll();
+        final List<String> own = outline(dom(export("fixture-zoe")));
+        saveTheLayoutUnderAnotherProfile(ZOE);
+
+        assertEquals(own, outline(dom(export("fixture-zoe"))));
+    }
+
+    /** The same user: the export doesn't raise the next node id to the system user's */
+    @Test
+    public void exportOfADefaultProfileWithoutALayoutWritesNothing() {
+        importAll();
+        saveTheLayoutUnderAnotherProfile(ZOE);
+        jdbc.update("UPDATE UP_USER SET NEXT_STRUCT_ID = 1 WHERE USER_ID = ?", ZOE);
+        final List<String> rows = rows(ZOE);
+
+        export("fixture-zoe");
+
+        assertEquals(rows, rows(ZOE));
+    }
+
+    /**
+     * The same for a fragment's owner, after the export of a subscriber has read the layout that
+     * the fragment shows, which is the system's: one export has one cache of layouts.
+     */
+    @Test
+    public void exportOfAFragmentOwnerAfterASubscriberHasTheOwnersOwnLayout() {
+        importAll();
+        final List<String> own = outline(dom(export("fixture-lo")));
+        saveTheLayoutUnderAnotherProfile(FIXTURE_LO);
+        final LayoutExporter exporter = exporter();
+
+        exporter.exportData("fixture-zoe");
+
+        assertEquals(own, outline(dom(exporter.exportData("fixture-lo").second)));
+    }
+
+    /** A sign-in under such a "default" profile still reads the system's layout, as before */
+    @Test
+    public void signInUnderADefaultProfileWithoutALayoutIsUnchanged() {
+        importAll();
+        final IPerson newbie = person("newbie", NEWBIE);
+        final List<String> system = outline(store.getFragmentLayout(newbie, profile(newbie)));
+        saveTheLayoutUnderAnotherProfile(ZOE);
+        final IPerson zoe = person("fixture-zoe", ZOE);
+
+        assertEquals(0, profile(zoe).getLayoutId());
+        assertEquals(system, outline(store.getFragmentLayout(zoe, profile(zoe))));
+    }
+
+    /** The user has a layout, but the "default" profile has the layout id 0 and another has 1 */
+    private void saveTheLayoutUnderAnotherProfile(int userId) {
+        jdbc.update(
+                "INSERT INTO UP_USER_PROFILE (USER_ID, PROFILE_ID, PROFILE_FNAME, PROFILE_NAME,"
+                        + " DESCRIPTION, LAYOUT_ID, STRUCTURE_SS_ID, THEME_SS_ID)"
+                        + " SELECT USER_ID, 900, 'other', PROFILE_NAME, DESCRIPTION, 1,"
+                        + " STRUCTURE_SS_ID, THEME_SS_ID FROM UP_USER_PROFILE WHERE USER_ID = ?",
+                userId);
+        jdbc.update(
+                "UPDATE UP_USER_PROFILE SET LAYOUT_ID = 0"
+                        + " WHERE USER_ID = ? AND PROFILE_FNAME = 'default'",
+                userId);
+    }
+
     /** A user with a layout and no profile at all: the export still writes nothing */
     @Test
     public void exportOfALayoutWithoutAnyProfileWritesNothing() {
@@ -1443,11 +1512,15 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
     /** Exports the layout as dataExport does */
     private org.dom4j.Element export(String userName) {
+        final Tuple<String, org.dom4j.Element> exported = exporter().exportData(userName);
+        return exported == null ? null : exported.second;
+    }
+
+    private LayoutExporter exporter() {
         final LayoutExporter exporter = new LayoutExporter();
         exporter.setUserLayoutStore(store);
         exporter.setUserIdentityStore(userIdentityStore);
-        final Tuple<String, org.dom4j.Element> exported = exporter.exportData(userName);
-        return exported == null ? null : exported.second;
+        return exporter;
     }
 
     private IUserProfile profile(IPerson person) {

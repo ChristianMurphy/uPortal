@@ -105,9 +105,12 @@ public interface IUserLayoutStore {
     IUserProfile getUserProfileByFname(IPerson person, String profileFname);
 
     /**
-     * As {@link #getUserProfileByFname}, but a caller that only reads, such as an export, gets a
-     * profile that the user doesn't have without storing it: a copy of the system user's, with the
-     * profile id -1.
+     * As {@link #getUserProfileByFname}, but for a caller that only reads, such as an export. A
+     * profile that the user doesn't have isn't stored: it is a copy of the system user's, with the
+     * profile id -1. A profile without a layout has the layout id of the user's other profiles.
+     *
+     * <p>This default does store the profile. A layout store that stores profiles has to override
+     * it.
      */
     default IUserProfile readUserProfileByFname(IPerson person, String profileFname) {
         return getUserProfileByFname(person, profileFname);
