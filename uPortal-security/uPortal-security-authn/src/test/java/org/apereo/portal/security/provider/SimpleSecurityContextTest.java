@@ -16,7 +16,14 @@ package org.apereo.portal.security.provider;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.apereo.portal.persondir.ILocalAccountDao;
@@ -28,6 +35,7 @@ import org.apereo.portal.spring.locator.PortalPasswordServiceLocator;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.ArgumentCaptor;
 
 /**
  * A local account whose password has accented letters, a non-Latin script and a character outside
@@ -37,16 +45,17 @@ import org.junit.Test;
 public class SimpleSecurityContextTest {
     private static final String PASSWORD = "Zoë Ñandú 李小龍 😀";
 
+    /** "admin", as uPortal 5 stored it. */
+    private static final String OLD_HASH = "(MD5)PfgN2CNzDOPAociIqa31KrWXuxHTgLMp";
+
+    private final IPortalPasswordService passwordService = spy(new PortalPasswordServiceImpl());
+    private final ILocalAccountDao dao = mock(ILocalAccountDao.class);
     private LocalAccountDaoLocator accounts;
     private PortalPasswordServiceLocator passwords;
 
     @Before
     public void setUp() throws Exception {
-        final IPortalPasswordService passwordService = new PortalPasswordServiceImpl();
-        final ILocalAccountPerson zoe = mock(ILocalAccountPerson.class);
-        when(zoe.getPassword()).thenReturn(passwordService.encryptPassword(PASSWORD));
-        final ILocalAccountDao dao = mock(ILocalAccountDao.class);
-        when(dao.getPerson("zoe")).thenReturn(zoe);
+        account("zoe", new PortalPasswordServiceImpl().encryptPassword(PASSWORD));
         accounts = new LocalAccountDaoLocator(dao);
         accounts.afterPropertiesSet();
         passwords = new PortalPasswordServiceLocator(passwordService);
@@ -59,9 +68,20 @@ public class SimpleSecurityContextTest {
         passwords.destroy();
     }
 
+    private ILocalAccountPerson account(String name, String hash) {
+        final ILocalAccountPerson account = mock(ILocalAccountPerson.class);
+        when(account.getPassword()).thenReturn(hash);
+        when(dao.getPerson(name)).thenReturn(account);
+        return account;
+    }
+
     private static boolean signIn(String password) throws Exception {
+        return signIn("zoe", password);
+    }
+
+    private static boolean signIn(String name, String password) throws Exception {
         final SimpleSecurityContext context = new SimpleSecurityContext();
-        context.getPrincipalInstance().setUID("zoe");
+        context.getPrincipalInstance().setUID(name);
         context.getOpaqueCredentialsInstance().setCredentials(password);
         context.authenticate();
         return context.isAuthenticated();
@@ -75,5 +95,59 @@ public class SimpleSecurityContextTest {
     @Test
     public void anotherPasswordDoesNotSignIn() throws Exception {
         assertFalse(signIn("Zoe Nandu"));
+    }
+
+    @Test
+    public void aSignInReplacesAnOldHash() throws Exception {
+        final ILocalAccountPerson admin = account("admin", OLD_HASH);
+        when(dao.upgradePasswordHash(any(), anyString())).thenReturn(true);
+
+        assertTrue(signIn("admin", "admin"));
+
+        final ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
+        verify(dao).upgradePasswordHash(same(admin), hash.capture());
+        assertTrue(passwordService.validatePassword("admin", hash.getValue()));
+        assertFalse(passwordService.isUpgradeNeeded(hash.getValue()));
+    }
+
+    @Test
+    public void aFailedSignInKeepsAnOldHash() throws Exception {
+        account("admin", OLD_HASH);
+
+        assertFalse(signIn("admin", "wrong"));
+
+        verify(dao, never()).upgradePasswordHash(any(), anyString());
+    }
+
+    @Test
+    public void aNewHashStays() throws Exception {
+        assertTrue(signIn(PASSWORD));
+
+        verify(dao, never()).upgradePasswordHash(any(), anyString());
+    }
+
+    @Test
+    public void aSignInSucceedsWhenTheNewHashCannotBeStored() throws Exception {
+        account("admin", OLD_HASH);
+        when(dao.upgradePasswordHash(any(), anyString()))
+                .thenThrow(new IllegalStateException("read-only database"));
+
+        assertTrue(signIn("admin", "admin"));
+    }
+
+    /** Making a hash and checking one take the same time, and each sign-in does one of the two. */
+    @Test
+    public void everySignInDoesTheSameWork() throws Exception {
+        account("admin", OLD_HASH);
+        account("disabled", null);
+
+        assertFalse(signIn("admin", "wrong"));
+        verify(passwordService, times(1)).encryptPassword("wrong");
+        assertFalse(signIn("disabled", "wrong"));
+        verify(passwordService, times(2)).encryptPassword("wrong");
+        assertFalse(signIn("nobody", "wrong"));
+        verify(passwordService, times(3)).encryptPassword("wrong");
+        assertFalse(signIn("zoe", "wrong"));
+        verify(passwordService, times(3)).encryptPassword("wrong");
     }
 }

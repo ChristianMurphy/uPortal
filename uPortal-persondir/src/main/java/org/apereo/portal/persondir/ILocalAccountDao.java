@@ -32,6 +32,17 @@ public interface ILocalAccountDao {
     public ILocalAccountPerson updateAccount(ILocalAccountPerson account);
 
     /**
+     * Store another hash of the password that an account has. The time of the last password change
+     * stays. Nothing changes if the account has another hash by now than the given object.
+     *
+     * @return whether the new hash was stored
+     * @since 6.0
+     */
+    default boolean upgradePasswordHash(ILocalAccountPerson account, String hash) {
+        return false;
+    }
+
+    /**
      * Return an individual uPortal account matching the specified unique ID.
      *
      * @param id
