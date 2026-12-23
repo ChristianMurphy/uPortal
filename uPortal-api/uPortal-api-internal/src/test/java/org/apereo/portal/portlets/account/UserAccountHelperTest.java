@@ -21,11 +21,15 @@ package org.apereo.portal.portlets.account;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -46,16 +50,28 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.naming.CompositeName;
 import javax.servlet.http.HttpServletRequest;
+import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.groups.IEntity;
+import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.apereo.portal.portletpublishing.xml.Preference;
 import org.apereo.portal.portlets.StringListAttribute;
+import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPortalPasswordService;
+import org.apereo.portal.security.PersonFactory;
+import org.apereo.portal.services.AuthorizationServiceFacade;
+import org.apereo.portal.services.GroupService;
+import org.apereo.services.persondir.IPersonAttributeDao;
+import org.apereo.services.persondir.IPersonAttributes;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 import org.slf4j.LoggerFactory;
 
@@ -64,7 +80,7 @@ import org.slf4j.LoggerFactory;
  * instantiated and referenced inside of these methods IAuthorizationPrincipal ap =
  * AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
  *
- * <p>1. deleteAccount 2. canEditUser 3. getEditableUserAttributes 4. updateAccount
+ * <p>1. deleteAccount 2. updateAccount
  */
 public class UserAccountHelperTest {
 
@@ -96,6 +112,10 @@ public class UserAccountHelperTest {
     @Mock private IPortalPasswordService passwordService;
 
     @Mock private IPerson person;
+
+    private IPersonAttributeDao personAttributeDao;
+
+    private IUserIdentityStore userIdentityStore;
 
     static {
         CURRENT_ATTRIBUTE_NAMES =
@@ -138,9 +158,189 @@ public class UserAccountHelperTest {
                 .thenReturn(TEST_USER_ENCRYPTED_PASSWORD);
         when(person.getUserName()).thenReturn(TEST_USER_NAME);
 
+        final PersonFactory personFactory = new PersonFactory();
+        personFactory.setGuestUsernamesProperty("guest, visitor");
+        personFactory.init();
+        personAttributeDao = mock(IPersonAttributeDao.class);
+        userIdentityStore = mock(IUserIdentityStore.class);
+        when(userIdentityStore.getPortalUserId(any())).thenReturn(null);
+        userAccountHelper.setPersonAttributeDao(personAttributeDao);
+        userAccountHelper.setUserIdentityStore(userIdentityStore);
         userAccountHelper.setLocalAccountDao(accountDao);
         userAccountHelper.setPortalPasswordService(passwordService);
         userAccountHelper.setClock(Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    /** Runs the test with a user who has these UP_USERS permissions, each "activity target". */
+    private void withPermissions(Runnable test, String... permissions) {
+        final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
+        for (String permission : permissions) {
+            final String[] parts = permission.split(" ", 2);
+            when(principal.hasPermission("UP_USERS", parts[0], parts[1])).thenReturn(true);
+        }
+        when(person.getName()).thenReturn("editor");
+        when(person.getEntityIdentifier())
+                .thenReturn(new EntityIdentifier("editor", IPerson.class));
+        final AuthorizationServiceFacade facade = mock(AuthorizationServiceFacade.class);
+        when(facade.newPrincipal("editor", IPerson.class)).thenReturn(principal);
+        try (MockedStatic<AuthorizationServiceFacade> instance =
+                mockStatic(AuthorizationServiceFacade.class)) {
+            instance.when(AuthorizationServiceFacade::instance).thenReturn(facade);
+            test.run();
+        }
+    }
+
+    private PersonForm newAccount(String username) {
+        final PersonForm form = userAccountHelper.getNewAccountForm();
+        form.setUsername(username);
+        form.setPassword(TEST_USER_PASSWORD);
+        form.getAttributes().put("pref_name_1", new StringListAttribute(new String[] {"one"}));
+        form.getAttributes().put("attr_name_1", new StringListAttribute(new String[] {"two"}));
+        return form;
+    }
+
+    @Test
+    public void createsAnAccountWithTheAttributesThatTheUserMayEdit() {
+        final ILocalAccountPerson created = mock(ILocalAccountPerson.class);
+        when(accountDao.createPerson("new")).thenReturn(created);
+
+        withPermissions(
+                () -> userAccountHelper.createAccount(person, newAccount("new")),
+                "EDIT_USER new",
+                "EDIT_USER_ATTRIBUTE pref_name_1");
+
+        verify(created).setAttribute("pref_name_1", Collections.singletonList("one"));
+        verify(created, never()).setAttribute(eq("attr_name_1"), anyList());
+        verify(created).setPassword(TEST_USER_ENCRYPTED_PASSWORD);
+        verify(accountDao).updateAccount(created);
+    }
+
+    @Test
+    public void createsNothingWithoutThePermissionForTheName() {
+        withPermissions(
+                () -> {
+                    assertFalse(userAccountHelper.canCreateUser(person, "new"));
+                    assertThrows(
+                            RuntimeException.class,
+                            () -> userAccountHelper.createAccount(person, newAccount("new")));
+                    // The permission for oneself is for an account that exists
+                    assertThrows(
+                            RuntimeException.class,
+                            () -> userAccountHelper.createAccount(person, newAccount("editor")));
+                },
+                "EDIT_USER other",
+                "EDIT_USER SELF");
+
+        verify(accountDao, never()).createPerson(any());
+    }
+
+    @Test
+    public void createsNothingWhenTheNameIsTaken() {
+        withPermissions(
+                () ->
+                        assertThrows(
+                                RuntimeException.class,
+                                () ->
+                                        userAccountHelper.createAccount(
+                                                person, newAccount(TEST_USER_NAME))),
+                "EDIT_USER " + TEST_USER_NAME);
+
+        verify(accountDao, never()).createPerson(any());
+        verify(accountDao, never()).updateAccount(any());
+    }
+
+    private void assertProblem(String problem, String... usernames) {
+        for (String username : usernames) {
+            assertEquals(username, problem, userAccountHelper.getNewUsernameProblem(username));
+        }
+    }
+
+    @Test
+    public void createsAccountsOnlyForAcceptableNames() {
+        assertProblem(null, "new", "New User", "zo\u00eb \u674e");
+        assertProblem("please.enter.username", null, "", " ", "\u00a0");
+        assertProblem("username.space.at.end", " new", "new ", "new\u00a0", "\u3000new");
+        assertProblem("username.too.long", String.join("", Collections.nCopies(101, "x")));
+        assertProblem("username.reserved", "guest", "GUEST", "visitor");
+        assertProblem("username.in.use", TEST_USER_NAME);
+        when(accountDao.existsIgnoringCase("jane doe")).thenReturn(true);
+        assertProblem("username.differs.in.case.only", "jane doe");
+
+        withPermissions(
+                () ->
+                        assertThrows(
+                                RuntimeException.class,
+                                () -> userAccountHelper.createAccount(person, newAccount("guest"))),
+                "EDIT_USER guest");
+        verify(accountDao, never()).createPerson(any());
+    }
+
+    @Test
+    public void createsNoAccountForAPersonWhomThePortalKnows() {
+        when(userIdentityStore.getPortalUserId("signed-in")).thenReturn(12);
+        when(personAttributeDao.getPerson("ldap-user", null))
+                .thenReturn(mock(IPersonAttributes.class));
+
+        assertProblem("username.known", "signed-in", "ldap-user");
+    }
+
+    @Test
+    public void createsAccountsWhenTheDirectoryAnswersForEveryName() {
+        when(userIdentityStore.getPortalUserId("signed-in")).thenReturn(12);
+        when(personAttributeDao.getPerson(any(), any())).thenReturn(mock(IPersonAttributes.class));
+
+        assertProblem(null, "new");
+        assertProblem("username.known", "signed-in");
+    }
+
+    @Test
+    public void deletesTheAccountsOfOthersOnly() {
+        when(accountDao.getPerson("editor")).thenReturn(accountPerson);
+        when(accountDao.getPerson("ldap-user")).thenReturn(null);
+        withPermissions(
+                () -> {
+                    assertTrue(userAccountHelper.canDeleteUser(person, TEST_USER_NAME));
+                    assertFalse(userAccountHelper.canDeleteUser(person, "editor"));
+                    assertFalse(userAccountHelper.canDeleteUser(person, "ldap-user"));
+                    assertThrows(
+                            RuntimeException.class,
+                            () -> userAccountHelper.deleteAccount(person, "editor"));
+                },
+                "DELETE_USER " + TEST_USER_NAME,
+                "DELETE_USER editor",
+                "DELETE_USER ldap-user");
+        verify(accountDao, never()).deleteAccount(any());
+    }
+
+    @Test
+    public void countsTheGroupsThatThePortalStores() throws Exception {
+        final Set<IEntityGroup> groups = new HashSet<>();
+        for (String service : new String[] {"local", "pags", "local"}) {
+            final IEntityGroup group = mock(IEntityGroup.class);
+            when(group.getServiceName()).thenReturn(new CompositeName(service));
+            groups.add(group);
+        }
+        final IEntity member = mock(IEntity.class);
+        when(member.getParentGroups()).thenReturn(groups);
+        try (MockedStatic<GroupService> service = mockStatic(GroupService.class)) {
+            service.when(() -> GroupService.getEntity("amy", IPerson.class)).thenReturn(member);
+            assertEquals(2, userAccountHelper.countStoredMemberships("amy"));
+        }
+    }
+
+    @Test
+    public void needsALocalAccountToEditAUser() {
+        when(accountDao.getPerson("editor")).thenReturn(accountPerson);
+        withPermissions(
+                () -> {
+                    assertTrue(userAccountHelper.canEditUser(person, "editor"));
+                    assertTrue(userAccountHelper.hasEditPermission(person, "ldap-user"));
+                    assertFalse(userAccountHelper.canEditUser(person, "ldap-user"));
+                    assertFalse(userAccountHelper.hasEditPermission(person, TEST_USER_NAME));
+                    assertFalse(userAccountHelper.canEditUser(person, TEST_USER_NAME));
+                },
+                "EDIT_USER SELF",
+                "EDIT_USER ldap-user");
     }
 
     @Test

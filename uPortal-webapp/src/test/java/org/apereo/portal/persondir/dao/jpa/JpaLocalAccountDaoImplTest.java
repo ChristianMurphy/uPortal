@@ -15,7 +15,9 @@
 package org.apereo.portal.persondir.dao.jpa;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -67,6 +69,17 @@ public class JpaLocalAccountDaoImplTest extends BasePortalJpaDaoTest {
                     this.execute(() -> localAccountDao.getPerson("zoned").getLastPasswordChange());
             assertEquals(changed, read.toInstant());
         }
+    }
+
+    @Test
+    public void findsAUsernameInUpperAndLowerCase() throws Exception {
+        this.execute(() -> localAccountDao.createPerson("Zo\u00eb.Lee"));
+
+        for (String name : new String[] {"Zo\u00eb.Lee", "zo\u00eb.lee", "ZO\u00cb.LEE"}) {
+            assertTrue(name, this.execute(() -> localAccountDao.existsIgnoringCase(name)));
+        }
+        // Not "zoe.lee", which is the same name to MariaDB and MySQL, in their unique keys too
+        assertFalse(this.execute(() -> localAccountDao.existsIgnoringCase("zo.lee")));
     }
 
     @Test
