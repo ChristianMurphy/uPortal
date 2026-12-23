@@ -342,10 +342,10 @@
     <portlet>
         <portlet-name>PermissionsAdministration</portlet-name>
         <display-name xml:lang="en">Permissions Administration Portlet</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
+        <portlet-class>org.apereo.portal.adminpages.AdminPagePortlet</portlet-class>
         <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/PermissionsAdministration-portlet.xml</value>
+            <name>adminPage</name>
+            <value>permissions-administration</value>
         </init-param>
         <expiration-cache>0</expiration-cache>
         <supports>

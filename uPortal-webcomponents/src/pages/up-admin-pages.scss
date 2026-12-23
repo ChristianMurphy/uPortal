@@ -3,6 +3,7 @@
 // Bootstrap that only the admin pages need here. The build scales the rem lengths to the page's root
 // font size, as shared-styles.ts does for the components (see vite.config.ts).
 @use '../lib/styles/bootstrap';
+@use 'bootstrap/scss/breadcrumb';
 @use 'bootstrap/scss/content/lists';
 
 // The host defaults of the components (hostStyles in shared-styles.ts)
@@ -87,6 +88,23 @@
         > .form-control {
             inline-size: auto;
         }
+    }
+
+    // The permissions of each category on one line, as far as they fit
+    .permission-activities {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        padding: 0;
+        list-style: none;
+    }
+
+    .permission-owners > li {
+        margin-block-end: var(--spacer);
+    }
+
+    fieldset {
+        margin-block-end: var(--spacer);
     }
 
     .entity-choice {
