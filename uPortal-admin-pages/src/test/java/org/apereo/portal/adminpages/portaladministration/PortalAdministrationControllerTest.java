@@ -19,6 +19,7 @@ import static org.apereo.portal.adminpages.AdminPagesMvc.GUEST;
 import static org.apereo.portal.adminpages.AdminPagesMvc.LOGIN_URL;
 import static org.apereo.portal.adminpages.AdminPagesMvc.STUDENT;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -28,18 +29,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import javax.portlet.PortletPreferences;
 import org.apereo.portal.adminpages.AdminPagesMvc;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.junit.Before;
 import org.junit.Test;
 
 public class PortalAdministrationControllerTest {
 
     private static final String URL = "/uPortal/admin/portal-administration";
-    private static final String SKIN = PortalAdministrationController.SKIN_FNAME;
-    private static final String SKIN_SETTINGS =
-            "a[href=/uPortal/p/" + SKIN + "/max/render.uP?pCm=config]";
+
+    private static final List<String> TOOLS =
+            List.of(
+                    "user-administration",
+                    "portlet-admin",
+                    "groupsmanager",
+                    "permissionsmanager",
+                    "fragment-admin",
+                    "tenant-manager",
+                    "cache-manager",
+                    "toggle-resources-aggregation",
+                    "fragment-audit",
+                    "ImportExportPortlet");
 
     private AdminPagesMvc mvc;
 
@@ -50,37 +63,54 @@ public class PortalAdministrationControllerTest {
 
     @Test
     public void linksToTheTools() throws Exception {
+        for (final String fname : TOOLS) {
+            mvc.publish(fname, null, mock(PortletPreferences.class), ADMIN);
+        }
+
         final Document page = show();
 
         assertEquals(
                 List.of("Portal Entity Administration", "Portal Administration", "Import/Export"),
                 page.select("h3").eachText());
         assertEquals(
-                List.of(
-                        "/uPortal/p/user-administration",
-                        "/uPortal/p/portlet-admin",
-                        "/uPortal/p/groupsmanager",
-                        "/uPortal/p/permissionsmanager",
-                        "/uPortal/p/fragment-admin",
-                        "/uPortal/p/tenant-manager",
-                        "/uPortal/p/cache-manager",
-                        "/uPortal/p/toggle-resources-aggregation",
-                        "/uPortal/p/fragment-audit",
-                        "/uPortal/p/ImportExportPortlet"),
-                page.select("li a").eachAttr("href"));
+                TOOLS.stream().map(fname -> "/uPortal/p/" + fname).collect(Collectors.toList()),
+                page.select("li a[href]").eachAttr("href"));
+        assertEquals(0, page.select("p").size());
     }
 
     @Test
-    public void linksToTheSkinSettingsForAUserWhoMayChangeThem() throws Exception {
-        mvc.publish(SKIN, null, mock(PortletPreferences.class), ADMIN);
-        assertEquals(0, show().select(SKIN_SETTINGS).size());
+    public void leavesOutWhatTheUserMayNotOpen() throws Exception {
+        mvc.publish("cache-manager", null, mock(PortletPreferences.class), ADMIN);
+        mvc.publish("groupsmanager", null, mock(PortletPreferences.class), STUDENT);
 
-        mvc.permitConfigure(ADMIN, SKIN);
-        assertEquals("Manage This Skin", show().select(SKIN_SETTINGS).text());
+        final Document page = show();
+
+        assertEquals(List.of("Portal Administration"), page.select("h3").eachText());
+        assertEquals(
+                List.of("/uPortal/p/cache-manager"), page.select("li a[href]").eachAttr("href"));
+    }
+
+    @Test
+    public void saysWhenThereIsNoTool() throws Exception {
+        final Document page = show();
+
+        assertEquals(0, page.select("h3, li a[href]").size());
+        assertEquals("You may not open any of the administration tools.", page.select("p").text());
+    }
+
+    /** The skin's portlet shows it and gives it its address. */
+    @Test
+    public void hidesTheLinkToTheSkinSettings() throws Exception {
+        final Element link = show().selectFirst(".skin-settings[hidden] a");
+
+        assertEquals("Manage This Skin", link.text());
+        assertEquals("Manage This Skin", link.attr("data-lightbox-title"));
+        assertFalse(link.hasAttr("href"));
     }
 
     @Test
     public void rendersInTheUsersLanguage() throws Exception {
+        mvc.publish("user-administration", null, mock(PortletPreferences.class), ADMIN);
         mvc.locale(Locale.FRENCH);
 
         assertEquals("Gérer les utilisateurs", show().select("li a").first().text());

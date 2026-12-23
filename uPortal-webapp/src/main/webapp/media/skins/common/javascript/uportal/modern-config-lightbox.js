@@ -31,7 +31,14 @@ class ModernConfigLightbox {
 
     bindEvents() {
         document.addEventListener('click', (event) => {
-            const link = event.target.closest(this.options.selectors.editLinks);
+            // An admin page is in a shadow root, and outside of it event.target is only its host
+            const link = event
+                .composedPath()
+                .find(
+                    (node) =>
+                        node instanceof Element &&
+                        node.matches(this.options.selectors.editLinks)
+                );
             if (!link) return;
 
             event.preventDefault();
