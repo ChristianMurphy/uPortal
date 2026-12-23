@@ -36,6 +36,7 @@ import javax.annotation.PreDestroy;
 import javax.portlet.PortletPreferences;
 import javax.portlet.PortletRequest;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.portlets.search.DisplayNameComparator;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPermission;
@@ -250,7 +251,7 @@ public class PersonLookupHelperImpl implements IPersonLookupHelper {
 
         // ensure the query has at least one search attribute defined
         if (inUseQuery.keySet().size() == 0) {
-            throw new IllegalArgumentException("Search query is empty");
+            throw new InvalidInputException("Search query is empty");
         }
 
         // get the set of people matching the search query

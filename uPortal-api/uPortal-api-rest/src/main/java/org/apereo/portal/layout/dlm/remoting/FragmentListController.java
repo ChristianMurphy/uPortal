@@ -21,12 +21,12 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.apereo.portal.AuthorizationException;
 import org.apereo.portal.layout.dlm.FragmentOverview;
 import org.apereo.portal.layout.dlm.FragmentSummary;
 import org.apereo.portal.security.AdminEvaluator;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.RuntimeAuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -74,7 +74,7 @@ public class FragmentListController {
      * @param sortParam PRECEDENCE, NAME, or null.
      * @return ModelAndView with a List of FragmentSummaries to be rendered by the jsonView.
      * @throws ServletException on Exception in underlying attempt to get at the fragments
-     * @throws AuthorizationException if request is for any user other than a Portal Administrator.
+     * @throws RuntimeAuthorizationException if the user is not a Portal Administrator.
      * @throws IllegalArgumentException if sort parameter has an unrecognized value
      */
     @RequestMapping(method = RequestMethod.GET)
@@ -86,8 +86,8 @@ public class FragmentListController {
         // Verify that the user is allowed to use this service
         IPerson user = personManager.getPerson(req);
         if (!AdminEvaluator.isAdmin(user)) {
-            throw new AuthorizationException(
-                    "User " + user.getUserName() + " not an administrator.");
+            throw new RuntimeAuthorizationException(
+                    user.getUserName(), "view the fragment list", "all fragments");
         }
 
         final List<FragmentSummary> fragments;

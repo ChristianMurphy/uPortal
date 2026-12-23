@@ -9,6 +9,7 @@ import java.util.Set;
 import javax.naming.Name;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.IBasicEntity;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.groups.GroupsException;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
@@ -17,6 +18,7 @@ import org.apereo.portal.layout.dlm.remoting.GroupListHelperImpl;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
+import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
@@ -70,6 +72,25 @@ public class GroupListHelperImplTest {
     public void testGetEntityForPrincipalNull() {
         GroupListHelperImpl helper = new GroupListHelperImpl();
         helper.getEntityForPrincipal(null);
+    }
+
+    @Test
+    public void testGetEntityForPrincipalUnreadable() {
+        GroupListHelperImpl helper = new GroupListHelperImpl();
+        for (String principal :
+                new String[] {"", "ALL", "student", "x.student", "2.", "99999999999.x"}) {
+            Assert.assertNull(principal, helper.getEntityForPrincipal(principal));
+        }
+    }
+
+    @Test(expected = InvalidInputException.class)
+    public void testGetEntityOfAnUnknownType() {
+        new GroupListHelperImpl().getEntity("unknown", "x", false);
+    }
+
+    @Test(expected = InvalidInputException.class)
+    public void testSearchForAnUnknownType() {
+        new GroupListHelperImpl().search("unknown", "x");
     }
 
     @Test(expected = IllegalArgumentException.class)
