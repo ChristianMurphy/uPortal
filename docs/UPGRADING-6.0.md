@@ -2121,3 +2121,28 @@ tenants, their template data and the settings in `servicesContext.xml` stay as t
 * The report shows the messages of your own `ITenantOperationsListener` classes as text. It keeps the
   entries of an HTML list and leaves out other markup. The message of an
   `ITenantManagementAction` is shown as text too, so take icons out of it.
+
+## Translator is an admin page
+
+The Translator portlet is now a server-rendered page at `/uPortal/admin/translator`. The points under
+"Toggle Resources Aggregation is an admin page" apply to it as well. The portlet couldn't save a
+translation. The page can, for these users:
+
+* Portal Administrators and Portal Developers can open the page, as before. The permissions of the
+  portlet definition say so.
+* The texts of a portlet can be translated by the users who may manage that portlet, with the
+  `MANAGE` activities of `UP_PORTLET_PUBLISH`. The page lists only these portlets. In the data that
+  comes with uPortal, Portal Developers have no such grant, so their list is empty and the page says
+  why. To let them translate, grant them the activity `MANAGE` of `UP_PORTLET_PUBLISH`, either for
+  all portlets (the target `ALL_PORTLETS`) or for single portlets or categories. The grant also counts
+  in Portlet Administration, for users who may open it. A portlet that isn't published yet needs the
+  activity of its state, such as `MANAGE_APPROVED`.
+* The messages in the database can be translated by the users with the activity `ALL_PERMISSIONS` of
+  `UP_SYSTEM`. In the data that comes with uPortal these are the Portal Administrators.
+
+Check these points:
+
+* A field that is empty or has the original text isn't stored, and users see the original.
+* `WEB-INF/jsp/Translator/`, the context `Translator-portlet.xml` and the script `modern-translator.js`
+  are gone. A site that changed the JSP moves its change to a copy of the template in
+  `admin-pages/translator/`.

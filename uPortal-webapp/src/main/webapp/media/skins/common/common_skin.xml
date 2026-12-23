@@ -43,7 +43,6 @@
   <js>javascript/uportal/modern-entity-selector.js</js>
   <js>javascript/uportal/modern-parameter-editor.js</js>
   <js>javascript/uportal/modern-flyout-nav.js</js>
-  <js>javascript/uportal/modern-translator.js</js>
   <css>css/modern-uploader.css</css>
   <css>css/modern-pager.css</css>
   <css>css/modern-portlet-list.css</css>
