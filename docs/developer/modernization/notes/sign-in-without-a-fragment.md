@@ -11,6 +11,11 @@ the sign-in saved that.
 
 * `FragmentDefinitionUtils` leaves out a fragment without a layout. With the layout id 0 the fragment
   still shows the system's layout.
+* The same rule applies whatever the reason. If the store doesn't find nodes for the owner's profile, it
+  reads the system's layout and marks the document. `FragmentActivator` then gives the fragment the layout id
+  0. That happens without a layout id, without such a layout, and for a layout without nodes.
+* `FragmentActivator` reads the layout with the owner's own profile. It used the system's profile if the
+  owner's had no stylesheets. The owner has no layout under that one, so it got the system's.
 * `RDBMDistributedLayoutStore` looks for the missing fragment's node ids in the user's own layout. If it
   finds one, it merges a copy and doesn't save. Ids with the layout id 0 don't count: they are changes
   to the system's layout.
@@ -19,6 +24,10 @@ the sign-in saved that.
 * `DistributedLayoutManager` refuses to add, move, delete or update a node of a marked layout. The layout
   API and the favorites API ask first and answer 409. They do so before `addTab` and `changeColumns`
   store the column widths.
+* After a refusal, the page loads again and then shows the message. It had already moved or removed the
+  portlet.
+* The export of a user with changes to the missing fragment fails and names the owner. Before, after a
+  reset, it had ids such as `u29l1s7` in place of paths, and its import failed.
 * Before a refusal, the layout is read again. So a session gets the fragment back without a new sign-in.
 
 `saveUserLayout` isn't refused. The session's own layout is complete, and a change can only get into it
@@ -40,11 +49,15 @@ same before and after.
   signed in, `addTab` answered 409, and the counts of the stored rows were the same. `student` could add
   a tab. After the import of the owner's layout and a restart, `fixture-zoe` had the changes back and could
   add a tab.
-* In a browser on that portal, the page's own "Add Tab" showed the new message. That portal has no
-  resource server and an older script bundle, so the test put in jQuery, Bootstrap and the changed scripts.
-  The message after a refused move of a portlet wasn't tried.
+* On a new 6.0 portal, `student` removed a portlet of the Welcome fragment and moved another. Then its
+  owner's profile lost its stylesheets, and in a second run the owner's layout lost its nodes. `student`'s
+  8 nodes and 2 parameters stayed in both. With the nodes gone, `addTab` answered 409 and the export of
+  `student` failed with the owner's name. Once they were back, so was the page.
+* uPortal-start's `layout-change-refused.spec.ts` moves and removes a portlet in a browser. The API's answer
+  409 is a stub there.
 
-All of this ran on HSQLDB. A portal with several servers wasn't tested.
+The portal runs were on HSQLDB. The review ran the store tests on PostgreSQL 16 and MariaDB 10.11 too,
+before the last changes. A portal with several servers wasn't tested.
 
 ## Limits
 
@@ -62,6 +75,9 @@ All of this ran on HSQLDB. A portal with several servers wasn't tested.
 | --- | --- | --- | --- |
 | MOD-I? | Layout | An owner without a readable layout kept the fragment's audience from signing in. | **Fixed**. The fragment is left out |
 | MOD-I652 | Layout | After a reset of a fragment owner's layout, the next sign-in of a subscriber lost the changes to that fragment. | **Fixed**. They stay until the owner's first save |
+| MOD-I? | Data | An export of a user with changes to a fragment whose owner has no layout had ids that can't be imported. | **Fixed**. It fails and names the owner |
+| MOD-I? | Data | The portal can't delete a fragment's definition: `DELETE /api/entity/fragment-definition/...` answers 500, because that type lacks an `IDataDeleter`. | Open. Another audience has the same effect |
+| MOD-I? | Layout | After a user resets the own layout, a second open session that saves brings back the old one. Found by reading. | Open. Older than this change |
 | MOD-I? | Layout | After a reset, a new node of the owner can get a user's change to an old node with the same id. | Open |
 
 ## Proposed decision (MOD-D?)
@@ -70,7 +86,7 @@ All of this ran on HSQLDB. A portal with several servers wasn't tested.
 owner decided both parts on 2026-12-23.
 
 * A user with changes to a missing fragment can't change the layout until the fragment is back or its
-  definition is deleted. Users without such changes can. A change can drop the place of a portlet that
+  audience leaves the user out. Users without such changes can. A change can drop the place of a portlet that
   isn't on the page, and the user wouldn't see that.
 * After a reset of the owner's layout, users keep their changes until the owner's first save. The known
   risk is that a new node gets the change to an old one with the same id.
