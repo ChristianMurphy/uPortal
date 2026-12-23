@@ -347,6 +347,8 @@ public class PickersTest {
         assertEquals(
                 List.of("Default (directory attributes)", "Last Name", "x-id"),
                 page.select("option").eachText());
+        // The portal page has a search as well, so this one needs a name
+        assertEquals("Search for Users", page.selectFirst("form[role=search]").attr("aria-label"));
         assertEquals(List.of("Kim <Lee>", "noname"), page.select("tbody a").eachText());
         assertEquals(URL + "/user?username=k%26lee", page.selectFirst("tbody a").attr("href"));
         page = mvc.content(search("sn", "x"));
