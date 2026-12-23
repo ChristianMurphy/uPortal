@@ -157,8 +157,7 @@ forward to that path.
 ## Servlet controllers are mapped by RequestMappingHandlerMapping
 
 The servlet contexts for login and logout (`authenticationServletContext.xml`), page rendering
-(`renderingServletContext.xml`, `jsonRenderingServletContext.xml`) and the `/s/*` redirection
-service (`redirectionServletContext.xml`) now map their controllers with Spring MVC's
+(`renderingServletContext.xml`) and the `/s/*` redirection service (`redirectionServletContext.xml`) now map their controllers with Spring MVC's
 `RequestMappingHandlerMapping` and `RequestMappingHandlerAdapter`. Spring Framework 5 removed the
 `DefaultAnnotationHandlerMapping` and `AnnotationMethodHandlerAdapter` they used before. URLs are
 unchanged.
@@ -242,6 +241,22 @@ memory. If your overlay wired the Ehcache storage to share the tickets in a clus
 starts. Use `ProxyGrantingTicketStorageImpl` and route a user's CAS proxy callbacks to the node
 that holds the session, or bring the jar back in your overlay until the cache work replaces
 Ehcache.
+
+## The first version of layout.json is gone
+
+uPortal 6.0 removes `/uPortal/api/v1/dlm/layout.json` and `/uPortal/layout.json`, which redirected
+to it. Both now answer 404. They have answered 500 since uPortal 5.0, which removed the mobile
+layout that they used.
+
+Use `/uPortal/api/v4-3/dlm/layout.json`. It has been there since uPortal 4.3, and the structure of its
+JSON is the same as in 5.17. The first version had another structure, so a client written for it
+needs changes.
+
+* `web.xml` no longer has the servlet `JsonRenderingDispatcherServlet`, and its context
+  `jsonRenderingServletContext.xml` is gone. If your overlay replaces `web.xml`, remove the servlet, its mapping and
+  its name from the filter mappings of `requireValidSessionFilter` and `maxInactiveFilter`.
+* The stylesheet descriptor `JsonLayout` and its file `json.xsl` stay, because the databases of upgraded
+  portals have the descriptor. uPortal doesn't use them.
 
 ## The Swagger UI is gone
 

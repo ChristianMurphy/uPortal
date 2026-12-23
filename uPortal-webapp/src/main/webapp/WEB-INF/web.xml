@@ -267,14 +267,12 @@
         <filter-name>requireValidSessionFilter</filter-name>
         <servlet-name>RenderingDispatcherServlet</servlet-name>
         <servlet-name>MVCDispatcherServlet</servlet-name>
-        <servlet-name>JsonRenderingDispatcherServlet</servlet-name>
     </filter-mapping>
 
     <filter-mapping>
         <filter-name>maxInactiveFilter</filter-name>
         <servlet-name>RenderingDispatcherServlet</servlet-name>
         <servlet-name>MVCDispatcherServlet</servlet-name>
-        <servlet-name>JsonRenderingDispatcherServlet</servlet-name>
     </filter-mapping>
 
     <filter-mapping>
@@ -446,16 +444,6 @@
     </servlet>
 
     <servlet>
-        <servlet-name>JsonRenderingDispatcherServlet</servlet-name>
-        <servlet-class>org.apereo.portal.spring.web.servlet.NoMultipartDispatcherServlet</servlet-class>
-        <init-param>
-            <param-name>contextConfigLocation</param-name>
-            <param-value>classpath:properties/contexts/servlet/jsonRenderingServletContext.xml</param-value>
-        </init-param>
-        <load-on-startup>1</load-on-startup>
-    </servlet>
-
-    <servlet>
         <servlet-name>RedirectionDispatcherServlet</servlet-name>
         <servlet-class>org.apereo.portal.spring.web.servlet.NoMultipartDispatcherServlet</servlet-class>
         <init-param>
@@ -478,11 +466,6 @@
         <url-pattern>*.uP</url-pattern>
         <url-pattern>/f/*</url-pattern>
         <url-pattern>/p/*</url-pattern>
-    </servlet-mapping>
-
-    <servlet-mapping>
-        <servlet-name>JsonRenderingDispatcherServlet</servlet-name>
-        <url-pattern>/layout.json</url-pattern>
     </servlet-mapping>
 
     <servlet-mapping>
