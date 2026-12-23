@@ -38,7 +38,10 @@ and the configuration mode, so the shared permission editor isn't used here.
 ## Choices for the owner to confirm
 
 * **The configuration mode opens at the portlet's own URL**, because a page can't show a portlet inside
-  itself. The user stays there after saving, and needs `SUBSCRIBE` too.
+  itself. The user stays there after saving, and needs `SUBSCRIBE` too. On the old portlet, a user with
+  `MANAGE` on the category and `PORTLET_MODE_CONFIG`, but without `SUBSCRIBE`, could open the configuration (tried
+  on a local portal). The page offers the button only to users with both permissions, and says so otherwise.
+  The permissions on a new portlet are known only after it was saved. Its form always has the button.
 * **The type's settings are described by the server.** The form sends the names of the fields that it
   showed, and only those change. The type and the portlet of a definition come from the draft.
 * **No script fills in the name and the functional name** of a new portlet.
@@ -99,7 +102,7 @@ objects, such as a button in place of a link.
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Portlets | A parameter that an administrator cleared in Portlet Administration kept its value. | **Fixed** ("fix(portlets): remove a parameter that an administrator clears"). |
+| MOD-I? | Portlets | A parameter that an administrator cleared in Portlet Administration kept its value. The code of December 2010, for uPortal 4.0, has the fault already. | **Fixed** ("fix(portlets): remove a parameter that an administrator clears"). |
 | MOD-I? | Portlets | A portlet planned for 00:30 was published at 12:30, and one for 12:30 a day later. | **Fixed** ("fix(portlets): keep noon and midnight in publishing dates"). |
 | MOD-I? | Portlets | A new portlet with a planned maintenance had no lifecycle state. Saving a published one after its maintenance should have started failed. | **Fixed** ("fix(portlets): give a portlet with planned maintenance its state"). |
 | MOD-I? | Portlets | A maintenance could not be planned in a browser east of UTC, because the stored offset has no place for a minus. | **Fixed** by the page, which stores UTC. |

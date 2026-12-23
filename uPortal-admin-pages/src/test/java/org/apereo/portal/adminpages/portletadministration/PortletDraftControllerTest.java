@@ -408,11 +408,18 @@ public class PortletDraftControllerTest {
         doReturn(true).when(portlets.helper).supportsConfigMode(any());
         final Document page = portlets.show(url);
         assertFalse(page.select("[name=" + config + "]").hasAttr("checked"));
-        // Nobody gave the administrator the permission to configure it
+        // Nobody gave the administrator the permission to configure it, so the page says so
+        assertTrue(page.select("[name=configure]").isEmpty());
+        assertTrue(page.text().contains("To open it, you need the permissions to use"));
         assertEquals(
                 URL, portlets.post(form(url, page).param(config, "on").param("configure", "")));
         assertTrue(portlets.saved.get(0).getPermissions().contains(config));
         assertTrue(portlets.show(URL).text().contains("News <i> was saved. You need permission"));
+
+        // The permissions on a new one aren't known yet
+        final String created =
+                portlets.post(post(URL + "/portlet/new").param("typeId", Integer.toString(FEED)));
+        assertFalse(portlets.show(created).text().contains("To open it, you need"));
     }
 
     /* Administrators with some permissions only */

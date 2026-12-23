@@ -2024,8 +2024,9 @@ definition, its permissions and its links stay as they are. The page works witho
 These things work differently:
 
 * "Save and Configure" leads to the portlet's own configuration mode at `/p/<fname>`. The old portlet
-  showed it inside itself and came back to the list afterwards. The user needs the permission to
-  configure the portlet, as before, and now also the permission to use it (`SUBSCRIBE`).
+  showed it inside itself and came back to the list afterwards. There, the permission to configure
+  the portlet (`PORTLET_MODE_CONFIG`) was enough. The user now needs the permission to use it
+  (`SUBSCRIBE`) as well. Without both, the form of a portlet has no "Save and Configure" and says why.
 * A portlet that is planned to be published or to expire needs the permission for that later state,
   such as `MANAGE_EXPIRED`, before someone can save or remove it. The list always had this rule.
 * The dates and times of the form are in the time zone of the portal's server, which the form shows.
