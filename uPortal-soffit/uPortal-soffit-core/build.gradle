@@ -7,7 +7,6 @@ dependencies {
             "org.bouncycastle:bcprov-jdk15on:${bouncyVersion}",  // for RSASSA-PSS
             "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
     api "org.apache.commons:commons-lang3:${commonsLang3Version}"
-    api "org.jasypt:jasypt:${jasyptVersion}"
     api "org.slf4j:slf4j-api:${slf4jVersion}"
     // @Service and @Component; spring-web stopped bringing spring-context in Spring 5
     api "org.springframework:spring-context:${springVersion}"

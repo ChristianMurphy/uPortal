@@ -21,8 +21,6 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
-import org.jasypt.encryption.pbe.StandardPBEStringEncryptor;
-import org.jasypt.properties.EncryptableProperties;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanInitializationException;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -43,7 +41,7 @@ import org.springframework.util.CollectionUtils;
  *       has completed
  *   <li>Force configuration setting ignoreResourceNotFound=true and (safely) ignore noisy WARNings
  *       in the log concerning missing properties files that are optional
- *   <li>Provide support for encrypted property values based on Jasypt
+ *   <li>Provide support for encrypted property values, in the format of Jasypt
  * </ul>
  */
 @Slf4j
@@ -145,64 +143,26 @@ public class PortalPropertySourcesPlaceholderConfigurer
     }
 
     /**
-     * Override PropertiesLoaderSupport.mergeProprties in order to slip in a properly-configured
-     * EncryptableProperties instance, allowing us to encrypt property values at rest.
+     * Override PropertiesLoaderSupport.mergeProperties in order to allow encrypted property values
+     * at rest. The key is in an environment variable, UP_JASYPT_KEY, whose name predates 6.0.
      */
     @Override
     protected Properties mergeProperties() throws IOException {
+        return mergeProperties(System.getenv(JAYSYPT_ENCRYPTION_KEY_VARIABLE));
+    }
 
-        Properties result = null;
+    /* package-private for testing */ Properties mergeProperties(String encryptionKey)
+            throws IOException {
 
-        /*
-         * If properties file encryption is used in this deployment, the
-         * encryption key will be made available to the application as an
-         * environment variable called UP_JASYPT_KEY.
-         */
-        final String encryptionKey = System.getenv(JAYSYPT_ENCRYPTION_KEY_VARIABLE);
+        Properties result = super.mergeProperties();
         if (encryptionKey != null) {
-
-            log.info("Jasypt support for encrypted property values ENABLED");
-
-            StandardPBEStringEncryptor encryptor = new StandardPBEStringEncryptor();
-            encryptor.setPassword(encryptionKey);
-            result = new EncryptableProperties(encryptor);
-
-            /*
-             * BEGIN copied from PropertiesLoaderSupport.mergeProperties()
-             */
-
-            if (this.localOverride) {
-                // Load properties from file upfront, to let local properties override.
-                loadProperties(result);
-            }
-
-            if (this.localProperties != null) {
-                for (int i = 0; i < this.localProperties.length; i++) {
-                    CollectionUtils.mergePropertiesIntoMap(this.localProperties[i], result);
-                }
-            }
-
-            if (!this.localOverride) {
-                // Load properties from file afterwards, to let those properties override.
-                loadProperties(result);
-            }
-
-            /*
-             * END copied from PropertiesLoaderSupport.mergeProperties()
-             */
-
+            log.info("Support for encrypted property values ENABLED");
+            result = new EncryptedProperties(result, encryptionKey);
         } else {
-
             log.info(
-                    "Jasypt support for encrypted property values DISABLED;  "
+                    "Support for encrypted property values DISABLED;  "
                             + "specify environment variable {} to use this feature",
                     JAYSYPT_ENCRYPTION_KEY_VARIABLE);
-
-            /*
-             * The feature is not in use;  defer to the Spring-provided
-             * implementation of this method.
-             */
-            result = super.mergeProperties();
         }
 
         honorClusterOverrides(result);

@@ -15,10 +15,15 @@
 package org.apereo.portal.spring.context.support;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
+import java.io.IOException;
 import java.util.Properties;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.core.env.PropertiesPropertySource;
 
 public class PortalPropertySourcesPlaceholderConfigurerTest {
 
@@ -95,5 +100,61 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         assertEquals(
                 "url is now https://github.com/", "https://github.io/", props.getProperty("url"));
         assertEquals("user is now https://github.com/", "jhelwig", props.getProperty("user"));
+    }
+
+    /**
+     * Values that jasypt 1.9.3 encrypted with the key CHANGEME, in the ways a file may have them.
+     */
+    @Test
+    public void valuesEncryptedWithJasyptAreRead() throws IOException {
+        props.setProperty("secret", "ENC(oZmRK3mEJJdiw95guAEIsg==)");
+        props.setProperty("spaces", " ENC(oZmRK3mEJJdiw95guAEIsg==) ");
+        props.setProperty("empty", "ENC(r9uNcs1Bv6Nc0RtaDD/clA==)");
+        props.setProperty("notEncrypted", "oZmRK3mEJJdiw95guAEIsg==");
+        propConfig.setProperties(props);
+
+        final Properties merged = propConfig.mergeProperties("CHANGEME");
+        assertEquals("secret", merged.getProperty("secret"));
+        assertEquals("secret", merged.getProperty("spaces"));
+        assertEquals("", merged.getProperty("empty"));
+        assertEquals("oZmRK3mEJJdiw95guAEIsg==", merged.getProperty("notEncrypted"));
+        assertEquals("jwick", merged.getProperty("user", "default"));
+        assertEquals("default", merged.getProperty("missing", "default"));
+        // As Spring reads them
+        assertEquals("secret", new PropertiesPropertySource("test", merged).getProperty("secret"));
+    }
+
+    @Test
+    public void anEncryptedValueMayBeForOneCluster() throws IOException {
+        props.setProperty("secret", "for the others");
+        props.setProperty("dev.secret", "ENC(oZmRK3mEJJdiw95guAEIsg==)");
+        propConfig.setProperties(props);
+
+        final Properties merged = propConfig.mergeProperties("CHANGEME");
+        propConfig.honorClusterOverrides("dev", merged);
+        assertEquals("secret", merged.getProperty("secret"));
+    }
+
+    @Test
+    public void withoutAKeyNoValueIsDecrypted() throws IOException {
+        props.setProperty("secret", "ENC(oZmRK3mEJJdiw95guAEIsg==)");
+        propConfig.setProperties(props);
+
+        assertEquals(
+                "ENC(oZmRK3mEJJdiw95guAEIsg==)",
+                propConfig.mergeProperties(null).getProperty("secret"));
+    }
+
+    @Test
+    public void aValueOfAnotherKeyNamesTheProperty() throws IOException {
+        props.setProperty("secret", "ENC(oZmRK3mEJJdiw95guAEIsg==)");
+        propConfig.setProperties(props);
+
+        final Properties merged = propConfig.mergeProperties("another key");
+        assertEquals("another value is still read", "jwick", merged.getProperty("user"));
+        final IllegalArgumentException e =
+                assertThrows(IllegalArgumentException.class, () -> merged.getProperty("secret"));
+        assertTrue(e.getMessage(), e.getMessage().contains("property secret "));
+        assertFalse(e.getMessage(), e.getMessage().contains("another key"));
     }
 }
