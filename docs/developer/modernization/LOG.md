@@ -2327,6 +2327,11 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   found a cache test that counted too early, and headers of the portlet list that broke in the
   middle of a word at 320 px. Both are corrected. On `ec3c698712` (uPortal) and
   `1faeb1e723` (uPortal-start) each job passed but the one on a Mac (MOD-D65).
+* **Landing 32 (coordinator, 2026-12-23):** staged on `staging/landing-32`:
+  * `ci/mac-nightly-only` (MOD-D65).
+  * Admin pages in place of the portlets Tenant Manager and Translator (MOD-I667, MOD-I668,
+    `notes/admin-pages-tenant-manager.md`, `notes/admin-pages-translator.md`).
+  * A person lookup takes the user name literally.
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -2485,8 +2490,11 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   30 and 31. The jobs were cancelled before a test ran. An Intel Mac ran landing 30
   (`test/landing-30-mac-intel`), and both repositories passed. For landing 31 there was no Intel Mac
   either.
-* **Cost:** the changes of landing 31 haven't run on a Mac. A fault that only a Mac shows is found
-  by the nightly run, once GitHub has a Mac.
+* **Afterwards:** the run of uPortal's integration branch got a Mac and passed on `1e93af5aac`.
+  uPortal-start's got none.
+* **Nightly run:** `CI` has no schedule. The coordinator starts it each night, with the nightly
+  sets of the other workflows. A fault that only a Mac shows is found there and fixed before the next
+  landing.
 
 ## Issues
 
@@ -3058,6 +3066,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I664 | Layout | A fragment's portlet that the user moved to a column of their own returns to its original column after the user removes their own column | **Open.** (`notes/layout-keep-moved-fragment-portlet.md`) |
 | MOD-I665 | Layout | A fragment's portlet that was moved out of a removed column doesn't come back after a sign-in without the permission to see it | **Open.** (`notes/gallery-fewer-columns.md`) |
 | MOD-I666 | Portlets | The time zone in the Calendar's settings can't be saved, because `editCalendars.jsp` in CalendarPortlet 2.7.4 escapes the form's URL twice. 5.17.9 has it too | **Open.** (`notes/gallery-fewer-columns.md`) |
+| MOD-I667 | Import and export | The export of a portlet definition leaves out its translations, so an import into another portal loses them, since 4.0 | **Open.** It needs an optional element in the schema, the exporter and the importer. (`notes/admin-pages-translator.md`) |
+| MOD-I668 | Translator | A message in the database can be changed on the page and not deleted | **Open.** `IMessageDao.deleteMessage` exists. (`notes/admin-pages-translator.md`) |
 
 ## Open questions
 
