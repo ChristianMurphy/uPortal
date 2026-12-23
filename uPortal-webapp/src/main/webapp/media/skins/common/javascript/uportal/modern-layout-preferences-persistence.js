@@ -133,8 +133,7 @@ class ModernLayoutPreferencesPersistence {
         document.querySelector('.layout-persistence-error-message')?.remove();
 
         const alert = document.createElement('div');
-        alert.className =
-            'layout-persistence-error-message alert alert-danger';
+        alert.className = 'layout-persistence-error-message alert alert-danger';
         alert.setAttribute('role', 'alert');
         Object.assign(alert.style, {
             position: 'fixed',
