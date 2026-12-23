@@ -76,3 +76,9 @@ tried.
 | MOD-I? | Fragment Administration | "Go" without a choice signed an administrator in as a new user called NONE. | **Fixed** by the page, which accepts only the owners in its list. |
 | MOD-I? | Attribute Swapper | An update left values of the update before it on the signed-in person. | **Fixed** by the page. |
 | MOD-I? | Admin pages | A channel that isn't maximized shows only a link, which isn't enough for the Exit button. | **Fixed** with `AdminPageChannel`. The owner confirms the design. |
+
+## Expected conflict
+
+`tests/replay/intended-differences.json` in uPortal-start conflicts with
+`refactor/spring-security-6-preparation`. Both branches add entries, and the replay needs the entries of
+both.

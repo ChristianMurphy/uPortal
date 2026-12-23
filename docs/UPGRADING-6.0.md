@@ -2046,14 +2046,16 @@ flows `entity-selector` and `edit-permission` stay for the portlets that still u
 
 The Attribute Swapper portlet is now a server-rendered page at `/uPortal/admin/AttributeSwapper`. The
 points under "Toggle Resources Aggregation is an admin page" apply to it as well. The portlet
-definition stays, with its permissions and its `attribute-swapper.*` and `person-lookup.*`
-preferences.
+definition stays, with its permissions and its preferences `attribute-swapper.*` and
+`person-lookup.personLookup.*`.
 
 * The flow `WEB-INF/flows/attribute-swapper/`, the context `attributeSwapperContext.xml` and the
   classes in `org.apereo.portal.portlets.swapper` that belonged to the flow are gone. The bean
   `attributeSwapperHelper` went with them. A site that changed the JSP moves its change to a copy of
   `admin-pages/attribute-swapper/show.html`, and for the search for a person to a copy of
   `admin-pages/person-lookup/lookup.html`.
+* The preferences `person-lookup.personSearchResults.*` and `person-lookup.personDetails.*` no longer
+  have an effect. A definition of yours that sets them can drop them.
 * The search for a person shows every result in one table. The portlet had pages of ten results and
   filters. `org.apereo.portal.portlets.lookup.PersonLookup.maxResults` still limits the number of
   results, to 25 by default.
