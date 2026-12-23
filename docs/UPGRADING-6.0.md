@@ -2407,6 +2407,18 @@ export logs a warning, "The exported layout of user", with the names of the user
 To find the fragment and its owner, look in the log for "Anomaly occurred while loading layout" or "has
 no layout".
 
+## Users can sign in after a group of a fragment's audience was deleted
+
+In 5.17, a fragment whose audience names a deleted group kept people from signing in. Only those whom
+another part of the audience let in first could.
+
+Now a person gets such a fragment only if the answer doesn't depend on the deleted group. The members of the
+other groups still get it. An audience with NOT shows it to nobody who could have been in the deleted
+group. Former members lose their changes to the fragment, as they do when they leave a group.
+
+The log has one warning for each fragment and group, "The audience of the fragment". To end it, import the
+fragment's `*.fragment-definition.xml` with an audience that exists.
+
 ## Layout actions on a node the layout no longer has answer 400
 
 A user who is signed in twice can change the layout from both sessions. Each session saves its
