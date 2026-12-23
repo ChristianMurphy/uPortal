@@ -94,11 +94,8 @@ dependencies {
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
     testImplementation "${servletApiDependency}"
     testImplementation "org.apache.tomcat.embed:tomcat-embed-core:${tomcatEmbedVersion}"
-    // The originals, for CopiedResourceServerClassesTest only
-    testImplementation("org.jasig.resourceserver:resource-server-utils:${resourceServerVersion}") {
-        exclude group: 'org.springframework'
-        exclude group: 'org.slf4j'
-    }
+    testImplementation "org.eclipse.angus:angus-mail:${javaxMailVersion}"
+    testImplementation "jakarta.mail:jakarta.mail-api:2.1.5"
 
     runtimeOnly "ch.qos.logback:logback-classic:${logbackVersion}"
     runtimeOnly "org.aspectj:aspectjweaver:${aspectjVersion}"
