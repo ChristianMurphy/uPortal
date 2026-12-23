@@ -77,26 +77,8 @@ public class SpringXmlContextsTest {
         root = new DefinitionsOnlyContext(null, resources);
         root.setDisplayName("root");
         root.loadDefinitions();
-        registerEhcaches(root);
         for (final Resource resource : resources) {
             loaded.add(resource.getURL().toString());
-        }
-    }
-
-    /**
-     * EhcacheManagerBeanConfigurer registers each cache in ehcache.xml as a singleton named after
-     * it, and contexts refer to them by those names. It needs a running cache manager, so register
-     * the names the same way.
-     */
-    private static void registerEhcaches(DefinitionsOnlyContext context) {
-        final NodeList caches =
-                parse(new File("src/main/resources/properties/ehcache.xml"))
-                        .getElementsByTagNameNS("*", "cache");
-        for (int i = 0; i < caches.getLength(); i++) {
-            final String name = ((Element) caches.item(i)).getAttribute("name");
-            if (!context.getBeanFactory().containsBean(name)) {
-                context.getBeanFactory().registerSingleton(name, new Object());
-            }
         }
     }
 

@@ -23,20 +23,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import javax.portlet.CacheControl;
 import javax.portlet.MimeResponse;
 import javax.portlet.PortletMode;
 import javax.portlet.WindowState;
 import javax.servlet.http.HttpServletRequest;
-import net.sf.ehcache.Cache;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
 import org.apache.pluto.container.om.portlet.PortletDefinition;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.mock.portlet.om.MockPortletDefinitionId;
 import org.apereo.portal.mock.portlet.om.MockPortletEntityId;
 import org.apereo.portal.mock.portlet.om.MockPortletWindowId;
@@ -49,12 +47,12 @@ import org.apereo.portal.portlet.registry.IPortletWindowRegistry;
 import org.apereo.portal.portlet.rendering.PortletRenderResult;
 import org.apereo.portal.url.IPortalRequestInfo;
 import org.apereo.portal.url.IUrlSyntaxProvider;
-import org.apereo.portal.utils.cache.EhcacheEntryExpiry;
-import org.apereo.portal.utils.cache.TagTrackingCacheEventListener;
+import org.apereo.portal.utils.cache.RegionCacheEntryExpiry;
+import org.apereo.portal.utils.cache.RegionTaggedCacheEntryPurger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.springframework.cache.ehcache.EhCacheCache;
+import org.springframework.cache.Cache;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 
@@ -76,19 +74,16 @@ public class PortletCacheControlServiceImplTest {
     private final PortletDefinition descriptor = mock(PortletDefinition.class);
     private final IPortletDefinitionId definitionId = new MockPortletDefinitionId(789);
 
-    private CacheManager cacheManager;
-    private TagTrackingCacheEventListener tags;
+    private InvalidatingCacheManager cacheManager;
 
     @Before
     public void setUp() {
-        cacheManager =
-                new CacheManager(
-                        new Configuration()
-                                .name("PortletCacheControlServiceImplTest-" + UUID.randomUUID()));
-        tags = new TagTrackingCacheEventListener();
+        cacheManager = new InvalidatingCacheManager(Collections.emptyList(), null);
+        final RegionTaggedCacheEntryPurger purger = new RegionTaggedCacheEntryPurger();
+        purger.setCacheManager(cacheManager);
 
-        // The production settings from ehcache.xml: no time to live, an idle time of 5 minutes
-        // for private output and 10 for public
+        // The settings of cache-regions.properties: no time to live, an idle time of 5 minutes for
+        // private output and 10 for public
         service.setPrivateScopePortletRenderHeaderOutputCache(
                 newCache("privateScopePortletRenderHeaderOutputCache", 0, 300));
         service.setPrivateScopePortletRenderOutputCache(
@@ -102,8 +97,8 @@ public class PortletCacheControlServiceImplTest {
         service.setPublicScopePortletResourceOutputCache(
                 newCache("publicScopePortletResourceOutputCache", 0, 600));
 
-        service.setCacheEntryExpiry(new EhcacheEntryExpiry());
-        service.setTaggedCacheEntryPurger(tags);
+        service.setCacheEntryExpiry(new RegionCacheEntryExpiry());
+        service.setTaggedCacheEntryPurger(purger);
         service.setPortletWindowRegistry(windowRegistry);
         service.setPortletDefinitionRegistry(definitionRegistry);
         service.setUrlSyntaxProvider(urlSyntaxProvider);
@@ -116,20 +111,23 @@ public class PortletCacheControlServiceImplTest {
 
     @After
     public void tearDown() {
-        cacheManager.shutdown();
+        cacheManager.close();
     }
 
     /** A Spring cache with the given time to live and idle time in seconds, 0 for none. */
-    private org.springframework.cache.Cache newCache(
-            String name, int timeToLiveSeconds, int timeToIdleSeconds) {
-        final Cache cache =
-                new Cache(
-                        new CacheConfiguration(CACHE_PREFIX + name, 2500)
-                                .timeToLiveSeconds(timeToLiveSeconds)
-                                .timeToIdleSeconds(timeToIdleSeconds));
-        cacheManager.addCache(cache);
-        cache.getCacheEventNotificationService().registerListener(tags);
-        return new EhCacheCache(cache);
+    private Cache newCache(String name, int timeToLiveSeconds, int timeToIdleSeconds) {
+        final CacheRegion.Builder region =
+                CacheRegion.named(CACHE_PREFIX + name)
+                        .maximumSize(2500)
+                        .perEntryExpiry()
+                        .taggedBy(RegionTaggedCacheEntryPurger::tagsOf);
+        if (timeToLiveSeconds > 0) {
+            region.timeToLive(Duration.ofSeconds(timeToLiveSeconds));
+        }
+        if (timeToIdleSeconds > 0) {
+            region.timeToIdle(Duration.ofSeconds(timeToIdleSeconds));
+        }
+        return cacheManager.addIfAbsent(region.build());
     }
 
     /** One user's request in one session, for the same portlet on that user's layout. */
@@ -304,7 +302,7 @@ public class PortletCacheControlServiceImplTest {
     /**
      * In a cache with a time to live, output without an ETag leaves the cache when its own
      * expiration time is shorter. Output with an ETag keeps the cache's time to live, and leaves
-     * when that ends: Ehcache 2 drops an expired entry on read, so the service never sees one.
+     * when that ends: the cache drops an expired entry on read, and the service never sees one.
      */
     @Test
     public void shortLivedOutputLeavesACacheWithATimeToLive() throws Exception {

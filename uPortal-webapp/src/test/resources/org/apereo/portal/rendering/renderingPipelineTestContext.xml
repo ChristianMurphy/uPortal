@@ -179,7 +179,7 @@
     <bean class="org.apereo.portal.url.PortalRequestUtilsImpl" />
 
     <!-- Spring CacheManager for the services that look their caches up through CacheLookup -->
-    <bean id="ehCacheManager" class="org.springframework.cache.concurrent.ConcurrentMapCacheManager">
+    <bean id="cacheManager" class="org.springframework.cache.concurrent.ConcurrentMapCacheManager">
         <constructor-arg>
             <list>
                 <value>SpELExpressionCache</value>

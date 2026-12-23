@@ -22,7 +22,7 @@ public interface IPersonalizer {
 
     /**
      * Search the `text` for tokens and replace with the associated {@link IPerson} attributes.
-     * Store mapped attributes from the user in the ehcache.
+     * Store mapped attributes from the user in a cache.
      *
      * @param person
      * @param text to personalize

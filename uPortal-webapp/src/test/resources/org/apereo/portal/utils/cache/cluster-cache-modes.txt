@@ -1,4 +1,4 @@
-# What a change to each cache of ehcache.xml does on the other nodes of a cluster.
+# What a change to each cache of cache-regions.properties does on the other nodes of a cluster.
 # ClusterCacheInvalidationTest checks the configuration against this list, and checks the
 # behavior of each mode on two nodes. Change a line only on purpose: a cache that stops
 # removing entries on the other nodes serves old data there (notes/p4-3-plan.md, section 2).
@@ -8,12 +8,11 @@
 #   remove         a removal or a clear removes the key, or empties the cache, on the others,
 #                  also when the sending node has no entry for the key
 #   replace        a put that replaces an entry removes the key on the others
-#   copy-new       a put of a new key is copied to the others (a replaced value isn't sent)
+#   copy-new       a put of a new key is copied to the others
 #   copy-replaced  a put that replaces an entry is copied to the others
-#   sends-nothing  a replicator that sends nothing (no cache uses it)
 #
-# The cache invalidation channel calls these LOCAL (local), REMOVALS (remove) and
-# INVALIDATE (remove replace).
+# In cache-regions.properties these are cluster=local, removals (remove), invalidate (remove
+# replace) and copy (remove copy-replaced copy-new).
 #
 AggrEvents.default-query-results-region local
 AggrEvents.default-update-timestamps-region remove copy-replaced copy-new
@@ -66,7 +65,7 @@ AggrEvents.org.apereo.portal.events.aggr.tabs.AggregatedTabMappingImpl-NaturalId
 AggrEvents.org.apereo.portal.events.aggr.tabs.AggregatedTabMappingImpl.Query remove replace
 SpELExpressionCache local
 default-query-results-region local
-default-update-timestamps-region local
+default-update-timestamps-region remove copy-replaced copy-new
 org.apereo.portal.EntityTypes.ALL remove replace
 org.apereo.portal.EntityTypes.CLASS_BY_ID remove replace
 org.apereo.portal.EntityTypes.ID_BY_CLASS remove replace
@@ -194,5 +193,4 @@ org.apereo.portal.web.skin.Resources local
 org.apereo.portal.web.skin.Resources_DocumentFragment local
 org.apereo.portlet.soffit.connector.SoffitConnectorController.RESPONSE_CACHE local
 org.apereo.services.persondir.USER_INFO.merged local
-org.jasig.cas.client.proxy.EhcacheBackedProxyGrantingTicketStorageImpl.cache local
 portletSpELExpressionCache local

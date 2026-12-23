@@ -24,11 +24,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.util.UUID;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.Ehcache;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
+import java.util.ArrayList;
+import java.util.List;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
+import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.permission.IPermissionActivity;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
@@ -42,36 +42,32 @@ import org.apereo.portal.security.IPermissionPolicy;
 import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.utils.cache.CacheFactory;
-import org.apereo.portal.utils.cache.TagTrackingCacheEventListener;
+import org.apereo.portal.utils.cache.RegionTaggedCacheEntryPurger;
 import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
-import org.springframework.cache.ehcache.EhCacheCacheManager;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * Behaviour of AuthorizationImpl's caches on a real Ehcache: permission checks are cached per
- * principal, owner, activity and target, purged with the user's other entries at logout, and
- * forgotten when a permission is added, removed or updated. (The principal cache is not covered
- * here: creating an AuthorizationPrincipalImpl needs the portal's application context.)
+ * Behaviour of AuthorizationImpl's caches: permission checks are cached per principal, owner,
+ * activity and target, purged with the user's other entries at logout, and forgotten when a
+ * permission is added, removed or updated. (The principal cache is not covered here: creating an
+ * AuthorizationPrincipalImpl needs the portal's application context.)
  */
 public class AuthorizationImplCacheTest {
 
-    private CacheManager ehcacheManager;
-    private Ehcache permissionCache;
-    private Ehcache unblockedGrantCache;
-    private TagTrackingCacheEventListener tagTracker;
+    private InvalidatingCacheManager cacheManager;
+    private InvalidatingCache permissionCache;
+    private InvalidatingCache unblockedGrantCache;
+    private final RegionTaggedCacheEntryPurger purger = new RegionTaggedCacheEntryPurger();
     private AuthorizationImpl authorization;
     private IPermissionPolicy policy;
     private IAuthorizationPrincipal student;
 
     @Before
     public void setUp() {
-        ehcacheManager =
-                new CacheManager(
-                        new Configuration()
-                                .name("AuthorizationImplCacheTest-" + UUID.randomUUID()));
+        final List<CacheRegion> regions = new ArrayList<>();
         for (String name :
                 new String[] {
                     CacheFactory.PRINCIPAL_CACHE,
@@ -79,20 +75,22 @@ public class AuthorizationImplCacheTest {
                     AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME,
                     AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME
                 }) {
-            ehcacheManager.addCache(new net.sf.ehcache.Cache(new CacheConfiguration(name, 100)));
+            regions.add(
+                    CacheRegion.named(name)
+                            .maximumSize(100)
+                            .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
+                            .build());
         }
+        cacheManager = new InvalidatingCacheManager(regions, null);
         permissionCache =
-                ehcacheManager.getEhcache(AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME);
+                cacheManager.getCache(AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME);
         unblockedGrantCache =
-                ehcacheManager.getEhcache(
+                cacheManager.getCache(
                         AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME);
-        tagTracker = new TagTrackingCacheEventListener();
-        permissionCache.getCacheEventNotificationService().registerListener(tagTracker);
-        final EhCacheCacheManager springCacheManager = new EhCacheCacheManager(ehcacheManager);
-        springCacheManager.afterPropertiesSet();
+        purger.setCacheManager(cacheManager);
 
         authorization = new AuthorizationImpl();
-        authorization.setCacheManager(springCacheManager);
+        authorization.setCacheManager(cacheManager);
         authorization.setPermissionStore(mock(IPermissionStore.class));
         // The permission-set cache needs the portal's entity caching service
         authorization.setCachePermissions(false);
@@ -123,7 +121,7 @@ public class AuthorizationImplCacheTest {
 
     @After
     public void tearDown() {
-        ehcacheManager.shutdown();
+        cacheManager.close();
     }
 
     private static IAuthorizationPrincipal principal(String key) {
@@ -148,7 +146,7 @@ public class AuthorizationImplCacheTest {
         assertTrue(check(principal("student"), "target1"));
 
         verifyPolicyCalls(1);
-        assertEquals(1, permissionCache.getSize());
+        assertEquals(1, permissionCache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -158,7 +156,7 @@ public class AuthorizationImplCacheTest {
         check(principal("staff"), "target1");
 
         verifyPolicyCalls(3);
-        assertEquals(3, permissionCache.getSize());
+        assertEquals(3, permissionCache.getNativeCache().asMap().size());
     }
 
     @Test
@@ -166,7 +164,7 @@ public class AuthorizationImplCacheTest {
         check(student, "target1");
         check(principal("staff"), "target1");
 
-        tagTracker.purgeCacheEntries(UsernameTaggedCacheEntryPurger.createCacheEntryTag("student"));
+        purger.purgeCacheEntries(UsernameTaggedCacheEntryPurger.createCacheEntryTag("student"));
         check(student, "target1");
         check(principal("staff"), "target1");
 
@@ -221,7 +219,7 @@ public class AuthorizationImplCacheTest {
     public void checksAreCachedAgainOnceTheMarkerIsGone() {
         check(student, "target1");
         // As when the marker expires with the cache's TTL
-        unblockedGrantCache.remove(DecisionCacheMarker.KEY);
+        unblockedGrantCache.evict(DecisionCacheMarker.KEY);
 
         check(student, "target2");
         check(student, "target2");
@@ -234,11 +232,11 @@ public class AuthorizationImplCacheTest {
         // A grant to a group reaches its members: their cached checks must go too
         check(student, "target1");
         check(principal("staff"), "target1");
-        unblockedGrantCache.put(new net.sf.ehcache.Element("unblocked-grant", Boolean.FALSE));
+        unblockedGrantCache.put("unblocked-grant", Boolean.FALSE);
 
         authorization.addPermissions(changed());
 
-        assertEquals(0, permissionCache.getSize());
-        assertEquals(0, unblockedGrantCache.getSize());
+        assertEquals(0, permissionCache.getNativeCache().asMap().size());
+        assertEquals(0, unblockedGrantCache.getNativeCache().asMap().size());
     }
 }

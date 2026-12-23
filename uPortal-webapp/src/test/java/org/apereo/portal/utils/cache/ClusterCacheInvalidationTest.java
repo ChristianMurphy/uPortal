@@ -15,70 +15,47 @@
 package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.BiConsumer;
-import net.sf.ehcache.CacheManager;
-import net.sf.ehcache.Ehcache;
-import net.sf.ehcache.Element;
-import net.sf.ehcache.config.CacheConfiguration;
-import net.sf.ehcache.config.Configuration;
-import net.sf.ehcache.config.ConfigurationFactory;
-import net.sf.ehcache.config.FactoryConfiguration;
-import net.sf.ehcache.distribution.CacheReplicator;
-import net.sf.ehcache.event.CacheEventListenerAdapter;
-import net.sf.ehcache.event.NotificationScope;
-import net.sf.ehcache.util.PropertyUtil;
+import org.apereo.portal.cache.invalidation.ReplicationMode;
+import org.apereo.portal.cache.invalidation.TwoLinkedServers;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.ClassRule;
 import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
 import org.springframework.cache.Cache;
-import org.springframework.cache.ehcache.EhCacheCacheManager;
 
 /**
  * What a change to a cache on one node does to the same cache on the other nodes of a cluster, for
- * every cache of ehcache.xml (G1, G3 and G4 of notes/p4-3-plan.md, section 2).
+ * every cache of cache-regions.properties (G1, G3 and G4 of notes/p4-3-plan.md, section 2).
  *
  * <p>cluster-cache-modes.txt lists each cache with its mode. One test checks the configuration
  * against that list, and the others check each mode's behavior on two nodes through Spring's {@link
- * Cache} API, which uPortal keeps through the cache provider switch (ADR 0005). {@link TwoNodes} is
- * the only part tied to Ehcache 2 and its JGroups replicator. The switch gives it a new
- * implementation and keeps the list and the tests.
+ * Cache} API. The list is kept apart from the configuration, so that a mode changes only on
+ * purpose.
  */
 public class ClusterCacheInvalidationTest {
 
     private static final String MODES = "cluster-cache-modes.txt";
 
-    @ClassRule public static final TemporaryFolder DISK_STORES = new TemporaryFolder();
-
     private static Map<String, String> listed;
-    private static TwoNodes nodes;
+    private static TwoLinkedServers nodes;
 
     @BeforeClass
     public static void setUp() throws IOException {
         listed = readModes();
-        nodes = new EhcacheTwoNodes(DISK_STORES);
+        nodes = new TwoLinkedServers();
     }
 
     @AfterClass
@@ -95,7 +72,7 @@ public class ClusterCacheInvalidationTest {
 
     @Test
     public void everyCacheHasItsListedMode() {
-        final Map<String, String> configured = nodes.modes();
+        final Map<String, String> configured = configuredModes();
         assertTrue("Found only " + configured.size() + " caches", configured.size() >= 100);
         final List<String> differences = new ArrayList<>();
         for (String cache : union(listed, configured)) {
@@ -124,10 +101,10 @@ public class ClusterCacheInvalidationTest {
                 "remove",
                 (cache, failures) -> {
                     final String key = key();
-                    nodes.b(cache).put(key, "old");
-                    nodes.a(cache).evict(key);
+                    b(cache).put(key, "old");
+                    a(cache).evict(key);
                     nodes.deliver();
-                    if (nodes.b(cache).get(key) != null) {
+                    if (b(cache).get(key) != null) {
                         failures.add(cache);
                     }
                 });
@@ -139,12 +116,12 @@ public class ClusterCacheInvalidationTest {
                 "remove",
                 (cache, failures) -> {
                     final String key = key();
-                    nodes.a(cache).put(key, "old");
-                    nodes.b(cache).put(key, "old");
+                    a(cache).put(key, "old");
+                    b(cache).put(key, "old");
                     nodes.deliver();
-                    nodes.a(cache).evict(key);
+                    a(cache).evict(key);
                     nodes.deliver();
-                    if (nodes.b(cache).get(key) != null) {
+                    if (b(cache).get(key) != null) {
                         failures.add(cache);
                     }
                 });
@@ -158,13 +135,13 @@ public class ClusterCacheInvalidationTest {
                 (cache, failures) -> {
                     final String onlyOnB = key();
                     final String onBoth = key();
-                    nodes.b(cache).put(onlyOnB, "old");
-                    nodes.a(cache).put(onBoth, "old");
-                    nodes.b(cache).put(onBoth, "old");
+                    b(cache).put(onlyOnB, "old");
+                    a(cache).put(onBoth, "old");
+                    b(cache).put(onBoth, "old");
                     nodes.deliver();
-                    nodes.a(cache).clear();
+                    a(cache).clear();
                     nodes.deliver();
-                    if (nodes.b(cache).get(onlyOnB) != null || nodes.b(cache).get(onBoth) != null) {
+                    if (b(cache).get(onlyOnB) != null || b(cache).get(onBoth) != null) {
                         failures.add(cache);
                     }
                 });
@@ -176,12 +153,12 @@ public class ClusterCacheInvalidationTest {
                 "replace",
                 (cache, failures) -> {
                     final String key = key();
-                    nodes.a(cache).put(key, "old");
-                    nodes.b(cache).put(key, "old");
+                    a(cache).put(key, "old");
+                    b(cache).put(key, "old");
                     nodes.deliver();
-                    nodes.a(cache).put(key, "new");
+                    a(cache).put(key, "new");
                     nodes.deliver();
-                    if (nodes.b(cache).get(key) != null) {
+                    if (b(cache).get(key) != null) {
                         failures.add(cache);
                     }
                 });
@@ -201,12 +178,12 @@ public class ClusterCacheInvalidationTest {
                         return;
                     }
                     final String key = key();
-                    nodes.a(cache).put(key, "old");
-                    nodes.b(cache).put(key, "old");
+                    a(cache).put(key, "old");
+                    b(cache).put(key, "old");
                     nodes.deliver();
-                    nodes.a(cache).put(key, "new");
+                    a(cache).put(key, "new");
                     nodes.deliver();
-                    final Cache.ValueWrapper onB = nodes.b(cache).get(key);
+                    final Cache.ValueWrapper onB = b(cache).get(key);
                     if (onB == null || !"old".equals(onB.get())) {
                         failures.add(cache);
                     }
@@ -214,7 +191,7 @@ public class ClusterCacheInvalidationTest {
     }
 
     /**
-     * A replaced value reaches the other nodes as a copy. The AggrEvents update timestamps need it:
+     * A replaced value reaches the other nodes as a copy. Hibernate's update timestamps need it:
      * Hibernate serves a cached query result only while no table it reads has a newer change time,
      * and a node without the newest time keeps serving old results.
      */
@@ -224,12 +201,12 @@ public class ClusterCacheInvalidationTest {
                 "copy-replaced",
                 (cache, failures) -> {
                     final String key = key();
-                    nodes.a(cache).put(key, "old");
-                    nodes.b(cache).put(key, "old");
+                    a(cache).put(key, "old");
+                    b(cache).put(key, "old");
                     nodes.deliver();
-                    nodes.a(cache).put(key, "new");
+                    a(cache).put(key, "new");
                     nodes.deliver();
-                    final Cache.ValueWrapper onB = nodes.b(cache).get(key);
+                    final Cache.ValueWrapper onB = b(cache).get(key);
                     if (onB == null || !"new".equals(onB.get())) {
                         failures.add(cache);
                     }
@@ -244,9 +221,9 @@ public class ClusterCacheInvalidationTest {
             final String cache = entry.getKey();
             final boolean copies = words(entry.getValue()).contains("copy-new");
             final String key = key();
-            nodes.a(cache).put(key, "new");
+            a(cache).put(key, "new");
             nodes.deliver();
-            final Cache.ValueWrapper onB = nodes.b(cache).get(key);
+            final Cache.ValueWrapper onB = b(cache).get(key);
             if (copies != (onB != null && "new".equals(onB.get()))) {
                 failures.add(cache + (copies ? " didn't copy" : " copied") + " a new entry");
             }
@@ -260,12 +237,12 @@ public class ClusterCacheInvalidationTest {
                 "local",
                 (cache, failures) -> {
                     final String key = key();
-                    nodes.b(cache).put(key, "old");
-                    nodes.a(cache).put(key, "new");
-                    nodes.a(cache).evict(key);
-                    nodes.a(cache).clear();
+                    b(cache).put(key, "old");
+                    a(cache).put(key, "new");
+                    a(cache).evict(key);
+                    a(cache).clear();
                     nodes.deliver();
-                    final Cache.ValueWrapper onB = nodes.b(cache).get(key);
+                    final Cache.ValueWrapper onB = b(cache).get(key);
                     if (onB == null || !"old".equals(onB.get())) {
                         failures.add(cache);
                     }
@@ -340,285 +317,35 @@ public class ClusterCacheInvalidationTest {
         return modes;
     }
 
-    /** Two nodes of a cluster, each with every cache of the portal. */
-    interface TwoNodes extends AutoCloseable {
-        /** Each cache's mode as the configuration sets it, in the words of the list. */
-        Map<String, String> modes();
-
-        Cache a(String cache);
-
-        Cache b(String cache);
-
-        /** Delivers on node B what node A sent, in order, and drops what B sent. */
-        void deliver();
-
-        @Override
-        void close();
+    private static Map<String, String> configuredModes() {
+        final Map<String, String> modes = new TreeMap<>();
+        for (String name : nodes.a().getCacheNames()) {
+            modes.put(name, words(nodes.a().getCache(name).getRegion().getReplication()));
+        }
+        return modes;
     }
 
-    /**
-     * Two Ehcache 2 cache managers built from ehcache.xml. Each JGroups replicator is replaced by a
-     * recorder that keeps what JGroupsCacheReplicator would send. {@link #deliver()} applies it as
-     * JGroupsCacheReceiver does. The events come from Ehcache itself, such as the removal of a key
-     * the cache doesn't hold (G3).
-     *
-     * <p>Limits: the keys and values are strings. The real replicator skips a key or value that
-     * can't be serialized and only logs a warning, so a cache whose real keys can't be serialized
-     * would pass here and still not reach the other nodes.
-     */
-    static final class EhcacheTwoNodes implements TwoNodes {
-        private final Map<String, String> modes = new TreeMap<>();
-        private final CacheManager ehcacheA;
-        private final CacheManager ehcacheB;
-        private final EhCacheCacheManager springA;
-        private final EhCacheCacheManager springB;
-        private final Recorder fromA;
-        private final Recorder fromB;
-
-        EhcacheTwoNodes(TemporaryFolder diskStores) throws IOException {
-            final Configuration configA = ehcacheXml("a", diskStores);
-            final Map<String, Properties> replicated = takeOutJGroups(configA);
-            final Configuration configB = ehcacheXml("b", diskStores);
-            takeOutJGroups(configB);
-            for (CacheConfiguration cache : configA.getCacheConfigurations().values()) {
-                modes.put(cache.getName(), mode(replicated.get(cache.getName())));
-            }
-            ehcacheA = new CacheManager(configA);
-            ehcacheB = new CacheManager(configB);
-            springA = new EhCacheCacheManager(ehcacheA);
-            springA.afterPropertiesSet();
-            springB = new EhCacheCacheManager(ehcacheB);
-            springB.afterPropertiesSet();
-            fromA = new Recorder(replicated, ehcacheA);
-            fromB = new Recorder(replicated, ehcacheB);
-        }
-
-        private static Configuration ehcacheXml(String node, TemporaryFolder diskStores)
-                throws IOException {
-            final Configuration configuration =
-                    ConfigurationFactory.parseConfiguration(
-                            ClusterCacheInvalidationTest.class.getResource(
-                                    "/properties/ehcache.xml"));
-            configuration.setName(
-                    ClusterCacheInvalidationTest.class.getSimpleName()
-                            + "-"
-                            + node
-                            + "-"
-                            + UUID.randomUUID());
-            configuration.getDiskStoreConfiguration().setPath(diskStores.newFolder().getPath());
-            configuration.getCacheManagerPeerProviderFactoryConfiguration().clear();
-            configuration.getCacheManagerPeerListenerFactoryConfigurations().clear();
-            return configuration;
-        }
-
-        /** Takes the JGroups replicators out, and returns each one's settings by cache. */
-        private static Map<String, Properties> takeOutJGroups(Configuration configuration) {
-            final Map<String, Properties> replicated = new TreeMap<>();
-            for (CacheConfiguration cache : configuration.getCacheConfigurations().values()) {
-                for (Iterator<?> listeners = cache.getCacheEventListenerConfigurations().iterator();
-                        listeners.hasNext(); ) {
-                    final FactoryConfiguration<?> listener =
-                            (FactoryConfiguration<?>) listeners.next();
-                    if (listener.getFullyQualifiedClassPath().contains(".jgroups.")) {
-                        replicated.put(
-                                cache.getName(),
-                                PropertyUtil.parseProperties(
-                                        listener.getProperties(), listener.getPropertySeparator()));
-                        listeners.remove();
-                    }
-                }
-            }
-            return replicated;
-        }
-
-        /**
-         * JGroupsCacheReplicatorFactory's defaults (ehcache-jgroups3replication 1.7.4):
-         * replicateUpdatesViaCopy is false unless given, the other settings true.
-         */
-        private static boolean setting(Properties replicator, String name) {
-            final String byDefault = "replicateUpdatesViaCopy".equals(name) ? "false" : "true";
-            return PropertyUtil.parseBoolean(replicator.getProperty(name, byDefault).trim());
-        }
-
-        static String mode(Properties replicator) {
-            if (replicator == null) {
+    /** The mode in the words of the list. */
+    private static String words(ReplicationMode mode) {
+        switch (mode) {
+            case LOCAL:
                 return "local";
-            }
-            final List<String> words = new ArrayList<>();
-            if (setting(replicator, "replicateRemovals")) {
-                words.add("remove");
-            }
-            if (setting(replicator, "replicateUpdates")) {
-                words.add(
-                        setting(replicator, "replicateUpdatesViaCopy")
-                                ? "copy-replaced"
-                                : "replace");
-            }
-            // The factory has no setting for how puts are sent: they are always copied
-            if (setting(replicator, "replicatePuts")) {
-                words.add("copy-new");
-            }
-            return words.isEmpty() ? "sends-nothing" : String.join(" ", words);
-        }
-
-        @Override
-        public Map<String, String> modes() {
-            return modes;
-        }
-
-        @Override
-        public Cache a(String cache) {
-            return cache(springA, cache);
-        }
-
-        @Override
-        public Cache b(String cache) {
-            return cache(springB, cache);
-        }
-
-        private static Cache cache(EhCacheCacheManager manager, String name) {
-            final Cache cache = manager.getCache(name);
-            assertNotNull("No cache " + name, cache);
-            return cache;
-        }
-
-        @Override
-        public void deliver() {
-            for (Message message : fromA.drain()) {
-                message.applyTo(ehcacheB.getEhcache(message.cache));
-            }
-            fromB.drain();
-        }
-
-        @Override
-        public void close() {
-            ehcacheA.shutdown();
-            ehcacheB.shutdown();
+            case REMOVALS:
+                return "remove";
+            case INVALIDATE:
+                return "remove replace";
+            case COPY:
+                return "remove copy-replaced copy-new";
+            default:
+                throw new AssertionError(mode);
         }
     }
 
-    /** One event JGroups sends: a removal, a "remove all", or a copy of an element. */
-    private static final class Message {
-        private final String cache;
-        private final Serializable key; // null: every entry
-        private final Serializable value; // not null: a copy
-
-        Message(String cache, Serializable key, Serializable value) {
-            this.cache = cache;
-            this.key = key;
-            this.value = value;
-        }
-
-        /** What JGroupsCacheReceiver does with it, without notifying the replicators again. */
-        void applyTo(Ehcache target) {
-            if (value != null) {
-                target.put(new Element(key, value), true);
-            } else if (key == null) {
-                target.removeAll(true);
-            } else {
-                target.remove(key, true);
-            }
-        }
+    private static Cache a(String cache) {
+        return CacheLookup.requireCache(nodes.a(), cache);
     }
 
-    /**
-     * Stands in for JGroupsCacheReplicator on each replicated cache of one node, and records what
-     * it would send, in order.
-     */
-    private static final class Recorder extends CacheEventListenerAdapter
-            implements CacheReplicator {
-        private final Map<String, Properties> replicated;
-        private final List<Message> sent = new ArrayList<>();
-
-        Recorder(Map<String, Properties> replicated, CacheManager node) {
-            this.replicated = replicated;
-            for (String cache : replicated.keySet()) {
-                node.getEhcache(cache)
-                        .getCacheEventNotificationService()
-                        .registerListener(this, NotificationScope.LOCAL);
-            }
-        }
-
-        synchronized List<Message> drain() {
-            final List<Message> messages = new ArrayList<>(sent);
-            sent.clear();
-            return messages;
-        }
-
-        private boolean replicates(Ehcache cache, String property) {
-            return EhcacheTwoNodes.setting(replicated.get(cache.getName()), property);
-        }
-
-        private synchronized void send(Ehcache cache, Object key, Object value) {
-            sent.add(
-                    new Message(
-                            cache.getName(),
-                            key == null ? null : copy(key),
-                            value == null ? null : copy(value)));
-        }
-
-        @Override
-        public void notifyElementPut(Ehcache cache, Element element) {
-            if (replicates(cache, "replicatePuts")) {
-                send(cache, element.getObjectKey(), element.getObjectValue());
-            }
-        }
-
-        @Override
-        public void notifyElementUpdated(Ehcache cache, Element element) {
-            if (replicates(cache, "replicateUpdates")) {
-                send(
-                        cache,
-                        element.getObjectKey(),
-                        replicates(cache, "replicateUpdatesViaCopy")
-                                ? element.getObjectValue()
-                                : null);
-            }
-        }
-
-        @Override
-        public void notifyElementRemoved(Ehcache cache, Element element) {
-            if (replicates(cache, "replicateRemovals")) {
-                send(cache, element.getObjectKey(), null);
-            }
-        }
-
-        @Override
-        public void notifyRemoveAll(Ehcache cache) {
-            if (replicates(cache, "replicateRemovals")) {
-                send(cache, null, null);
-            }
-        }
-
-        @Override
-        public boolean isReplicateUpdatesViaCopy() {
-            return false;
-        }
-
-        @Override
-        public boolean notAlive() {
-            return false;
-        }
-
-        @Override
-        public boolean alive() {
-            return true;
-        }
-
-        /** As the other node receives it: serialized and read back. */
-        private static Serializable copy(Object object) {
-            try {
-                final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
-                    out.writeObject(object);
-                }
-                try (ObjectInputStream in =
-                        new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
-                    return (Serializable) in.readObject();
-                }
-            } catch (IOException | ClassNotFoundException e) {
-                throw new AssertionError("JGroups cannot send " + object, e);
-            }
-        }
+    private static Cache b(String cache) {
+        return CacheLookup.requireCache(nodes.b(), cache);
     }
 }

@@ -136,7 +136,7 @@
   -->
 
   <!-- Uncomment to monitor jGroups clustering
-  <logger name="net.sf.ehcache.distribution" additivity="false" level="TRACE">
+  <logger name="org.apereo.portal.cache.invalidation" additivity="false" level="TRACE">
     <appender-ref ref="JG"/>
   </logger>
   <logger name="org.jgroups" additivity="false" level="DEBUG">

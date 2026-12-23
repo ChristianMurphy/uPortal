@@ -9,13 +9,13 @@ dependencies {
     api project(':uPortal-hibernate:uPortal-hibernate4-dialects')
     api project(':uPortal-io:uPortal-io-jaxb')
     api project(':uPortal-spring-portlet')
+    api project(':uPortal-utils:uPortal-utils-cache')
 
     api "com.fasterxml.jackson.core:jackson-annotations:${jacksonAnnotationsVersion}"
     api "com.fasterxml.jackson.core:jackson-core:${jacksonVersion}"
     api "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}"
     api "com.google.guava:guava:${guavaVersion}"
     api "commons-collections:commons-collections:${commonsCollectionsVersion}"
-    api "net.sf.ehcache:ehcache-core:${ehcacheVersion}"
     api "org.apache.ant:ant:${antVersion}"
     api "org.apache.commons:commons-lang3:${commonsLang3Version}"
     api "org.aspectj:aspectjrt:${aspectjVersion}"

@@ -19,7 +19,7 @@ import static org.junit.Assert.assertEquals;
 import javax.management.ObjectName;
 import org.junit.Test;
 
-/** The JMX name escaping that {@link RequestCacheAspect} took from Ehcache 2. */
+/** The JMX name escaping of {@link RequestCacheAspect}. */
 public class RequestCacheAspectMbeanNameTest {
 
     @Test

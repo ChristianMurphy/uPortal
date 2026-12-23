@@ -40,7 +40,8 @@ public final class CacheLookup {
                             + cacheName
                             + "' is configured in "
                             + cacheManager
-                            + "; add it to the cache configuration (ehcache.xml)");
+                            + "; set its size with org.apereo.portal.cache.region."
+                            + cacheName);
         }
         return cache;
     }
