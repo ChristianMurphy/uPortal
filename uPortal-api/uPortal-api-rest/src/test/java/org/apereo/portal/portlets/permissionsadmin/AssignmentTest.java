@@ -14,6 +14,8 @@
  */
 package org.apereo.portal.portlets.permissionsadmin;
 
+import java.util.Arrays;
+import java.util.stream.Collectors;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.junit.Assert;
@@ -47,6 +49,20 @@ public class AssignmentTest {
         JsonEntityBean principalBean = buildJsonGroupEntityBean();
         Assignment newAssignment = assignment.addChild(new Assignment(principal, principalBean));
         Assert.assertEquals(1L, newAssignment.getChildren().size());
+    }
+
+    @Test
+    public void keepsChildrenWithTheSameName() {
+        for (final String id : Arrays.asList("group2", "group1")) {
+            final JsonEntityBean bean = buildJsonGroupEntityBean();
+            bean.setId(id);
+            assignment.addChild(new Assignment("3." + id, bean));
+        }
+        Assert.assertEquals(
+                Arrays.asList("3.group1", "3.group2"),
+                assignment.getChildren().stream()
+                        .map(Assignment::getPrincipalId)
+                        .collect(Collectors.toList()));
     }
 
     @Test(expected = IllegalArgumentException.class)

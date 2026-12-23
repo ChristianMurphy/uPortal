@@ -87,9 +87,13 @@ public class Assignment implements Comparable<Assignment>, Serializable {
         return this;
     }
 
+    /**
+     * By name. The id tells people with the same name apart, or the set of children has only one.
+     */
     @Override
     public int compareTo(Assignment a) {
-        return this.principal.getName().compareTo(a.principal.getName());
+        final int byName = this.principal.getName().compareTo(a.principal.getName());
+        return byName != 0 ? byName : this.principal.getId().compareTo(a.principal.getId());
     }
 
     public Set<Assignment> getChildren() {
