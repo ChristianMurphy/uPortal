@@ -22,7 +22,6 @@ import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.permission.IPermissionActivity;
 import org.apereo.portal.permission.IPermissionOwner;
-import org.apereo.portal.permission.assignment.PermissionAssignments;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.dao.jpa.JpaPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTarget;
@@ -31,8 +30,6 @@ import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.rest.permissions.PermissionsRESTController;
 import org.apereo.portal.security.IAuthorizationService;
-import org.apereo.portal.security.IPermission;
-import org.apereo.portal.security.IPermissionStore;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -52,8 +49,6 @@ public class PermissionsRESTControllerTest {
     @Mock private IPermissionTargetProviderRegistry targetProviderRegistry;
     @Mock private IGroupListHelper groupListHelper;
     @Mock private IAuthorizationService authorizationService;
-    @Mock private IPermissionStore permissionStore;
-
     private MockHttpServletRequest req;
 
     private MockHttpServletResponse res;
@@ -120,6 +115,25 @@ public class PermissionsRESTControllerTest {
 
         Assert.assertEquals(owner.getId(), returnOwner.getId());
         Assert.assertEquals(200, res.getStatus());
+    }
+
+    @Test
+    public void testAssignmentsOfAnUnknownEntityAreNotFound() {
+        Assert.assertNull(permissionsRESTController.getAssignmentsForPrincipal("x", false, res));
+        Assert.assertEquals(404, res.getStatus());
+
+        res = new MockHttpServletResponse();
+        Assert.assertNull(permissionsRESTController.getAssignmentsForUser("x", false, res));
+        Assert.assertEquals(404, res.getStatus());
+
+        res = new MockHttpServletResponse();
+        Assert.assertNull(
+                permissionsRESTController.getAssignmentsForEntity("person", "x", false, res));
+        Assert.assertEquals(404, res.getStatus());
+
+        res = new MockHttpServletResponse();
+        Assert.assertNull(permissionsRESTController.getAssignmentsOnTarget("ALL", false, res));
+        Assert.assertEquals(404, res.getStatus());
     }
 
     @Test
@@ -219,7 +233,8 @@ public class PermissionsRESTControllerTest {
                                 entity.getId(), entity.getEntityType().getClazz()))
                 .thenReturn(null);
         ModelAndView modelAndView =
-                permissionsRESTController.getAssignmentsForPrincipal(principal, includeInherited);
+                permissionsRESTController.getAssignmentsForPrincipal(
+                        principal, includeInherited, res);
         Collection<IPermissionTarget> targets =
                 (Collection<IPermissionTarget>) modelAndView.getModel().get("assignments");
     }
@@ -232,33 +247,5 @@ public class PermissionsRESTControllerTest {
         personBean.setDescription("Testing person bean");
 
         return personBean;
-    }
-
-    @Test
-    public void testGetgetAssignmentsForTargetNull() {
-        String target = "target";
-        boolean includeInherited = false;
-        JsonEntityBean entity = buildJsonPersonEntityBean();
-
-        Mockito.when(permissionStore.select(null, null, null, target, null))
-                .thenReturn(new IPermission[0]);
-        Mockito.when(groupListHelper.getEntityForPrincipal(target)).thenReturn(null);
-        Mockito.when(
-                        this.authorizationService.newPrincipal(
-                                entity.getId(), entity.getEntityType().getClazz()))
-                .thenReturn(null);
-
-        permissionsRESTController.setPermissionAssignments(
-                new PermissionAssignments(
-                        permissionOwnerDao,
-                        Mockito.mock(IPermissionTargetProviderRegistry.class),
-                        permissionStore,
-                        groupListHelper,
-                        authorizationService));
-        ModelAndView modelAndView =
-                permissionsRESTController.getAssignmentsOnTarget(target, includeInherited);
-
-        Collection<?> assignments = (Collection<?>) modelAndView.getModel().get("assignments");
-        Assert.assertTrue(assignments.isEmpty());
     }
 }

@@ -196,9 +196,13 @@ public class PermissionsRESTController {
     @RequestMapping("/assignments/principal/{principal}.json")
     public ModelAndView getAssignmentsForPrincipal(
             @PathVariable("principal") String principal,
-            @RequestParam(value = "includeInherited", required = false) boolean includeInherited) {
+            @RequestParam(value = "includeInherited", required = false) boolean includeInherited,
+            HttpServletResponse response) {
 
         JsonEntityBean entity = groupListHelper.getEntityForPrincipal(principal);
+        if (entity == null) {
+            return notFound(response);
+        }
         List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsForEntity(entity, includeInherited);
 
@@ -221,10 +225,14 @@ public class PermissionsRESTController {
     public ModelAndView getAssignmentsForUser(
             @PathVariable("username") String username,
             @RequestParam(value = "includeInherited", required = false, defaultValue = "false")
-                    boolean includeInherited) {
+                    boolean includeInherited,
+            HttpServletResponse response) {
 
         final JsonEntityBean entity =
                 groupListHelper.getEntity(EntityEnum.PERSON.toString(), username, false);
+        if (entity == null) {
+            return notFound(response);
+        }
         final List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsForEntity(entity, includeInherited);
 
@@ -241,9 +249,13 @@ public class PermissionsRESTController {
     public ModelAndView getAssignmentsForEntity(
             @PathVariable("entityType") String entityType,
             @PathVariable("id") String id,
-            @RequestParam(value = "includeInherited", required = false) boolean includeInherited) {
+            @RequestParam(value = "includeInherited", required = false) boolean includeInherited,
+            HttpServletResponse response) {
 
         JsonEntityBean entity = groupListHelper.getEntity(entityType, id, false);
+        if (entity == null) {
+            return notFound(response);
+        }
         List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsForEntity(entity, includeInherited);
 
@@ -259,8 +271,12 @@ public class PermissionsRESTController {
     @RequestMapping("/assignments/target/{target}.json")
     public ModelAndView getAssignmentsOnTarget(
             @PathVariable("target") String target,
-            @RequestParam(value = "includeInherited", required = false) boolean includeInherited) {
+            @RequestParam(value = "includeInherited", required = false) boolean includeInherited,
+            HttpServletResponse response) {
 
+        if (groupListHelper.getEntityForPrincipal(target) == null) {
+            return notFound(response);
+        }
         List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsOnTarget(target, includeInherited);
 
@@ -269,5 +285,10 @@ public class PermissionsRESTController {
         mv.setViewName("json");
 
         return mv;
+    }
+
+    private static ModelAndView notFound(HttpServletResponse response) {
+        response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        return null;
     }
 }
