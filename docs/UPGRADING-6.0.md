@@ -1090,7 +1090,7 @@ If your overlay defines its own caching person attribute DAO:
   `org.springframework.cache.interceptor.KeyGenerator`. It is no longer a spring-modules
   `CacheKeyGenerator`.
 * The `cacheKeyAttributes`, `nullResultsObject`, `getQueries()` and `getMisses()` members are not
-  carried over. Cache hit and miss counts are in the Cache Manager portlet.
+  carried over. Cache hit and miss counts are on the Cache Manager page.
 
 ## The request attribute classes moved into uPortal
 

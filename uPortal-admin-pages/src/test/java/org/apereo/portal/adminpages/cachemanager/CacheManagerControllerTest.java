@@ -60,13 +60,13 @@ public class CacheManagerControllerTest {
     public void setUp() throws Exception {
         helper = mock(CacheManagementHelper.class);
         final CacheStatistics statistics = new CacheStatistics();
-        statistics.hits = 3;
-        statistics.misses = 1;
-        statistics.size = 5;
-        statistics.maxSize = 100;
+        statistics.hits = 3000;
+        statistics.misses = 1000;
+        statistics.size = 5000;
+        statistics.maxSize = 100000;
         when(helper.getAllCacheStatistics()).thenReturn(Map.of(CACHE, statistics));
         when(helper.getCacheStatistics(CACHE))
-                .thenReturn(new CacheDetails(11, 12, 13, 14, 15, 16, 17, 18, "Best Effort"));
+                .thenReturn(new CacheDetails(11000, 12, 13, 14, 15, 16, 17, 18, "Best Effort"));
         mvc = new AdminPagesMvc("cache-manager").withBean(CacheManagementHelper.class, helper);
     }
 
@@ -75,7 +75,7 @@ public class CacheManagerControllerTest {
         final Document page = show(get(URL));
 
         assertEquals(
-                List.of(CACHE, "05% (5 / 100)", "75% (3 hits, 1 misses)", "Flush"),
+                List.of(CACHE, "05% (5000 / 100000)", "75% (3000 hits, 1000 misses)", "Flush"),
                 page.select("tbody td").eachText());
         assertEquals(
                 List.of(URL + "/statistics?cache=" + ENCODED, URL + "/empty?cache=" + ENCODED),
@@ -90,7 +90,7 @@ public class CacheManagerControllerTest {
     public void rendersInTheUsersLanguage() throws Exception {
         mvc.locale(Locale.FRENCH);
 
-        assertEquals("(3 succès, 1 échecs)", show(get(URL)).select("small").last().text());
+        assertEquals("(3000 succès, 1000 échecs)", show(get(URL)).select("small").last().text());
     }
 
     @Test
@@ -99,7 +99,7 @@ public class CacheManagerControllerTest {
 
         assertEquals(CACHE, page.select("h4").text());
         assertEquals(
-                List.of("11", "12", "13", "14", "15", "16", "17", "18", "Best Effort"),
+                List.of("11000", "12", "13", "14", "15", "16", "17", "18", "Best Effort"),
                 page.select("tbody td:nth-child(2)").eachText());
         assertEquals(URL + "/empty?cache=" + ENCODED, link(page, "Empty Cache"));
         assertEquals(URL, link(page, "Cancel"));
