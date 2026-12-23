@@ -168,6 +168,11 @@
     </filter>
 
     <filter>
+        <filter-name>adminPageForwardFilter</filter-name>
+        <filter-class>org.springframework.web.filter.DelegatingFilterProxy</filter-class>
+    </filter>
+
+    <filter>
         <filter-name>etagFilter</filter-name>
         <filter-class>org.springframework.web.filter.ShallowEtagHeaderFilter</filter-class>
     </filter>
@@ -266,6 +271,7 @@
     <filter-mapping>
         <filter-name>requireValidSessionFilter</filter-name>
         <servlet-name>RenderingDispatcherServlet</servlet-name>
+        <servlet-name>AdminPagesServlet</servlet-name>
         <servlet-name>MVCDispatcherServlet</servlet-name>
         <servlet-name>JsonRenderingDispatcherServlet</servlet-name>
     </filter-mapping>
@@ -273,6 +279,7 @@
     <filter-mapping>
         <filter-name>maxInactiveFilter</filter-name>
         <servlet-name>RenderingDispatcherServlet</servlet-name>
+        <servlet-name>AdminPagesServlet</servlet-name>
         <servlet-name>MVCDispatcherServlet</servlet-name>
         <servlet-name>JsonRenderingDispatcherServlet</servlet-name>
     </filter-mapping>
@@ -307,6 +314,13 @@
     <filter-mapping>
         <filter-name>urlCanonicalizingFilter</filter-name>
         <servlet-name>RenderingDispatcherServlet</servlet-name>
+    </filter-mapping>
+
+    <!-- An admin page goes on to the portal page around it with a forward -->
+    <filter-mapping>
+        <filter-name>adminPageForwardFilter</filter-name>
+        <servlet-name>RenderingDispatcherServlet</servlet-name>
+        <dispatcher>FORWARD</dispatcher>
     </filter-mapping>
 
     <filter-mapping>
@@ -436,6 +450,22 @@
     </servlet>
 
     <servlet>
+        <servlet-name>AdminPagesServlet</servlet-name>
+        <servlet-class>org.springframework.web.servlet.DispatcherServlet</servlet-class>
+        <init-param>
+            <param-name>contextConfigLocation</param-name>
+            <param-value>classpath:properties/contexts/servlet/adminPagesServletContext.xml</param-value>
+        </init-param>
+        <load-on-startup>1</load-on-startup>
+        <!-- Same limits as MVCDispatcherServlet -->
+        <multipart-config>
+            <max-file-size>-1</max-file-size>
+            <max-request-size>100000</max-request-size>
+            <file-size-threshold>10240</file-size-threshold>
+        </multipart-config>
+    </servlet>
+
+    <servlet>
         <servlet-name>RenderingDispatcherServlet</servlet-name>
         <servlet-class>org.apereo.portal.spring.web.servlet.NoMultipartDispatcherServlet</servlet-class>
         <init-param>
@@ -478,6 +508,11 @@
         <url-pattern>*.uP</url-pattern>
         <url-pattern>/f/*</url-pattern>
         <url-pattern>/p/*</url-pattern>
+    </servlet-mapping>
+
+    <servlet-mapping>
+        <servlet-name>AdminPagesServlet</servlet-name>
+        <url-pattern>/admin/*</url-pattern>
     </servlet-mapping>
 
     <servlet-mapping>
