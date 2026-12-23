@@ -296,7 +296,7 @@ public class HibernateCacheRegionsTest {
      * queries that aren't cached count too, so this can ask for a region more than the portal
      * reads, never for one less.
      */
-    private static Set<String> rootsOfCachedQueries() throws IOException {
+    static Set<String> rootsOfCachedQueries() throws IOException {
         final List<Path> sources;
         try (Stream<Path> paths = Files.walk(root())) {
             sources =
