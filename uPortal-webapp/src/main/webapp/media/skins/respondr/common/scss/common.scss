@@ -651,9 +651,17 @@ body {
     height: 1em;
     padding: 0.25em;
     color: #000;
-    background: transparent;
+
+    /* Not "background", which takes away the X that Bootstrap draws as an image */
+    background-color: transparent;
     border: 0;
     border-radius: 0.25rem;
     opacity: 1;
+  }
+
+  /* After the title, also where the markup has it first */
+  .modal-header .btn-close {
+    order: 1;
+    margin-inline: auto calc(-0.5 * var(--bs-modal-header-padding-x));
   }
   
