@@ -47,16 +47,19 @@ public class PermissionLookupController {
     private final PermissionAssignments permissionAssignments;
     private final EntitySelector entitySelector;
     private final IGroupListHelper groupListHelper;
+    private final AllPermissions allPermissions;
 
     PermissionLookupController(
             PermissionCatalog catalog,
             PermissionAssignments permissionAssignments,
             EntitySelector entitySelector,
-            IGroupListHelper groupListHelper) {
+            IGroupListHelper groupListHelper,
+            AllPermissions allPermissions) {
         this.catalog = catalog;
         this.permissionAssignments = permissionAssignments;
         this.entitySelector = entitySelector;
         this.groupListHelper = groupListHelper;
+        this.allPermissions = allPermissions;
     }
 
     @GetMapping("/lookup")
@@ -113,6 +116,11 @@ public class PermissionLookupController {
         model.addAttribute("principal", principal);
         model.addAttribute("name", entity.getName() != null ? entity.getName() : entity.getId());
         model.addAttribute("assignments", assignments);
+        model.addAttribute(
+                "allFrom",
+                String.join(
+                        ", ",
+                        allPermissions.getSources(groupListHelper.getPrincipalForEntity(entity))));
         model.addAttribute("back", pathOf(principal, permission));
         return "permissions-administration/answer";
     }

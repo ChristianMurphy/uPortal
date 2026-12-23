@@ -29,7 +29,7 @@
             <p th:if="${principals.isEmpty()}" class="alert theme-info" role="status" th:text="#{admin.permissions-administration.nobody(${who})}">Nobody was found</p>
             <div th:each="found : ${principals}">
                 <label><input type="radio" name="principal" required th:value="|${found.entityType}:${found.id}|" th:checked="${principals.size() == 1}">
-                    <span th:text="${found.name ?: found.id}">Amy</span></label>
+                    <span th:text="|${found.name ?: found.id} (#{|admin.permissions-administration.type.${found.entityType}|})|">Amy (person)</span></label>
             </div>
         </fieldset>
         <fieldset>
