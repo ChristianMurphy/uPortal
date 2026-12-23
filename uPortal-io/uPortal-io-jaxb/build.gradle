@@ -35,9 +35,11 @@ sourceSets {
     }
 }
 
-interface XjcExec {
+interface XjcServices {
     @Inject
     ExecOperations getExec()
+    @Inject
+    FileSystemOperations getFiles()
 }
 
 /*
@@ -49,7 +51,7 @@ tasks.register('xjc') {
     def skinXsd = file('src/main/skin/skin-configuration-v1.2.xsd')
     def outputDir = file(generatedSourcesDir)
     def xjcClasspath = configurations.jaxb
-    def execOperations = objects.newInstance(XjcExec).exec
+    def services = objects.newInstance(XjcServices)
 
     inputs.dir(xsdDir).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir('src/main/binding').withPathSensitivity(PathSensitivity.RELATIVE)
@@ -59,9 +61,11 @@ tasks.register('xjc') {
     outputs.cacheIf { true }
 
     doLast {
+        // XJC leaves the classes of removed types in place, and the build cache would store them
+        services.files.delete { delete outputDir }
         outputDir.mkdirs()
         def runXjc = { List<Object> arguments ->
-            execOperations.javaexec {
+            services.exec.javaexec {
                 classpath = xjcClasspath
                 mainClass = 'com.sun.tools.xjc.XJCFacade'
                 // The schemas import each other by relative path
