@@ -36,6 +36,7 @@ import javax.annotation.Resource;
 import javax.sql.DataSource;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.IUserProfile;
+import org.apereo.portal.PortalException;
 import org.apereo.portal.UserProfile;
 import org.apereo.portal.i18n.ILocaleStore;
 import org.apereo.portal.i18n.LocaleManager;
@@ -1610,12 +1611,46 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
     }
 
     /**
-     * Returns the current layout ID for the user and profile. If the profile doesn't exist or the
-     * layout_id field is null 0 is returned.
+     * The user has a layout with this id, or parts of one. A layout with nodes and without a row in
+     * UP_USER_LAYOUT is damaged: reading it fails, and it must not be replaced.
+     */
+    private static final String LAYOUT_EXISTS =
+            "(EXISTS (SELECT 1 FROM UP_USER_LAYOUT UUL "
+                    + "WHERE UUL.USER_ID=UUP.USER_ID AND UUL.LAYOUT_ID=UUP.LAYOUT_ID) "
+                    + "OR EXISTS (SELECT 1 FROM UP_LAYOUT_STRUCT ULS "
+                    + "WHERE ULS.USER_ID=UUP.USER_ID AND ULS.LAYOUT_ID=UUP.LAYOUT_ID))";
+
+    /**
+     * Refuses to read the layout of another user, such as a fragment's owner, whose profile was
+     * imported and whose layout wasn't yet. The system's layout in its place would make the users
+     * of the fragment lose their changes to it.
+     */
+    protected void requireImportedLayout(IPerson owner, IUserProfile profile) {
+        if (profile.getLayoutId() != 0
+                && jdbcOperations
+                        .queryForList(
+                                "SELECT UUP.LAYOUT_ID FROM UP_USER_PROFILE UUP WHERE UUP.USER_ID=?"
+                                        + " AND UUP.LAYOUT_ID=? AND "
+                                        + LAYOUT_EXISTS,
+                                Integer.class,
+                                owner.getID(),
+                                profile.getLayoutId())
+                        .isEmpty()) {
+            throw new PortalException(
+                    "User '"
+                            + owner.getUserName()
+                            + "' has an imported profile and no layout. Import the user's layout");
+        }
+    }
+
+    /**
+     * Returns the current layout ID for the user and profile. If the profile doesn't exist, the
+     * layout_id field is null or the user has no such layout, 0 is returned. The import of a
+     * profile sets the field to 1 before the user's layout is imported, and the user may have none.
      *
      * @param userId The userId for the profile
      * @param profileId The profileId for the profile
-     * @return The layout_id field or 0 if it does not exist or is null
+     * @return The layout_id field or 0 if it or the layout does not exist
      */
     private int getLayoutID(final int userId, final int profileId) {
         // The callback always returns an int (MOD-I225)
@@ -1624,9 +1659,9 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                         (ConnectionCallback<Integer>)
                                 con -> {
                                     String query =
-                                            "SELECT LAYOUT_ID "
-                                                    + "FROM UP_USER_PROFILE "
-                                                    + "WHERE USER_ID=? AND PROFILE_ID=?";
+                                            "SELECT UUP.LAYOUT_ID FROM UP_USER_PROFILE UUP "
+                                                    + "WHERE UUP.USER_ID=? AND UUP.PROFILE_ID=? AND "
+                                                    + LAYOUT_EXISTS;
 
                                     int layoutId = 0;
                                     PreparedStatement pstmt = con.prepareStatement(query);
