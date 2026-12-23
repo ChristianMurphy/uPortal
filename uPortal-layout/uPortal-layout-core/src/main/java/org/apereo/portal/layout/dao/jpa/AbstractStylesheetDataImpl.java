@@ -15,12 +15,13 @@
 package org.apereo.portal.layout.dao.jpa;
 
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.EnumType;
 import javax.persistence.Enumerated;
 import javax.persistence.MappedSuperclass;
 import org.apache.commons.lang.Validate;
+import org.apereo.portal.dao.usertype.NullSafeStringColumnConverter;
 import org.apereo.portal.layout.om.IStylesheetData;
-import org.hibernate.annotations.Type;
 
 /** */
 @MappedSuperclass
@@ -29,7 +30,7 @@ abstract class AbstractStylesheetDataImpl implements IStylesheetData {
     private final String name;
 
     @Column(name = "DEFAULT_VALUE", length = 500)
-    @Type(type = "nullSafeString")
+    @Convert(converter = NullSafeStringColumnConverter.class)
     private String defaultValue;
 
     @Column(name = "PERSISTENCE_SCOPE", nullable = false)

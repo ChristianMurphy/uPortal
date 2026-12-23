@@ -23,6 +23,7 @@ import java.util.Set;
 import javax.persistence.Cacheable;
 import javax.persistence.CascadeType;
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.FetchType;
 import javax.persistence.GeneratedValue;
@@ -34,6 +35,7 @@ import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
 import javax.persistence.Version;
 import org.apache.commons.lang.Validate;
+import org.apereo.portal.dao.usertype.FunctionalNameColumnConverter;
 import org.apereo.portal.dao.usertype.FunctionalNameType;
 import org.apereo.portal.layout.om.ILayoutAttributeDescriptor;
 import org.apereo.portal.layout.om.IOutputPropertyDescriptor;
@@ -47,7 +49,6 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.NaturalId;
 import org.hibernate.annotations.NaturalIdCache;
-import org.hibernate.annotations.Type;
 
 /** JPA implementation of stylesheet descriptor data */
 @Entity
@@ -81,7 +82,7 @@ public class StylesheetDescriptorImpl implements IStylesheetDescriptor {
 
     @NaturalId
     @Column(name = "SS_NAME", length = 100, nullable = false)
-    @Type(type = "fname")
+    @Convert(converter = FunctionalNameColumnConverter.class)
     private final String name;
 
     @Column(name = "URL_SYNTAX_HELPER_NAME", length = 100)

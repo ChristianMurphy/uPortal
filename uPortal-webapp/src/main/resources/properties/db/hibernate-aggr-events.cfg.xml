@@ -36,8 +36,6 @@
         
         <property name="hibernate.current_session_context_class">thread</property>
         
-        <mapping resource="properties/db/global.hbm.xml"/>
-        
         <mapping class="org.apereo.portal.events.aggr.dao.jpa.EventAggregatorStatusImpl"/>
         <mapping class="org.apereo.portal.events.aggr.dao.jpa.TimeDimensionImpl"/>
         <mapping class="org.apereo.portal.events.aggr.dao.jpa.DateDimensionImpl"/>

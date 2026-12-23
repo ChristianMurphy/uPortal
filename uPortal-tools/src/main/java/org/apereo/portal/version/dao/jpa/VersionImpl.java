@@ -15,16 +15,17 @@
 package org.apereo.portal.version.dao.jpa;
 
 import javax.persistence.Column;
+import javax.persistence.Convert;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.Id;
 import javax.persistence.SequenceGenerator;
 import javax.persistence.Table;
+import org.apereo.portal.dao.usertype.FunctionalNameColumnConverter;
 import org.apereo.portal.version.AbstractVersion;
 import org.apereo.portal.version.om.Version;
 import org.hibernate.annotations.NaturalId;
 import org.hibernate.annotations.NaturalIdCache;
-import org.hibernate.annotations.Type;
 
 @Entity
 @Table(name = "UP_VERSION")
@@ -44,7 +45,7 @@ class VersionImpl extends AbstractVersion {
 
     @NaturalId
     @Column(name = "PRODUCT", length = 128, nullable = false)
-    @Type(type = "fname")
+    @Convert(converter = FunctionalNameColumnConverter.class)
     private final String product;
 
     @Column(name = "MAJOR_VER", nullable = false)

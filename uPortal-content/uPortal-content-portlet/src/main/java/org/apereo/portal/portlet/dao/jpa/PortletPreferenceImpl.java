@@ -36,7 +36,7 @@ import org.apache.commons.lang.builder.EqualsBuilder;
 import org.apache.commons.lang.builder.HashCodeBuilder;
 import org.apache.pluto.container.PortletPreference;
 import org.apache.pluto.container.om.portlet.Preference;
-import org.apereo.portal.dao.usertype.NullSafeStringColumnMapper;
+import org.apereo.portal.dao.usertype.NullSafeStringColumnConverter;
 import org.apereo.portal.portlet.om.IPortletPreference;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
@@ -225,7 +225,7 @@ public class PortletPreferenceImpl implements IPortletPreference, Cloneable {
                 if (value == null) {
                     this.values.add(NULL_MARKER);
                 } else {
-                    this.values.add(NullSafeStringColumnMapper.NOT_NULL_PREFIX + value);
+                    this.values.add(NullSafeStringColumnConverter.NOT_NULL_PREFIX + value);
                 }
             }
             this.valuesArray = values.clone();
