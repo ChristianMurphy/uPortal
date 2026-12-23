@@ -34,7 +34,7 @@
     <!-- Spring Security pre-authentication -->
     <security:http auto-config='true'>
         <security:custom-filter position="PRE_AUTH_FILTER" ref="portalPreAuthenticationFilter" />
-        <security:intercept-url pattern="**" />
+        <security:intercept-url pattern="**" access="permitAll" />
         <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy" />
         <!-- Apply Spring Security's baked-in CSRF solution to most non-GET, non-HEAD requests -->
         <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher" request-handler-ref="csrfTokenRequestHandler"/>
