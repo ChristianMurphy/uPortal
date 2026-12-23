@@ -474,7 +474,9 @@ public class InvalidationClusterTest {
         a.cache(TAGGED).evictTagged("student");
 
         assertFalse("A removed its own", a.holds(TAGGED, "student:own"));
-        await("B removed the student's entries", () -> !b.holds(TAGGED, "student:groups"));
+        // B removes the entries one by one, so one of them gone doesn't mean both are
+        fence(a, b);
+        assertFalse(b.holds(TAGGED, "student:groups"));
         assertFalse(b.holds(TAGGED, "student:attributes"));
         assertTrue("B kept the other person's entry", b.holds(TAGGED, "faculty:groups"));
     }
