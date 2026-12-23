@@ -2341,7 +2341,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   * Portal Activity mixed two intervals (MOD-I671). This fix comes later.
 * **Landing 33 (coordinator, 2026-12-23):** staged on `staging/landing-33`, in both repositories:
   * Users can sign in while a fragment's owner has no layout, and keep their changes to that fragment
-    (MOD-D66, MOD-I652, MOD-I673 to MOD-I677, `notes/sign-in-without-a-fragment.md`).
+    (MOD-D66, MOD-I652, MOD-I673 to MOD-I679, `notes/sign-in-without-a-fragment.md`).
   * The first version of `layout.json` works again (MOD-I672, `notes/layout-json-v1.md`). The owner
     chose that over its removal.
   * Portal Activity counts one interval for all groups (MOD-I671).
@@ -3098,10 +3098,12 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I671 | Portlets | Portal Activity's "now" box takes the latest five-minute count of each group. These can be from different intervals: a group had 30 users beside a total of 6, and `portal-activity.spec.ts` failed (job 158617540718). It is an old fault, also in 5.17 | **Fixed** in landing 33: one interval counts for all groups. The number still drops when an interval begins. The last complete interval would be steadier, but up to six minutes older. |
 | MOD-I672 | REST | `/api/v1/dlm/layout.json` and `/layout.json` have answered 500 with the default data since 5.0. The descriptor `DLMMobileColumns` went with the mobile theme in 2017 | **Fixed** on `fix/layout-json-v1-r2`. They use the descriptor of v4-3. Upstream has the same fault. |
 | MOD-I673 | Layout | An owner without a readable layout kept the fragment's audience from signing in. | **Fixed**. The fragment is left out |
-| MOD-I674 | Data | An export of a user with changes to a fragment whose owner has no layout had ids that can't be imported. | **Fixed**. It fails and names the owner |
+| MOD-I674 | Data | An export of a user with changes to a missing fragment has ids in place of paths. Its import fails or loses changes. | Open. The export logs a warning |
 | MOD-I675 | Data | The portal can't delete a fragment's definition: `DELETE /api/entity/fragment-definition/...` answers 500, because that type lacks an `IDataDeleter`. | Open. Another audience has the same effect |
 | MOD-I676 | Layout | After a user resets the own layout, a second open session that saves brings back the old one. Found by reading. | Open. Older than this change |
 | MOD-I677 | Layout | After a reset, a new node of the owner can get a user's change to an old node with the same id. | Open |
+| MOD-I678 | Data | The exporter's cache of layouts never expires. `GET /api/entity/layout/<user>` gives an old file after a change: `admin` was exported, got a new tab and was exported again, with the same text. | Open |
+| MOD-I679 | Data | A full export skips all later types when one object of a type fails. | Open |
 
 ## Open questions
 

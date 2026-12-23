@@ -2373,7 +2373,7 @@ next section says what users see while an owner's layout is missing.
 
 Import the layouts of the owners before those of other users. An import of a complete directory does
 that. If an owner's layout is missing, the import or export of a user with changes to that fragment
-fails, and the error now gives the owner's name.
+fails, and the error now gives the owner's name. A full export then skips the types after `layout`.
 
 ## Users can sign in while a fragment's layout is missing
 
@@ -2388,6 +2388,10 @@ Until the fragment is back, users with changes to it can't change their own layo
 (`/api/layout`) and the favorites API answer 409 to them. The page then shows the saved layout again and
 says why. Resetting their own layout still works. Other users of the fragment aren't affected.
 
+Users with changes are all those who renamed, moved or removed something of the fragment, or moved a
+portlet out of it. Someone who only added or moved a tab can be one too. The portal then stores the order
+of all tabs, and that includes the tabs of the fragment.
+
 To end this, do one of these:
 
 * Import the owner's `*.fragment-layout.xml`. Users get their changes back. After an import from the
@@ -2396,8 +2400,9 @@ To end this, do one of these:
 * Take the users out of the fragment's audience: import its `*.fragment-definition.xml` with another
   audience. Users then lose their changes to the fragment. The portal can't delete a definition.
 
-An export of the layout of a user with changes to that fragment fails until then, and the error gives the
-owner's name. The file would have had internal ids that can't be imported again.
+Make a full backup while all fragments are there. After a reset of the owner's layout, the exported
+`*.layout.xml` of a user with changes to it is damaged: its import fails, or loses those changes. The
+export logs a warning, "The exported layout of user", with the names of the user and the owner.
 
 To find the fragment and its owner, look in the log for "Anomaly occurred while loading layout" or "has
 no layout".
