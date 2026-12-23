@@ -95,14 +95,21 @@ public class AdminPageTemplatesTest {
         }
     }
 
+    private final String fullSource;
     private final String source;
     private final Document template;
 
     public AdminPageTemplatesTest(Path file) throws IOException {
-        source =
-                Files.readString(TEMPLATES.resolve(file), StandardCharsets.UTF_8)
-                        .replaceAll("(?s)<!--/\\*.*?\\*/-->", "");
+        fullSource = Files.readString(TEMPLATES.resolve(file), StandardCharsets.UTF_8);
+        source = fullSource.replaceAll("(?s)<!--/\\*.*?\\*/-->", "");
         template = Jsoup.parse(source);
+    }
+
+    /** Thymeleaf renders what is in such a comment, and the other tests would leave it out. */
+    @Test
+    public void hidesNothingInACommentThatIsRendered() {
+        assertFalse(
+                "<!--/*/ ... /*/--> isn't a comment for Thymeleaf", fullSource.contains("<!--/*/"));
     }
 
     @Test
