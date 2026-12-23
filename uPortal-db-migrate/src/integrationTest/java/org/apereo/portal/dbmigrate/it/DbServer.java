@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.testcontainers.containers.JdbcDatabaseContainer;
@@ -91,6 +92,10 @@ public final class DbServer {
 
     private final Kind kind;
     private final JdbcDatabaseContainer<?> container;
+
+    /** SQL Server: the ID of each database, for {@link #databaseLocks}. */
+    private final Map<String, String> ids = new ConcurrentHashMap<>();
+
     private volatile List<String> lastKillFailures = new ArrayList<>();
 
     private DbServer(Kind kind, JdbcDatabaseContainer<?> container) {
@@ -169,7 +174,11 @@ public final class DbServer {
         }
         c.withStartupTimeout(Duration.ofMinutes(kind == Kind.ORACLE ? 8 : 4));
         c.start();
-        return new DbServer(kind, c);
+        DbServer server = new DbServer(kind, c);
+        if (kind == Kind.SQLSERVER) {
+            server.recordDatabaseLocks();
+        }
+        return server;
     }
 
     /**
@@ -242,6 +251,9 @@ public final class DbServer {
                         container.getPassword());
             case SQLSERVER:
                 admin("CREATE DATABASE " + name);
+                try (Connection c = adminConnection()) {
+                    ids.put(name, strings(c, "SELECT DB_ID(?)", name).get(0));
+                }
                 return new TestDatabase(
                         this,
                         name,
@@ -285,9 +297,15 @@ public final class DbServer {
                 admin("DROP DATABASE IF EXISTS " + db.name());
                 break;
             case SQLSERVER:
-                admin(
-                        "ALTER DATABASE " + db.name() + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
-                        "DROP DATABASE " + db.name());
+                try {
+                    admin(
+                            "ALTER DATABASE "
+                                    + db.name()
+                                    + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
+                            "DROP DATABASE " + db.name());
+                } catch (SQLException e) {
+                    throw new SQLException(e.getMessage() + databaseLocks(db), e);
+                }
                 break;
             case ORACLE:
                 dropOracleUser(db);
@@ -295,6 +313,69 @@ public final class DbServer {
             default:
                 throw new IllegalStateException(kind.toString());
         }
+    }
+
+    /**
+     * SQL Server: records who takes a lock on a whole database, its own background tasks included.
+     * They hold it too briefly to find them afterwards.
+     */
+    private void recordDatabaseLocks() {
+        String event =
+                "(ACTION(sqlserver.session_id, sqlserver.is_system, sqlserver.client_app_name)"
+                        + " WHERE resource_type = 2 AND database_id > 4)";
+        try {
+            admin(
+                    "CREATE EVENT SESSION database_locks ON SERVER ADD EVENT sqlserver.lock_acquired "
+                            + event
+                            + ", ADD EVENT sqlserver.lock_released "
+                            + event
+                            + " ADD TARGET package0.event_file"
+                            + " (SET filename = '/var/opt/mssql/data/database_locks.xel',"
+                            + " max_file_size = 50, max_rollover_files = 4)"
+                            + " WITH (MAX_DISPATCH_LATENCY = 1 SECONDS)",
+                    "ALTER EVENT SESSION database_locks ON SERVER STATE = START");
+        } catch (SQLException e) {
+            throw new IllegalStateException("Cannot record database locks", e);
+        }
+    }
+
+    /** SQL Server: the last locks on a database that couldn't be dropped, newest first. */
+    private String databaseLocks(TestDatabase db) {
+        StringBuilder out = new StringBuilder("\nThe last locks on database " + db.name() + ":");
+        try (Connection c = adminConnection();
+                Statement st = c.createStatement()) {
+            // The events reach the file within a second
+            st.execute("WAITFOR DELAY '00:00:03'");
+            for (String line :
+                    strings(
+                            c,
+                            "SELECT TOP 40 CONCAT(x.value('(event/@timestamp)[1]', 'datetime2(6)'),"
+                                    + " ' ', object_name, ' ',"
+                                    + " x.value('(event/data[@name=\"mode\"]/text)[1]',"
+                                    + " 'varchar(9)'), ' session ', x.value("
+                                    + "'(event/action[@name=\"session_id\"]/value)[1]', 'int'),"
+                                    + " ' system ', x.value("
+                                    + "'(event/action[@name=\"is_system\"]/value)[1]', 'varchar(5)'),"
+                                    + " ' ', x.value("
+                                    + "'(event/action[@name=\"client_app_name\"]/value)[1]',"
+                                    + " 'varchar(50)'), ' now ', (SELECT MIN(command) FROM"
+                                    + " sys.dm_exec_requests r WHERE r.session_id = x.value("
+                                    + "'(event/action[@name=\"session_id\"]/value)[1]', 'int')))"
+                                    + " FROM (SELECT object_name, CAST(event_data AS xml) x FROM"
+                                    + " sys.fn_xe_file_target_read_file("
+                                    + "'/var/opt/mssql/data/database_locks*.xel', NULL, NULL, NULL)"
+                                    + " WHERE timestamp_utc > DATEADD(second, -15, SYSUTCDATETIME()))"
+                                    + " e WHERE x.value("
+                                    + "'(event/data[@name=\"database_id\"]/value)[1]', 'int') = ?"
+                                    + " ORDER BY x.value('(event/@timestamp)[1]', 'datetime2(6)')"
+                                    + " DESC",
+                            ids.get(db.name()))) {
+                out.append("\n  ").append(line);
+            }
+        } catch (SQLException e) {
+            out.append(' ').append(e.getMessage());
+        }
+        return out.toString();
     }
 
     /** Drops a test user, waiting for its killed sessions to end (ORA-01940 until they have). */
