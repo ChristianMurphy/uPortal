@@ -16,9 +16,8 @@ package org.apereo.portal.adminpages.permissioneditor;
 
 import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
-import java.util.Collection;
-import java.util.Set;
 import org.apereo.portal.adminpages.AdminPageFrame;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.util.UriUtils;
 
 /** The permission that is edited, as it is in the URL of the {@link PermissionEditorController}. */
@@ -63,15 +62,15 @@ public class PermissionReference implements Serializable {
 
     /** The URL of the editor for this permission, relative to the portal's context path. */
     public String getUrl(AdminPageFrame page) {
-        return getUrl(page, Set.of());
+        return getUrl(page, null);
     }
 
     /**
-     * The same URL, which also shows people and groups that have no assignment yet.
+     * The same URL, which also shows people and groups that have no assignment.
      *
-     * @param principals their principal strings
+     * @param shown the id of the draft with the {@link ShownPrincipals}, or {@code null}
      */
-    String getUrl(AdminPageFrame page, Collection<String> principals) {
+    String getUrl(AdminPageFrame page, @Nullable String shown) {
         final StringBuilder url =
                 new StringBuilder(page.getPath())
                         .append(PermissionEditorController.PATH)
@@ -80,8 +79,8 @@ public class PermissionReference implements Serializable {
         add(url, "activity", activity);
         add(url, "target", target);
         add(url, "back", back);
-        for (final String principal : principals) {
-            add(url, "principal", principal);
+        if (shown != null) {
+            add(url, "shown", shown);
         }
         return url.substring(0, url.length() - 1);
     }
