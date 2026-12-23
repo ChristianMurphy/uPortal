@@ -14,6 +14,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.EntityIdentifier;
@@ -181,6 +182,15 @@ public class PortletsRESTControllerTest {
         this.verifyPortletResults(mav, this.portletDefinition2, this.portletDefinition3);
     }
 
+    @Test
+    public void testGetPortletsWithAPortletWithoutALifecycleState() {
+        this.givenUserHasPermissionForPortlets(
+                this.user, MANAGE, this.portletDefinition1, this.portletDefinition3);
+        given(this.portletDefinition1.getLifecycleState()).willReturn(null);
+        final ModelAndView mav = this.portletsRESTController.getPortlets(request);
+        this.verifyPortletResults(mav, this.portletDefinition1, this.portletDefinition3);
+    }
+
     private void setupMockPortletDefinition(
             IPortletDefinition portletDefinition, IPortletDefinitionId id) {
         final String stringId = id.getStringId();
@@ -284,7 +294,7 @@ public class PortletsRESTControllerTest {
             assertEquals(expectedPortlet.getDescription(), portletTuple.getDescription());
             assertEquals(expectedPortlet.getType().getName(), portletTuple.getType());
             assertEquals(
-                    expectedPortlet.getLifecycleState().toString(),
+                    Objects.toString(expectedPortlet.getLifecycleState(), null),
                     portletTuple.getLifecycleState());
             assertEquals(
                     expectedPortlet.getPortletDefinitionId().getStringId(), portletTuple.getId());

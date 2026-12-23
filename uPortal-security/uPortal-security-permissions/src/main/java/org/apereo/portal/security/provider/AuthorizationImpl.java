@@ -312,11 +312,15 @@ public class AuthorizationImpl implements IAuthorizationService {
          * may not yet be published or expired.
          */
 
-        final IPortletLifecycleEntry highestLifecycleEntryDefined =
-                portlet.getLifecycle().get(portlet.getLifecycle().size() - 1);
+        // A portlet that was never fully created has no lifecycle
+        final List<IPortletLifecycleEntry> lifecycle = portlet.getLifecycle();
+        final PortletLifecycleState highestState =
+                lifecycle.isEmpty()
+                        ? PortletLifecycleState.CREATED
+                        : lifecycle.get(lifecycle.size() - 1).getLifecycleState();
 
         String activity;
-        switch (highestLifecycleEntryDefined.getLifecycleState()) {
+        switch (highestState) {
             case CREATED:
                 activity = IPermission.PORTLET_MANAGER_CREATED_ACTIVITY;
                 break;
@@ -333,9 +337,7 @@ public class AuthorizationImpl implements IAuthorizationService {
                 activity = IPermission.PORTLET_MANAGER_MAINTENANCE_ACTIVITY;
                 break;
             default:
-                final String msg =
-                        "Unrecognized portlet lifecycle state:  "
-                                + highestLifecycleEntryDefined.getLifecycleState();
+                final String msg = "Unrecognized portlet lifecycle state:  " + highestState;
                 throw new IllegalStateException(msg);
         }
 
@@ -446,6 +448,9 @@ public class AuthorizationImpl implements IAuthorizationService {
         String target = PermissionHelper.permissionTargetIdForPortletDefinition(portlet);
 
         PortletLifecycleState state = portlet.getLifecycleState();
+        if (state == null) {
+            return false; // It was never fully created
+        }
 
         /*
          * Each channel lifecycle state now has its own browse permission.  The
@@ -498,6 +503,9 @@ public class AuthorizationImpl implements IAuthorizationService {
         String target = PermissionHelper.permissionTargetIdForPortletDefinition(portlet);
 
         PortletLifecycleState state = portlet.getLifecycleState();
+        if (state == null) {
+            return false; // It was never fully created
+        }
 
         /*
          * Each channel lifecycle state now has its own subscribe permission.  The
