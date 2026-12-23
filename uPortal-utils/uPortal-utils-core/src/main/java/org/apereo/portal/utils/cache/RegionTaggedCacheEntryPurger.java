@@ -27,7 +27,9 @@ import org.springframework.stereotype.Service;
 /**
  * Removes the entries with a tag from every cache that has {@code tagged} in
  * cache-regions.properties. A cache that sends its removals to the other servers of a cluster
- * removes the entries there too.
+ * removes the entries there too, if its entries can have a tag of that type. The others get no
+ * message: an entity manager's tag, for one, is purged on every request and is in local caches
+ * only.
  *
  * @since 6.0
  */
@@ -49,7 +51,11 @@ public class RegionTaggedCacheEntryPurger implements TaggedCacheEntryPurger {
         for (String name : cacheManager.getCacheNames()) {
             final InvalidatingCache cache = cacheManager.getCache(name);
             if (cache != null && cache.getRegion().getTagger() != null) {
-                final int removed = cache.evictTagged(tag);
+                final Set<String> types = cache.getRegion().getTagTypes();
+                final int removed =
+                        types.isEmpty() || types.contains(tag.getTagType())
+                                ? cache.evictTagged(tag)
+                                : cache.removeTaggedLocally(tag);
                 logger.debug("Removed {} entries from {} for tag {}", removed, name, tag);
                 purged += removed;
             }

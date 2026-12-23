@@ -214,8 +214,8 @@ public final class InvalidatingCache extends AbstractValueAdaptingCache {
         return tags == null ? 0 : tags.size();
     }
 
-    /** Applies another node's removal by tag. */
-    int removeTaggedLocally(Object tag) {
+    /** As {@link #evictTagged}, on this node alone: also applies another node's removal by tag. */
+    public int removeTaggedLocally(Object tag) {
         if (tags == null) {
             throw new IllegalStateException(region.getName() + " has no tagger");
         }

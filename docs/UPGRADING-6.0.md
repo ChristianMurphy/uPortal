@@ -1286,10 +1286,15 @@ and write a property for each cache that differs:
 | A replicator with `replicateRemovals=true` alone | `cluster=removals` |
 | A replicator with `replicateRemovals=true`, `replicateUpdates=true` and `replicateUpdatesViaCopy=false` | `cluster=invalidate` |
 | A replicator that copies puts and updates | `cluster=copy` |
-| `tagTrackingCacheEventListener`, or `searchable` | `tagged` |
+| `tagTrackingCacheEventListener`, or `searchable` | `tagged`, or `tagged=username` on a cache whose `cluster` isn't `local`. List each type of tag in the cache, separated by spaces. See below |
 | `insufficientSizeCacheEventListener` | `report-when-full` |
 | `overflowToDisk`, `diskPersistent`, `memoryStoreEvictionPolicy` | None. Caches are in memory only, and Caffeine chooses what to evict |
 | `defaultCache` | None. See below |
+
+The portal doesn't start when a cache with `tagged` isn't local and has no tag types. It can't tell
+whether a type is right. A purge by a tag whose type isn't listed is applied on this server only,
+without a warning, and the other servers keep their entries until they expire. The type of a user's
+entries is `username`.
 
 Remove your `ehcache.xml` after that. The portal logs a warning at startup when it still finds
 one, and doesn't read it. There is no tool that converts the file.
