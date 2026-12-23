@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.hibernate;
 
+import jakarta.persistence.EntityNotFoundException;
 import java.io.Serializable;
 import java.util.Collection;
-import javax.persistence.EntityNotFoundException;
 import org.hibernate.ObjectNotFoundException;
 import org.hibernate.boot.Metadata;
 import org.hibernate.cache.spi.CacheImplementor;

@@ -5,7 +5,7 @@ dependencies {
     implementation project(':uPortal-security:uPortal-security-core')
     implementation project(':uPortal-spring')
 
-    implementation("org.jasig.cas.client:cas-client-core:${casClientVersion}") {
+    implementation("org.apereo.cas.client:cas-client-core:${casClientVersion}") {
         exclude group: 'org.opensaml', module: 'opensaml'
     }
 

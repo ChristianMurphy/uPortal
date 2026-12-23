@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.adminpages.fragmentadministration;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.portlet.rendering.adminpage.ExitFragmentAdministrationChannel;

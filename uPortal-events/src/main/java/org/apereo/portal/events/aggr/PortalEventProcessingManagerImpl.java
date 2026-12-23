@@ -16,6 +16,7 @@ package org.apereo.portal.events.aggr;
 
 import com.google.common.base.Function;
 import com.google.common.collect.ImmutableMap;
+import jakarta.annotation.Resource;
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,7 +25,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import javax.annotation.Resource;
 import org.apereo.portal.concurrency.FunctionWithoutResult;
 import org.apereo.portal.concurrency.locking.ClusterMutex;
 import org.apereo.portal.concurrency.locking.IClusterLockService;

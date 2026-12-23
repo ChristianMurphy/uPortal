@@ -18,7 +18,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
-import javax.persistence.PersistenceException;
+import jakarta.persistence.PersistenceException;
 import org.junit.Test;
 
 /** {@link FunctionalNameColumnConverter} and {@link NullSafeStringColumnConverter} on their own */

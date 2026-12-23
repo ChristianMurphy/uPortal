@@ -73,7 +73,7 @@ public interface PortletInvokerService {
     /**
      * The unique method identifier for render requests.  Render requests are
      * requested through a call to the {@link PortletContainer#doRender(org.apache.pluto.container.PortletWindow,
-     * javax.servlet.http.HttpServletRequest, javax.servlet.http.HttpServletResponse)}
+     * jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse)}
      * method.
      */
     Integer METHOD_RENDER = new Integer(1);
@@ -81,7 +81,7 @@ public interface PortletInvokerService {
     /**
      * The unique method identifier for render requests.  Render requests are
      * requested through a call to the {@link PortletContainer#doAction(org.apache.pluto.container.PortletWindow,
-     * javax.servlet.http.HttpServletRequest, javax.servlet.http.HttpServletResponse)}
+     * jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse)}
      * method.
      */
     Integer METHOD_ACTION = new Integer(3);
@@ -89,7 +89,7 @@ public interface PortletInvokerService {
     /**
      * The unique method identifier for load requests.  Load requests are
      * requested through a call to the {@link PortletContainer#doLoad(org.apache.pluto.container.PortletWindow,
-     * javax.servlet.http.HttpServletRequest, javax.servlet.http.HttpServletResponse)}
+     * jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse)}
      * method.
      */
     Integer METHOD_LOAD = new Integer(5);
@@ -97,7 +97,7 @@ public interface PortletInvokerService {
     /**
      * The unique method identifier for resource Serving requests.  Resource requests are
      * requested through a call to the {@link PortletContainer#doServeResource(PortletWindow,
-     *  javax.servlet.http.HttpServletRequest, javax.servlet.http.HttpServletResponse)}
+     *  jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse)}
      * method.
      */
     Integer METHOD_RESOURCE = new Integer(7);
@@ -105,14 +105,14 @@ public interface PortletInvokerService {
     /**
      * The unique method identifier for render requests.  Render requests are
      * requested through a call to the {@link PortletContainer#doEvent(org.apache.pluto.container.PortletWindow,
-     * javax.servlet.http.HttpServletRequest, javax.servlet.http.HttpServletResponse, javax.portlet.Event)}
+     * jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse, javax.portlet.Event)}
      * method.
      */
     Integer METHOD_EVENT = new Integer(9);
 
     /**
      * The unique method identifier for admin requests.  Admin requests
-     * are requested through a call to the {@link PortletContainer#doAdmin(PortletWindow, javax.servlet.http.HttpServletRequest, javax.servlet.http.HttpServletResponse)}
+     * are requested through a call to the {@link PortletContainer#doAdmin(PortletWindow, jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse)}
      * method.
      */
     Integer  METHOD_ADMIN = new Integer(11);

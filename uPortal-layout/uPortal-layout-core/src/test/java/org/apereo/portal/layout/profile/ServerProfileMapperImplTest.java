@@ -21,8 +21,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.regex.Pattern;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.security.IPerson;
 import org.junit.Before;
 import org.junit.Rule;

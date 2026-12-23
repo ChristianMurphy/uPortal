@@ -16,6 +16,7 @@
 
 package org.apereo.portal.spring.web.portlet.mvc.annotation;
 
+import jakarta.servlet.http.Cookie;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
@@ -50,7 +51,6 @@ import javax.portlet.ResourceRequest;
 import javax.portlet.ResourceResponse;
 import javax.portlet.StateAwareResponse;
 import javax.portlet.WindowState;
-import javax.servlet.http.Cookie;
 
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.BeanFactory;

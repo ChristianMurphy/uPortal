@@ -17,7 +17,7 @@ package org.apereo.portal.utils;
 import java.util.ArrayList;
 import java.util.Formatter;
 import java.util.List;
-import org.jvnet.jaxb2_commons.lang.Validate;
+import org.jvnet.jaxb.lang.Validate;
 
 /** */
 public class TableFormatter {

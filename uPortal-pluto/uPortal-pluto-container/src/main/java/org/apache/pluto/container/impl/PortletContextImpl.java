@@ -24,9 +24,9 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Set;
 
+import jakarta.servlet.ServletContext;
 import javax.portlet.PortletContext;
 import javax.portlet.PortletRequestDispatcher;
-import javax.servlet.ServletContext;
 
 import org.apache.pluto.container.ContainerInfo;
 import org.apache.pluto.container.RequestDispatcherService;

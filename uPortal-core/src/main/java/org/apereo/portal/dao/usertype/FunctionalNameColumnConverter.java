@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.dao.usertype;
 
-import javax.persistence.AttributeConverter;
-import javax.persistence.Converter;
-import javax.persistence.PersistenceException;
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
+import jakarta.persistence.PersistenceException;
 
 /**
  * Stores an fname as it is, and refuses one that {@link FunctionalNameType} doesn't accept, both

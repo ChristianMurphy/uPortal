@@ -49,7 +49,7 @@ import javax.portlet.ResourceResponse;
  * property (in XML: a &lt;list&gt; of &lt;ref&gt; elements).
  *
  * <p>A {@code HandlerInterceptor} is basically similar to a Servlet
- * {@link javax.servlet.Filter}, but in contrast to the latter it allows
+ * {@link jakarta.servlet.Filter}, but in contrast to the latter it allows
  * custom pre-processing with the option to prohibit the execution of the handler
  * itself, and custom post-processing. {@code Filters} are more powerful;
  * for example they allow for exchanging the request and response objects that

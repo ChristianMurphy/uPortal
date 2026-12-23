@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.portlet.container.services;
 
+import jakarta.servlet.http.HttpServletRequest;
 import javax.ccpp.Profile;
 import javax.ccpp.ProfileFactory;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.pluto.container.CCPPProfileService;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +32,7 @@ public class LocalCCPPProfileServiceImpl implements CCPPProfileService {
      * may return null if no {@link Profile} can be identified from the request.
      *
      * @see
-     *     org.apache.pluto.container.CCPPProfileService#getCCPPProfile(javax.servlet.http.HttpServletRequest)
+     *     org.apache.pluto.container.CCPPProfileService#getCCPPProfile(jakarta.servlet.http.HttpServletRequest)
      */
     @Override
     public Profile getCCPPProfile(HttpServletRequest httpServletRequest) {

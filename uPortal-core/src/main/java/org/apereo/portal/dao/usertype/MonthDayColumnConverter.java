@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.dao.usertype;
 
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
 import java.time.MonthDay;
-import javax.persistence.AttributeConverter;
-import javax.persistence.Converter;
 
 /**
  * Stores a {@link MonthDay} as text in the ISO form {@code --MM-dd}, as 5.17 stored it through

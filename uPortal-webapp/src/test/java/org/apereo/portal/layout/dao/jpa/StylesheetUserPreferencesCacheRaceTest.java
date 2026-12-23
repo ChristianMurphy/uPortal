@@ -16,9 +16,9 @@ package org.apereo.portal.layout.dao.jpa;
 
 import static org.junit.Assert.assertEquals;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.util.Arrays;
 import java.util.List;
-import javax.persistence.EntityManagerFactory;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.om.IStylesheetDescriptor;

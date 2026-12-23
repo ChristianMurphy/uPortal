@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.adminpages.usermanager;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -22,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javax.portlet.PortletPreferences;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.IUserProfile;
 import org.apereo.portal.adminpages.AdminPage;

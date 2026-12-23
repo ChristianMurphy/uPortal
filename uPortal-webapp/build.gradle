@@ -87,7 +87,7 @@ dependencies {
     compileOnly "${servletApiDependency}"
 
     // EmailPasswordResetNotificationImplTest reads the message that the portal sends
-    testImplementation "javax.mail:mail:${javaxMailVersion}"
+    testImplementation "org.eclipse.angus:angus-mail:${javaxMailVersion}"
     testImplementation "com.tngtech.archunit:archunit-junit4:${archunitVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-driver-api')

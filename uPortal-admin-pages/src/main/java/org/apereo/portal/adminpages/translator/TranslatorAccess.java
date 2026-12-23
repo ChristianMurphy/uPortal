@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.adminpages.translator;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.security.IAuthorizationPrincipal;

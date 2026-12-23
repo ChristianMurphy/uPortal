@@ -16,12 +16,12 @@ package org.apereo.portal.portlet.registry;
 
 import com.google.common.collect.Iterators;
 import com.google.common.collect.Sets;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import javax.portlet.WindowState;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
 import javax.xml.namespace.NamespaceContext;
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLEventFactory;
@@ -128,7 +128,7 @@ public class PortletWindowRegistryImpl implements IPortletWindowRegistry {
     }
 
     /* (non-Javadoc)
-     * @see org.apereo.portal.portlet.registry.IPortletWindowRegistry#convertPortletWindow(javax.servlet.http.HttpServletRequest, org.apache.pluto.PortletWindow)
+     * @see org.apereo.portal.portlet.registry.IPortletWindowRegistry#convertPortletWindow(jakarta.servlet.http.HttpServletRequest, org.apache.pluto.PortletWindow)
      */
     @Override
     public IPortletWindow convertPortletWindow(
@@ -241,7 +241,7 @@ public class PortletWindowRegistryImpl implements IPortletWindowRegistry {
     }
 
     /* (non-Javadoc)
-     * @see org.apereo.portal.portlet.registry.IPortletWindowRegistry#getPortletWindow(javax.servlet.http.HttpServletRequest, org.apereo.portal.portlet.om.IPortletWindowId)
+     * @see org.apereo.portal.portlet.registry.IPortletWindowRegistry#getPortletWindow(jakarta.servlet.http.HttpServletRequest, org.apereo.portal.portlet.om.IPortletWindowId)
      */
     @Override
     public IPortletWindow getPortletWindow(

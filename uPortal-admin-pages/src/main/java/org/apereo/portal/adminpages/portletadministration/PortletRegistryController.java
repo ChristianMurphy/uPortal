@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.adminpages.portletadministration;
 
+import jakarta.servlet.http.HttpSession;
 import java.util.Locale;
-import javax.servlet.http.HttpSession;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.adminpages.Notice;

@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.adminpages.fragmentaudit;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.layout.dlm.FragmentOverview;
 import org.apereo.portal.security.AdminEvaluator;

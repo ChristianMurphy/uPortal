@@ -29,13 +29,13 @@ import java.util.Enumeration;
 import java.util.Locale;
 import java.util.Map;
 
+import jakarta.servlet.http.Cookie;
 import javax.portlet.PortalContext;
 import javax.portlet.PortletMode;
 import javax.portlet.PortletPreferences;
 import javax.portlet.PortletRequest;
 import javax.portlet.PortletSession;
 import javax.portlet.WindowState;
-import javax.servlet.http.Cookie;
 
 /**
  * The <code>PortletRequestWrapper</code> provides a convenient 

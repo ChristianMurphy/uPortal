@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.concurrency.caching;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.Serializable;
 import java.lang.annotation.AnnotationFormatError;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,7 +24,6 @@ import javax.management.MBeanRegistrationException;
 import javax.management.MalformedObjectNameException;
 import javax.management.NotCompliantMBeanException;
 import javax.management.ObjectName;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.url.IPortalRequestUtils;
 import org.apereo.portal.utils.ConcurrentMapUtils;
 import org.apereo.portal.utils.cache.CacheKey;

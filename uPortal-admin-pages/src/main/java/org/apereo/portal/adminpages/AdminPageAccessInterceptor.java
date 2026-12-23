@@ -15,11 +15,11 @@
 package org.apereo.portal.adminpages;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.rendering.webcomponent.WebComponentModuleResolver;
 import org.apereo.portal.security.IPerson;

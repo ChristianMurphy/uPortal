@@ -17,9 +17,9 @@ package org.apereo.portal.adminpages.groupsmanager;
 import static org.apereo.portal.adminpages.groupsmanager.GroupsController.nullToEmpty;
 import static org.apereo.portal.adminpages.groupsmanager.GroupsController.redirectToGroup;
 
+import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import java.util.stream.Collectors;
-import javax.servlet.http.HttpSession;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.adminpages.Drafts;

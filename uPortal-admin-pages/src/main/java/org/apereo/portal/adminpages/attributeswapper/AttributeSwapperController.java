@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.adminpages.attributeswapper;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,7 +23,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import javax.portlet.PortletPreferences;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;
 import org.apereo.portal.adminpages.Notice;

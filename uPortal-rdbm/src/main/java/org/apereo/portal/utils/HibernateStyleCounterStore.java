@@ -38,6 +38,7 @@
 
 package org.apereo.portal.utils;
 
+import jakarta.annotation.Resource;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -45,7 +46,6 @@ import java.util.Objects;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import javax.annotation.Resource;
 import org.apereo.portal.ICounterStore;
 import org.apereo.portal.jpa.BasePortalJpaDao;
 import org.hibernate.id.IdentifierGeneratorHelper;

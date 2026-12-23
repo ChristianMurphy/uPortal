@@ -18,8 +18,8 @@
  */
 package org.apereo.portal.portlets.search;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.portlet.PortletUtils;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletWindow;

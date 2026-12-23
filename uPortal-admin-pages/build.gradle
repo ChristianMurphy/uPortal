@@ -12,7 +12,7 @@ dependencies {
     implementation project(':uPortal-persondir')
 
     implementation "org.jsoup:jsoup:${jsoupVersion}"
-    api "org.thymeleaf:thymeleaf-spring5:${thymeleafVersion}"
+    api "org.thymeleaf:thymeleaf-spring6:${thymeleafVersion}"
 
     compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')

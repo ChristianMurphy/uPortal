@@ -87,7 +87,7 @@ final class QueryVendorDifferences {
             // The unique key (CODE, LOCALE) rejects "Greeting" next to "greeting"
             differences.put(
                     "messageDao.createMessage(\"Greeting\", en, ...) next to \"greeting\"",
-                    Arrays.asList("throws javax.persistence.PersistenceException"));
+                    Arrays.asList("throws jakarta.persistence.PersistenceException"));
             differences.put(
                     "messageDao.getMessage(\"GREETING\", en)",
                     Arrays.asList("MessageImpl{code=\"greeting\", locale=en, value=\"Hello\"}"));

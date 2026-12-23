@@ -14,11 +14,11 @@
  */
 package org.apereo.portal.portlet.rendering.adminpage;
 
+import jakarta.servlet.ServletContext;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
-import javax.servlet.ServletContext;
 import org.apache.pluto.container.PortletContainerException;
 import org.apache.pluto.container.driver.PortalDriverContainerServices;
 import org.apache.pluto.container.om.portlet.InitParam;

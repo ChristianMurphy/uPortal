@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.events.aggr;
 
+import jakarta.annotation.PostConstruct;
 import java.time.ZoneId;
 import java.util.Map;
 import java.util.TimeZone;
-import javax.annotation.PostConstruct;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;

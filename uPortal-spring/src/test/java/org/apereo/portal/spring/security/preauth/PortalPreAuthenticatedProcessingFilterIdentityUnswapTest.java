@@ -19,8 +19,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.servlet.ServletException;
 import java.io.IOException;
-import javax.servlet.ServletException;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.springframework.security.core.Authentication;

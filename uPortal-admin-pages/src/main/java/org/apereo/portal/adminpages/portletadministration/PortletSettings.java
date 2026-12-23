@@ -14,13 +14,13 @@
  */
 package org.apereo.portal.adminpages.portletadministration;
 
+import jakarta.xml.bind.JAXBElement;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import javax.xml.bind.JAXBElement;
 import org.apereo.portal.adminpages.portletadministration.SettingField.Kind;
 import org.apereo.portal.portletpublishing.xml.MultiChoiceDisplay;
 import org.apereo.portal.portletpublishing.xml.MultiChoicePreferenceInput;

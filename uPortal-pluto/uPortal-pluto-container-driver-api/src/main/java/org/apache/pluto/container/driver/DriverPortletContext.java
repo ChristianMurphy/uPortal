@@ -16,8 +16,8 @@
  */
 package org.apache.pluto.container.driver;
 
+import jakarta.servlet.ServletContext;
 import javax.portlet.PortletContext;
-import javax.servlet.ServletContext;
 
 import org.apache.pluto.container.om.portlet.PortletApplicationDefinition;
 

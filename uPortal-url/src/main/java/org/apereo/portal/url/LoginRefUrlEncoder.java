@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.url;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.UnsupportedEncodingException;
-import javax.servlet.http.HttpServletRequest;
 
 /**
  * Encode the originally requested URL for use as a RefUrl parameter in various login use cases

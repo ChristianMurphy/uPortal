@@ -14,6 +14,8 @@
  */
 package org.apereo.portal.persistence.queries;
 
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.servlet.http.Cookie;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -26,8 +28,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
-import javax.persistence.EntityManagerFactory;
-import javax.servlet.http.Cookie;
 import org.apereo.portal.dao.portletlist.IPortletListDao;
 import org.apereo.portal.dao.portletlist.jpa.PortletList;
 import org.apereo.portal.dao.portletlist.jpa.PortletListItem;

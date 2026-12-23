@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.layout.profile;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.Validate;
 import org.apereo.portal.security.IPerson;
 import org.slf4j.Logger;

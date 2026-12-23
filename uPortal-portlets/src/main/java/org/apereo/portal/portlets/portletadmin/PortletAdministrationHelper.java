@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.portlets.portletadmin;
 
+import jakarta.servlet.ServletContext;
 import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -29,7 +30,6 @@ import java.util.Set;
 import java.util.SortedSet;
 import java.util.TimeZone;
 import java.util.TreeSet;
-import javax.servlet.ServletContext;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.apache.commons.lang3.time.FastDateFormat;

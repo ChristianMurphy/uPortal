@@ -16,6 +16,7 @@
 
 package org.apereo.portal.spring.web.portlet.context;
 
+import jakarta.servlet.ServletContext;
 import java.io.Serializable;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -26,7 +27,6 @@ import javax.portlet.PortletContext;
 import javax.portlet.PortletRequest;
 import javax.portlet.PortletResponse;
 import javax.portlet.PortletSession;
-import javax.servlet.ServletContext;
 
 import org.springframework.beans.factory.ObjectFactory;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;

@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.url;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import javax.portlet.PortletRequest;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.spring.web.portlet.context.PortletRequestAttributes;
 import org.apereo.portal.utils.web.PortletHttpServletRequestWrapper;
 import org.springframework.stereotype.Service;

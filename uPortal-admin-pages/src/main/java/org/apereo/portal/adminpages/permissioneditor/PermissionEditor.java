@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.adminpages.permissioneditor;
 
+import jakarta.servlet.http.HttpSession;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -22,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import javax.servlet.http.HttpSession;
 import org.apereo.portal.adminpages.Drafts;
 import org.apereo.portal.adminpages.customgroup.CustomGroups;
 import org.apereo.portal.adminpages.entityselector.EntitySelection;

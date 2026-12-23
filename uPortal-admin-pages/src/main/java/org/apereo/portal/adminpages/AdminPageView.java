@@ -15,17 +15,17 @@
 package org.apereo.portal.adminpages;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.servlet.http.HttpServletResponseWrapper;
 import org.apereo.portal.portlet.rendering.adminpage.AdminPageChannelRenderer;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.util.UriUtils;
-import org.thymeleaf.spring5.view.ThymeleafView;
+import org.thymeleaf.spring6.view.ThymeleafView;
 
 /**
  * Renders an admin page's template and shows it inside the portal page. The template's output is

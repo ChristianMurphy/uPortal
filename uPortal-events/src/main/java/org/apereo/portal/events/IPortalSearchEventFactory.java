@@ -14,7 +14,7 @@
  */
 package org.apereo.portal.events;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 
 /** Publishes the searches users submit, for search statistics. */
 public interface IPortalSearchEventFactory {

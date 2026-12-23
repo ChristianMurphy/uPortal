@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.events.aggr;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.FlushModeType;
 import java.time.ZonedDateTime;
 import java.util.Map;
-import javax.persistence.EntityManager;
-import javax.persistence.FlushModeType;
 import org.apereo.portal.events.PortalEvent;
 import org.apereo.portal.events.aggr.session.EventSession;
 

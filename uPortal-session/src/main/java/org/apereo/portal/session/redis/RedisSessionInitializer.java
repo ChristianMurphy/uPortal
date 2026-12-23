@@ -37,7 +37,7 @@ public class RedisSessionInitializer extends AbstractHttpSessionApplicationIniti
     }
 
     @Override
-    public void onStartup(javax.servlet.ServletContext servletContext) {
+    public void onStartup(jakarta.servlet.ServletContext servletContext) {
         if (REDIS_STORE_TYPE.equals(this.getStoreTypeConfiguredValue())) {
             super.onStartup(servletContext);
         }

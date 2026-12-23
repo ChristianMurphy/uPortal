@@ -26,15 +26,15 @@ import org.apache.pluto.driver.services.portal.PortletWindowConfig;
 import org.apache.pluto.driver.url.PortalURL;
 
 import javax.portlet.PortletException;
-import javax.servlet.Filter;
-import javax.servlet.FilterChain;
-import javax.servlet.FilterConfig;
-import javax.servlet.ServletContext;
-import javax.servlet.ServletException;
-import javax.servlet.ServletRequest;
-import javax.servlet.ServletResponse;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.Filter;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.FilterConfig;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 
 /**
@@ -95,7 +95,7 @@ public class PortalDriverFilter implements Filter {
      *
      * @param request  the incoming ServletRequest.
      * @param response the incoming ServletResponse.
-     * @throws javax.servlet.ServletException if an internal error occurs.
+     * @throws jakarta.servlet.ServletException if an internal error occurs.
      * @throws java.io.IOException            if an error occurs writing to the response.
      */
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain filterChain)
@@ -136,7 +136,7 @@ public class PortalDriverFilter implements Filter {
      * @param request
      * @param response
      * @throws java.io.IOException            if an io exception occurs
-     * @throws javax.servlet.ServletException if a servlet exception occurs
+     * @throws jakarta.servlet.ServletException if a servlet exception occurs
      * @return A boolean flag indicating whether or not an action request was
      * processed. A value of true indicates than an action request was 
      * processed while a value of false indicates that an action request was

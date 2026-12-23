@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.portlet.rendering.adminpage;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Locale;
 import javax.portlet.WindowState;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletWindow;
 import org.apereo.portal.portlet.rendering.channel.PortalChannelRenderer;

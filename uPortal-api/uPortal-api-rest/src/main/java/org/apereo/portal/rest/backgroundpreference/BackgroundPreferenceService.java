@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.rest.backgroundpreference;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
 import javax.portlet.PortletPreferences;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.portal.portlet.container.services.PortletPreferencesFactory;
 import org.apereo.portal.portlet.om.IPortletDefinition;

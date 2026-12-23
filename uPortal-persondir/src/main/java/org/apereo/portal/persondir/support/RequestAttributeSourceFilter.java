@@ -14,6 +14,12 @@
  */
 package org.apereo.portal.persondir.support;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -25,12 +31,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import javax.servlet.FilterChain;
-import javax.servlet.ServletException;
-import javax.servlet.ServletRequest;
-import javax.servlet.ServletResponse;
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.services.persondir.support.MultivaluedPersonAttributeUtils;
 import org.slf4j.Logger;
@@ -38,7 +38,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.web.filter.GenericFilterBean;
 
 /**
- * {@link javax.servlet.Filter} that can provide {@link HttpServletRequest} headers and other
+ * {@link jakarta.servlet.Filter} that can provide {@link HttpServletRequest} headers and other
  * properties on the request as person attributes. The filter sets attributes on a {@link
  * IAdditionalDescriptors} which it is configured with. To work correctly the {@link
  * IAdditionalDescriptors} object needs to be a session scoped Spring bean so that each user gets
@@ -53,7 +53,7 @@ import org.springframework.web.filter.GenericFilterBean;
  *
  * <p>Copied from person-directory 1.8.16 ({@code
  * org.apereo.services.persondir.support.web.RequestAttributeSourceFilter}): person-directory 3.x
- * dropped it, and 1.8.16's request attribute filter uses {@code javax.servlet}. Its {@code @since}
+ * dropped it, and 1.8.16's request attribute filter uses {@code jakarta.servlet}. Its {@code @since}
  * tags give person-directory versions.
  *
  * @author Eric Dalquist

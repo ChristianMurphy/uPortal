@@ -14,12 +14,12 @@
  */
 package org.apereo.portal.rest.favorites;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.portal.PortalException;
 import org.apereo.portal.layout.IUserLayout;

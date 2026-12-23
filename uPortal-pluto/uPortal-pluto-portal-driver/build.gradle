@@ -3,8 +3,8 @@ description = "Apereo uPortal Pluto: Apache Pluto Portal Driver 2.1.0-M3"
 // Dependencies as org.apache.portals.pluto:pluto-portal-driver:2.1.0-M3 declares them
 dependencies {
     api project(':uPortal-pluto:uPortal-pluto-container')
-    api "javax.servlet:jstl:${plutoJstlVersion}"
-    api "taglibs:standard:${plutoJstlVersion}"
+    api "jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:${plutoJstlVersion}"
+    api "org.glassfish.web:jakarta.servlet.jsp.jstl:${plutoJstlVersion}"
     api "org.springframework:spring-core:${springVersion}"
     api "org.springframework:spring-beans:${springVersion}"
     api "org.springframework:spring-web:${springVersion}"
@@ -19,7 +19,7 @@ dependencies {
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
     compileOnly "${servletApiDependency}"
     compileOnly "javax.ccpp:ccpp:${ccppVersion}"
-    compileOnly "javax.servlet.jsp:javax.servlet.jsp-api:${jspApiVersion}"
+    compileOnly "jakarta.servlet.jsp:jakarta.servlet.jsp-api:${jspApiVersion}"
 
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
 }

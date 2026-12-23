@@ -16,6 +16,7 @@
 
 package org.apereo.portal.spring.web.portlet.util;
 
+import jakarta.servlet.http.Cookie;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -35,7 +36,6 @@ import javax.portlet.ResourceRequest;
 import javax.portlet.ResourceResponse;
 import javax.portlet.filter.PortletRequestWrapper;
 import javax.portlet.filter.PortletResponseWrapper;
-import javax.servlet.http.Cookie;
 
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;

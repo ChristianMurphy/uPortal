@@ -16,9 +16,9 @@
 
 package org.apereo.portal.spring.web.portlet.context;
 
+import jakarta.servlet.ServletContext;
 import javax.portlet.PortletConfig;
 import javax.portlet.PortletContext;
-import javax.servlet.ServletContext;
 
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;

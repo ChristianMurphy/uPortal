@@ -21,11 +21,11 @@ import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import jakarta.servlet.ServletException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.Map;
-import javax.servlet.ServletException;
 import org.apereo.portal.spring.web.portlet.DispatcherPortlet;
 import org.apereo.portal.spring.web.portlet.ForwardingDispatcherPortlet;
 import org.apereo.portal.spring.webflow.mvc.portlet.PortletMvcView;

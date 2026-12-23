@@ -15,9 +15,9 @@
 package org.apereo.portal.layout.profile;
 
 import com.google.common.collect.ImmutableMap;
+import jakarta.annotation.PostConstruct;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
-import javax.annotation.PostConstruct;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.Validate;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IdentitySwapperManager;

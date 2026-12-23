@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.rest.search.v6;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.events.IPortalSearchEventFactory;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
