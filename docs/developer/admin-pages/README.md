@@ -216,22 +216,30 @@ The example is a portlet `Demo` with the fname `demo-page`.
    * The page has to work without JavaScript. Put a script that improves it in its own file.
    * A template that needs a part of Bootstrap that isn't in the stylesheet adds it to
      `up-admin-pages.scss`.
+   * A word can break anywhere in a page (`overflow-wrap: anywhere`), so that a long name never makes it
+     too wide. A table then squeezes its short columns until "Flush" takes two lines. The class
+     `table-long-names` prevents that in a table of four columns with long names in the first. Another
+     table needs a rule of its own in `up-admin-pages.scss`.
 5. **Add the messages** to `Messages.properties`, `Messages_es.properties` and
    `Messages_fr.properties` as `admin.demo-page.<name>`. Reuse a key that the JSPs already use when
-   its text fits. Write each apostrophe twice.
+   its text fits. Write each apostrophe twice. When you replace the key of a
+   JSP, move its text in the other five languages (`de`, `ja`, `lv`, `mk` and `sv`) to the new key.
+   Otherwise their users get English.
 6. **Change the entry in `portlet.xml`**: the class becomes `AdminPagePortlet`, and the init parameter
    `adminPage` replaces `contextConfigLocation`.
 7. **Write the controller's test** with `AdminPagesMvc`, which has the real servlet configuration
    and three users. Copy `ToggleResourcesAggregationControllerTest`. A page with preferences gets them
    from `AdminPagesMvc.publish`. Cover an administrator, a user
    without permission and a guest for every GET and POST, a POST without the CSRF token, and each
-   finer permission check. A text field also gets a value with accents, a non-Latin script and an
+   finer permission check, which `AdminPagesMvc.permit` and `permitConfigure` give to a user. A text field also gets a value with accents, a non-Latin script and an
    emoji (MOD-D49).
 8. **Remove the portlet**: its flow and JSPs under `WEB-INF/flows/`, its context under
    `properties/contexts/portlet/`, and the classes and messages that nothing else uses. Another flow
    can use a JSP or a subflow of yours, so search for its name first.
-9. **Run the spec on the page**, then an axe check of each of its views (`tests/a11y` in
-   uPortal-start) and the replay. Register the differences that the replay finds.
+9. **Run the spec on the page**, then the replay. Register the differences that the replay finds. Add
+   each view of the page to two lists in uPortal-start: `tests/a11y/key-pages.a11y.ts` for axe, and
+   `tests/layout/pages.spec.ts` for the six widths. The layout checks also widen the spacing of the
+   text (WCAG 1.4.12), and a view that fits at 320 pixels can still fail there.
 10. **Tell the sites** in `docs/UPGRADING-6.0.md`: a site that has changed the JSPs has to move its
     changes to the templates.
 
