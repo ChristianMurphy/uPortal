@@ -98,7 +98,7 @@ public abstract class PermissionEditorController extends CustomGroupController {
             }
         }
         final PermissionEditor.Loss loss = editor.findLoss(permission, changes, page.getPerson());
-        if (loss != null && !parameters.containsKey("confirmed")) {
+        if (loss != null && !loss.getKey().equals(parameters.getFirst("confirmed"))) {
             final String shown = parameters.getFirst("shown");
             model.addAttribute("loss", loss);
             model.addAttribute("changes", parameters.getOrDefault("change", List.of()));

@@ -25,15 +25,15 @@
 <body>
 <div th:fragment="content">
     <h3 th:text="#{edit.assignment.for.name(${editor.activityName})}">Edit Assignment for All permissions</h3>
-    <ul th:unless="${loss.taken.isEmpty()}">
-        <li th:each="taken : ${loss.taken}" th:text="|${taken.key}: ${#messages.msg(taken.value.name() == 'DENY' ? 'deny' : 'inherit')}|">Staff: Deny</li>
+    <ul th:unless="${loss.names.isEmpty()}">
+        <li th:each="name, row : ${loss.names}" th:text="|${name}: ${#messages.msg(loss.types[row.index].name() == 'DENY' ? 'deny' : 'inherit')}|">Staff: Deny</li>
     </ul>
-    <p th:unless="${loss.taken.isEmpty()}" class="alert theme-warning" th:text="#{admin.permission-editor.removes.all}">It gives every permission.</p>
+    <p th:unless="${loss.names.isEmpty()}" class="alert theme-warning" th:text="#{admin.permission-editor.removes.all}">It gives every permission.</p>
     <p th:if="${loss.own}" class="alert theme-danger" th:text="#{admin.permission-editor.loses.own}">You lose it too.</p>
     <form method="post" th:action="@{|${adminPage.path}/permission|}" class="buttons">
         <th:block th:replace="~{permission-editor/show :: permission}"></th:block>
         <input type="hidden" name="change" th:each="change : ${changes}" th:unless="${change.isEmpty()}" th:value="${change}">
-        <button type="submit" name="confirmed" value="true" class="btn-solid theme-danger" th:text="#{save}">Save</button>
+        <button type="submit" name="confirmed" th:value="${loss.key}" class="btn-solid theme-danger" th:text="#{save}">Save</button>
         <a class="btn-text theme-secondary" th:href="@{|${adminPage.path}${cancel}|}" th:text="#{cancel}">Cancel</a>
     </form>
 </div>

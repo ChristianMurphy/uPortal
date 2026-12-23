@@ -31,6 +31,7 @@
         <input type="hidden" name="activity" th:value="${activity.fname}">
         <input type="hidden" name="principal" th:value="${assignment.principal}">
         <input type="hidden" name="target" th:value="${assignment.target}">
+        <input type="hidden" name="own" th:value="${removesOwn}">
         <input type="hidden" name="type" th:value="${assignment.type}">
         <button type="submit" class="btn-solid theme-danger" th:text="#{remove}">Remove</button>
         <a class="btn-text theme-secondary" th:href="@{|${adminPage.path}/activity|(owner=${owner.fname}, activity=${activity.fname})}" th:text="#{cancel}">Cancel</a>

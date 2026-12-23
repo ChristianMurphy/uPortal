@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.adminpages.permissioneditor;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -171,16 +172,18 @@ public class PermissionEditor {
         if (!AllPermissions.isActivity(permission.getOwner(), permission.getActivity())) {
             return null;
         }
-        final Map<String, Assignment.Type> taken = new LinkedHashMap<>();
-        for (final String principal : allPermissions.getTakenGrants(changes)) {
-            taken.put(allPermissions.nameOf(principal), changes.get(principal));
+        final Map<String, Assignment.Type> losers = new LinkedHashMap<>();
+        final List<String> names = new ArrayList<>();
+        for (final String principal : allPermissions.getLosers(changes)) {
+            losers.put(principal, changes.get(principal));
+            names.add(allPermissions.nameOf(principal));
         }
         final IAuthorizationPrincipal user =
                 authorizationService.newPrincipal(
                         person.getEntityIdentifier().getKey(),
                         person.getEntityIdentifier().getType());
         final boolean own = allPermissions.isLostWith(user, changes);
-        return taken.isEmpty() && !own ? null : new Loss(taken, own);
+        return losers.isEmpty() && !own ? null : new Loss(losers, names, own);
     }
 
     /**
@@ -276,17 +279,29 @@ public class PermissionEditor {
     /** Who loses the permission to do everything. */
     public static final class Loss {
 
-        private final Map<String, Assignment.Type> taken;
+        private final Map<String, Assignment.Type> losers;
+        private final List<String> names;
         private final boolean own;
 
-        private Loss(Map<String, Assignment.Type> taken, boolean own) {
-            this.taken = taken;
+        private Loss(Map<String, Assignment.Type> losers, List<String> names, boolean own) {
+            this.losers = losers;
+            this.names = names;
             this.own = own;
         }
 
-        /** The names of those who were granted it, with what they get now. */
-        public Map<String, Assignment.Type> getTaken() {
-            return taken;
+        /** The names of those who lose it by a change to them. */
+        public List<String> getNames() {
+            return names;
+        }
+
+        /** What each of the {@link #getNames()} gets, in the same order. */
+        public List<Assignment.Type> getTypes() {
+            return new ArrayList<>(losers.values());
+        }
+
+        /** What the user confirms. It differs when someone else loses it, or the user does. */
+        public String getKey() {
+            return own + " " + losers;
         }
 
         /** Whether the user loses it too. */

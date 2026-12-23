@@ -22,7 +22,8 @@ It replaces the branch `feat/admin-permissions`. It converts the flow `permissio
   that the permission was granted to. It follows the groups as the permission policy does.
 * **Removing `ALL_PERMISSIONS` has a warning.** A second one appears when the administrator who removes it
   would lose it too. The page doesn't forbid it. The permission editor asks in the same way before it saves
-  such a change, on every page that has the editor.
+  such a change, on every page that has the editor. It also asks when a deny takes away what someone inherits,
+  and asks again when more would be lost than the user has confirmed.
 * **Delete removes only what was confirmed.** When the assignment has changed or is gone, the page shows the
   current list with a message.
 * **An assignment whose person, group or target was deleted** shows the stored key, and can be deleted.
@@ -32,7 +33,7 @@ It replaces the branch `feat/admin-permissions`. It converts the flow `permissio
 * `permissions-manager.spec.ts` and `permissions-lookup.spec.ts` passed on the portlet with its page object
   and pass on the page. The locators changed, and so did the part that recorded two defects of the
   lookup.
-* `PermissionsAdministrationTest` has 14 tests. They cover each step for a student and a guest, a user
+* `PermissionsAdministrationTest` has 16 tests. They cover each step for a student and a guest, a user
   without `VIEW_PERMISSIONS`, one without `EDIT_PERMISSIONS`, deleted principals and targets, a
   person with the name of a group, and 120 assignments on three pages.
 * A browser granted a permission on one group, on one category, on all groups and on all
@@ -53,6 +54,9 @@ the type category". The first one was in `feat/admin-permissions` before.
   `PermissionDefinitionForm` with its validator can go.
 * The list of assignments looks up the name of each principal and target, as the REST call does. For a
   permission with thousands of assignments that takes long.
+* Someone can also lose `ALL_PERMISSIONS` by leaving a group, or when the group is deleted. The pages don't ask
+  about that.
+* When two people change the same assignment, it ends up as the last one saved it.
 * The lookup shows every assignment of a person or group on one page and looks up the name of each target.
   With 2,000 of them, the first request after a start took 15 seconds on a local portal, and later ones took
   about 1. The page could split its list, as the list of assignments does.

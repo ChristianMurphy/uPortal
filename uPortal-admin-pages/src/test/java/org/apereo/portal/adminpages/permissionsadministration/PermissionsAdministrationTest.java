@@ -73,6 +73,9 @@ public class PermissionsAdministrationTest {
 
     private static final String URL = "/uPortal/admin/permissions-administration";
     private static final String ACTIVITY = "?owner=UP_ERROR&activity=VIEW";
+    private static final String ALL_LOST =
+            "This permission includes every other one in the portal. Whoever loses it keeps only"
+                    + " what is granted in another way.";
     private static final String STORED = ACTIVITY + "&principal=2.a%2Cb&target=DETAILS";
 
     private final IPermissionStore store = mock(IPermissionStore.class);
@@ -412,6 +415,9 @@ public class PermissionsAdministrationTest {
         when(amyMember.getParentGroups()).thenReturn(Set.of(staff));
         when(service.getGroupMember(amy)).thenReturn(amyMember);
         when(groups.getPrincipalForEntity(any())).thenReturn(amy);
+        final IAuthorizationPrincipal adminPrincipal = principal("2.admin");
+        when(groups.getPrincipalForEntity(argThat(e -> e != null && "admin".equals(e.getId()))))
+                .thenReturn(adminPrincipal);
         final IGroupMember admin = mock(IGroupMember.class);
         when(admin.getParentGroups()).thenReturn(Set.of(everyone));
         when(service.getGroupMember(
@@ -451,15 +457,12 @@ public class PermissionsAdministrationTest {
     public void warnsBeforeAllPermissionsAreRemoved() throws Exception {
         final String path =
                 "/activity/delete?owner=UP_SYSTEM&activity=ALL_PERMISSIONS&target=ALL&principal=";
-        final String all =
-                "This assignment gives every permission in the portal. Whoever has it only from here"
-                        + " loses all permissions that are not granted in another way.";
         final String own =
                 "You have this permission only from this assignment. When you remove it, you lose it"
                         + " yourself.";
         grantAll(permission("3.staff", "ALL", "GRANT"), permission("3.everyone", "ALL", "GRANT"));
-        assertEquals(List.of(all), show(path + "3.staff").select(".alert").eachText());
-        assertEquals(List.of(all, own), show(path + "3.everyone").select(".alert").eachText());
+        assertEquals(List.of(ALL_LOST), show(path + "3.staff").select(".alert").eachText());
+        assertEquals(List.of(ALL_LOST, own), show(path + "3.everyone").select(".alert").eachText());
 
         grantAll(permission("3.staff", "ALL", "DENY"));
         assertTrue(show(path + "3.staff").select(".alert").isEmpty());
@@ -480,19 +483,18 @@ public class PermissionsAdministrationTest {
         when(everything.getName()).thenReturn("Everything");
         when(provider.getTarget("ALL")).thenReturn(everything);
         grantAll(permission("3.staff", "ALL", "GRANT"), permission("3.everyone", "ALL", "GRANT"));
-        final String all =
-                "This assignment gives every permission in the portal. Whoever has it only from here"
-                        + " loses all permissions that are not granted in another way.";
         final String own = "With this change, you lose this permission yourself.";
 
-        assertAsks(List.of("Staff: Deny"), List.of(all), "", "DENY:3.staff");
+        assertAsks(List.of("Staff: Deny"), List.of(ALL_LOST), "", "DENY:3.staff");
         final Document page =
-                assertAsks(List.of("Everyone: Inherit"), List.of(all, own), "INHERIT:3.everyone");
+                assertAsks(
+                        List.of("Everyone: Inherit"), List.of(ALL_LOST, own), "INHERIT:3.everyone");
         verify(tree, never()).assign(any(), any(), any(), any(), any());
 
         mvc.performWithCsrf(
                         ADMIN,
-                        change(page.select("[name=change]").val()).param("confirmed", "true"))
+                        change(page.select("[name=change]").val())
+                                .param("confirmed", page.select("[name=confirmed]").val()))
                 .andExpect(status().isFound());
         verify(tree)
                 .assign(
@@ -506,6 +508,55 @@ public class PermissionsAdministrationTest {
         mvc.performWithCsrf(ADMIN, change("GRANT:3.everyone")).andExpect(status().isFound());
         // A deny for the administrator takes away what comes from Everyone
         assertAsks(List.of(), List.of(own), "DENY:2.admin");
+    }
+
+    @Test
+    public void theEditorAsksBeforeSomeoneLosesWhatTheyInherit() throws Exception {
+        final IPermissionTarget everything = mock(IPermissionTarget.class);
+        when(provider.getTarget("ALL")).thenReturn(everything);
+        grantAll(permission("3.staff", "ALL", "GRANT"));
+
+        // Amy inherits it from Staff, and the administrator doesn't have it
+        assertAsks(List.of("Amy: Deny"), List.of(ALL_LOST), "DENY:2.a,b");
+        mvc.performWithCsrf(ADMIN, change("INHERIT:2.a,b")).andExpect(status().isFound());
+    }
+
+    @Test
+    public void asksAgainWhenMoreWouldBeLost() throws Exception {
+        final IPermissionTarget everything = mock(IPermissionTarget.class);
+        when(provider.getTarget("ALL")).thenReturn(everything);
+        final IPermission own = permission("2.admin", "ALL", "GRANT");
+        entity(EntityEnum.PERSON, "admin", "Admin", "2.admin");
+        grantAll(own, permission("3.everyone", "ALL", "GRANT"));
+        final String confirmed =
+                assertAsks(List.of("Admin: Inherit"), List.of(ALL_LOST), "INHERIT:2.admin")
+                        .select("[name=confirmed]")
+                        .val();
+        final String path =
+                "/activity/delete?owner=UP_SYSTEM&activity=ALL_PERMISSIONS&principal=2.admin&target=ALL";
+        assertEquals("false", show(path).select("[name=own]").val());
+
+        // Someone removes the grant of Everyone before the administrator confirms
+        grantAll(own);
+
+        final Document page =
+                mvc.content(
+                        mvc.performWithCsrf(
+                                        ADMIN,
+                                        change("INHERIT:2.admin").param("confirmed", confirmed))
+                                .andExpect(status().isOk())
+                                .andReturn());
+        assertEquals(2, page.select(".alert").size());
+        verify(tree, never()).assign(any(), any(), any(), any(), any());
+
+        mvc.performWithCsrf(ADMIN, post(URL + path).param("type", "GRANT").param("own", "false"))
+                .andExpect(redirectedUrl(URL + path));
+        verifyNothingWasDeleted();
+        assertEquals(2, show(path).select(".alert").size());
+        assertEquals("true", show(path).select("[name=own]").val());
+        mvc.performWithCsrf(ADMIN, post(URL + path).param("type", "GRANT").param("own", "true"))
+                .andExpect(status().isFound());
+        verify(mvc.authorizationService()).removePermissions(any());
     }
 
     private Document assertAsks(List<String> taken, List<String> alerts, String... changes)
