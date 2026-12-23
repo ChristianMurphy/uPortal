@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Always answers that there is no profile. The CC/PP API (JSR-188) has no Jakarta release: its
- * {@code ProfileFactory} takes a {@code javax.servlet} request.
+ * {@code ProfileFactory} takes a {@code jakarta.servlet} request.
  */
 @Service("cCPPProfileService")
 public class LocalCCPPProfileServiceImpl implements CCPPProfileService {

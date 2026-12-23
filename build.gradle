@@ -108,6 +108,9 @@ allprojects {
         // uPortal doesn't load. Tomcat parses multipart requests (P5-a), and Spring 6 removed
         // CommonsMultipartResolver.
         exclude group: 'commons-fileupload', module: 'commons-fileupload'
+        // hibernate-core-jakarta brings dom4j 2.1.3, which holds the same org.dom4j classes as the
+        // dom4j 1.6.1 that uPortal's XML code and Cernunnos use. The javax build doesn't bring it.
+        exclude group: 'org.dom4j', module: 'dom4j'
     }
 
     dependencies {
