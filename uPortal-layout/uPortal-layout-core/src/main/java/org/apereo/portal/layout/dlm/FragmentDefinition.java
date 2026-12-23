@@ -16,6 +16,8 @@ package org.apereo.portal.layout.dlm;
 
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.Transient;
@@ -50,6 +52,9 @@ public class FragmentDefinition extends EvaluatorGroup {
     private static final String cDefaultLayoutOwnerId = "fragmentTemplate";
 
     private static final Log LOG = LogFactory.getLog(FragmentDefinition.class);
+
+    /** The missing groups that the log has. Every sign-in evaluates the fragments. */
+    private static final Set<String> REPORTED = ConcurrentHashMap.newKeySet();
 
     @Column(name = "FRAGMENT_NAME")
     private final String name;
@@ -291,6 +296,23 @@ public class FragmentDefinition extends EvaluatorGroup {
         }
     }
 
+    /** A person whom only a missing group could have let in doesn't get the fragment. */
+    private boolean isApplicable(Evaluator evaluator, IPerson p) {
+        try {
+            return evaluator.isApplicable(p);
+        } catch (MissingGroupException e) {
+            if (REPORTED.add(name + ": " + e.getMessage())) {
+                LOG.warn(
+                        "The audience of the fragment '"
+                                + name
+                                + "' can't be told for everyone. "
+                                + e.getMessage()
+                                + ". Import the fragment's definition with an audience that exists.");
+            }
+            return false;
+        }
+    }
+
     @Override
     public boolean isApplicable(IPerson p) {
 
@@ -303,7 +325,7 @@ public class FragmentDefinition extends EvaluatorGroup {
                 LOG.debug("isApplicable()=false due to evaluators collection being null");
             } else {
                 for (Evaluator v : evaluators) {
-                    if (v.isApplicable(p)) {
+                    if (isApplicable(v, p)) {
                         isApplicable = true;
                         break;
                     }
