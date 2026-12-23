@@ -2641,6 +2641,10 @@ These things work differently:
 * Every type of portlet shows all of its preferences. The old form left some out, and their values
   were lost at the next save.
 * An empty field removes the parameter. The old form kept the last value.
+* A list without a stored value shows "Not set (default)", and a save doesn't add one. The old form
+  stored the first choice, such as `disableDynamicTitle=true`, at the next save.
+* A portlet that has no lifecycle state yet is listed as "Unknown". `/api/portlets.json` lists it with
+  `null` as its `lifecycleState`. Both answered 500 before.
 * The functional name and the name have to be unique when a portlet is changed too.
 * The user types the name and the functional name of a new portlet. A script filled them in before.
 
