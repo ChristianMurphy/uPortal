@@ -181,6 +181,24 @@ public class PortletSettingsTest {
     }
 
     @Test
+    public void keepsEachOfTheValuesThatASingleFieldHas() {
+        form.getPortletPreferences().put("url", new StringListAttribute(new String[] {"a", "b"}));
+        form.getPortletPreferences()
+                .put("view", new StringListAttribute(new String[] {"tab", "other"}));
+        final List<SettingField> fields =
+                new PortletSettings(form, type).getSections().get(1).getFields();
+        assertEquals(Kind.TEXTS, fields.get(0).getKind());
+        assertEquals(Kind.CHECKBOXES, fields.get(2).getKind());
+
+        send("portletPreferences['url'].value", "a", "b", "");
+        send("portletPreferences['view'].value", "tab", "other");
+        apply();
+
+        assertEquals(List.of("a", "b"), preference("url"));
+        assertEquals(List.of("tab", "other"), preference("view"));
+    }
+
+    @Test
     public void keepsALineBreakThatATextFieldDoesNotShow() {
         form.getPortletPreferences().put("url", new StringListAttribute(new String[] {"a\nb"}));
         send("portletPreferences['url'].value", "ab");
