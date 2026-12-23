@@ -22,6 +22,7 @@ import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.permission.IPermissionActivity;
 import org.apereo.portal.permission.IPermissionOwner;
+import org.apereo.portal.permission.assignment.PermissionAssignments;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.dao.jpa.JpaPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTarget;
@@ -247,10 +248,17 @@ public class PermissionsRESTControllerTest {
                                 entity.getId(), entity.getEntityType().getClazz()))
                 .thenReturn(null);
 
+        permissionsRESTController.setPermissionAssignments(
+                new PermissionAssignments(
+                        permissionOwnerDao,
+                        Mockito.mock(IPermissionTargetProviderRegistry.class),
+                        permissionStore,
+                        groupListHelper,
+                        authorizationService));
         ModelAndView modelAndView =
                 permissionsRESTController.getAssignmentsOnTarget(target, includeInherited);
 
-        Collection<IPermissionTarget> assignments =
-                (Collection<IPermissionTarget>) modelAndView.getModel().get("assignments");
+        Collection<?> assignments = (Collection<?>) modelAndView.getModel().get("assignments");
+        Assert.assertTrue(assignments.isEmpty());
     }
 }
