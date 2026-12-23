@@ -74,6 +74,19 @@ public class PersonDirNameFinderTest extends TestCase {
         assertEquals("userWithEmptyDisplayName", this.finder.getName("userWithEmptyDisplayName"));
     }
 
+    public void testGetNameWhereDisplayNameShowsNothing() {
+        for (String blank : new String[] {" ", "\u00a0"}) {
+            final Map<String, List<Object>> attributes = new HashMap<>();
+            attributes.put("displayName", Arrays.asList((Object) blank));
+            final Map<String, Map<String, List<Object>>> people = new HashMap<>();
+            people.put("kim", attributes);
+            assertEquals(
+                    "kim",
+                    new PersonDirNameFinder(new ComplexStubPersonAttributeDao(people))
+                            .getName("kim"));
+        }
+    }
+
     /** Test that getting the name for a user without a display name returns the uid. */
     public void testGetNameWhereNoDisplayName() {
         assertEquals("userWithoutDisplayName", this.finder.getName("userWithoutDisplayName"));
