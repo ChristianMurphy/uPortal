@@ -20,9 +20,11 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import org.apache.commons.lang3.StringUtils;
@@ -122,10 +124,22 @@ import org.springframework.stereotype.Component;
             return null;
         }
 
+        final boolean converted = convertReplacedPortlet(epd);
+
         // get the portlet type
         final IPortletType portletType = portletTypeRegistry.getPortletType(epd.getType());
         if (portletType == null) {
-            throw new IllegalArgumentException("No portlet type registered for: " + epd.getType());
+            throw new IllegalArgumentException(
+                    "No portlet type registered for: "
+                            + epd.getType()
+                            + (converted
+                                    ? ", which "
+                                            + epd.getFname()
+                                            + " needs because a web component replaced its portlet."
+                                            + " Import uPortal-start's"
+                                            + " data/base/portlet-type/Web_Component.portlet-type.xml"
+                                            + " first."
+                                    : ""));
         }
 
         final String fname = epd.getFname();
@@ -198,6 +212,65 @@ import org.springframework.stereotype.Component;
         result.setPortletPreferences(preferenceList);
 
         return result;
+    }
+
+    /**
+     * Turns the definition of a framework portlet that a web component replaced into a Web
+     * Component definition, whatever the version of the file. Settings that the component can't
+     * honor are logged.
+     *
+     * @return whether the definition was converted
+     */
+    /* package-private */ boolean convertReplacedPortlet(ExternalPortletDefinition epd) {
+        final PortletDescriptor descriptor = epd.getPortletDescriptor();
+        if (!Boolean.TRUE.equals(descriptor.isIsFramework())) {
+            return false;
+        }
+        final Map<String, String> parameters = new HashMap<>();
+        epd.getParameters().forEach(p -> parameters.put(p.getName(), p.getValue()));
+        final Map<String, List<String>> preferences = new HashMap<>();
+        epd.getPortletPreferences().forEach(p -> preferences.put(p.getName(), p.getValues()));
+
+        final String oldPortlet = descriptor.getPortletName();
+        final Optional<WebComponentConversion> found =
+                WebComponentConversion.of(oldPortlet, parameters, preferences);
+        if (!found.isPresent()) {
+            return false;
+        }
+        final WebComponentConversion conversion = found.get();
+        epd.setType(WebComponentConversion.TYPE_NAME);
+        descriptor.setPortletName(WebComponentConversion.PORTLET_NAME);
+        epd.getParameters()
+                .removeIf(
+                        p ->
+                                conversion.getRemovedParameters().contains(p.getName())
+                                        || conversion
+                                                .getAddedParameters()
+                                                .containsKey(p.getName()));
+        conversion
+                .getAddedParameters()
+                .forEach(
+                        (name, value) -> {
+                            final ExternalPortletParameter parameter =
+                                    new ExternalPortletParameter();
+                            parameter.setName(name);
+                            parameter.setValue(value);
+                            epd.getParameters().add(parameter);
+                        });
+        logger.info(
+                "Portlet {} named the {} portlet; it now shows the web component {}",
+                epd.getFname(),
+                oldPortlet,
+                conversion.getTagName());
+        for (String setting : conversion.getUnsupported()) {
+            logger.warn(
+                    "Portlet {} was converted to the web component {}, which can't honor this"
+                            + " setting: {}",
+                    epd.getFname(),
+                    conversion.getTagName(),
+                    setting);
+        }
+        return true;
     }
 
     /* package-private */ void unmarshallLifecycle(
