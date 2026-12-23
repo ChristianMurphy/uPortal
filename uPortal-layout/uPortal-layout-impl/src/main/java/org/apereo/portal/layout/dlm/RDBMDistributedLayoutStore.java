@@ -491,7 +491,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
         // (2) Remove locale info...
         final Iterator<org.dom4j.Attribute> locale =
-                (Iterator<org.dom4j.Attribute>) layoutDoc.selectNodes("//@locale").iterator();
+                (Iterator<org.dom4j.Attribute>)
+                        (Iterator<?>) layoutDoc.selectNodes("//@locale").iterator();
         while (locale.hasNext()) {
             final org.dom4j.Attribute loc = locale.next();
             loc.getParent().remove(loc);
@@ -500,7 +501,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         // (3) Scrub unnecessary channel information...
         for (final Iterator<org.dom4j.Element> orphanedChannels =
                         (Iterator<org.dom4j.Element>)
-                                layoutDoc.selectNodes("//channel[@fname = '']").iterator();
+                                (Iterator<?>)
+                                        layoutDoc.selectNodes("//channel[@fname = '']").iterator();
                 orphanedChannels.hasNext(); ) {
             // These elements represent UP_LAYOUT_STRUCT rows where the
             // CHAN_ID field was not recognized by ChannelRegistryStore;
@@ -521,7 +523,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             "dlm:deleteAllowed"
                         });
         final Iterator<org.dom4j.Element> channels =
-                (Iterator<org.dom4j.Element>) layoutDoc.selectNodes("//channel").iterator();
+                (Iterator<org.dom4j.Element>)
+                        (Iterator<?>) layoutDoc.selectNodes("//channel").iterator();
         while (channels.hasNext()) {
             final org.dom4j.Element oldCh = channels.next();
             final org.dom4j.Element parent = oldCh.getParent();
@@ -540,7 +543,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         // (4) Convert internal DLM noderefs to external form (pathrefs)...
         for (final Iterator<org.dom4j.Attribute> origins =
                         (Iterator<org.dom4j.Attribute>)
-                                layoutDoc.selectNodes("//@dlm:origin").iterator();
+                                (Iterator<?>) layoutDoc.selectNodes("//@dlm:origin").iterator();
                 origins.hasNext(); ) {
             final org.dom4j.Attribute org = origins.next();
             final Pathref dlmPathref =
@@ -563,7 +566,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
         for (final Iterator<org.dom4j.Attribute> it =
                         (Iterator<org.dom4j.Attribute>)
-                                layoutDoc.selectNodes("//@dlm:target").iterator();
+                                (Iterator<?>) layoutDoc.selectNodes("//@dlm:target").iterator();
                 it.hasNext(); ) {
             final org.dom4j.Attribute target = it.next();
             final Pathref dlmPathref =
@@ -586,7 +589,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
         for (final Iterator<org.dom4j.Attribute> names =
                         (Iterator<org.dom4j.Attribute>)
-                                layoutDoc.selectNodes("//dlm:*/@name").iterator();
+                                (Iterator<?>) layoutDoc.selectNodes("//dlm:*/@name").iterator();
                 names.hasNext(); ) {
             final org.dom4j.Attribute n = names.next();
             if (n.getValue() == null || n.getValue().trim().length() == 0) {
@@ -639,7 +642,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             // (5) Remove dlm:plfID...
             for (final Iterator<org.dom4j.Attribute> plfid =
                             (Iterator<org.dom4j.Attribute>)
-                                    layout.selectNodes("//@dlm:plfID").iterator();
+                                    (Iterator<?>) layout.selectNodes("//@dlm:plfID").iterator();
                     plfid.hasNext(); ) {
                 final org.dom4j.Attribute plf = plfid.next();
                 plf.getParent().remove(plf);
@@ -647,7 +650,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
             // (6) Remove database Ids...
             for (final Iterator<org.dom4j.Attribute> ids =
-                            (Iterator<org.dom4j.Attribute>) layout.selectNodes("//@ID").iterator();
+                            (Iterator<org.dom4j.Attribute>)
+                                    (Iterator<?>) layout.selectNodes("//@ID").iterator();
                     ids.hasNext(); ) {
                 final org.dom4j.Attribute a = ids.next();
                 a.getParent().remove(a);
@@ -809,7 +813,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         int nextId = 1;
         for (final Iterator<org.dom4j.Element> it =
                         (Iterator<org.dom4j.Element>)
-                                layout.selectNodes("folder | dlm:* | channel").iterator();
+                                (Iterator<?>)
+                                        layout.selectNodes("folder | dlm:* | channel").iterator();
                 it.hasNext(); ) {
             nextId = this.addIdAttributesIfNecessary(it.next(), nextId);
         }
@@ -820,7 +825,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         // (4) Convert external DLM pathrefs to internal form (noderefs)...
         for (final Iterator<org.dom4j.Attribute> itr =
                         (Iterator<org.dom4j.Attribute>)
-                                layout.selectNodes("//@dlm:origin").iterator();
+                                (Iterator<?>) layout.selectNodes("//@dlm:origin").iterator();
                 itr.hasNext(); ) {
             final org.dom4j.Attribute a = itr.next();
             final Noderef dlmNoderef =
@@ -838,7 +843,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
         for (final Iterator<org.dom4j.Attribute> itr =
                         (Iterator<org.dom4j.Attribute>)
-                                layout.selectNodes("//@dlm:target").iterator();
+                                (Iterator<?>) layout.selectNodes("//@dlm:target").iterator();
                 itr.hasNext(); ) {
             final org.dom4j.Attribute a = itr.next();
             final Noderef dlmNoderef =
@@ -849,7 +854,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
         for (final Iterator<org.dom4j.Attribute> names =
                         (Iterator<org.dom4j.Attribute>)
-                                layout.selectNodes("//dlm:*/@name").iterator();
+                                (Iterator<?>) layout.selectNodes("//dlm:*/@name").iterator();
                 names.hasNext(); ) {
             final org.dom4j.Attribute a = names.next();
             final String value = a.getValue().trim();
@@ -881,7 +886,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
         // (3) Restore chanID attributes on <channel> elements...
         for (final Iterator<org.dom4j.Element> it =
-                        (Iterator<org.dom4j.Element>) layout.selectNodes("//channel").iterator();
+                        (Iterator<org.dom4j.Element>)
+                                (Iterator<?>) layout.selectNodes("//channel").iterator();
                 it.hasNext(); ) {
             final org.dom4j.Element c = it.next();
             final String fname = c.valueOf("@fname");
@@ -925,7 +931,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             // From this point forward we need the user's PLF set as DLM expects it...
             for (final Iterator<org.dom4j.Text> it =
                             (Iterator<org.dom4j.Text>)
-                                    layout.selectNodes("descendant::text()").iterator();
+                                    (Iterator<?>)
+                                            layout.selectNodes("descendant::text()").iterator();
                     it.hasNext(); ) {
                 // How many years have we used Java & XML, and this still isn't easy?
                 final org.dom4j.Text txt = it.next();
@@ -964,7 +971,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     new LinkedHashSet<>(
                             this.portletEntityDao.getPortletEntitiesForUser(ownerUserId));
 
-            final List<org.dom4j.Element> entries = preferencesElement.selectNodes("entry");
+            final List<org.dom4j.Element> entries =
+                    (List<org.dom4j.Element>) (List<?>) preferencesElement.selectNodes("entry");
             for (final org.dom4j.Element entry : entries) {
                 final String dlmPathRef = entry.attributeValue("entity");
                 final String fname = entry.attributeValue("channel");
@@ -982,7 +990,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     final List<IPortletPreference> portletPreferences =
                             portletEntity.getPortletPreferences();
 
-                    final List<org.dom4j.Element> valueElements = entry.selectNodes("value");
+                    final List<org.dom4j.Element> valueElements =
+                            (List<org.dom4j.Element>) (List<?>) entry.selectNodes("value");
                     final List<String> values = new ArrayList<>(valueElements.size());
                     for (final org.dom4j.Element valueElement : valueElements) {
                         values.add(valueElement.getText());
@@ -1047,7 +1056,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         final IStylesheetDescriptor stylesheetDescriptor =
                 this.stylesheetDescriptorDao.getStylesheetDescriptor(structureStylesheetId);
         final List<org.dom4j.Element> structureAttributes =
-                layout.selectNodes("//" + nodeType + "-attribute");
+                (List<org.dom4j.Element>)
+                        (List<?>) layout.selectNodes("//" + nodeType + "-attribute");
 
         IStylesheetUserPreferences ssup =
                 this.stylesheetUserPreferencesDao.getStylesheetUserPreferences(
@@ -1175,7 +1185,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         // Now check children...
         for (final Iterator<org.dom4j.Element> itr =
                         (Iterator<org.dom4j.Element>)
-                                e.selectNodes("folder | channel | dlm:*").iterator();
+                                (Iterator<?>) e.selectNodes("folder | channel | dlm:*").iterator();
                 itr.hasNext(); ) {
             final org.dom4j.Element child = itr.next();
             idAfterThisOne = this.addIdAttributesIfNecessary(child, idAfterThisOne);

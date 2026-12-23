@@ -9,11 +9,11 @@
     <Match><Class name="org.apereo.portal.layout.SimpleLayout"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.layout.TransientUserLayoutManagerWrapper"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.layout.TransientUserLayoutXMLEventReader"/><Method name="getAdditionalEvents"/><Bug pattern="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/></Match>
+    <Match><Class name="org.apereo.portal.layout.dlm.ChannelDescription"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.DistributedLayoutManager"/><Field name="channelsAdded"/><Bug pattern="IS2_INCONSISTENT_SYNC"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.DistributedLayoutManager"/><Method name="&lt;clinit&gt;"/><Bug pattern="PREDICTABLE_RANDOM"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.DistributedLayoutManager"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.DistributedLayoutManager"/><Method name="getUserLayoutReader"/><Bug pattern="XXE_XMLSTREAMREADER"/></Match>
-    <Match><Class name="org.apereo.portal.layout.dlm.DistributedLayoutManager"/><Method name="setUserLayoutDOM"/><Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.FragmentComparator"/><Bug pattern="SE_COMPARATOR_SHOULD_BE_SERIALIZABLE"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.ILFBuilder"/><Method name="mergeChildren"/><Bug pattern="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.ILFBuilder"/><Method name="printNodeToDebug"/><Bug pattern="XXE_DTD_TRANSFORM_FACTORY"/></Match>
