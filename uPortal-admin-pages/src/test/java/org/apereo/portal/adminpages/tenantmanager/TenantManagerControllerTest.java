@@ -262,6 +262,26 @@ public class TenantManagerControllerTest {
     }
 
     @Test
+    public void reportsAStepThatAbortsTheRemoval() throws Exception {
+        doAnswer(
+                        call -> {
+                            call.<List<TenantOperationResponse>>getArgument(1)
+                                    .add(response(Result.ABORT, "Still in use"));
+                            throw new RuntimeException("aborted");
+                        })
+                .when(service)
+                .deleteTenantByFName(any(), any());
+
+        send(post(PHYSICS + "/remove")).andExpect(redirectedUrl(URL + "/report"));
+
+        final Document report = show(get(URL + "/report"));
+        assertEquals("ABORT Reset the password", report.select("h4").text());
+        assertEquals("Still in use", report.select("section p").text());
+        // Nothing was imported
+        assertEquals(1, report.select("p a").size());
+    }
+
+    @Test
     public void invokesAnActionAfterAQuestion() throws Exception {
         assertEquals("Re-send Admin Email", show(get(RESEND)).select("form button").text());
         verifyNothingChanged();
