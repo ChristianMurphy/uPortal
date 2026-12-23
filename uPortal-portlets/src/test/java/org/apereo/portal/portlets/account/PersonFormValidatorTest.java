@@ -142,6 +142,16 @@ public class PersonFormValidatorTest {
     }
 
     @Test
+    public void userAdministrationNeedsANameForANewAccount() {
+        for (String blank : new String[] {null, "", " "}) {
+            final PersonForm form = form(-1L, "", "", null);
+            form.setUsername(blank);
+            assertEquals(
+                    Collections.singletonList("please.enter.username"), editLocalAccount(form));
+        }
+    }
+
+    @Test
     public void userAdministrationRefusesATakenNameForANewAccount() {
         final PersonForm form = form(-1L, "", "", null);
         form.setUsername("taken");
