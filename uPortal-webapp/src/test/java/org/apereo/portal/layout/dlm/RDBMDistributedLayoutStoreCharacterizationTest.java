@@ -644,7 +644,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final DistributedUserLayout without = signInAsZoe();
         assertTrue(without.isFragmentMissing());
         assertEquals(
-                Arrays.asList("Welcome", "_favorite", "Mine ✓ « » &"),
+                Arrays.asList("Welcome", "_favorite", vendor.storedString("Mine ✓ « » &")),
                 tabNames(without.getLayout()));
         assertEquals("rows after the sign-in", stored, stored(ZOE));
 
@@ -879,7 +879,9 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         addTab(manager, "New");
         manager.saveUserLayout();
         final List<String> tabs = tabNames(signInAsZoe().getLayout());
-        assertTrue(tabs.toString(), tabs.containsAll(Arrays.asList("Umbenannt 名前 🎉", "New")));
+        assertTrue(
+                tabs.toString(),
+                tabs.containsAll(Arrays.asList(vendor.storedString("Umbenannt 名前 🎉"), "New")));
     }
 
     /** The user moved a portlet out of the fragment, to the first place of a column of her own */
@@ -968,7 +970,9 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         importFixture("fixture-lo.fragment-layout.xml");
         clearFragments();
         final List<String> tabs = tabNames(signInAsZoe().getLayout());
-        assertTrue(tabs.toString(), tabs.containsAll(Arrays.asList("Umbenannt 名前 🎉", "Before")));
+        assertTrue(
+                tabs.toString(),
+                tabs.containsAll(Arrays.asList(vendor.storedString("Umbenannt 名前 🎉"), "Before")));
         assertFalse(tabs.toString(), tabs.contains("After"));
     }
 
