@@ -26,9 +26,5 @@
 <hibernate-mapping package="org.apereo.portal.portlet.dao.jpa">
     <typedef name="nullSafeString" class="org.apereo.portal.dao.usertype.NullSafeStringType" />
     <typedef name="fname" class="org.apereo.portal.dao.usertype.FunctionalNameType" />
-    <typedef name="windowState" class="org.apereo.portal.dao.usertype.WindowStateType" />
-    <typedef name="qname" class="org.apereo.portal.dao.usertype.QNameType" />
-    <typedef name="json" class="org.apereo.portal.dao.usertype.JacksonType" />
-    <typedef name="stats_json" class="org.apereo.portal.dao.usertype.StatisticsJacksonType" />
 </hibernate-mapping> 
 

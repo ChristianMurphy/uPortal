@@ -6,6 +6,5 @@
   Shrink it by fixing findings and rerunning that task (or deleting their entries).
 -->
 <FindBugsFilter>
-    <Match><Class name="org.apereo.portal.dao.usertype.JacksonColumnMapper"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.hibernate.DelegatingHibernateIntegrator"/><Method name="integrate"/><Bug pattern="NP_LOAD_OF_KNOWN_NULL_VALUE"/></Match>
 </FindBugsFilter>
