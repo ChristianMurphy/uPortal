@@ -54,7 +54,8 @@ same before and after.
   add a tab.
 * On a new 6.0 portal, `student` removed a portlet of the Welcome fragment and moved another. Then its
   owner's profile lost its stylesheets, and in a second run the owner's layout lost its nodes. `student`'s
-  8 nodes and 2 parameters stayed in both. With the nodes gone, `addTab` answered 409. Once they were back, so was the page.
+  8 nodes and 2 parameters stayed in both. With the nodes gone, `addTab` answered 409. Once they were
+  back, so was the page.
 * uPortal-start's `layout-change-refused.spec.ts` moves and removes a portlet in a browser. The API's answer
   409 is a stub there.
 

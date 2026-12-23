@@ -2339,7 +2339,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
     its lock.
   * uPortal-start's `config-window.spec.ts` pressed Enter before the window had the focus.
   * Portal Activity mixed two intervals (MOD-I671). This fix comes later.
-* **Landing 33 (coordinator, 2026-12-23):** staged on `staging/landing-33`, in both repositories:
+* **Landing 33 (coordinator, 2026-12-23):** staged on `staging/landing-33b`, in both repositories:
   * Users can sign in while a fragment's owner has no layout, and keep their changes to that fragment
     (MOD-D66, MOD-I652, MOD-I673 to MOD-I679, `notes/sign-in-without-a-fragment.md`).
   * The first version of `layout.json` works again (MOD-I672, `notes/layout-json-v1.md`). The owner
