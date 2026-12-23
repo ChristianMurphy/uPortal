@@ -30,7 +30,6 @@ import org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupTestDefinition
 import org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupTestGroupDefinitionImpl;
 import org.apereo.portal.groups.pags.testers.AdHocGroupTester;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
-import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.portlets.groupadmin.GroupAdministrationHelper;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.security.IPerson;
@@ -69,14 +68,15 @@ public class CustomGroups {
         this.groupListHelper = groupListHelper;
     }
 
-    /** Checks that the parent is a group of people in which the user may create another. */
+    /**
+     * Checks everything that could stop {@link #create} half-way, because the group would then stay
+     * without its rules. The parent has to be a group of people that can get members.
+     */
     void checkParent(IPerson person, String parentKey) {
-        if (!groupAdministrationHelper.canCreateMemberGroup(person, parentKey)) {
+        if (!entitySelector.canCreateCustomGroupIn(person, parentKey)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        final JsonEntityBean parent =
-                groupListHelper.getEntity(EntityEnum.GROUP.toString(), parentKey, false);
-        if (parent == null) {
+        if (!groupAdministrationHelper.isGroupOfPeople(parentKey)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }

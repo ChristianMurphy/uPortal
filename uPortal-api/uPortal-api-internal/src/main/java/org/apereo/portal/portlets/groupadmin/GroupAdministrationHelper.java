@@ -94,6 +94,12 @@ public class GroupAdministrationHelper {
         return form;
     }
 
+    /** Whether the key is of a group of people, and not of a category or of nothing. */
+    public boolean isGroupOfPeople(String key) {
+        final IEntityGroup group = GroupService.findGroup(key);
+        return group != null && IPerson.class.equals(group.getLeafType());
+    }
+
     /**
      * Delete a group from the group store
      *
