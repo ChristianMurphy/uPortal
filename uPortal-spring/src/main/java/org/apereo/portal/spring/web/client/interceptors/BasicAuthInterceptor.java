@@ -18,8 +18,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.lang.StringUtils;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.core.env.PropertyResolver;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
@@ -28,14 +28,18 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.util.Assert;
 
 /** Interceptor for RestTemplate that add the headers required for Basic authentication. */
-public class BasicAuthInterceptor implements ClientHttpRequestInterceptor {
+public class BasicAuthInterceptor implements ClientHttpRequestInterceptor, InitializingBean {
     private String id;
     private PropertyResolver propertyResolver;
     private String authHeader;
 
-    @Required
     public void setId(String id) {
         this.id = id;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        Assert.state(this.id != null, "The property 'id' is required");
     }
 
     @Autowired

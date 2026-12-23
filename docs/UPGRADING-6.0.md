@@ -339,6 +339,21 @@ Spring 5 includes its own commons-logging jar, `spring-jcl`. uPortal leaves it o
 before. If your overlay adds Spring jars, exclude `org.springframework:spring-jcl` there too:
 both jars define the `org.apache.commons.logging` classes.
 
+### `@Required` is gone
+
+Spring 6 removes `@Required`. uPortal no longer uses it, and `applicationContext.xml` no longer
+declares `RequiredAnnotationBeanPostProcessor`.
+
+* If your own classes use `@Required`, nothing checks it any more. Take the property in the
+  constructor, or check it in the `afterPropertiesSet` method of `InitializingBean`.
+* The uPortal beans that you may declare in your overlay still stop the portal at startup when a
+  property is missing. These are the rendering pipeline's branch points, predicates and redirects, the TinCan
+  providers, converters and interceptors, the server name and sticky profile mappers, the CAS login
+  URL encoder, the server name customizer and the exporters. The error gives the bean and says
+  `The property 'id' is required`. A bean from an `@Bean` method is now checked too.
+* `PortalRootPersonAttributeDao` takes its delegate in the constructor.
+  `setDelegatePersonAttributeDao` is gone.
+
 ## uPortal-start runs Tomcat 9
 
 uPortal-start installs Tomcat 9.0 instead of 8.5, and these answers look different:

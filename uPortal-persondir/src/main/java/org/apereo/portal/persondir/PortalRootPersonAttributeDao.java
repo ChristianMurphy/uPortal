@@ -35,7 +35,6 @@ import org.apereo.services.persondir.support.merger.ReplacingAttributeAdder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 
 /**
  * This bean is the root of the User Attributes subsystem in uPortal. It provides support for
@@ -53,26 +52,25 @@ public class PortalRootPersonAttributeDao extends AbstractFlatteningPersonAttrib
     private final IAttributeMerger attributeMerger = new ReplacingAttributeAdder();
     private Map<String, Map<String, List<Object>>> overridesMap = new ConcurrentHashMap<>();
 
-    private IPersonAttributeDao delegatePersonAttributeDao;
+    private final IPersonAttributeDao delegatePersonAttributeDao;
 
     private IUsernameAttributeProvider usernameAttributeProvider;
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     /**
+     * @param delegatePersonAttributeDao the DAO whose results the overrides apply to
+     */
+    public PortalRootPersonAttributeDao(IPersonAttributeDao delegatePersonAttributeDao) {
+        Validate.notNull(delegatePersonAttributeDao, "delegatePersonAttributeDao can not be null");
+        this.delegatePersonAttributeDao = delegatePersonAttributeDao;
+    }
+
+    /**
      * @return the delegatePersonAttributeDao
      */
     public IPersonAttributeDao getDelegatePersonAttributeDao() {
         return delegatePersonAttributeDao;
-    }
-
-    /**
-     * @param delegatePersonAttributeDao the delegatePersonAttributeDao to set
-     */
-    @Required
-    public void setDelegatePersonAttributeDao(IPersonAttributeDao delegatePersonAttributeDao) {
-        Validate.notNull(delegatePersonAttributeDao, "delegatePersonAttributeDao can not be null");
-        this.delegatePersonAttributeDao = delegatePersonAttributeDao;
     }
 
     @Autowired

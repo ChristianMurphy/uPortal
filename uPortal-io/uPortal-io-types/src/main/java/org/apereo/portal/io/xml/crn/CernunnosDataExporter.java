@@ -23,7 +23,7 @@ import org.danann.cernunnos.Task;
 import org.danann.cernunnos.TaskResponse;
 import org.danann.cernunnos.runtime.RuntimeRequestResponse;
 import org.dom4j.Element;
-import org.springframework.beans.factory.annotation.Required;
+import org.springframework.util.Assert;
 
 /** Generic export impl that support Cernunnous Tasks. */
 public class CernunnosDataExporter extends AbstractDom4jExporter {
@@ -31,15 +31,20 @@ public class CernunnosDataExporter extends AbstractDom4jExporter {
     private String idAttributeName;
     private Function<Tuple<String, Element>, String> fileNameFunction;
 
-    @Required
     public void setIdAttributeName(String idAttributeName) {
         this.idAttributeName = idAttributeName;
     }
 
     /** The CRN task to execute to perform the export */
-    @Required
     public void setTask(Task task) {
         this.task = task;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        super.afterPropertiesSet();
+        Assert.state(this.idAttributeName != null, "The property 'idAttributeName' is required");
+        Assert.state(this.task != null, "The property 'task' is required");
     }
 
     /**

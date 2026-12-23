@@ -20,8 +20,8 @@ import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.util.Assert;
 
 /**
@@ -30,7 +30,7 @@ import org.springframework.util.Assert;
  *
  * @since 4.2
  */
-public class ProfileFNamePredicate implements Predicate<HttpServletRequest> {
+public class ProfileFNamePredicate implements Predicate<HttpServletRequest>, InitializingBean {
 
     protected final Logger logger = LoggerFactory.getLogger(getClass());
 
@@ -74,9 +74,14 @@ public class ProfileFNamePredicate implements Predicate<HttpServletRequest> {
         this.userInstanceManager = userInstanceManager;
     }
 
-    @Required
     public void setProfileFNameToMatch(final String profileFNameToMatch) {
         this.profileFNameToMatch = profileFNameToMatch;
+    }
+
+    @Override
+    public void afterPropertiesSet() {
+        Assert.state(
+                this.profileFNameToMatch != null, "The property 'profileFNameToMatch' is required");
     }
 
     @Override

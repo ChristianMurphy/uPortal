@@ -27,7 +27,6 @@ import org.apereo.portal.url.IPortalRequestUtils;
 import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Required;
 import org.springframework.stereotype.Service;
 
 /** Helper methods for the login portlet webflow. */
@@ -55,7 +54,6 @@ public class LoginPortletHelper {
 
     private Map<String, String> mappings = Collections.<String, String>emptyMap();
 
-    @Required
     @Resource(name = "profileKeyMappings")
     public void setProfileMappings(Map<String, String> mappings) {
         Validate.notNull(mappings);
