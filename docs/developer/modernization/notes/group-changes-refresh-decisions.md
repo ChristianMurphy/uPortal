@@ -9,9 +9,11 @@ Branch `fix/group-changes-refresh-decisions` in uPortal, on top of `fix/decision
 
 A permission answer depends on the groups of the person, and for a portlet on its categories. The
 caches of groups are emptied when the members of a group change. The cached answers weren't, so they
-followed a change of members when they expired: after up to 180 s in `PRINCIPAL_HAS_PERMISSION` and
-up to 300 s in `HAS_UNBLOCKED_GRANT`, which the first one is computed from. The groups of a target
-have a cache of their own, `ENTITY_PARENTS_CACHE` (180 s).
+followed a change of members when they expired. `PRINCIPAL_HAS_PERMISSION` (180 s) is computed from
+`HAS_UNBLOCKED_GRANT` (300 s), so an old answer could stay for 480 s. The second cache also has an
+entry for each group on the way to the permission, computed from the entry of the next one. Each such
+group adds up to 300 s. The groups of a target have a cache of their own, `ENTITY_PARENTS_CACHE`
+(180 s).
 
 ## Change
 
@@ -24,6 +26,12 @@ have a cache of their own, `ENTITY_PARENTS_CACHE` (180 s).
   service itself, because it is below the security modules.
 * `AuthorizationImpl` has the marker in the keys of `ENTITY_PARENTS_CACHE`. That cache isn't
   replicated, and now the groups of a target go out of use together with the answers.
+* `RDBMEntityGroupStore` clears its cache of searches when a group is saved or deleted, and
+  `ehcache.xml` sends that to the other nodes. A search kept the key of a deleted group for 300 s.
+  When a group with the same name was imported again, `EntityService` asked for the old key, got no
+  group, and the REST API answered 500. The store does this itself, because a new name or a group
+  without members doesn't send an event. `ParentGroupsCacheGuard` keeps out a result that a search read
+  before the change.
 
 ## Choices
 
@@ -55,21 +63,24 @@ to 18 on 4 cores).
 | 3 | 86.5 s | 87.7 s |
 
 There is no difference beyond the noise. In a running portal the cost is a round of fresh checks after
-each changed group, as after a permission change.
+each changed group, as after a permission change. At about 90 group changes a second, a page took 321
+ms in place of 239 ms (measured in the review).
 
 ## Evidence
 
 * `GroupChangesRefreshDecisionsTest` has two nodes with the real group store, group service and
-  `AuthorizationImpl` on one HSQLDB. Its 12 cases cover a member added and removed, a group in a
+  `AuthorizationImpl` on one HSQLDB. Its first 12 cases cover a member added and removed, a group in a
   group, a deleted group and a changed category, each at the next request, and the removals on the
-  second node. A change without a transaction sends one event, and so does one within a caller's transaction. A
-  change of three members sends one too. A change that is rolled back sends none. In one case another check runs between
-  the commit and the event, and its answer isn't used afterwards.
+  second node. Two more cases search for a group that was deleted and saved again under the same name,
+  on both nodes, and for one that is deleted while the search runs. A change without a transaction
+  sends one event, and so does one within a caller's transaction. A change of three members sends one
+  too, and one that is rolled back sends none. In one case another check runs between the commit and
+  the event, and its answer isn't used afterwards.
 * The next request of a signed-in user in a running portal, while another JVM of the same JGroups
   cluster imports: 200 after the user was added to a group with the permission, and 403 after the user
   was taken out.
 
-Seeded faults, each in a copy of the code:
+Seeded faults, each in a copy of the code, run before the two cases of the search were added:
 
 | Fault | `GroupChangesRefreshDecisionsTest` (12) |
 | --- | --- |
@@ -86,14 +97,19 @@ Seeded faults, each in a copy of the code:
 * PAGS groups can be changed in the portal, by the REST API and by an import. The definition is saved
   at once. The memberships follow when these caches expire, one after the other:
   `EntityPersonAttributesGroupStore.pagsGroup`, `EntityPersonAttributesGroupStore.membership` and
-  `GroupMemberImpl.parentGroups` (300 s each), then the permission answers. The event alone would
+  `GroupMemberImpl.parentGroups` (300 s each), then the permission answers. That is up to 1380 s, and 300 s more for each group in
+  between. The event alone would
   compute the answers again from these same caches. They would have to be emptied first, after the
   outermost commit and on every node. The caches of the PAGS store are local today. They
   also need a replicator, and the PAGS store needs a guard against late puts like
   `ParentGroupsCacheGuard`. That is a change of its own.
 * `ParentGroupsCacheGuard` works within a node. A node that read a group's members just before another
-  node changed them can cache them just after the removal arrived. They stay until they expire
-  (`parentGroups`: 300 s).
+  node changed them can cache them just after the removal came. These caches are filled from each other,
+  and their times add up: `parentGroupEntity` (300 s), `parentGroups`
+  (300 s), `HAS_UNBLOCKED_GRANT` (300 s) and `PRINCIPAL_HAS_PERMISSION` (180 s). That is up to 1080 s for
+  a member of the group with the permission. A group in between adds up to 300 s more, because
+  `HAS_UNBLOCKED_GRANT` has an entry for each group on the way. The same case had the same limit before
+  this branch. The next permission or group change on any node ends the share of the last two caches.
 
 ## Proposed LOG rows
 
@@ -101,3 +117,5 @@ Seeded faults, each in a copy of the code:
 | --- | --- | --- | --- |
 | (new) | Security | A change of a group's members, or a deleted group, reached the cached permission answers only when they expired | **Fixed** (`fix/group-changes-refresh-decisions`). The group service sends one event for each change, after the commit and the evictions, and the permission answers are refreshed on every node. |
 | (new) | Groups | A changed PAGS definition reaches memberships when `pagsGroup`, `membership` and `parentGroups` expired one after the other (300 s each), and the permission answers after that | Open. Empty the three caches of the PAGS store and `parentGroups` after the commit, on every node, then publish `GroupMembersChangedEvent`. |
+| (new) | Groups | A group that is deleted and imported again under the same name made a search in the REST API answer 500 for up to 300 s, because the cache of searches had the old key. Since the cache was added in 2019 (4e61dbc299, first released in 5.8.1) | **Fixed** (`fix/group-changes-refresh-decisions`). The store clears that cache when a group is saved or deleted, on every node. |
+| (new) | API | `DELETE /api/entity/user/{name}` answers 204, but the user isn't removed. A signed-in user's session goes on. A name without a user gets the same answer. `UserImporterExporter.deleteData` only returns null. It has done so since the class was written in 2011 (c88f1854f1, first released in 4.0). The import/export portlet used `delete-user.crn` before. The other importers do not have this fault. Portlets, portlet types, stylesheets and event aggregation settings are really removed. For permission owners the call throws `UnsupportedOperationException` (since 2011, 431ca535c8). A key that doesn't exist also gets 204 for portlets, portlet types and stylesheets | Open. Remove the user with `IUserIdentityStore.removePortalUID`, and answer 404 when there is none. |
