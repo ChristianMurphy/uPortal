@@ -14,15 +14,19 @@
  */
 package org.apereo.portal.cache.invalidation;
 
+import java.util.Collection;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Gives an entry's tag, such as the person a membership entry belongs to, so that all entries with
+ * Gives an entry's tags, such as the person a membership entry belongs to, so that all entries with
  * one tag can be removed at once on every node. Each node computes the tags of its own entries.
  */
 @FunctionalInterface
 public interface EntryTagger {
 
-    /** The entry's tag, or null if it has none. It must not block. */
-    @Nullable Object tagOf(Object key, @Nullable Object value);
+    /**
+     * The entry's tags, empty if it has none. It must not block, and it must give the same tags
+     * each time it gets the same key and value.
+     */
+    Collection<?> tagsOf(Object key, @Nullable Object value);
 }
