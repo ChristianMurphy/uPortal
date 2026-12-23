@@ -2474,3 +2474,25 @@ apply to it as well.
 * A site that added links in `WEB-INF/flows/portal-administration/administrativeLinks.jsp` adds them to
   a copy of the template `admin-pages/portal-administration/show.html`. The links' texts are messages,
   whose keys start with `admin.portal-administration.`.
+
+## Permissions Administration is an admin page
+
+The Permissions Administration portlet (`permissionsmanager`) is now a server-rendered page at
+`/uPortal/admin/permissionsmanager`. As for the pages above, the portlet definition, its permissions
+and its links stay as they are. The page works without JavaScript.
+
+These things work differently:
+
+* The list of assignments needs the `VIEW_PERMISSIONS` permission. A site may have to grant it to the
+  people who use the page.
+* The target of a new assignment is found with a search in place of a field that suggests names. The
+  same goes for the question whether someone has a permission.
+* The answer to that question lists the targets of the permission that was asked for. The portlet listed
+  every permission of the person or group. A link leads to all of them.
+* The permission editor has a Save button. The portlet stored each choice at once.
+* The list of assignments has one field that filters by principal and target, and 50 rows on a page.
+
+The flow `WEB-INF/flows/permissions-administration/` and the context
+`PermissionsAdministration-portlet.xml` are gone. A site that changed the JSPs moves its changes to the
+templates in `admin-pages/permissions-administration/`. The REST calls under `/api` that the portlet used
+stay.
