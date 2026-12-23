@@ -25,10 +25,11 @@ import javax.persistence.EntityManagerFactory;
 import javax.persistence.Persistence;
 import org.apereo.portal.cache.hibernate.InvalidatingRegionFactory;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
-import org.apereo.portal.cache.invalidation.TwoLinkedServers;
+import org.apereo.portal.cache.invalidation.TwoServersOverJGroups;
 import org.apereo.portal.dao.portletlist.jpa.PortletList;
 import org.apereo.portal.events.aggr.dao.jpa.QuarterDetailImpl;
 import org.apereo.portal.security.provider.PersonImpl;
+import org.hibernate.SessionFactory;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -46,9 +47,9 @@ import org.junit.runners.Parameterized.Parameters;
  * it. The aggregation query regions with a configuration (quarters, terms, group and interval
  * settings) never expire, and the one for portlet definitions keeps a result for six hours.
  *
- * <p>Two nodes, each with the caches of cache-regions.properties ({@link TwoLinkedServers}), share
- * one database. The test delivers what node A sends to node B after each change. The query regions
- * are local, so the timestamps have to be enough.
+ * <p>Two nodes, each with the caches of cache-regions.properties ({@link TwoServersOverJGroups}),
+ * share one database. Node B applies what node A sends when the test says so. The query regions are
+ * local, so the timestamps have to be enough.
  */
 @RunWith(Parameterized.class)
 public class TimestampsReplicationTest {
@@ -77,7 +78,7 @@ public class TimestampsReplicationTest {
     private final Class<?> entity;
     private final IntFunction<Object> newEntity;
 
-    private final TwoLinkedServers servers = new TwoLinkedServers();
+    private TwoServersOverJGroups servers;
     private EntityManagerFactory nodeA;
     private EntityManagerFactory nodeB;
 
@@ -90,7 +91,8 @@ public class TimestampsReplicationTest {
     }
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
+        servers = new TwoServersOverJGroups();
         final Map<String, Object> schema = new HashMap<>();
         schema.put("hibernate.hbm2ddl.auto", "create-drop");
         nodeA = boot(servers.a(), schema);
@@ -105,7 +107,9 @@ public class TimestampsReplicationTest {
         if (nodeA != null) {
             nodeA.close();
         }
-        servers.close();
+        if (servers != null) {
+            servers.close();
+        }
     }
 
     @Test
@@ -124,6 +128,96 @@ public class TimestampsReplicationTest {
                         + " every update to the other nodes",
                 2,
                 rows(nodeB));
+    }
+
+    /**
+     * Node A's message is late: node B has changed the table itself by then. Had node B gone back
+     * to the time of node A's change, a result that it cached between the two changes would count
+     * as current.
+     */
+    @Test
+    public void aLateMessageDoesNotHideTheNodesOwnChange() throws InterruptedException {
+        assertEquals(0, rows(nodeB));
+        add(nodeA, 1);
+        servers.b().getCache(queryRegion()).clear();
+        assertEquals("Node B reads node A's row", 1, rows(nodeB));
+        add(nodeB, 2);
+
+        servers.deliver();
+
+        assertEquals("Node B sees its own row", 2, rows(nodeB));
+    }
+
+    /** The same order, with node B's query and its change in one transaction. */
+    @Test
+    public void aLateMessageDoesNotHideAChangeAfterAQueryInOneTransaction()
+            throws InterruptedException {
+        for (boolean beforeTheCommit : new boolean[] {true, false}) {
+            servers.b().getCache(queryRegion()).clear();
+            final int before = rows(nodeA);
+            add(nodeA, before + 1);
+            final EntityManager entityManager = nodeB.createEntityManager();
+            try {
+                entityManager.getTransaction().begin();
+                assertEquals(before + 1, rows(entityManager));
+                entityManager.persist(newEntity.apply(before + 2));
+                entityManager.flush();
+                if (beforeTheCommit) {
+                    servers.deliver();
+                }
+                entityManager.getTransaction().commit();
+            } finally {
+                entityManager.close();
+            }
+            Thread.sleep(5);
+            servers.deliver();
+
+            assertEquals("Node B sees its own row", before + 2, rows(nodeB));
+        }
+    }
+
+    /** Node B caches the old result while node A's change isn't committed. */
+    @Test
+    public void aResultFromBeforeTheCommitGoesWithTheMessage() throws InterruptedException {
+        final EntityManager entityManager = nodeA.createEntityManager();
+        try {
+            entityManager.getTransaction().begin();
+            entityManager.persist(newEntity.apply(1));
+            entityManager.flush();
+            servers.deliver();
+            assertEquals("Node B, before the commit", 0, rows(nodeB));
+            entityManager.getTransaction().commit();
+        } finally {
+            entityManager.close();
+        }
+
+        servers.deliver();
+
+        assertEquals("Node B, after the message", 1, rows(nodeB));
+    }
+
+    /**
+     * Hibernate marks the table as changed for 60 seconds before the commit. If the mark reached
+     * node B, it would not use its query cache for that long.
+     */
+    @Test
+    public void theQueryCacheIsUsedAgainRightAfterTheMessage() throws InterruptedException {
+        for (int row = 1; row <= 3; row++) {
+            add(nodeA, row);
+            servers.deliver();
+            assertEquals(row, rows(nodeB));
+            final long hits = hits();
+            assertEquals(row, rows(nodeB));
+            assertEquals("Node B's hits after change " + row, hits + 1, hits());
+        }
+    }
+
+    private long hits() {
+        return nodeB.unwrap(SessionFactory.class).getStatistics().getQueryCacheHitCount();
+    }
+
+    private String queryRegion() {
+        return (prefix.isEmpty() ? "" : prefix + ".") + entity.getName() + ".Query";
     }
 
     private static PortletList portletList(int number) {
@@ -155,16 +249,20 @@ public class TimestampsReplicationTest {
     private int rows(EntityManagerFactory node) throws InterruptedException {
         final EntityManager entityManager = node.createEntityManager();
         try {
-            return entityManager
-                    .createQuery("select e from " + entity.getSimpleName() + " e")
-                    .setHint("org.hibernate.cacheable", true)
-                    .setHint("org.hibernate.cacheRegion", entity.getName() + ".Query")
-                    .getResultList()
-                    .size();
+            return rows(entityManager);
         } finally {
             entityManager.close();
             Thread.sleep(5);
         }
+    }
+
+    private int rows(EntityManager entityManager) {
+        return entityManager
+                .createQuery("select e from " + entity.getSimpleName() + " e")
+                .setHint("org.hibernate.cacheable", true)
+                .setHint("org.hibernate.cacheRegion", entity.getName() + ".Query")
+                .getResultList()
+                .size();
     }
 
     private EntityManagerFactory boot(
@@ -172,7 +270,8 @@ public class TimestampsReplicationTest {
         final Map<String, Object> properties = new HashMap<>();
         properties.put("javax.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
         properties.put(
-                "javax.persistence.jdbc.url", "jdbc:hsqldb:mem:TimestampsReplicationTest." + unit);
+                "javax.persistence.jdbc.url",
+                "jdbc:hsqldb:mem:TimestampsReplicationTest." + unit + ";hsqldb.tx=mvcc");
         properties.put("javax.persistence.jdbc.user", "sa");
         properties.put("javax.persistence.jdbc.password", "");
         properties.put(
@@ -180,6 +279,7 @@ public class TimestampsReplicationTest {
                 new InvalidatingRegionFactory(cacheManager));
         properties.put("hibernate.cache.region_prefix", prefix);
         properties.put("hibernate.cache.use_query_cache", "true");
+        properties.put("hibernate.generate_statistics", "true");
         properties.putAll(extra);
         return Persistence.createEntityManagerFactory(unit, properties);
     }

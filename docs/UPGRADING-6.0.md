@@ -1265,8 +1265,12 @@ and lifetimes of `ehcache.xml`. Compare these with uPortal 5.17:
 
 * `default-update-timestamps-region` and `AggrEvents.default-update-timestamps-region` copy every
   value to the other servers. Without that a server could keep using a cached query result after
-  another server had changed the table, for up to six hours with portlet definitions. The clocks of
-  the servers have to agree, because each one compares a time from another server with its own.
+  another server had changed the table, for up to six hours with portlet definitions. A server that
+  receives such a message uses its own clock for the time of the change, so a difference between
+  the clocks doesn't matter here. Keep them in step anyway, for the logs and the stored dates. If a
+  server stops after a commit and before it sends the message, the others can use an old result
+  until the table changes again or the result expires. When a later message shows that one was
+  lost, or a split of the cluster heals, a server empties its query caches with the rest.
 * The query regions, whose names end with `.Query`, no longer send removals to the other servers.
   With the copied times each server finds out by itself that a result is old.
 * `org.jasig.cas.client.proxy.EhcacheBackedProxyGrantingTicketStorageImpl.cache` is gone with the

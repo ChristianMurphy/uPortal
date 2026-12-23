@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.LongSupplier;
 import org.jspecify.annotations.Nullable;
 import org.springframework.cache.support.AbstractValueAdaptingCache;
 import org.springframework.cache.support.NullValue;
@@ -52,6 +53,9 @@ public final class InvalidatingCache extends AbstractValueAdaptingCache {
     private final Cache<Object, Object> store;
     private final @Nullable TagIndex tags;
     private final @Nullable InvalidationChannel channel;
+
+    /** Gives the time that a copied time is stored as, or null. */
+    private volatile @Nullable LongSupplier clock;
 
     /**
      * @param tags the keys of each tag, for a region with a tagger. The store's eviction listener
@@ -127,6 +131,35 @@ public final class InvalidatingCache extends AbstractValueAdaptingCache {
             final Object stored = toEntry(value, null);
             replaced(key, storePut(key, stored), stored);
         }
+    }
+
+    /**
+     * Makes the region hold times of this node's clock alone, which only move forward. A time that
+     * another node sends is stored as the time at which it arrives, so the nodes' clocks don't have
+     * to agree.
+     *
+     * @param clock gives a larger number at each call
+     */
+    public void useClock(LongSupplier clock) {
+        this.clock = clock;
+    }
+
+    /**
+     * Stores the clock's time now for the key, and sends it to the other nodes. The clock is read
+     * within the change of the entry, so the time is later than any that arrived before.
+     */
+    public void putNow(Object key) {
+        final LongSupplier now = clock;
+        if (now == null) {
+            throw new IllegalStateException(region.getName() + " has no clock");
+        }
+        final Object stored = store.asMap().compute(key, (k, present) -> (Object) now.getAsLong());
+        replaced(key, null, stored);
+    }
+
+    /** Puts an entry that concerns this node only, and sends nothing. */
+    public void putHere(Object key, Object value) {
+        storePut(key, toEntry(value, null));
     }
 
     /**
@@ -333,14 +366,16 @@ public final class InvalidatingCache extends AbstractValueAdaptingCache {
      * Applies another node's put, of a value in its stored form. In a forward-only region a {@code
      * Long}, such as a Hibernate update timestamp, replaces a {@code Long} only when it is larger,
      * so a copy that arrives late can't move a table's timestamp back. A later write on this node
-     * still replaces it.
+     * still replaces it. With a {@linkplain #useClock clock}, the time of arrival counts and not
+     * the time that was sent.
      */
     void putLocally(Object key, Object value) {
-        if (region.isForwardOnly() && value instanceof Long) {
+        final LongSupplier now = clock;
+        if ((region.isForwardOnly() || now != null) && value instanceof Long) {
             store.asMap()
                     .merge(
                             key,
-                            value,
+                            now == null ? value : (Object) now.getAsLong(),
                             (present, copied) ->
                                     present instanceof Long && (Long) present > (Long) copied
                                             ? present
