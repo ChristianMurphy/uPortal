@@ -13,6 +13,7 @@ Dynamic Respondr Skin are below, for the owner to decide. Its code is as before.
 | Statistics, chart data | The JSON answer is the whole model, including the report form, whose dates are `java.time` values since 6.0 | The form writes its dates as `[2026,10,1]` | No. Upstream still has Joda-Time and its Jackson module |
 | Translator | `form.action` returns the hidden field called `action`. The portlet also refuses `multipart/form-data` | Reads the attribute and sends the form URL-encoded. An error now appears when saving fails, and every element with a value is filled | Yes, since 5.17.3 (`3c1a44517`). The upload type comes from the same commit. I didn't test how upstream's server answers it |
 | Marketplace, ratings | `entry.jsp` called jQuery's `modal()` | Call removed, since the dialog starts hidden | Yes, since 5.17.3 (`3c1a44517`) |
+| Marketplace, titles | The script put titles, captions and reviews into its strings without escaping them. A portlet called "What's new" couldn't be rated | They are escaped for JavaScript | Yes, for titles since 4.1.0 (`fd3157db0`), so older than the other Marketplace faults |
 | Marketplace, search | The search applied to the category column only | Searches every column | Yes, since 5.17.3 (`3c1a44517`) |
 | User Administration | `PersonFormValidator` didn't ask for a username | It does, before the account is stored | Yes, since 3.3.0-M1 (`a2b0cea15`), which added user creation. There the validator also never runs, because its bean has the wrong name (MOD-I195). A fix upstream needs the alias too |
 | Fragment Administration | The list's first line has the value `NONE`, and the helper signed in under any name | The helper signs in only as the owner of a fragment, and shows the list again otherwise | Yes, since 3.3.0-M1 (`376784aa4`), which made it a Web Flow. I didn't check the portlet from before that |
@@ -24,20 +25,23 @@ More about some of them:
 
 * `commandName` is the only attribute that `spring-form.tld` lost between 4.3.30 and 5.3.39, and
   `spring.tld` lost none. No other JSP or tag file uses it.
+* A username of no-break spaces counts as blank too.
+* `spring:message` formats a text even without a code, and drops its apostrophes. The page uses
+  `spring:escapeBody` for captions and reviews.
 * The dates' JSON is what Jackson 2.21.3 with its Joda-Time module and Spring 4.3.30 wrote for a
   `DateMidnight`, run with the jars that 5.17.9 uses.
 * The other classes with `java.time` getters don't reach a JSON view, as far as a search of the
   controllers shows. The exception is `PortletReleaseNotes`, which has a serializer of its own.
 * A stored message was sent without its code, because the script filled only the heading. The
-  server ignores a message if either is blank, and still answers 200. Both fields are
-  required in the form now.
+  server ignored a message if either was blank, and still answered 200. Both fields are
+  required in the form now, and the server answers 400.
 * The number of reviews and the average stay as they were right after a rating. I didn't look
   into when the portal counts them.
 
 ## Evidence
 
-* Unit tests, each seen to fail without its fix: `RemovedLibraryFeaturesTest` (`commandName`, and
-  Bootstrap plugins called through jQuery), `LoginTotalsStatisticsControllerTest`,
+* Unit tests, each seen to fail without its fix: `RemovedLibraryFeaturesTest` (`commandName`),
+  `MarketplacePageScriptsTest` (Bootstrap plugins called through jQuery, and text that isn't escaped), `LoginTotalsStatisticsControllerTest`,
   `PersonFormValidatorTest`, `FragmentAdministrationHelperTest`.
 * The Translator and the Marketplace search are scripts in the page. uPortal has no test setup for
   those, so their test is the Playwright spec in uPortal-start.
@@ -45,15 +49,30 @@ More about some of them:
   for each of these:
   * a portlet's translation, a new message and a changed one are saved
   * a failed save shows the error
-  * a rating is there after a reload
+  * a rating is there after a reload, also for a title with an apostrophe and a review with
+    quotes, a backslash and two lines
+  * a message with only spaces is refused
   * the search finds titles and categories
   * a blank username is refused, twice in a row
   * "Go" without a choice shows the fragment list again
   * all seven reports open, and the chart data answers 200
-* The HTTP replay against 5.17.9 has no unexplained difference, and uPortal-start doesn't need a new entry.
+* The HTTP replay against 5.17.9, run before the review's fixes, has no unexplained difference, and uPortal-start doesn't need a new entry.
 * All tests of the three changed modules, SpotBugs on the two with Java changes, `spotlessCheck`
   and ESLint pass.
 * Not checked: a drawn chart, because the page loads Google's library from the internet.
+
+## What upstream needs
+
+I checked with `git apply --check` against `45f199c30`. There are no upstream branches yet.
+
+| Fix | Commits here | Needed for upstream |
+| --- | --- | --- |
+| User Administration | `fb4f69ddf`, `56a08a963` | The code and messages apply. `PersonFormValidatorTest` doesn't exist there, and the one here also tests the check of the current password, which upstream lacks. Write a small test with only the username cases. Add the alias `accountFormValidator` to `flowsContext.xml`, or the validator never runs |
+| Fragment Administration | `acf49d860` | The code and the test apply. In `uPortal-api-internal/build.gradle`, add `testImplementation "${portletApiDependency}"` in place of the Pluto project that this branch adds |
+| Marketplace | `a47c869c6`, `cda947793`, `7df67c214` | The pages of the first commit apply. Fold in the second one and leave out `RemovedLibraryFeaturesTest` |
+| Translator | `8fd2fba51`, `af3c59198` | The first applies as it is, and the second goes on top of it |
+
+I didn't build or run any of these on upstream.
 
 ## Assertions of `test/admin-portlet-specs` that change
 
@@ -151,7 +170,7 @@ the style away from every page.
 | --- | --- | --- | --- |
 | MOD-I? | Statistics | No report opened, because of `commandName`. The chart data answered 503, because of `java.time` dates in the report form. | Fixed on `fix/admin-portlet-regressions`. Regressions of 6.0 only. |
 | MOD-I? | Translator | It couldn't save a translation, and didn't say so. | Fixed on the same branch. Upstream has it since 5.17.3. |
-| MOD-I? | Marketplace | It couldn't save a rating, and searched categories only. | Fixed on the same branch. Upstream has both since 5.17.3. |
+| MOD-I? | Marketplace | It couldn't save a rating, and searched categories only. A title with an apostrophe couldn't be rated either. | Fixed on the same branch. Upstream has the first two since 5.17.3, and the third since 4.1.0. |
 | MOD-I? | User Administration | The empty form of a new user stored an account with a blank name. | Fixed on the same branch. Upstream has it since 3.3.0-M1. |
 | MOD-I? | Fragment Administration | "Go" without a choice signed an administrator in as a new user called NONE. | Fixed on the same branch. Upstream has it since 3.3.0-M1. |
 | MOD-I? | Skins | Dynamic skins compile LESS, and uPortal's skins are SCSS since 5.17.3. | Open. The options are SCSS, CSS custom properties or removal. |
