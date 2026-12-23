@@ -376,4 +376,17 @@ public class PickersTest {
         mvc.perform(ADMIN, get(URL + "/user?username=kim")).andExpect(status().isOk());
         mvc.perform(ADMIN, get(URL + "/user?username=hidden")).andExpect(status().isNotFound());
     }
+
+    @Test
+    public void findsNobodyByAPattern() throws Exception {
+        // The person directory takes a * for any text
+        when(people.findPerson(any(), eq("*"))).thenThrow(new IllegalStateException("7 people"));
+        when(people.findPerson(any(), eq("facult*")))
+                .thenReturn(new NamedPersonImpl("faculty", Map.of()));
+
+        for (final String username : List.of("*", "facult*")) {
+            mvc.perform(ADMIN, get(URL + "/user").param("username", username))
+                    .andExpect(status().isNotFound());
+        }
+    }
 }
