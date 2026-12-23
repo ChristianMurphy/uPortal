@@ -1910,15 +1910,16 @@ for each group between the person and the group with the permission.
 
 **A search for a group shows a change at once.** A search kept its result for 300 s, also when a
 group in it was deleted. After an import that made a new group of the same name, the search in the
-REST API answered 500 until then. The results are now removed whenever a group is saved or deleted.
-In a cluster with your own `ehcache.xml`, add the JGroups replicator to
-`org.apereo.portal.groups.RDBMEntityGroupStore.search`, with the settings of the two caches above.
+REST API answered 500 until then. The results are now removed whenever a group is saved, imported
+or deleted. A script of your own that writes to `UP_GROUP` has to call
+`RDBMEntityGroupStore.forgetSearches()` after its commit. The cache
+`org.apereo.portal.groups.RDBMEntityGroupStore.search` sends its removals to the other nodes now.
 
 An import from the command line runs in its own JVM. With
 `org.apereo.portal.cache.cluster.enabled=false` a running portal isn't told about it, so restart the
-portal after you import permissions. With clustering on, the import joins the JGroups cluster
-and sends its removals to the running nodes, if it uses the same database and can connect
-to their JGroups ports.
+portal after you import permissions. With clustering on, the import joins the JGroups cluster and
+sends its removals to the running nodes, if it uses the same database and can connect to their
+JGroups ports.
 
 The marker's cache has no time to live. When the marker goes, every permission decision and
 permission set is computed again. In your own properties, don't give it one, and keep

@@ -16,15 +16,18 @@ package org.apereo.portal.io.xml;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Arrays;
@@ -33,6 +36,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import javax.xml.namespace.QName;
+import javax.xml.transform.stream.StreamSource;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
@@ -47,6 +51,7 @@ import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.oxm.Unmarshaller;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -151,13 +156,17 @@ public class ImportPermissionTargetsTest {
                     statement.execute(line);
                 }
             }
-            // The kinds of principals that a permission can have
+            // The kinds of principals and of members of groups
             statement.execute(
                     "INSERT INTO UP_ENTITY_TYPE VALUES (2, 'org.apereo.portal.security.IPerson',"
                             + " 'IPerson')");
             statement.execute(
                     "INSERT INTO UP_ENTITY_TYPE VALUES (3, 'org.apereo.portal.groups.IEntityGroup',"
                             + " 'IEntityGroup')");
+            statement.execute(
+                    "INSERT INTO UP_ENTITY_TYPE VALUES (4,"
+                            + " 'org.apereo.portal.portlet.om.IPortletDefinition',"
+                            + " 'IPortletDefinition')");
             // VersionVerifier compares these with the productVersions of applicationContext.xml
             int id = 0;
             for (String unit : Arrays.asList("PortalDb", "RawEventsDb", "AggrEventsDb")) {
@@ -239,5 +248,42 @@ public class ImportPermissionTargetsTest {
                         admin.hasPermission(IPermission.PORTAL_SYSTEM, activity, type.getTypeId()));
             }
         }
+    }
+
+    /** The search for the missing group is cached, also when the import that needs it fails. */
+    @Test
+    public void aPermissionCanBeImportedAfterItsMissingGroup() throws SQLException {
+        final String permission =
+                "<permission-set script=\"classpath://org/apereo/portal/io/import-permission_set_v5-0.crn\">"
+                        + "<owner>UP_SYSTEM</owner>"
+                        + "<principal-type>org.apereo.portal.groups.IEntityGroup</principal-type>"
+                        + "<principal><group>Late</group></principal><activity>VIEW</activity>"
+                        + "<target permission-type=\"GRANT\"><literal>late</literal></target>"
+                        + "</permission-set>";
+        final Throwable refused =
+                assertThrows(RuntimeException.class, () -> importData(permission));
+        assertEquals(
+                "No group with the specified name was found:  Late",
+                NestedExceptionUtils.getMostSpecificCause(refused).getMessage());
+
+        importData(
+                "<group script=\"classpath://org/apereo/portal/io/import-group_membership_v5-0.crn\">"
+                        + "<name>Late</name><entity-type>org.apereo.portal.security.IPerson</entity-type>"
+                        + "<creator>system</creator><description>Late</description></group>");
+        importData(permission);
+
+        try (Statement statement = database.createStatement();
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT PRINCIPAL_KEY, GROUP_ID FROM UP_PERMISSION, UP_GROUP"
+                                        + " WHERE TARGET = 'late' AND GROUP_NAME = 'Late'")) {
+            assertTrue(rows.next());
+            assertEquals("local." + rows.getString("GROUP_ID"), rows.getString("PRINCIPAL_KEY"));
+        }
+    }
+
+    private static void importData(String xml) {
+        context.getBean(IPortalDataHandlerService.class)
+                .importData(new StreamSource(new StringReader(xml), "test.xml"));
     }
 }

@@ -32,6 +32,11 @@ group adds up to 300 s. The groups of a target have a cache of their own, `ENTIT
   group, and the REST API answered 500. The store does this itself, because a new name or a group
   without members doesn't send an event. `ParentGroupsCacheGuard` keeps out a result that a search read
   before the change.
+* The import of groups writes to `UP_GROUP` with its own SQL. It now calls
+  `RDBMEntityGroupStore.forgetSearches()` after the commit. Before, an import of a permission for a
+  missing group cached the empty search. The permission was then refused for up to 300 s, also after
+  the group was imported. `ImportPermissionTargetsTest` imports in that order. All formats of groups go
+  through the same script.
 
 ## Choices
 
@@ -117,5 +122,5 @@ Seeded faults, each in a copy of the code, run before the two cases of the searc
 | --- | --- | --- | --- |
 | (new) | Security | A change of a group's members, or a deleted group, reached the cached permission answers only when they expired | **Fixed** (`fix/group-changes-refresh-decisions`). The group service sends one event for each change, after the commit and the evictions, and the permission answers are refreshed on every node. |
 | (new) | Groups | A changed PAGS definition reaches memberships when `pagsGroup`, `membership` and `parentGroups` expired one after the other (300 s each), and the permission answers after that | Open. Empty the three caches of the PAGS store and `parentGroups` after the commit, on every node, then publish `GroupMembersChangedEvent`. |
-| (new) | Groups | A group that is deleted and imported again under the same name made a search in the REST API answer 500 for up to 300 s, because the cache of searches had the old key. Since the cache was added in 2019 (4e61dbc299, first released in 5.8.1) | **Fixed** (`fix/group-changes-refresh-decisions`). The store clears that cache when a group is saved or deleted, on every node. |
+| (new) | Groups | A group that is deleted and imported again under the same name made a search in the REST API answer 500 for up to 300 s, because the cache of searches had the old key. Since the cache was added in 2019 (4e61dbc299, first released in 5.8.1) | **Fixed** (`fix/group-changes-refresh-decisions`). The cache is cleared when a group is saved, imported or deleted, on every node. |
 | (new) | API | `DELETE /api/entity/user/{name}` answers 204, but the user isn't removed. A signed-in user's session goes on. A name without a user gets the same answer. `UserImporterExporter.deleteData` only returns null. It has done so since the class was written in 2011 (c88f1854f1, first released in 4.0). The import/export portlet used `delete-user.crn` before. The other importers do not have this fault. Portlets, portlet types, stylesheets and event aggregation settings are really removed. For permission owners the call throws `UnsupportedOperationException` (since 2011, 431ca535c8). A key that doesn't exist also gets 204 for portlets, portlet types and stylesheets | Open. Remove the user with `IUserIdentityStore.removePortalUID`, and answer 404 when there is none. |

@@ -74,6 +74,10 @@
                             <insert-parameter value="${crn(generate-group-id.crn)}"/>
                         </sql-upsert>
                     </sql-transaction>
+                    <!-- An earlier search may not have found the group -->
+                    <groovy>
+                        <script>org.apereo.portal.groups.RDBMEntityGroupStore.forgetSearches()</script>
+                    </groovy>
                 </with-attribute>
             </subtasks>
         </with>
