@@ -27,17 +27,18 @@ released in 5.17.3. It sends the widths only, and `[100, 0]` for one column.
 The page sends one width for each column that stays. When a request has fewer widths than the tab
 has columns and no `deleted[]`, `changeColumns` chooses the columns to delete:
 
-* It takes the last columns that the user may delete, if a column that stays can take their
-  portlets. A column with a portlet that may not move is skipped, as in 5.17.2. So is one with a
-  folder from a fragment, which can't be copied. If only one column takes portlets, it stays.
+* It takes the last columns that the user may delete, if one of the other columns can take their
+  portlets. A column with a portlet that may not move is skipped, as in 5.17.2. If only one column
+  takes portlets, it stays.
 * Their portlets go to the end of the last column that stays, in the order of the page. If it
   doesn't take them, the next one to its left is tried.
 * If the tab doesn't have enough such columns, the answer is 403 and the layout stays as it was. The
   page then shows the message of MOD-I534.
 
 A request with `deleted[]` works as before, with two differences. It used to ignore a refused
-move or delete, and a portlet could be lost with its column. That is a 403 now. The user's own
-portlets are moved and no longer copied, so they keep their ids and what is stored under them.
+move or delete, and a portlet could be lost with its column. That is a 403 now. All portlets are
+moved and no longer copied. The user's preferences and window states are stored under the node id,
+which a move doesn't change.
 
 ### Server or page
 
@@ -50,45 +51,64 @@ this way.
 There, the portlets went to the first column that takes them, not to the last one that stays. The
 method's own comment names the last one, and so did the request for this change.
 
-### Copies of a fragment's portlets
+### A fragment's portlets
 
-When a layout is loaded, the deletion of a fragment's column comes before the user's moves, and it
-takes the fragment's own portlets in it along. A moved portlet would be gone at the next sign-in. So
-the user gets a copy of them, as in 5.17.2. A copy has a new id, and later changes in the fragment
-don't reach it.
+A deleted column of a fragment used to take the fragment's own portlets along at the next sign-in,
+even when they had been moved out of it. An earlier version of this branch gave the user copies of
+them, as 5.17.2 did. A trial on a local portal showed that a copy starts without the user's time zone
+in Calendar and without its minimized window. `fix/layout-keep-moved-fragment-portlet` repairs the
+cause, so this branch builds on it and moves them.
+
+They are still the fragment's portlets. When its owner later removes one, it goes for the user too. It
+also goes when the owner locks it in its original column, since the user removed that column. A copy
+would have stayed in both cases.
 
 ## Evidence
 
 * `RDBMDistributedLayoutStoreCharacterizationTest` has four new tests against a real layout manager
   and HSQLDB, which read the layout again after a new sign-in. They fail without the change.
-  `aColumnWithAPortletThatMayNotMoveStays` also fails when the fragment's portlets are moved and not
-  copied.
-* After the review, two more tests cover a first column that takes no portlets, and a fragment's
-  folder in the last column. Both were a 403 although another column could go.
+* After the review, `aColumnThatTakesNoPortletsGoesBeforeTheOneThatDoes` covers a first column that
+  takes no portlets. It was a 403 although another column could go.
+* With the move in place of the copy, five more tests cover the ids after three columns became one, a
+  fragment's folder, the owner's later changes, a portlet that the user may not see, and a failure
+  after the portlets had moved. Three of them fail with the copies.
 * `UpdatePreferencesServletMissingNodeTest` has two new tests for the refusals, which fail without
   the change.
 * `tests/ux/smoke/gallery-columns.spec.ts` in uPortal-start (branch of the same name) goes from three
-  columns to two and to one, and checks the message for a failed change. It passes on a local
-  portal. All the changes in the table above work there too.
+  columns to two and to one, and checks the message for a failed change. Then it chooses a layout
+  again, which fails with the earlier script. Another test saves a time zone in Calendar and hides its
+  content on the Welcome tab. Both are still there after the tab went to one column and two new
+  sign-ins.
+  They pass on a local portal. All the changes in the table above work there too.
 
 ## Left
 
-A portlet can still be lost in one case. A user moves a fragment's portlet from its column to
-another, and later removes the column that it came from. It is there until the next sign-in, and
-then it is gone, as a trial with Calendar on the Welcome tab showed. `changeColumns` can't see which
-column a moved portlet came from. A fix belongs in `PLFIntegrator`, which merges the user's changes
-into the fragments. From reading the code, 5.17.2 does the same.
+* A moved portlet doesn't come back after the user loses the permission to see it for a while. The
+  sign-in in that time removes the record of the move, and the original column is deleted. A trial on
+  HSQLDB with Calendar on the Welcome tab showed it. The user can add the portlet again. The same
+  holds for any portlet that was moved out of a removed column, and a repair belongs in
+  `PositionManager`.
+* The form for the time zone in Calendar's settings doesn't save. `editCalendars.jsp` of
+  CalendarPortlet 2.7.4 passes the URL from `portlet:actionURL`, which is escaped already, to Spring's
+  `form:form`, which escapes it again. The page has `&amp;amp;pP_action=editPreferences`, and the
+  request comes without its action. The test in `gallery-columns.spec.ts` corrects the URL. uPortal
+  5.17.9 has the same page, as its quickstart showed on this machine.
 
 ## Upstream
 
 The gallery script and `UpdatePreferencesServlet.changeColumns` of 5.17.3 and later need this.
-Upstream needs the restore after a failed action (MOD-I535) first. Without it, a refusal after the
-first move leaves the moved portlets in the session, and the next save writes them. `[100, 0]` from
-an old page in the browser's cache still gives two columns.
+Upstream needs the restore after a failed action (MOD-I535) and
+`fix/layout-keep-moved-fragment-portlet` first. Without the restore, a refusal after the first move
+leaves the moved portlets in the session, and the next save writes them. Without the other branch, a
+fragment's moved portlets are gone at the next sign-in. `[100, 0]` from an old page in the browser's
+cache still gives two columns.
 
 ## Proposed LOG rows
 
 | Row | Status |
 | --- | --- |
-| MOD-I? | Regression since 5.17.3. The Customize panel can't reduce a tab's columns: three to two or one is refused, and two to one keeps the second column at a width of 0. **Fixed** on `fix/gallery-fewer-columns` in both repositories. |
-| MOD-I? | DLM. A fragment's portlet that the user moved to another column is gone at the next sign-in after the user removes the column it came from. **Open.** |
+| MOD-I? | Regression since 5.17.3. The Customize panel can't reduce a tab's columns: three to two or one is refused, and two to one keeps the second column at a width of 0. **Fixed** on `fix/gallery-fewer-columns-r2` in both repositories. |
+| MOD-I? | DLM. A fragment's portlet that the user moved to another column was gone at the next sign-in after the user removed the column it came from, since 2.5. **Fixed** on `fix/layout-keep-moved-fragment-portlet`. |
+| MOD-I? | DLM. A fragment's portlet that the user moved to a column of their own returns to its original column after the user removes their own column. **Open** (`notes/layout-keep-moved-fragment-portlet.md`). |
+| MOD-I? | DLM. A fragment's portlet that was moved out of a removed column doesn't come back after a sign-in without the permission to see it. **Open.** |
+| MOD-I? | Calendar. The time zone in the settings can't be saved, because `editCalendars.jsp` in CalendarPortlet 2.7.4 escapes the form's URL twice. 5.17.9 has it too. **Open.** |
