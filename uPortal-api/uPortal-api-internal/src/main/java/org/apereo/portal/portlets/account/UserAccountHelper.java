@@ -51,6 +51,7 @@ import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.apereo.portal.portletpublishing.xml.Preference;
 import org.apereo.portal.portlets.StringListAttribute;
 import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.security.IPortalPasswordService;
@@ -67,6 +68,7 @@ import org.apereo.services.persondir.IPersonAttributes;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
 @Component("userAccountHelper")
@@ -104,6 +106,7 @@ public class UserAccountHelper {
     private IPasswordResetNotification passwordResetNotification;
     private IPersonAttributeDao personAttributeDao;
     private IUserIdentityStore userIdentityStore;
+    private IPermissionStore permissionStore;
     private String loginPortletFolderName = "welcome";
     private Duration resetTokenLifetime = Duration.ofHours(1);
     private Clock clock = Clock.systemUTC();
@@ -166,6 +169,11 @@ public class UserAccountHelper {
     @Autowired
     public void setUserIdentityStore(IUserIdentityStore userIdentityStore) {
         this.userIdentityStore = userIdentityStore;
+    }
+
+    @Autowired
+    public void setPermissionStore(IPermissionStore permissionStore) {
+        this.permissionStore = permissionStore;
     }
 
     @Value("${org.apereo.portal.folder.login-layout:welcome}")
@@ -281,14 +289,18 @@ public class UserAccountHelper {
         if (BlankText.looksBlank(username)) {
             return "please.enter.username";
         }
+        if (BlankText.hasInvisible(username)) {
+            return "username.invisible.character";
+        }
         if (BlankText.hasBlankEnd(username)) {
             return "username.space.at.end";
         }
         if (username.length() > MAX_USERNAME_LENGTH) {
             return "username.too.long";
         }
-        if (PersonFactory.getGuestUsernames().stream()
-                .anyMatch(guest -> guest.trim().equalsIgnoreCase(username))) {
+        if (username.equalsIgnoreCase(PersonFactory.createSystemPerson().getUserName())
+                || PersonFactory.getGuestUsernames().stream()
+                        .anyMatch(guest -> guest.trim().equalsIgnoreCase(username))) {
             return "username.reserved";
         }
         if (isLocalAccount(username)) {
@@ -297,7 +309,18 @@ public class UserAccountHelper {
         if (accountDao.existsIgnoringCase(username)) {
             return "username.differs.in.case.only";
         }
-        return isKnownPerson(username) ? "username.known" : null;
+        if (isKnownPerson(username)) {
+            return "username.known";
+        }
+        return hasStoredRights(username) ? "username.in.use" : null;
+    }
+
+    /** A name that still has permissions or group memberships counts as taken. */
+    private boolean hasStoredRights(String username) {
+        final String principal =
+                getPrincipal(new EntityIdentifier(username, IPerson.class)).getPrincipalString();
+        return permissionStore.select(null, principal, null, null, null).length > 0
+                || countStoredMemberships(username) > 0;
     }
 
     private boolean isKnownPerson(String username) {
@@ -318,7 +341,10 @@ public class UserAccountHelper {
     }
 
     private static IAuthorizationPrincipal getPrincipal(IPerson person) {
-        final EntityIdentifier ei = person.getEntityIdentifier();
+        return getPrincipal(person.getEntityIdentifier());
+    }
+
+    private static IAuthorizationPrincipal getPrincipal(EntityIdentifier ei) {
         return AuthorizationServiceFacade.instance().newPrincipal(ei.getKey(), ei.getType());
     }
 
@@ -420,8 +446,9 @@ public class UserAccountHelper {
      * Creates a local account with the user name, the password and those attributes of the form
      * that the user may edit.
      *
-     * @throws RuntimeException if the user may not create the account, or a new account can't have
-     *     the name ({@link #getNewUsernameProblem})
+     * @throws NewUsernameException if a new account can't have the name ({@link
+     *     #getNewUsernameProblem}), also when another request has just created it
+     * @throws RuntimeException if the user may not create the account
      */
     public void createAccount(IPerson currentUser, PersonForm form) {
         final String username = form.getUsername();
@@ -432,12 +459,21 @@ public class UserAccountHelper {
                             + " does not have permissions to create person "
                             + username);
         }
+        saveAccount(currentUser, createPerson(username), form);
+    }
+
+    /** One at a time, because no key of the database compares names without their case. */
+    private synchronized ILocalAccountPerson createPerson(String username) {
         final String problem = getNewUsernameProblem(username);
         if (problem != null) {
-            throw new RuntimeException(
-                    "No account can be created for " + username + ": " + problem);
+            throw new NewUsernameException(username, problem, null);
         }
-        saveAccount(currentUser, accountDao.createPerson(username), form);
+        try {
+            return accountDao.createPerson(username);
+        } catch (DataIntegrityViolationException e) {
+            // Another server of the cluster was faster
+            throw new NewUsernameException(username, "username.in.use", e);
+        }
     }
 
     public void updateAccount(IPerson currentUser, PersonForm form) {
