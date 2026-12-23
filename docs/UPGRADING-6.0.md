@@ -25,6 +25,17 @@ If your 5.17 database runs on an older server, use it as a migration source. The
 (`uPortal-db-migrate`, run with `./gradlew dbMigrate` in uPortal-start) copies 5.17 data from it
 into a new server of any supported vendor and checks every table after the copy.
 
+The tool needs only an account that may read the source database. Create it when the 5.17 portal has
+stopped, because some of these rights cover only what exists at that moment:
+
+* **PostgreSQL:** `SELECT` on all tables and all sequences of the schema, and on each large object
+  (`GRANT SELECT ON LARGE OBJECT <oid>` for each `oid` in `pg_largeobject_metadata`).
+* **MySQL and MariaDB:** `SELECT` on the database (`GRANT SELECT ON <database>.*`).
+* **SQL Server:** a database user with `SELECT` on the database (`GRANT SELECT TO <user>`).
+* **Oracle:** `CREATE SESSION`, and `SELECT` on each table and each sequence of the portal's schema.
+  Pass that schema as `--source-schema`.
+* **HSQLDB:** `SELECT` on each table and `USAGE` on each sequence.
+
 Before it writes a row, the copy tool also checks that the target can store your text. On SQL
 Server's default collation, `varchar` columns keep only windows-1252, so emoji or CJK text in
 group names, portlet titles, layout names or user attributes doesn't fit. The tool then stops
