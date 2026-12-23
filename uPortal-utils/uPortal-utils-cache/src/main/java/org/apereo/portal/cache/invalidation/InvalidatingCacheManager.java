@@ -52,6 +52,12 @@ public final class InvalidatingCacheManager implements CacheManager, AutoCloseab
     private final Executor executor;
     private final Ticker ticker;
 
+    /** A clear of every region empties all of them. */
+    public InvalidatingCacheManager(
+            Collection<CacheRegion> regions, @Nullable InvalidationChannel channel) {
+        this(regions, channel, Collections.emptySet());
+    }
+
     /**
      * @param channel sends and receives the invalidations, or null for a single server
      * @param excludedFromClearAll the regions a clear of every region leaves as they are, as after

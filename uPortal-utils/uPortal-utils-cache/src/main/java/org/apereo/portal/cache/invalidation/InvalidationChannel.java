@@ -32,7 +32,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -79,9 +78,6 @@ public final class InvalidationChannel implements AutoCloseable {
 
     private static final Logger logger = LoggerFactory.getLogger(InvalidationChannel.class);
     private static final long MAX_BACKOFF_MILLIS = 5_000;
-
-    /** A pattern with no name before the star, with or without a module. */
-    private static final Pattern ALLOWS_EVERY_CLASS = Pattern.compile("([^!/][^/]*/)?\\*+");
 
     private final InvalidationTransport transport;
     private final int queueCapacity;
@@ -149,7 +145,7 @@ public final class InvalidationChannel implements AutoCloseable {
             throw new IllegalArgumentException("The key filter must end with !*: " + keyFilter);
         }
         for (String pattern : keyFilter.split(";")) {
-            if (ALLOWS_EVERY_CLASS.matcher(pattern.trim()).matches()) {
+            if (allowsEveryClass(pattern.trim())) {
                 throw new IllegalArgumentException(
                         "The key filter allows every class (" + pattern + "): " + keyFilter);
             }
@@ -258,6 +254,14 @@ public final class InvalidationChannel implements AutoCloseable {
         }
         mergeClearer.shutdownNow();
         transport.close();
+    }
+
+    /** Whether a pattern has no name before its stars, with or without a module. */
+    private static boolean allowsEveryClass(String pattern) {
+        final String name = pattern.substring(pattern.indexOf('/') + 1);
+        return !pattern.startsWith("!")
+                && !name.isEmpty()
+                && name.chars().allMatch(character -> character == '*');
     }
 
     private void enqueue(Invalidation invalidation) {
