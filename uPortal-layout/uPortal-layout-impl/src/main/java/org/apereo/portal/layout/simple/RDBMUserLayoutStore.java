@@ -83,6 +83,9 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
 
     private static final String PROFILE_TABLE_NAME = "UP_USER_PROFILE";
 
+    /** The id of a profile that {@link #readUserProfileByFname} copied and didn't store */
+    private static final int NOT_STORED = -1;
+
     private static final String UNSUPPORTED_MULTIPLE_LAYOUTS_FOUND =
             "User ID {}'s profiles contain more than one non-zero layout id.  This is currently not supported.";
 
@@ -454,7 +457,11 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                 // just do this:
                                 //        int layoutId=profile.getLayoutId();
                                 // but for now:
-                                int layoutId = getLayoutID(userId, profile.getProfileId());
+                                final boolean stored = profile.getProfileId() != NOT_STORED;
+                                int layoutId =
+                                        stored
+                                                ? getLayoutID(userId, profile.getProfileId())
+                                                : profile.getLayoutId();
 
                                 // First time, grab the default layout for this user
                                 if (layoutId == 0) {
@@ -610,8 +617,9 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                                                                             }
                                                                                         }
 
-                                                                                        if (nextStructId
-                                                                                                > realNextStructId) {
+                                                                                        if (stored
+                                                                                                && nextStructId
+                                                                                                        > realNextStructId) {
                                                                                             sQuery =
                                                                                                     "UPDATE UP_USER SET NEXT_STRUCT_ID="
                                                                                                             + nextStructId
@@ -938,6 +946,20 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
 
     @Override
     public UserProfile getUserProfileByFname(final IPerson person, final String profileFname) {
+        return getUserProfileByFname(person, profileFname, true);
+    }
+
+    @Override
+    public UserProfile readUserProfileByFname(final IPerson person, final String profileFname) {
+        return getUserProfileByFname(person, profileFname, false);
+    }
+
+    /**
+     * @param store whether a profile the user doesn't have is stored, as a copy of the system
+     *     user's; if not, the copy has the id {@link #NOT_STORED}
+     */
+    private UserProfile getUserProfileByFname(
+            final IPerson person, final String profileFname, final boolean store) {
         Tuple<String, String> key = null;
         final Cache<Tuple<String, String>, UserProfile> profileCache =
                 getProfileImportExportCache();
@@ -1048,8 +1070,16 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                                     final Locale[] userLocales =
                                                             localeStore.getUserLocales(person);
                                                     newUserProfile.setLayoutId(0);
-                                                    newUserProfile =
-                                                            addUserProfile(person, newUserProfile);
+                                                    if (store) {
+                                                        newUserProfile =
+                                                                addUserProfile(
+                                                                        person, newUserProfile);
+                                                    } else {
+                                                        newUserProfile.setProfileId(NOT_STORED);
+                                                        newUserProfile.setLayoutId(
+                                                                getLayoutId(
+                                                                        person, newUserProfile));
+                                                    }
 
                                                     final LocaleManager localeManager =
                                                             localeManagerFactory
@@ -1072,7 +1102,8 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                         pstmt.close();
                                     }
                                 });
-        if (profileCache != null) {
+        // A caller that needs a stored profile may use the same cache
+        if (profileCache != null && userProfile.getProfileId() != NOT_STORED) {
             profileCache.put(key, userProfile);
         }
         return userProfile;

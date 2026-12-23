@@ -17,6 +17,7 @@ package org.apereo.portal.layout.dlm;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -50,6 +51,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
@@ -66,6 +68,7 @@ import org.apereo.portal.IUserProfile;
 import org.apereo.portal.UserPreferencesManager;
 import org.apereo.portal.events.IPortalLayoutEventFactory;
 import org.apereo.portal.i18n.ILocaleStore;
+import org.apereo.portal.io.xml.layout.LayoutExporter;
 import org.apereo.portal.jdbc.IDatabaseMetadata;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.layout.PortletSubscribeIdResolver;
@@ -98,6 +101,7 @@ import org.apereo.portal.test.golden.GoldenFiles;
 import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.apereo.portal.utils.MapPopulator;
+import org.apereo.portal.utils.Tuple;
 import org.apereo.portal.xml.XmlUtilities;
 import org.apereo.portal.xml.xpath.XPathOperations;
 import org.dom4j.io.SAXReader;
@@ -508,6 +512,77 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         store.importLayout(exported);
 
         assertEquals(rows, rows(ZOE));
+    }
+
+    /** Exporting the layout of a user without any profile or layout writes nothing (MOD-I154) */
+    @Test
+    public void exportOfAUserWithoutALayoutWritesNothing() {
+        importAll();
+        final List<String> rows = rows(NEWBIE);
+
+        assertNull(export("newbie"));
+
+        assertEquals(rows, rows(NEWBIE));
+    }
+
+    /**
+     * A user who has a layout and another profile, but no "default" one: the export has the user's
+     * own layout, as it had when it stored a "default" profile first, and writes nothing. The
+     * import stores that profile, and the user sees the same page.
+     */
+    @Test
+    public void exportOfALayoutWithoutTheDefaultProfileWritesNothing() {
+        importAll();
+        jdbc.update("UPDATE UP_USER_PROFILE SET PROFILE_FNAME = 'other' WHERE USER_ID = ?", ZOE);
+        final IPerson zoe = person("fixture-zoe", ZOE);
+        final List<String> page =
+                outline(layout(zoe, store.getUserProfileByFname(zoe, "other")).getLayout());
+        final List<String> rows = rows(ZOE);
+
+        final org.dom4j.Element exported = export("fixture-zoe");
+
+        assertEquals("rows after the export", rows, rows(ZOE));
+        final IPerson again = person("fixture-zoe", ZOE);
+        assertEquals(
+                "layout exported with a stored default profile",
+                outline(dom(store.exportLayout(again, profile(again)))),
+                outline(dom(exported)));
+
+        jdbc.update("DELETE FROM UP_USER_PROFILE WHERE USER_ID = ?", ZOE);
+        jdbc.update("DELETE FROM UP_LAYOUT_PARAM WHERE USER_ID = ?", ZOE);
+        jdbc.update("DELETE FROM UP_LAYOUT_STRUCT WHERE USER_ID = ?", ZOE);
+        jdbc.update("DELETE FROM UP_USER_LAYOUT WHERE USER_ID = ?", ZOE);
+        store.importLayout(exported);
+        final IPerson imported = person("fixture-zoe", ZOE);
+        assertEquals(
+                "page after the import",
+                withoutOwnIds(page),
+                withoutOwnIds(outline(layout(imported, profile(imported)).getLayout())));
+    }
+
+    /** An import numbers the user's own nodes again */
+    private static List<String> withoutOwnIds(List<String> outline) {
+        return outline.stream()
+                .map(line -> line.replaceAll(" ID=\"[ns][0-9]+\"", ""))
+                .collect(Collectors.toList());
+    }
+
+    /** A user with a layout and no profile at all: the export still writes nothing */
+    @Test
+    public void exportOfALayoutWithoutAnyProfileWritesNothing() {
+        importAll();
+        jdbc.update("DELETE FROM UP_USER_PROFILE WHERE USER_ID = ?", ZOE);
+        jdbc.update("UPDATE UP_USER SET NEXT_STRUCT_ID = 1 WHERE USER_ID = ?", ZOE);
+        final List<String> rows = rows(ZOE);
+
+        final org.dom4j.Element exported = export("fixture-zoe");
+
+        assertEquals("rows after the export", rows, rows(ZOE));
+        final IPerson again = person("fixture-zoe", ZOE);
+        assertEquals(
+                "layout exported with a stored default profile",
+                outline(dom(store.exportLayout(again, profile(again)))),
+                outline(dom(exported)));
     }
 
     /**
@@ -1364,6 +1439,15 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
             TransactionSynchronizationManager.unbindResource(entityManagerFactory);
             entityManager.close();
         }
+    }
+
+    /** Exports the layout as dataExport does */
+    private org.dom4j.Element export(String userName) {
+        final LayoutExporter exporter = new LayoutExporter();
+        exporter.setUserLayoutStore(store);
+        exporter.setUserIdentityStore(userIdentityStore);
+        final Tuple<String, org.dom4j.Element> exported = exporter.exportData(userName);
+        return exported == null ? null : exported.second;
     }
 
     private IUserProfile profile(IPerson person) {

@@ -104,6 +104,15 @@ public interface IUserLayoutStore {
      */
     IUserProfile getUserProfileByFname(IPerson person, String profileFname);
 
+    /**
+     * As {@link #getUserProfileByFname}, but a caller that only reads, such as an export, gets a
+     * profile that the user doesn't have without storing it: a copy of the system user's, with the
+     * profile id -1.
+     */
+    default IUserProfile readUserProfileByFname(IPerson person, String profileFname) {
+        return getUserProfileByFname(person, profileFname);
+    }
+
     /** Cache used during import/export operations */
     void setProfileImportExportCache(Cache<Tuple<String, String>, UserProfile> profileCache);
 
