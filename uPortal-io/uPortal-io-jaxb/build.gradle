@@ -1,3 +1,6 @@
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
 description = 'Apereo uPortal Import/Export JAXB Data Model'
 
 configurations {
@@ -12,7 +15,6 @@ dependencies {
     jaxb 'com.sun.xml.bind:jaxb-xjc:2.3.9'
     jaxb 'com.sun.xml.bind:jaxb-impl:2.3.9'
     jaxb "javax.xml.bind:jaxb-api:${jaxbApiVersion}"
-    jaxb 'org.jvnet.jaxb2_commons:jaxb2-basics-ant:1.11.1'
     jaxb 'org.jvnet.jaxb2_commons:jaxb2-basics:1.11.1'
     jaxb 'org.jvnet.jaxb2_commons:jaxb2-basics-annotate:1.1.0'
     api "javax.xml.bind:jaxb-api:${jaxbApiVersion}"
@@ -33,44 +35,48 @@ sourceSets {
     }
 }
 
-task xjc {
-    inputs.dir "${projectDir}/src/main/resources/xsd"
-    inputs.dir "${projectDir}/src/main/binding"
-    inputs.dir "${projectDir}/src/main/skin"
-    outputs.dir generatedSourcesDir
+interface XjcExec {
+    @Inject
+    ExecOperations getExec()
+}
+
+/*
+ * Runs XJC in its own JVM, so that it doesn't share system properties or a classpath with Gradle.
+ */
+tasks.register('xjc') {
+    def xsdDir = file('src/main/resources/xsd')
+    def bindings = file('src/main/binding/bindings.xjb')
+    def skinXsd = file('src/main/skin/skin-configuration-v1.2.xsd')
+    def outputDir = file(generatedSourcesDir)
+    def xjcClasspath = configurations.jaxb
+    def execOperations = objects.newInstance(XjcExec).exec
+
+    inputs.dir(xsdDir).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('src/main/binding').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir('src/main/skin').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(xjcClasspath).withNormalizer(ClasspathNormalizer)
+    outputs.dir(outputDir)
+    outputs.cacheIf { true }
 
     doLast {
-        System.setProperty('javax.xml.accessExternalSchema', 'all')
-        mkdir generatedSourcesDir
-        ant.taskdef(
-            name: 'xjc',
-            classname: 'org.jvnet.jaxb2_commons.xjc.XJC2Task',
-            classpath: configurations.jaxb.asPath
-        )
-        ant.xjc(
-            destdir: generatedSourcesDir,
-            extension: 'true'
-        ) {
-            schema(dir: "${projectDir}/src/main/resources/xsd", includes: '**/*.xsd')
-            binding(dir: "${projectDir}/src/main/binding", includes: 'bindings.xjb')
-            classpath { path(path: configurations.jaxb.asPath) }
+        outputDir.mkdirs()
+        def runXjc = { List<Object> arguments ->
+            execOperations.javaexec {
+                classpath = xjcClasspath
+                mainClass = 'com.sun.tools.xjc.XJCFacade'
+                // The schemas import each other by relative path
+                systemProperty 'javax.xml.accessExternalSchema', 'all'
+                args = ['-quiet', '-extension', '-d', outputDir] + arguments
+            }
         }
+        // Sorted, so that XJC reads the schemas in the same order on every platform
+        def schemas = fileTree(xsdDir).matching { include '**/*.xsd' }.files.sort { it.name }
+        runXjc(['-b', bindings] + schemas)
         // The skin.xml model, copied from resource-server 1.5.3. It is generated on its own
         // because the global bindings above would rename its properties. The arguments are
         // the ones resource-server used, so equals, hashCode and toString stay the same.
-        // XJC2Task doesn't find the plugins for -X arguments, so run XJC itself.
-        ant.java(
-            classname: 'com.sun.tools.xjc.XJCFacade',
-            classpath: configurations.jaxb.asPath,
-            fork: 'true',
-            failonerror: 'true'
-        ) {
-            arg(value: '-extension')
-            arg(value: '-no-header')
-            arg(line: '-XtoString -Xequals -XhashCode')
-            arg(line: "-p org.apereo.portal.utils.web.resource.om -d ${generatedSourcesDir}")
-            arg(file: "${projectDir}/src/main/skin/skin-configuration-v1.2.xsd")
-        }
+        runXjc(['-no-header', '-XtoString', '-Xequals', '-XhashCode',
+                '-p', 'org.apereo.portal.utils.web.resource.om', skinXsd])
     }
 }
 
