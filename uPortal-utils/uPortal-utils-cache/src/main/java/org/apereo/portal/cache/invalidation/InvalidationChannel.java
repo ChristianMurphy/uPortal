@@ -25,6 +25,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -52,13 +53,26 @@ import org.slf4j.LoggerFactory;
 public final class InvalidationChannel implements AutoCloseable {
 
     /**
-     * The classes a received key may contain: {@link ObjectInputFilter} patterns, ending with
-     * {@code !*}.
+     * The classes a received key, tag or value may contain: {@link ObjectInputFilter} patterns,
+     * ending with {@code !*}. They are the JDK's value types, the keys and tags of the portal's
+     * replicated caches, and what Hibernate builds its keys from. A key of another class empties
+     * its region.
      */
     public static final String DEFAULT_KEY_FILTER =
             "maxdepth=20;maxbytes=1048576;maxarray=10000;maxrefs=10000;"
                     + "java.lang.*;java.util.*;java.time.*;java.math.*;"
-                    + "org.apereo.portal.**;org.hibernate.**;"
+                    + "java.io.Serializable;"
+                    + "org.apereo.portal.EntityIdentifier;"
+                    + "org.apereo.portal.events.aggr.IEventAggregatorStatus$ProcessingType;"
+                    + "org.apereo.portal.layout.dlm.FragmentActivator$UserViewKey;"
+                    + "org.apereo.portal.utils.cache.CacheKey;"
+                    + "org.apereo.portal.utils.cache.CacheKey$*;"
+                    + "org.apereo.portal.utils.cache.SimpleCacheEntryTag;"
+                    + "org.hibernate.cache.internal.*;org.hibernate.cache.spi.*;"
+                    + "org.hibernate.engine.spi.*;org.hibernate.type.**;"
+                    + "org.hibernate.engine.jdbc.Size;"
+                    + "org.hibernate.engine.jdbc.Size$LobMultiplier;"
+                    + "org.hibernate.internal.util.compare.ComparableComparator;"
                     + "org.springframework.cache.interceptor.SimpleKey;"
                     + "org.springframework.cache.support.NullValue;!*";
 
@@ -70,8 +84,13 @@ public final class InvalidationChannel implements AutoCloseable {
     private final InvalidationTransport transport;
     private final int queueCapacity;
     private final ObjectInputFilter keyFilter;
+    private final boolean clearOnMerge;
     private final UUID origin = UUID.randomUUID();
     private final Map<UUID, Long> lastSequences = new ConcurrentHashMap<>();
+
+    /** The origins heard from since a merge that emptied nothing, or null if there was none. */
+    private volatile @Nullable Set<UUID> heardSinceMerge;
+
     private final AtomicLong overflows = new AtomicLong();
     private final AtomicLong gaps = new AtomicLong();
     private final ExecutorService mergeClearer =
@@ -93,7 +112,16 @@ public final class InvalidationChannel implements AutoCloseable {
     private long sequence;
 
     public InvalidationChannel(InvalidationTransport transport) {
-        this(transport, DEFAULT_QUEUE_CAPACITY, DEFAULT_KEY_FILTER);
+        this(transport, true);
+    }
+
+    /**
+     * @param clearOnMerge whether this node empties its caches when a split cluster merges. If not,
+     *     it also keeps them when the first invalidations it then gets from a node show that it
+     *     missed some: those were sent during the split.
+     */
+    public InvalidationChannel(InvalidationTransport transport, boolean clearOnMerge) {
+        this(transport, DEFAULT_QUEUE_CAPACITY, DEFAULT_KEY_FILTER, clearOnMerge);
     }
 
     /**
@@ -104,15 +132,30 @@ public final class InvalidationChannel implements AutoCloseable {
      */
     public InvalidationChannel(
             InvalidationTransport transport, int queueCapacity, String keyFilter) {
+        this(transport, queueCapacity, keyFilter, true);
+    }
+
+    private InvalidationChannel(
+            InvalidationTransport transport,
+            int queueCapacity,
+            String keyFilter,
+            boolean clearOnMerge) {
         if (queueCapacity < 1) {
             throw new IllegalArgumentException("Queue capacity " + queueCapacity);
         }
         if (!keyFilter.trim().endsWith("!*")) {
             throw new IllegalArgumentException("The key filter must end with !*: " + keyFilter);
         }
+        for (String pattern : keyFilter.split(";")) {
+            if (allowsEveryClass(pattern.trim())) {
+                throw new IllegalArgumentException(
+                        "The key filter allows every class (" + pattern + "): " + keyFilter);
+            }
+        }
         this.transport = transport;
         this.queueCapacity = queueCapacity;
         this.keyFilter = ObjectInputFilter.Config.createFilter(keyFilter);
+        this.clearOnMerge = clearOnMerge;
     }
 
     /** Joins the cluster and applies the other nodes' invalidations to {@code target}. */
@@ -215,6 +258,14 @@ public final class InvalidationChannel implements AutoCloseable {
         transport.close();
     }
 
+    /** Whether a pattern has no name before its stars, with or without a module. */
+    private static boolean allowsEveryClass(String pattern) {
+        final String name = pattern.substring(pattern.indexOf('/') + 1);
+        return !pattern.startsWith("!")
+                && !name.isEmpty()
+                && name.chars().allMatch(character -> character == '*');
+    }
+
     private void enqueue(Invalidation invalidation) {
         synchronized (lock) {
             if (!running) {
@@ -253,6 +304,7 @@ public final class InvalidationChannel implements AutoCloseable {
             try {
                 transport.send(batch.encode());
                 backoff = 0;
+                logger.debug("Sent batch {}: {}", batch.getSequence(), entries);
             } catch (Exception | Error e) {
                 // Whatever went wrong, the sender must go on: an Error here would otherwise stop
                 // this node's invalidations for good. The others will see this sequence number
@@ -291,16 +343,26 @@ public final class InvalidationChannel implements AutoCloseable {
         if (batch.getOrigin().equals(origin)) {
             return;
         }
+        logger.debug(
+                "Received batch {} from {}: {}",
+                batch.getSequence(),
+                batch.getOrigin(),
+                batch.getEntries());
+        final Set<UUID> heard = heardSinceMerge;
+        final boolean keepOnGap = heard != null && heard.add(batch.getOrigin());
         final Long last = lastSequences.get(batch.getOrigin());
         if (last == null && batch.getSequence() != 1) {
             // The first batch this node sees from that origin, after others it missed, as when
             // this node joined late. Its caches may hold entries those batches removed.
             gaps.incrementAndGet();
             logger.info(
-                    "First cache invalidations from {} start at {}: emptying the caches",
+                    "First cache invalidations from {} start at {}: {} the caches",
                     batch.getOrigin(),
-                    batch.getSequence());
-            local.clearAll();
+                    batch.getSequence(),
+                    keepOnGap ? "keeping" : "emptying");
+            if (!keepOnGap) {
+                local.clearAll();
+            }
         }
         if (last != null) {
             if (batch.getSequence() <= last) {
@@ -313,11 +375,14 @@ public final class InvalidationChannel implements AutoCloseable {
             if (batch.getSequence() != last + 1) {
                 gaps.incrementAndGet();
                 logger.warn(
-                        "Cache invalidations {} to {} from {} were lost: emptying the caches",
+                        "Cache invalidations {} to {} from {} were lost: {} the caches",
                         last + 1,
                         batch.getSequence() - 1,
-                        batch.getOrigin());
-                local.clearAll();
+                        batch.getOrigin(),
+                        keepOnGap ? "keeping" : "emptying");
+                if (!keepOnGap) {
+                    local.clearAll();
+                }
             }
         }
         lastSequences.put(batch.getOrigin(), batch.getSequence());
@@ -401,6 +466,11 @@ public final class InvalidationChannel implements AutoCloseable {
     private void membersMerged() {
         final InvalidationTarget local = target;
         if (local == null) {
+            return;
+        }
+        if (!clearOnMerge) {
+            logger.info("The cluster merged after a split: keeping the caches, as configured");
+            heardSinceMerge = ConcurrentHashMap.newKeySet();
             return;
         }
         // Off the transport's thread, which must not wait for the caches

@@ -34,6 +34,7 @@ public final class CacheRegion {
     private final @Nullable Duration timeToIdle;
     private final boolean perEntryExpiry;
     private final ReplicationMode replication;
+    private final boolean forwardOnly;
     private final @Nullable EvictionListener evictionListener;
     private final @Nullable EntryTagger tagger;
 
@@ -44,6 +45,7 @@ public final class CacheRegion {
         this.timeToIdle = builder.timeToIdle;
         this.perEntryExpiry = builder.perEntryExpiry;
         this.replication = builder.replication;
+        this.forwardOnly = builder.forwardOnly;
         this.evictionListener = builder.evictionListener;
         this.tagger = builder.tagger;
     }
@@ -80,6 +82,11 @@ public final class CacheRegion {
         return replication;
     }
 
+    /** Whether a copied number replaces only a smaller one, as for update timestamps. */
+    public boolean isForwardOnly() {
+        return forwardOnly;
+    }
+
     public @Nullable EvictionListener getEvictionListener() {
         return evictionListener;
     }
@@ -102,6 +109,8 @@ public final class CacheRegion {
                 + perEntryExpiry
                 + ", "
                 + replication
+                + (forwardOnly ? ", forwardOnly" : "")
+                + (tagger == null ? "" : ", tagged")
                 + "]";
     }
 
@@ -112,6 +121,7 @@ public final class CacheRegion {
         private @Nullable Duration timeToIdle;
         private boolean perEntryExpiry;
         private ReplicationMode replication = ReplicationMode.LOCAL;
+        private boolean forwardOnly;
         private @Nullable EvictionListener evictionListener;
         private @Nullable EntryTagger tagger;
 
@@ -153,8 +163,8 @@ public final class CacheRegion {
 
         /**
          * Lets a put give its entry its own time to live ({@link InvalidatingCache#put(Object,
-         * Object, Duration)}). The region's time to live applies to the other entries. A region
-         * with per-entry expiry has no time to idle.
+         * Object, Duration)}), which then applies in place of the region's time to live and time to
+         * idle. Those apply to the other entries.
          */
         public Builder perEntryExpiry() {
             this.perEntryExpiry = true;
@@ -163,6 +173,16 @@ public final class CacheRegion {
 
         public Builder replication(ReplicationMode replication) {
             this.replication = Objects.requireNonNull(replication, "replication");
+            return this;
+        }
+
+        /**
+         * Lets a put from another node replace a {@code Long} only with a larger one, for a region
+         * of update timestamps. Such a region copies its puts, and its entries don't expire: a
+         * missing timestamp reads as "never changed".
+         */
+        public Builder forwardOnly() {
+            this.forwardOnly = true;
             return this;
         }
 
@@ -185,9 +205,9 @@ public final class CacheRegion {
                 throw new IllegalArgumentException(
                         name + ": a region with per-entry expiry can't copy its puts");
             }
-            if (perEntryExpiry && timeToIdle != null) {
+            if (forwardOnly && (timeToLive != null || timeToIdle != null || perEntryExpiry)) {
                 throw new IllegalArgumentException(
-                        name + ": a region with per-entry expiry can't have a time to idle");
+                        name + ": the entries of a forward-only region can't expire");
             }
             return new CacheRegion(this);
         }
