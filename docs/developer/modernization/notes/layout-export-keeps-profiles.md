@@ -58,7 +58,8 @@ check still exports twice with it.
 
 ## For a port to upstream
 
-The code commits are 8d0ea63d4, b545ff0aa and e8bb10796, to be applied in that order. On `master` at
+On `fix/layout-export-keeps-profiles`, the code commits are 8d0ea63d4, b545ff0aa and
+e8bb10796, to be applied in that order. On `master` at
 657741e9b3:
 
 * `RDBMUserLayoutStore` conflicts in the first commit. It needs the branch that
@@ -67,8 +68,8 @@ The code commits are 8d0ea63d4, b545ff0aa and e8bb10796, to be applied in that o
 * The tests extend `RDBMDistributedLayoutStoreCharacterizationTest`, which `master` lacks. They need
   that class with its fixtures, or a home of their own.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
-| MOD-I154 (update) | Data | The export of layouts stored a `default` profile for each user without one. | **Fixed**. Open: an export can still store one for a fragment's owner when the exported layout refers to a removed fragment (`FragmentActivator`) |
+| MOD-I154 | Data | The export of layouts stored a `default` profile for each user without one. | **Fixed**. Open: an export can still store one for a fragment's owner when the exported layout refers to a removed fragment (`FragmentActivator`) |

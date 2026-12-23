@@ -93,8 +93,8 @@ Nobody has looked at a page in Firefox, in Safari or with a screen reader.
 * A page whose definition is in maintenance shows the maintenance message, but a form post still
   reaches the controller. Portlet actions behave the same today.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Portlets | ADR 0012 and MOD-D18 plan a data upgrade for converted portlets. Admin pages don't need one, because the portlet's name stays in `portlet.xml`. | **Proposed.** The owner confirms, and ADR 0012 gets a sentence. |
+| MOD-I612 | Portlets | ADR 0012 and MOD-D18 plan a data upgrade for converted portlets. Admin pages don't need one, because the portlet's name stays in `portlet.xml`. | **Proposed.** The owner confirms, and ADR 0012 gets a sentence. |

@@ -64,9 +64,9 @@ The likely cause is that the tasks that write the CSS don't declare their output
 compares the state from before they ran. A clean build is right. `test` has the same delay for
 `precompressedSkin`. This branch doesn't change the skin tasks.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Finding | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Tests | `:uPortal-webapp:test` was up to date after a change to a JSP, `web.xml` or another module's sources, although tests read these files | **Fixed** (`build/declare-test-inputs`): the files are inputs of the task |
-| MOD-I? | Build | After an SCSS edit without `clean`, the `.gz` copy of the skin's CSS is from the build before | **Open.** Declare the outputs of `npm_run_compile-scss`, `npm_run_compile-rtl-css` and `aggregateRespondrSkins` |
+| MOD-I616 | Tests | `:uPortal-webapp:test` was up to date after a change to a JSP, `web.xml` or another module's sources, although tests read these files | **Fixed** (`build/declare-test-inputs`): the files are inputs of the task |
+| MOD-I617 | Build | After an SCSS edit without `clean`, the `.gz` copy of the skin's CSS is from the build before | **Open.** Declare the outputs of `npm_run_compile-scss`, `npm_run_compile-rtl-css` and `aggregateRespondrSkins` |

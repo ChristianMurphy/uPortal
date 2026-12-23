@@ -107,10 +107,10 @@ Local portal on JDK 11 and HSQLDB, Chromium 1243, about 9 GB of memory available
 The owner decides about SQL Query and Snooper. The branch is complete without them. It has the four fixes
 of the foundation up to `e5d5aed6a` as cherry-picks.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Portlets | ADR 0012 lists SQL Query as an admin page. It shows data to end users in tabs. | **Proposed.** It becomes a web component with a REST API, and its configuration an admin page. The owner decides. |
-| MOD-I? | Portlets | ADR 0012 leaves open whether Snooper is dropped. | **Proposed.** Drop it, with a note in UPGRADING-6.0 about `RequestDumperFilter`. The owner decides. |
-| MOD-I? | Layout | The login form is wider than its box at 320 pixels in local runs with Chromium 1243, also without this branch. The baseline records only the form, and the run finds the `div` around it too. | **Open.** CI passed. Look at it again if a CI run finds it. |
+| MOD-I613 | Portlets | ADR 0012 lists SQL Query as an admin page. It shows data to end users in tabs. | **Proposed.** It becomes a web component with a REST API, and its configuration an admin page. The owner decides. |
+| MOD-I614 | Portlets | ADR 0012 leaves open whether Snooper is dropped. | **Proposed.** Drop it, with a note in UPGRADING-6.0 about `RequestDumperFilter`. The owner decides. |
+| MOD-I615 | Layout | The login form is wider than its box at 320 pixels in local runs with Chromium 1243, also without this branch. The baseline records only the form, and the run finds the `div` around it too. | **Open.** CI passed. Look at it again if a CI run finds it. |

@@ -2283,6 +2283,22 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
     commits that removed and restored XStream are left out.
   * `refactor/remove-converted-portlets-r2` (MOD-I133, MOD-I601, MOD-I602,
     `notes/remove-converted-portlets.md`).
+* **Landing 30 (coordinator, 2026-12-23):** staged on `staging/landing-30`, in both repositories.
+  Each topic passed a review:
+  * `refactor/password-hashes-without-jasypt` (MOD-I618, `notes/password-hashes-without-jasypt.md`).
+  * `refactor/spring-security-6-preparation` (`notes/spring-security-6-preparation.md`).
+  * `fix/page-after-sign-in-r2`: a page is no longer blank when a session signs in during its first
+    requests (`notes/page-after-sign-in.md`).
+  * `feat/admin-pages-foundation-r2`, `feat/admin-shared-pickers`, `feat/admin-groups-manager-r3` and
+    `feat/admin-pages-tools`: the first admin pages without portlets (ADR 0012, MOD-I606 to MOD-I615,
+    `notes/admin-pages-*.md`, `notes/admin-shared-pickers.md`, `notes/admin-groups-manager.md`).
+  * `fix/layout-export-keeps-profiles`, with `test/oracle-equivalence-differences` in uPortal-start
+    (MOD-I154, `notes/layout-export-keeps-profiles.md`).
+  * `build/declare-test-inputs` (MOD-I616, MOD-I617, `notes/declare-test-inputs.md`).
+  * `test/sqlserver-drop-in-use`, `docs/sqlserver-copy-advice` and `test/copy-source-unchanged`
+    (MOD-I202, `notes/copy-source-unchanged.md`).
+  * In uPortal-start, `test/admin-portlet-specs` with its corrections (MOD-I619 to MOD-I623), and
+    `test/checks-fail-on-error-pages`.
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -2571,7 +2587,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I151 | Portlets | **Found by the Pluto test suite spec** (SimpleAttributeTest.checkEnumerateAttributes). A removed portlet request attribute stayed in `getAttributeNames()`. Pluto removes with `setAttribute(name, null)`, and `PortletRequestContextImpl` stored the null. The check failed only when it ran after the removal, and the suite's reflection order changes with each JVM start. | **Fixed** (104858ea0): a null value removes the attribute. `PortletRequestContextImplTest` covers it. Upstream candidate. |
 | MOD-I152 | Portlets | **Found by the Pluto test suite spec** (PreferenceCommonTest.checkGetNoValuePreference, in action and render). `PortletPreferences.getValues(name, def)` returned `{}` instead of `def` for a portlet.xml `<preference>` without `<value>` (PLT.17.1). | **Fixed** (b1c8ec22e): `getValues` answers the default for a descriptor preference without values, as Pluto's own container does. `PortletPreferenceImplTest` and `AbstractPortletPreferencesImplTest` cover it. Upstream candidate. |
 | MOD-I153 | Portlets | **Found by the Pluto test suite spec** (PreferenceInActionTest.checkPreferenceValidator). `PortletPreferences.store()` never calls the portlet's `PreferencesValidator` (PLT.17.4). uPortal's preference classes bypass Pluto's `PortletPreferencesService`. | Open. The spec expects the check to fail and names this issue. Fix with the in-tree Pluto (P3-2, P6-1). Load one validator per portlet definition from the portlet application's class loader and call it before `storeInternal()`. |
-| MOD-I154 | Data | **Found by the migration-equivalence check.** `dataExport` of the `layout` type writes to the database. `LayoutExporter` calls `getUserProfileByFname(person, "default")`, which creates a `default` profile for each user without one (seven `UP_USER_PROFILE` rows on the quickstart data). 5.17.9 and the current build both do it. A second export then lists profiles that the first did not. | The equivalence check exports twice with 5.17 and compares the build under test with the second export. Fix: look the profile up without creating it. An export must not write. |
+| MOD-I154 | Data | **Found by the migration-equivalence check.** `dataExport` of the `layout` type writes to the database. `LayoutExporter` calls `getUserProfileByFname(person, "default")`, which creates a `default` profile for each user without one (seven `UP_USER_PROFILE` rows on the quickstart data). 5.17.9 and the current build both do it. A second export then lists profiles that the first did not. | **Fixed** in landing 30. **Open:** an export can still store a default profile for a fragment's owner when the exported layout refers to a removed fragment (`FragmentActivator`). (`notes/layout-export-keeps-profiles.md`) |
 | MOD-I155 | Data | **Found by the migration-equivalence fixture.** Importing a `portlet-definition` drops its `<user>` subscribers. `PortletDefinitionImporterExporter` imports `<group>` elements only, although it exports `<user>` elements. 5.17.9 does the same. | Open. The reference records 5.17's behaviour: the fixture's `<user>fixture-zoe</user>` is not exported. After a fix, re-record the reference. |
 | MOD-I156 | Portlets | **Found by the Pluto test suite spec** (PublicRenderParameterTest, PLT.11.1.2). uPortal does not share public render parameters between portlet windows. The test portlet sets `public-render-param1` in its action, and both it and its companion declare that parameter. The redirect after the action has it as a private parameter of the test portlet (`pP_public-render-param1=Passed`), so it doesn't reach the companion portlet. `IPortletWindow.setPublicRenderParameters` has no caller, and `UrlSyntaxProviderImpl` encodes private parameters only. | Open, for P3/P4. A fix needs URL syntax for shared parameters and has to apply them to each window on the page whose portlet declares the same QName before rendering. The spec expects the miss by name and fails once uPortal shares them. |
 | MOD-I157 | Portlets | **Found by the Pluto test suite spec** (Event Filter, Simple and Complex Payload Event tests). On Java 11 and later a portlet could not publish a JSR-286 event with a payload unless its WAR contained JAXB. `EventProviderImpl` created the `JAXBContext` under the portlet application's class loader, and the JDK no longer includes JAXB. uPortal dropped the event and logged "Event handling failed". The event phase never ran, and the companion portlet received nothing. | **Fixed** (3e4977d18): uPortal tries the portlet application's class loader first and then its own JAXB. `EventProviderImplTest` fails on the old code. Upstream candidate. |
@@ -2941,6 +2957,24 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I603 | API | `FavoritesService`, `FavoritesEditController` and `UserLocaleHelper` change the layout outside the action lock of `UpdatePreferencesServlet`, and a failing action can drop their unsaved change | **Open.** (`notes/layout-action-errors.md`) |
 | MOD-I604 | API | `updateAttributes` writes its structure attributes before the layout's save, and a failed save doesn't take them back | **Open.** (`notes/layout-action-errors.md`) |
 | MOD-I605 | UI | `window.up.notify` shows a message for five seconds without a `role`, so a screen reader doesn't read it | **Open.** (`notes/layout-action-errors.md`) |
+| MOD-I606 | Permissions | The permission editor left out a person when the group had another one with the same name | **Fixed** in landing 30. (`notes/admin-shared-pickers.md`) |
+| MOD-I607 | Permissions | "View Permissions" of a group was always empty, and the permission lists left out every direct permission of a person or group | **Fixed** in landing 30, in the REST API too. (`notes/admin-shared-pickers.md`) |
+| MOD-I608 | Permissions | The list of the permissions on a target answered 500 when a deleted group still had one on it | **Fixed** in landing 30. (`notes/admin-shared-pickers.md`) |
+| MOD-I609 | Permissions | The name of a target in the permission lists depended on the start of the portal. A group could appear as its key, such as `local.35` | **Fixed** in landing 30. (`notes/admin-shared-pickers.md`) |
+| MOD-I610 | Permissions | A portlet category got the type of a group | **Fixed** in landing 30. (`notes/admin-shared-pickers.md`) |
+| MOD-I611 | Permissions | The breadcrumbs of the old permission editor are action URLs in plain links, and answer 404 | **Open.** The Permissions Administration page replaces it. (`notes/admin-groups-manager.md`) |
+| MOD-I612 | Portlets | ADR 0012 and MOD-D18 plan a data upgrade for converted portlets. Admin pages don't need one, because the portlet's name stays | **Proposed**, for the owner. (`notes/admin-pages-foundation.md`) |
+| MOD-I613 | Portlets | ADR 0012 lists SQL Query as an admin page, but it shows data to end users in tabs | **Proposed**, for the owner: a web component, with an admin page for its configuration. (`notes/admin-pages-tools.md`) |
+| MOD-I614 | Portlets | ADR 0012 leaves open whether Snooper is dropped | **Proposed**, for the owner: drop it. (`notes/admin-pages-tools.md`) |
+| MOD-I615 | Layout | The login form is wider than its box at 320 pixels in local runs with another Chromium | **Open.** CI passes. (`notes/admin-pages-tools.md`) |
+| MOD-I616 | Tests | `:uPortal-webapp:test` was up to date after a change to a JSP, `web.xml` or another module's sources, which its tests read | **Fixed** in landing 30. (`notes/declare-test-inputs.md`) |
+| MOD-I617 | Build | After an SCSS edit without `clean`, the `.gz` copy of the skin's CSS is from the build before | **Open**, `fix/skin-gz-one-build-behind`. (`notes/declare-test-inputs.md`) |
+| MOD-I618 | Build | uPortal-start's `perf.gradle` still uses jasypt for its test accounts | **Open.** (`notes/password-hashes-without-jasypt.md`) |
+| MOD-I619 | Skins | With "Dynamic Skins" on, the page has no skin, because the portlet compiles LESS and the skin is SCSS | **Open**, for the owner: keep the feature or drop it. (uPortal-start `notes/admin-portlet-specs.md`) |
+| MOD-I620 | Tenants | The tenant templates refer to a group and a portlet that the quickstart lacks, and adding a tenant stops. Removing one leaves fragments and groups behind | **Open**, for the Tenant Manager page. (uPortal-start `notes/admin-portlet-specs.md`) |
+| MOD-I621 | Permissions, Directory | "Show me" without a choice does nothing, and its answer isn't filtered. A search with `*` finds nobody | **Open.** (uPortal-start `notes/admin-portlet-specs.md`) |
+| MOD-I622 | Admin UI | The entity picker takes several groups where one is asked for. It fails without a choice, and a click on a stored choice does not remove it | **Fixed** for the admin pages in landing 30. Open in the portlets that still use the old one. (uPortal-start `notes/admin-portlet-specs.md`) |
+| MOD-I623 | API | A portlet that has a rating can't be deleted through the API, which answers 500 | **Open.** (uPortal-start `notes/admin-portlet-specs.md`) |
 
 ## Open questions
 

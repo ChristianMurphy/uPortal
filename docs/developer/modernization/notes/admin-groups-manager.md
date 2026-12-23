@@ -83,8 +83,8 @@ The other assertions are as they were, and those for the flows of the other port
 * `modern-entity-selector.js` and the flow `entity-selector` stay for Permissions Administration and
   Portlet Administration.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Permissions | The breadcrumbs of the permission editor (`edit-permission/editPermission.jsp`) are action URLs in plain links. The portal takes an action only as a POST, so each of them answers 404. | **Open.** Found while checking the links from the Groups Manager page. The conversion of Permissions Administration replaces the editor. |
+| MOD-I611 | Permissions | The breadcrumbs of the permission editor (`edit-permission/editPermission.jsp`) are action URLs in plain links. The portal takes an action only as a POST, so each of them answers 404. | **Open.** Found while checking the links from the Groups Manager page. The conversion of Permissions Administration replaces the editor. |

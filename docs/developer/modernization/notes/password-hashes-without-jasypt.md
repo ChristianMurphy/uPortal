@@ -125,5 +125,5 @@ public class Fix {
 
 * P5-4 is **done**: jasypt is gone from uPortal, new passwords get PBKDF2 hashes, and a sign-in
   replaces an old hash (`notes/password-hashes-without-jasypt.md`).
-* MOD-I? (Build): uPortal-start's `perf.gradle` still uses jasypt 1.9.3 for its test accounts. A
+* MOD-I618 (Build): uPortal-start's `perf.gradle` still uses jasypt 1.9.3 for its test accounts. A
   few lines with the JDK's `MessageDigest` would do.
