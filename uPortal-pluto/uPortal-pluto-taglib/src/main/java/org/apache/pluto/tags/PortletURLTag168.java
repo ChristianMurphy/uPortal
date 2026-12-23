@@ -19,6 +19,7 @@ package org.apache.pluto.tags;
 import java.lang.reflect.Field;
 import java.util.Hashtable;
 
+import jakarta.servlet.jsp.JspException;
 import javax.portlet.BaseURL;
 import javax.portlet.PortletMode;
 import javax.portlet.PortletModeException;
@@ -26,7 +27,6 @@ import javax.portlet.PortletResponse;
 import javax.portlet.PortletURL;
 import javax.portlet.WindowState;
 import javax.portlet.WindowStateException;
-import javax.servlet.jsp.JspException;
 
 
 /**

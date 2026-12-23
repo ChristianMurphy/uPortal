@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.portlet.container.cache;
 
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.Serializable;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -21,7 +22,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javax.portlet.CacheControl;
-import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.portlet.rendering.PortletResourceOutputHandler;
 
 /** Extension of {@link CachingPortletOutputHandler} that adds support for resource requests */

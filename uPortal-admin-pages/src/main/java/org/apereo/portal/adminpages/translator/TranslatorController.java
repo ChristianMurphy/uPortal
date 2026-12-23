@@ -14,13 +14,13 @@
  */
 package org.apereo.portal.adminpages.translator;
 
+import jakarta.persistence.PersistenceException;
+import jakarta.servlet.http.HttpServletRequest;
 import java.text.MessageFormat;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Collectors;
-import javax.persistence.PersistenceException;
-import javax.servlet.http.HttpServletRequest;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;

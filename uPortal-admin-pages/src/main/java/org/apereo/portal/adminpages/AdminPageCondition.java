@@ -14,7 +14,7 @@
  */
 package org.apereo.portal.adminpages;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.servlet.mvc.condition.RequestCondition;
 import org.springframework.web.util.ServletRequestPathUtils;

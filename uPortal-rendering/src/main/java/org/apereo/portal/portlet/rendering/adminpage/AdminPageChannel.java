@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.portlet.rendering.adminpage;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Locale;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 
 /**

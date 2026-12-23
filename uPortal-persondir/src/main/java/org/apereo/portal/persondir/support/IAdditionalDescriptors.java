@@ -23,7 +23,7 @@ import org.apereo.services.persondir.IPersonAttributes;
  *
  * <p>Copied from person-directory 1.8.16 ({@code
  * org.apereo.services.persondir.support.IAdditionalDescriptors}): person-directory 3.x dropped it,
- * and 1.8.16's request attribute filter uses {@code javax.servlet}.
+ * and 1.8.16's request attribute filter uses {@code jakarta.servlet}.
  *
  * @author Eric Dalquist
  */

@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.dao.usertype;
 
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
 import java.sql.Date;
 import java.time.LocalDate;
-import javax.persistence.AttributeConverter;
-import javax.persistence.Converter;
 
 /**
  * Stores a {@link LocalDate} in a {@code DATE} column as the same date, whatever the JVM's zone, as

@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.adminpages.portletadministration;
 
+import jakarta.servlet.http.HttpSession;
 import java.util.function.Consumer;
-import javax.servlet.http.HttpSession;
 import org.apereo.portal.adminpages.Drafts;
 import org.apereo.portal.portlets.portletadmin.PortletAdministrationHelper;
 import org.apereo.portal.security.IPerson;

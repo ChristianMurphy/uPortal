@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.dao.usertype;
 
-import javax.persistence.AttributeConverter;
-import javax.persistence.Converter;
-import javax.persistence.PersistenceException;
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
+import jakarta.persistence.PersistenceException;
 
 /**
  * Stores a string with a {@value #NOT_NULL_PREFIX} in front, so that an empty string and null stay

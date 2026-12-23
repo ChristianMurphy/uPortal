@@ -16,6 +16,8 @@ package org.apereo.portal.events.aggr.golden;
 
 import static org.junit.Assert.assertTrue;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -31,8 +33,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
-import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
 import org.apereo.portal.events.GoldenEventStream;
 import org.apereo.portal.events.GoldenEventStream.Burst;
 import org.apereo.portal.events.PortalEvent;
@@ -337,7 +337,7 @@ public class AggregationGoldenTest {
 
     private static Set<Class<?>> outputTypes(EntityManagerFactory aggr) {
         final Set<Class<?>> types = new LinkedHashSet<>();
-        for (final javax.persistence.metamodel.EntityType<?> type :
+        for (final jakarta.persistence.metamodel.EntityType<?> type :
                 PersistenceUnits.entityTypes(aggr.getMetamodel())) {
             final Class<?> javaType = type.getJavaType();
             if (BaseAggregationImpl.class.isAssignableFrom(javaType)

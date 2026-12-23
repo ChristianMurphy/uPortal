@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.adminpages.portletadministration;
 
+import jakarta.servlet.http.HttpSession;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -23,7 +24,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import javax.servlet.http.HttpSession;
 import org.apache.pluto.container.om.portlet.PortletDefinition;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPageFrame;

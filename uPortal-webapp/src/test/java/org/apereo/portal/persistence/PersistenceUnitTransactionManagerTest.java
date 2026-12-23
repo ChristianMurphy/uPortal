@@ -16,9 +16,9 @@ package org.apereo.portal.persistence;
 
 import static org.junit.Assert.assertEquals;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.util.ArrayList;
 import java.util.List;
-import javax.persistence.EntityManagerFactory;
 import org.apereo.portal.jpa.BaseAggrEventsJpaDao;
 import org.apereo.portal.jpa.BaseAggrEventsJpaDao.AggrEventsTransactional;
 import org.apereo.portal.jpa.BasePortalJpaDao;

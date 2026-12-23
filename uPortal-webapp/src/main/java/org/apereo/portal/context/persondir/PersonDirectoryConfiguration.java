@@ -14,6 +14,8 @@
  */
 package org.apereo.portal.context.persondir;
 
+import jakarta.annotation.Resource;
+import jakarta.servlet.Filter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -24,8 +26,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import javax.annotation.Resource;
-import javax.servlet.Filter;
 import javax.sql.DataSource;
 import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.persondir.ImpersonationStatusPersonAttributeDao;

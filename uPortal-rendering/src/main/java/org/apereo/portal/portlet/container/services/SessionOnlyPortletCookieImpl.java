@@ -14,12 +14,12 @@
  */
 package org.apereo.portal.portlet.container.services;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpSession;
 import java.io.Serializable;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.concurrent.TimeUnit;
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpSession;
 import org.apereo.portal.portlet.om.IPortletCookie;
 
 /**
@@ -213,7 +213,7 @@ class SessionOnlyPortletCookieImpl implements IPortletCookie, Serializable {
     }
 
     /* (non-Javadoc)
-     * @see org.apereo.portal.portlet.om.IPortletCookie#updateFromCookie(javax.servlet.http.Cookie)
+     * @see org.apereo.portal.portlet.om.IPortletCookie#updateFromCookie(jakarta.servlet.http.Cookie)
      */
     @Override
     public void updateFromCookie(Cookie cookie) {

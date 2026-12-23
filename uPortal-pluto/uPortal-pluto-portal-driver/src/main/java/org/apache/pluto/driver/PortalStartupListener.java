@@ -16,9 +16,9 @@
  */
 package org.apache.pluto.driver;
 
-import javax.servlet.ServletContext;
-import javax.servlet.ServletContextEvent;
-import javax.servlet.ServletContextListener;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletContextEvent;
+import jakarta.servlet.ServletContextListener;
 
 import org.apache.pluto.container.PortletContainer;
 import org.apache.pluto.container.PortletContainerException;

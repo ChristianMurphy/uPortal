@@ -26,6 +26,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import javax.ccpp.Profile;
 import javax.portlet.CacheControl;
 import javax.portlet.MimeResponse;
@@ -36,9 +39,6 @@ import javax.portlet.PortletPreferences;
 import javax.portlet.PortletRequest;
 import javax.portlet.PortletSession;
 import javax.portlet.WindowState;
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
 
 import org.apache.pluto.container.ContainerServices;
 import org.apache.pluto.container.PortletContainer;
@@ -396,7 +396,7 @@ public abstract class PortletRequestImpl implements PortletRequest
         //   inactive interval. If so, we should invalidate the underlying
         //   HttpSession and recreate a new one (if the create flag is set to
         //   true) -- We just cannot depend on the implementation of
-        //   javax.servlet.http.HttpSession!
+        //   jakarta.servlet.http.HttpSession!
         //
         HttpSession httpSession = getServletRequest().getSession(create);
         if (httpSession != null)

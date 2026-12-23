@@ -18,6 +18,10 @@ package org.apache.pluto.driver.container;
 
 import java.io.IOException;
 
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import javax.portlet.ActionRequest;
 import javax.portlet.ActionResponse;
 import javax.portlet.EventRequest;
@@ -29,10 +33,6 @@ import javax.portlet.RenderRequest;
 import javax.portlet.RenderResponse;
 import javax.portlet.ResourceRequest;
 import javax.portlet.ResourceResponse;
-import javax.servlet.RequestDispatcher;
-import javax.servlet.ServletContext;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -234,7 +234,7 @@ public class DefaultPortletInvokerService implements PortletInvokerService {
                 }
 
 
-            } catch (javax.servlet.UnavailableException ex) {
+            } catch (jakarta.servlet.UnavailableException ex) {
                 int seconds = ex.isPermanent() ? -1 : ex.getUnavailableSeconds();
                 String message = EXCEPTIONS.getString(
                         "error.portlet.invoker.unavailable",
@@ -246,7 +246,7 @@ public class DefaultPortletInvokerService implements PortletInvokerService {
                 throw new javax.portlet.UnavailableException(
                         message, seconds);
 
-            } catch (javax.servlet.ServletException ex) {
+            } catch (jakarta.servlet.ServletException ex) {
                 String message = EXCEPTIONS.getString("error.portlet.invoker");
                 if (LOG.isErrorEnabled()) {
                     LOG.error(message);

@@ -20,8 +20,8 @@ dependencies {
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-driver-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-taglib')
-    annotationProcessor "org.hibernate:hibernate-jpamodelgen:${hibernateJpamodelgenVersion}" // Required for javac -s
-    compileOnly "javax.servlet.jsp:javax.servlet.jsp-api:${jspApiVersion}"
+    annotationProcessor "org.hibernate:hibernate-jpamodelgen-jakarta:${hibernateJpamodelgenVersion}" // Required for javac -s
+    compileOnly "jakarta.servlet.jsp:jakarta.servlet.jsp-api:${jspApiVersion}"
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
     compileOnly "${servletApiDependency}"
 }

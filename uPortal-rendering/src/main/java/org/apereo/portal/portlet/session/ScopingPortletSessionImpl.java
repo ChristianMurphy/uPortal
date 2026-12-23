@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.portlet.session;
 
+import jakarta.servlet.http.HttpSession;
 import javax.portlet.PortletContext;
-import javax.servlet.http.HttpSession;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apache.pluto.container.PortletWindow;

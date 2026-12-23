@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.rest.i18n;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -23,7 +24,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.i18n.LocaleManager;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.springframework.context.MessageSource;

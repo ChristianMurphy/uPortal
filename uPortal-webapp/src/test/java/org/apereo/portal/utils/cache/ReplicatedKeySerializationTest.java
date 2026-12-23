@@ -16,6 +16,7 @@ package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertEquals;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
@@ -28,7 +29,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import javax.persistence.EntityManagerFactory;
 import org.apereo.portal.cache.hibernate.InvalidatingRegionFactory;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.cache.invalidation.ReplicationMode;

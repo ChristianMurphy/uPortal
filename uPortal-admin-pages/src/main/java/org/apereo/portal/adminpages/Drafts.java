@@ -14,11 +14,11 @@
  */
 package org.apereo.portal.adminpages;
 
+import jakarta.servlet.http.HttpSession;
 import java.io.Serializable;
 import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.function.Consumer;
-import javax.servlet.http.HttpSession;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.WebUtils;
 

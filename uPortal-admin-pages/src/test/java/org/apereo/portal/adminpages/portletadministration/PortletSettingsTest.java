@@ -18,10 +18,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import jakarta.xml.bind.JAXBContext;
 import java.io.InputStream;
 import java.util.List;
 import java.util.stream.Collectors;
-import javax.xml.bind.JAXBContext;
 import org.apereo.portal.adminpages.portletadministration.SettingField.Kind;
 import org.apereo.portal.portletpublishing.xml.PortletPublishingDefinition;
 import org.apereo.portal.portlets.Attribute;

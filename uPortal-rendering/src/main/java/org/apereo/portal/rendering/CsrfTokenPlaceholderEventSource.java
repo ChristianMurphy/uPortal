@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.rendering;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collection;
 import java.util.UUID;
 import java.util.regex.MatchResult;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.character.stream.BasePlaceholderEventSource;
 import org.apereo.portal.character.stream.events.CharacterEvent;
 import org.apereo.portal.character.stream.events.CsrfTokenPlaceholderEvent;

@@ -20,6 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.xml.bind.DatatypeConverter;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -27,7 +28,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.TimeZone;
-import javax.xml.bind.DatatypeConverter;
 import org.apereo.portal.events.aggr.AcademicTermDetail;
 import org.apereo.portal.events.aggr.dao.IEventAggregationManagementDao;
 import org.junit.After;

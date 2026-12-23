@@ -14,12 +14,12 @@
  */
 package org.apereo.portal.security.remoting;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.permission.assignment.PermissionAssignmentTree;
 import org.apereo.portal.portlets.permissionsadmin.Assignment;
 import org.apereo.portal.portlets.permissionsadmin.IPermissionAdministrationHelper;

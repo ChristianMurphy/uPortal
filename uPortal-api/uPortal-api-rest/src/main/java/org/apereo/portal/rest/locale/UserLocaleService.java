@@ -14,10 +14,10 @@
  */
 package org.apereo.portal.rest.locale;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.i18n.LocaleManager;
 import org.apereo.portal.i18n.LocaleManagerFactory;
 import org.apereo.portal.portlets.localization.LocaleBean;

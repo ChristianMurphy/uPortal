@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.utils.web.resource;
 
-import javax.servlet.ServletContext;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.http.HttpServletRequest;
 import org.apereo.portal.utils.web.resource.om.Included;
 import org.apereo.portal.utils.web.resource.om.Resources;
 import org.w3c.dom.NodeList;

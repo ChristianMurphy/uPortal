@@ -14,13 +14,13 @@
  */
 package org.apereo.portal.dao.usertype;
 
+import jakarta.persistence.AttributeConverter;
+import jakarta.persistence.Converter;
 import java.sql.Time;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
-import javax.persistence.AttributeConverter;
-import javax.persistence.Converter;
 
 /**
  * Stores a {@link LocalTime} in a {@code TIME} column as the same time of day, whatever the JVM's

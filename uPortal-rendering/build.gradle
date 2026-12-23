@@ -6,12 +6,12 @@ dependencies {
     api project(':uPortal-url')
     // JAXB at uPortal's version, in place of the older one that Pluto's container brings (excluded
     // below); uPortal-api-search used to provide it
-    api "javax.xml.bind:jaxb-api:${jaxbApiVersion}"
+    api "jakarta.xml.bind:jakarta.xml.bind-api:${jaxbApiVersion}"
 
     implementation "org.apache.httpcomponents.core5:httpcore5:${httpcore5Version}"
     implementation "org.apache.commons:commons-pool2:${commonsPoolVersion}"
     api(project(':uPortal-pluto:uPortal-pluto-container')) {
-        exclude group: 'javax.xml.bind', module: 'jaxb-api'
+        exclude group: 'jakarta.xml.bind', module: 'jakarta.xml.bind-api'
         exclude group: 'com.sun.xml.bind', module: 'jaxb-impl'
         exclude group: 'stax', module: 'stax'
     }

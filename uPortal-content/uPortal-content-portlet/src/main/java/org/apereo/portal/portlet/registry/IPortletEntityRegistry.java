@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.portlet.registry;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.concurrent.locks.Lock;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
 import org.apereo.portal.portlet.om.IPortletEntity;
 import org.apereo.portal.portlet.om.IPortletEntityId;

@@ -14,9 +14,9 @@
  */
 package org.apereo.portal.layout.dlm.providers;
 
-import javax.persistence.Column;
-import javax.persistence.Entity;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.servlet.http.HttpServletRequest;
 import org.apereo.portal.layout.dlm.Evaluator;
 import org.apereo.portal.layout.dlm.EvaluatorFactory;
 import org.apereo.portal.layout.profile.IProfileMapper;

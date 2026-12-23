@@ -17,8 +17,8 @@ package org.apereo.portal.i18n.dao.jpa;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
+import jakarta.persistence.PersistenceException;
 import java.util.Locale;
-import javax.persistence.PersistenceException;
 import org.apereo.portal.i18n.Message;
 import org.apereo.portal.i18n.dao.IMessageDao;
 import org.apereo.portal.test.BasePortalJpaDaoTest;

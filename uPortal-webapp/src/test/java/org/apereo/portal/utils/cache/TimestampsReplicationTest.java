@@ -16,13 +16,13 @@ package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertEquals;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Persistence;
 import java.time.MonthDay;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.IntFunction;
-import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
-import javax.persistence.Persistence;
 import org.apereo.portal.cache.hibernate.InvalidatingRegionFactory;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.cache.invalidation.TwoServersOverJGroups;
@@ -268,12 +268,12 @@ public class TimestampsReplicationTest {
     private EntityManagerFactory boot(
             InvalidatingCacheManager cacheManager, Map<String, Object> extra) {
         final Map<String, Object> properties = new HashMap<>();
-        properties.put("javax.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
+        properties.put("jakarta.persistence.jdbc.driver", "org.hsqldb.jdbcDriver");
         properties.put(
-                "javax.persistence.jdbc.url",
+                "jakarta.persistence.jdbc.url",
                 "jdbc:hsqldb:mem:TimestampsReplicationTest." + unit + ";hsqldb.tx=mvcc");
-        properties.put("javax.persistence.jdbc.user", "sa");
-        properties.put("javax.persistence.jdbc.password", "");
+        properties.put("jakarta.persistence.jdbc.user", "sa");
+        properties.put("jakarta.persistence.jdbc.password", "");
         properties.put(
                 "hibernate.cache.region.factory_class",
                 new InvalidatingRegionFactory(cacheManager));

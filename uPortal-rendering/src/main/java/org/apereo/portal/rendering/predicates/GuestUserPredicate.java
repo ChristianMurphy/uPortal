@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.rendering.predicates;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.function.Predicate;
-import javax.servlet.http.HttpServletRequest;
 import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.portlet.om;
 
+import jakarta.servlet.http.Cookie;
 import java.time.Instant;
-import javax.servlet.http.Cookie;
 
 /**
  * Internal interface for a JSR-286 Portlet cookie.

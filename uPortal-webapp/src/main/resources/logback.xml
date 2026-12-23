@@ -127,7 +127,7 @@
   <logger name="org.apereo.portal.security.provider.cas" additivity="false" level="TRACE">
     <appender-ref ref="PORTAL"/>
   </logger>
-  <logger name="org.jasig.cas.client" additivity="false" level="TRACE">
+  <logger name="org.apereo.cas.client" additivity="false" level="TRACE">
     <appender-ref ref="PORTAL"/>
   </logger>
   <logger name="org.apereo.portal.portlet.container.services" additivity="false" level="DEBUG">

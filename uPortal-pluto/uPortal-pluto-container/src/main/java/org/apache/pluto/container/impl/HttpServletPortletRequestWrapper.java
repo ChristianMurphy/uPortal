@@ -32,15 +32,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletInputStream;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpSession;
 import javax.portlet.ClientDataRequest;
 import javax.portlet.PortletRequest;
-import javax.servlet.RequestDispatcher;
-import javax.servlet.ServletContext;
-import javax.servlet.ServletInputStream;
-import javax.servlet.http.Cookie;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletRequestWrapper;
-import javax.servlet.http.HttpSession;
 
 import org.apache.pluto.container.PortletInvokerService;
 import org.apache.pluto.container.PortletRequestContext;
@@ -55,16 +55,16 @@ public class HttpServletPortletRequestWrapper extends HttpServletRequestWrapper
 {
     private static final Logger logger = LoggerFactory.getLogger(HttpServletPortletRequestWrapper.class);
     
-    protected static final String INCLUDE_CONTEXT_PATH = "javax.servlet.include.context_path";
-    protected static final String INCLUDE_PATH_INFO = "javax.servlet.include.path_info";
-    protected static final String INCLUDE_QUERY_STRING = "javax.servlet.include.query_string";
-    protected static final String INCLUDE_REQUEST_URI = "javax.servlet.include.request_uri";
-    protected static final String INCLUDE_SERVLET_PATH = "javax.servlet.include.servlet_path";
-    protected static final String FORWARD_CONTEXT_PATH = "javax.servlet.forward.context_path";
-    protected static final String FORWARD_PATH_INFO = "javax.servlet.forward.path_info";
-    protected static final String FORWARD_QUERY_STRING = "javax.servlet.forward.query_string";
-    protected static final String FORWARD_REQUEST_URI = "javax.servlet.forward.request_uri";
-    protected static final String FORWARD_SERVLET_PATH = "javax.servlet.forward.servlet_path";
+    protected static final String INCLUDE_CONTEXT_PATH = "jakarta.servlet.include.context_path";
+    protected static final String INCLUDE_PATH_INFO = "jakarta.servlet.include.path_info";
+    protected static final String INCLUDE_QUERY_STRING = "jakarta.servlet.include.query_string";
+    protected static final String INCLUDE_REQUEST_URI = "jakarta.servlet.include.request_uri";
+    protected static final String INCLUDE_SERVLET_PATH = "jakarta.servlet.include.servlet_path";
+    protected static final String FORWARD_CONTEXT_PATH = "jakarta.servlet.forward.context_path";
+    protected static final String FORWARD_PATH_INFO = "jakarta.servlet.forward.path_info";
+    protected static final String FORWARD_QUERY_STRING = "jakarta.servlet.forward.query_string";
+    protected static final String FORWARD_REQUEST_URI = "jakarta.servlet.forward.request_uri";
+    protected static final String FORWARD_SERVLET_PATH = "jakarta.servlet.forward.servlet_path";
 
     protected static final String[] PATH_ATTRIBUTE_INCLUDE_NAMES = { INCLUDE_CONTEXT_PATH,
                                                                      INCLUDE_PATH_INFO,
@@ -682,23 +682,23 @@ public class HttpServletPortletRequestWrapper extends HttpServletRequestWrapper
      *        if (initial path method values determined) // see next If step below
      *          - use initial path method values
      *        else
-     *          - use javax.servlet.include.* request attribute values as derived path method values (PLT.19.3.8)
+     *          - use jakarta.servlet.include.* request attribute values as derived path method values (PLT.19.3.8)
      *     else: // (forwarded && isForwardingPossible())
      *       current (forward) path method values are OK
      *   - If (first dispatched && !namedDispatch)
      *       The current path method values need to be retained for all further (nested) dispatching (see above and below)
      *       - save current path method values as initial path values
      *   - If (!forwarded):
-     *       - current javax.servlet.include.* request attribute values are OK
-     *       - "hide" possible javax.servlet.forward.* request attribute values
+     *       - current jakarta.servlet.include.* request attribute values are OK
+     *       - "hide" possible jakarta.servlet.forward.* request attribute values
      *   - else if (initial path method values determined) // see previous If step above
-     *       - use initial path method values for javax.servlet.forward.* request attribute values
+     *       - use initial path method values for jakarta.servlet.forward.* request attribute values
      *   - else if (forwarded && isForwardingPossible()):
-     *       - use current path method values for javax.servlet.forward.* request attribute values (PLT.19.4.2)
-     *       - "hide" possible javax.servlet.include.* request attribute values
+     *       - use current path method values for jakarta.servlet.forward.* request attribute values (PLT.19.4.2)
+     *       - "hide" possible jakarta.servlet.include.* request attribute values
      *   - else: // (forwarded && !isForwardingPossible())
-     *       - remap javax.servlet.include.* request attribute values to javax.servlet.forward.* values
-     *       - "hide" javax.servlet.include.* request attribute values
+     *       - remap jakarta.servlet.include.* request attribute values to jakarta.servlet.forward.* values
+     *       - "hide" jakarta.servlet.include.* request attribute values
      * </pre>
      */
     protected void setupFirstDispatchPathValues()

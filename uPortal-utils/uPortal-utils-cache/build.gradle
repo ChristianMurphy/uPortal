@@ -6,13 +6,13 @@ dependencies {
     api "org.springframework:spring-context:${springVersion}"
     implementation "org.slf4j:slf4j-api:${slf4jVersion}"
     // The region factory is used only by a portal that already has Hibernate
-    compileOnly "org.hibernate:hibernate-core:${hibernateVersion}"
+    compileOnly "org.hibernate:hibernate-core-jakarta:${hibernateVersion}"
     compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
 
-    testImplementation("org.hibernate:hibernate-core:${hibernateVersion}") {
+    testImplementation("org.hibernate:hibernate-core-jakarta:${hibernateVersion}") {
         exclude group: 'org.glassfish.jaxb', module: 'jaxb-runtime'
     }
     testImplementation "org.hsqldb:hsqldb:${hsqldbVersion}"
-    testRuntimeOnly "javax.xml.bind:jaxb-api:${jaxbApiVersion}"
+    testRuntimeOnly "jakarta.xml.bind:jakarta.xml.bind-api:${jaxbApiVersion}"
     testRuntimeOnly "net.bytebuddy:byte-buddy:${byteBuddyVersion}"
 }

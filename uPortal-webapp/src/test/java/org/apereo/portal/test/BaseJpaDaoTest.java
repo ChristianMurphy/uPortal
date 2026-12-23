@@ -14,6 +14,11 @@
  */
 package org.apereo.portal.test;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Query;
+import jakarta.persistence.metamodel.EntityType;
+import jakarta.persistence.metamodel.Metamodel;
 import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
@@ -21,11 +26,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Callable;
-import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
-import javax.persistence.Query;
-import javax.persistence.metamodel.EntityType;
-import javax.persistence.metamodel.Metamodel;
 import org.aopalliance.intercept.MethodInvocation;
 import org.apereo.portal.concurrency.CallableWithoutResult;
 import org.apereo.portal.spring.MockitoFactoryBean;

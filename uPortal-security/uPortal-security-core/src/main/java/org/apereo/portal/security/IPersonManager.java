@@ -14,7 +14,7 @@
  */
 package org.apereo.portal.security;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;
 
 /** Manages the storage of an IPerson object in a user's session. */

@@ -19,13 +19,13 @@ package org.apache.pluto.tags;
 
 import java.util.Map;
 
+import jakarta.servlet.jsp.JspException;
 import javax.portlet.BaseURL;
 import javax.portlet.PortletConfig;
 import javax.portlet.PortletResponse;
 import javax.portlet.RenderResponse;
 import javax.portlet.ResourceResponse;
 import javax.portlet.ResourceURL;
-import javax.servlet.jsp.JspException;
 
 
 /**
