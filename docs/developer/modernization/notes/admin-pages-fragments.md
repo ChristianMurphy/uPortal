@@ -1,7 +1,8 @@
 # Handoff: Attribute Swapper, Fragment Administration and Fragment Audit as admin pages
 
-Branch `feat/admin-pages-fragments` in uPortal and uPortal-start, from `feat/admin-pages-foundation-r2`.
-The uPortal-start branch also merges `test/admin-portlet-specs`, whose specs describe the portlets.
+Branch `feat/admin-pages-fragments-r2` in uPortal and uPortal-start, on top of
+`feat/admin-groups-manager-r3`. It replaces `feat/admin-pages-fragments`, which had a search for a
+person of its own.
 
 ## Differences from the portlets
 
@@ -20,9 +21,10 @@ The uPortal-start branch also merges `test/admin-portlet-specs`, whose specs des
   link in a channel that isn't maximized. `AdminPageChannel` lets a page give its channel other
   markup, and the exit is its first use. An administrator would otherwise need one more click to leave,
   and wouldn't see whose layout they edit.
-* **The search for a person is a part that other pages can use** (`PersonLookup` and
-  `person-lookup/show.html`). User Administration needs the same search. Its flow still uses
-  `person-lookup`, so that flow stays.
+* **The search for a person is the one that admin pages share** (`PersonLookup` and
+  `person-lookup/lookup.html`). It got one thing from the search that was here before: a name for screen
+  readers, because the portal page has a search of its own. A user name that the user may not see now
+  gets 404, and an attribute that the definition doesn't offer gets 400.
 * **`FragmentAdministrationHelper` stays**, because Portlet Administration asks it for a user's
   fragments.
 * **`/api/fragmentList` stays**, because sites can call it. The list is now made in `FragmentOverview`,
@@ -56,14 +58,17 @@ Local portal on JDK 11 and HSQLDB, Chromium 1243, about 11 GB of memory availabl
   a wrong address in the registry, it reported the difference.
 * Each commit compiles alone, with its tests.
 
+After the move to the shared search, one run on JDK 21 covered this branch with Tenant Manager and
+Translator on top. All admin specs pass, those of Groups included (190 of 190), and so does axe
+(21 of 21). The layout checks pass but for one (47 of 48): the login page at 320 px, which has other
+fonts in this container. The replay wasn't run again.
+
 Nobody has looked at the pages in Firefox, in Safari or with a screen reader. Sign-in through CAS wasn't
 tried.
 
 ## Gaps in the guide
 
 * A channel that has to work on every page. The guide now has a paragraph on `AdminPageChannel`.
-* The current user. The controllers here get the person from `IPersonManager`. `AdminPageArgumentResolver`
-  could hand over an `IPerson`.
 * A POST to a page that has only a GET gets 404, where Spring usually answers 405.
 * A page whose channel is in the header of the user's layout is on the portal page twice, because both
   places show the same window. The old exit portlet did the same.

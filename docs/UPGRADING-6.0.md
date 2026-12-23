@@ -2571,12 +2571,15 @@ definition stays, with its permissions and its preferences `attribute-swapper.*`
   classes in `org.apereo.portal.portlets.swapper` that belonged to the flow are gone. The bean
   `attributeSwapperHelper` went with them. A site that changed the JSP moves its change to a copy of
   `admin-pages/attribute-swapper/show.html`, and for the search for a person to a copy of
-  `admin-pages/person-lookup/lookup.html`.
+  `admin-pages/person-lookup/lookup.html`. Other admin pages use this file too.
 * The preferences `person-lookup.personSearchResults.*` and `person-lookup.personDetails.*` no longer
   have an effect. A definition of yours that sets them can drop them.
 * The search for a person shows every result in one table. The portlet had pages of ten results and
   filters. `org.apereo.portal.portlets.lookup.PersonLookup.maxResults` still limits the number of
   results, to 25 by default.
+* The address of the page can have the user name of the person whose values you copy. For a user name
+  that doesn't exist or that the user may not see, the page answers 404.
+* A search in an attribute that the portlet definition doesn't offer gets 400.
 
 ## Fragment Administration and its exit are admin pages
 
