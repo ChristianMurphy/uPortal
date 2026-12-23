@@ -130,6 +130,14 @@ describe('up-background-preference states', () => {
         expect(await axeViolations(element)).toEqual([]);
     });
 
+    it('shows a choice that is not among the images, with none pressed', async () => {
+        server.on('GET', API, json({ ...NONE_CHOSEN, selected: '/campus/default.jpg' }));
+        const element = await opened();
+
+        await expect.poll(pageBackground).toContain('/campus/default.jpg');
+        expect(shadow(element).querySelector('.choice[aria-pressed="true"]')).toBeNull();
+    });
+
     it('puts the saved choice behind the page when it loads', async () => {
         server.on('GET', API, json({ ...NONE_CHOSEN, selected: MOUNTAIN }));
 
