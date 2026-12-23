@@ -2385,15 +2385,19 @@ Now the portal leaves out a fragment that it can't read, and keeps the users' ch
 reset, the fragment shows the system's layout, as before, until the owner saves a new one.
 
 Until the fragment is back, users with changes to it can't change their own layout. The layout API
-(`/api/layout`) and the favorites API answer 409 to them, and the page says that the change wasn't
-saved. Resetting their own layout still works. Other users of the fragment aren't affected.
+(`/api/layout`) and the favorites API answer 409 to them. The page then shows the saved layout again and
+says why. Resetting their own layout still works. Other users of the fragment aren't affected.
 
 To end this, do one of these:
 
 * Import the owner's `*.fragment-layout.xml`. Users get their changes back. After an import from the
   command line, restart the portal or wait until its cache of fragments expires.
 * Let the owner sign in and save a layout. Users then lose the changes that don't fit the new layout.
-* Delete the fragment's definition. Users then lose their changes to it.
+* Take the users out of the fragment's audience: import its `*.fragment-definition.xml` with another
+  audience. Users then lose their changes to the fragment. The portal can't delete a definition.
+
+An export of the layout of a user with changes to that fragment fails until then, and the error gives the
+owner's name. The file would have had internal ids that can't be imported again.
 
 To find the fragment and its owner, look in the log for "Anomaly occurred while loading layout" or "has
 no layout".
