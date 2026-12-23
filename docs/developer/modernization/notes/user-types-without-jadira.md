@@ -26,7 +26,8 @@ export code and the docs of both repositories found only their own classes, `glo
 | Hibernate 7.4 | No change | New method signatures again |
 | Map keys | `attributeName = "key"` | `@MapKeyType` |
 | Dirty checks | String equality | String equality |
-| Second-level cache | Holds the entity's values | Holds the entity's values |
+| Entity, collection and natural id caches | Contain the values | Contain the values |
+| Query cache | The key contains the converter, which can't be serialized | The key can be serialized |
 
 The date and time columns of landing 8 use converters too.
 
@@ -38,12 +39,14 @@ The date and time columns of landing 8 use converters too.
   empty string as null, and the prefix keeps the two apart.
 * Null handling: a null map value still doesn't get a row.
 * Query parameters for values and for map keys, `like` patterns, sorting, dirty checks, and the
-  entries of the second-level and natural id caches.
+  entries of the entity, collection and natural id caches. The keys of cached queries changed (see
+  "The keys of cached queries").
 
 ## What changed
 
-* An invalid fname in an entity or a query gives a `javax.persistence.PersistenceException`. It was
-  an `IllegalArgumentException`. The message is the same. Hibernate 5.6 wraps every other exception
+* An invalid fname in a call to Hibernate gives a `javax.persistence.PersistenceException`. It was
+  an `IllegalArgumentException`. Where Spring translates it, such as at a commit, it is a
+  `JpaSystemException` and was an `InvalidDataAccessApiUsageException`. The message is the same. Hibernate 5.6 wraps every other exception
   of a converter in one that hides the message.
 * `TenantService.fnameExists` catches `IllegalArgumentException` to find that a tenant doesn't
   exist. `JpaTenantDao.getTenantByFName` checks the fname first and throws the exception for a
@@ -55,11 +58,58 @@ The date and time columns of landing 8 use converters too.
 * `properties/db/global.hbm.xml` is gone. `UPGRADING-6.0.md` tells sites with their own
   `hibernate*.cfg.xml` to remove its mapping.
 
+## The keys of cached queries
+
+The key of a cached query contains the Hibernate type of each parameter. A type with a converter
+contains `JpaAttributeConverterImpl`, which can't be serialized. `ehcache.xml` replicated 21 of
+the 23 `.Query` regions. When a query ran again after a change, the replicator sent a removal with
+this key. `JGroupsCachePeer` serializes the queued changes of all caches as one message, and drops
+it when one key fails.
+
+`ReplicatedKeySerializationTest` runs the DAOs of both units with the query cache on, at least one
+query for each root, and tries to serialize every key:
+
+| `ehcache.xml` before the fix | Regions with a key that can't be serialized |
+| --- | --- |
+| On `feat/uportal-6` at `29f02cbd4a` | `DateDimensionImpl.Query` |
+| On this branch | `DateDimensionImpl.Query` and `LocalAccountPersonImpl.Query` |
+
+The keys of the replicated entity, collection and natural id regions can all be serialized.
+
+The `.Query` regions are local now. That needs the timestamps on every node. The aggregation unit
+copied them already. `PortalDb` didn't (MOD-I426, MOD-I515), and `TimestampsReplicationTest` showed
+the result: node B missed a row that node A had added. `PortalDb` copies them now, as
+`feat/cache-provider-caffeine` does. `RawEventsDb` has no second-level cache.
+
+This costs messages. Every change to a `PortalDb` table sends two timestamps, before and after the
+commit. As in the aggregation unit, the clocks of the nodes have to agree. Ehcache also accepts a
+time that arrives late and is older than the one it has, so a node can take a result for current
+when two nodes change a table within the same second. The Caffeine branch only accepts newer
+times.
+
+The fix is one commit that applies to `feat/uportal-6` alone. It can land before the others.
+
+### What `feat/cache-provider-caffeine` needs
+
+This was tried in a merge of that branch at `413f6a898e` with this one, which wasn't pushed.
+
+* `cache-regions.properties` has `cluster=invalidate` on 21 `.Query` regions. They must be
+  `cluster=local`. Its channel doesn't drop a message for a key that can't be serialized. It logs a
+  warning and empties the region on the other servers.
+* In the merge, delete `ehcache.xml` again, and take that branch's `ClusterCacheInvalidationTest`
+  and its text in place of "Your own `ehcache.xml`" in `UPGRADING-6.0.md`. Its `UPGRADING-6.0.md` says that the caches
+  keep the replication of `ehcache.xml` except for the `PortalDb` timestamps. The exception goes.
+* `TimestampsReplicationTest` was `AggregationTimestampsReplicationTest`. It and
+  `ReplicatedKeySerializationTest` have to be rewritten for its cache manager.
+
+Before the first change, three tests of `utils.cache` failed. After it, 218 tests of the caches,
+the DAOs, the aggregation, the goldens and the Spring contexts passed, with 5 of them skipped.
+
 ## Evidence
 
-* `StringColumnTypesTest` (13 tests) passed with the old types first and passes unchanged with the
-  converters. It runs on the database of the build, which makes the DB integration run check it on
-  all six vendors.
+* `StringColumnTypesTest` passed with the old types first and passes unchanged with the converters.
+  Only the test for the exception types came later. It runs on the database of the build, which
+  makes the DB integration run check it on all six vendors.
 * All JVM tests of all modules: 2807, of which 101 are skipped and none fail. No golden file changed.
 * `spotbugsMain` and `spotlessCheck` pass on every module.
 * The WAR has 240 jars and no Jadira jar.
@@ -86,4 +136,8 @@ The date and time columns of landing 8 use converters too.
   `PortletPreferenceImpl` can probably be deleted, because a `String` has this type by default. The
   two `class` ones need a converter or `@JavaType`, and the event tables are large, which makes
   their stored text matter. Open.
+* **MOD-I426, MOD-I515**: fixed on this branch. `PortalDb` copies its timestamps, and no `.Query`
+  region replicates.
+* **MOD-I?**: a cached query with a converter in its key broke the replication of other caches.
+  `DateDimensionImpl.Query` had this fault on the integration branch. Fixed on this branch.
 * **MOD-I?**: `commons-math3` belongs in the modules that use it. Open.
