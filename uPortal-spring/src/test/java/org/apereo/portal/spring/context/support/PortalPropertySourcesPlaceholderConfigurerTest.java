@@ -20,10 +20,14 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Properties;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.core.env.PropertiesPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 
 public class PortalPropertySourcesPlaceholderConfigurerTest {
 
@@ -157,5 +161,20 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         assertTrue(e.getMessage(), e.getMessage().contains("property secret "));
         assertTrue(e.getMessage(), e.getMessage().contains("ivGenerator"));
         assertFalse(e.getMessage(), e.getMessage().contains("another key"));
+    }
+
+    @Test
+    public void propertiesStartingWithAPrefixAreResolved() {
+        props.setProperty("base", "https://example.org");
+        props.setProperty("site.a", "${base}/a");
+        props.setProperty("site.b.c", "plain");
+        propConfig.setProperties(props);
+        propConfig.setEnvironment(new StandardEnvironment());
+        propConfig.postProcessBeanFactory(new DefaultListableBeanFactory());
+
+        final Map<String, String> expected = new HashMap<>();
+        expected.put("a", "https://example.org/a");
+        expected.put("b.c", "plain");
+        assertEquals(expected, propConfig.getPropertiesStartingWith("site."));
     }
 }
