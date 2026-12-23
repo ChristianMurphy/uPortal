@@ -93,7 +93,7 @@
 
     <bean class="org.apereo.portal.jpa.OpenEntityManagerAspect" />
 
-    <!-- This mimics what <tx:annotation-driven/> does but uses our custom TransactionManagerCachingTransactionInterceptor -->
+    <!-- This mimics what <tx:annotation-driven/> does but uses our custom DialectAwareTransactionInterceptor -->
     <bean id="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource#0"
             class="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource"/>
     <bean id="org.springframework.transaction.interceptor.TransactionInterceptor#0"
