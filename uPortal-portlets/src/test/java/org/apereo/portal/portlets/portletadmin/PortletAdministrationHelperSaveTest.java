@@ -22,12 +22,15 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.io.xml.portlet.IPortletPublishingService;
 import org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl;
+import org.apereo.portal.portlet.dao.jpa.PortletPreferenceImpl;
 import org.apereo.portal.portlet.dao.jpa.PortletTypeImpl;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
 import org.apereo.portal.portlet.om.IPortletLifecycleEntry;
@@ -174,5 +177,55 @@ public class PortletAdministrationHelperSaveTest {
         helper.savePortletRegistration(admin, form());
 
         assertEquals(PortletLifecycleState.PUBLISHED, lastState());
+    }
+
+    @Test
+    public void keepsEmptyValuesThatTheFormDoesNotShow() {
+        definition.addParameter("blank", "");
+        definition.setPortletPreferences(
+                List.of(
+                        new PortletPreferenceImpl("empty", false, ""),
+                        new PortletPreferenceImpl("some", true, "a", "", "b"),
+                        new PortletPreferenceImpl("none", false, (String[]) null),
+                        new PortletPreferenceImpl("changed", false, "a", "")));
+        final PortletDefinitionForm form = form();
+        form.getPortletPreferences().get("changed").setValue(new String[] {"c"});
+
+        helper.savePortletRegistration(admin, form);
+
+        assertEquals("", definition.getParameter("blank").getValue());
+        assertEquals(
+                List.of("changed [c]", "empty []", "none null", "some [a, , b]"),
+                definition.getPortletPreferences().stream()
+                        .map(
+                                preference ->
+                                        preference.getName()
+                                                + " "
+                                                + Arrays.toString(preference.getValues()))
+                        .sorted()
+                        .collect(Collectors.toList()));
+
+        form.getPortletPreferences().remove("empty");
+        form.getPortletPreferences().get("some").setValue(new String[0]);
+        helper.savePortletRegistration(admin, form);
+        assertEquals(2, definition.getPortletPreferences().size());
+    }
+
+    @Test
+    public void addsNoParametersToAnUnchangedPortlet() {
+        definition.addParameter("quicklink", "3");
+        definition.addParameter("hasHelp", "true");
+
+        helper.savePortletRegistration(admin, form());
+
+        assertEquals(2, definition.getParameters().size());
+
+        final PortletDefinitionForm form = form();
+        form.setEditable(true);
+        form.setHasHelp(false);
+        helper.savePortletRegistration(admin, form);
+
+        assertEquals("true", definition.getParameter("editable").getValue());
+        assertEquals("false", definition.getParameter("hasHelp").getValue());
     }
 }

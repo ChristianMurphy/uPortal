@@ -226,10 +226,16 @@ public class PortletDefinitionForm implements Serializable {
         }
 
         for (IPortletPreference pref : def.getPortletPreferences()) {
-            this.portletPreferences.put(pref.getName(), new StringListAttribute(pref.getValues()));
+            this.portletPreferences.put(pref.getName(), valuesOf(pref));
             this.portletPreferenceReadOnly.put(
                     pref.getName(), new BooleanAttribute(pref.isReadOnly()));
         }
+    }
+
+    /** The values that the form shows. A preference can have none, and an empty one is left out. */
+    static StringListAttribute valuesOf(IPortletPreference preference) {
+        final String[] values = preference.getValues();
+        return new StringListAttribute(values != null ? values : new String[0]);
     }
 
     /** Indicates whether this portlet has been previously published. */
