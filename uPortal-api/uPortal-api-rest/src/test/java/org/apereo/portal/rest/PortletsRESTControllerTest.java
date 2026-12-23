@@ -100,6 +100,12 @@ public class PortletsRESTControllerTest {
                 this.portletDefinition1, this.portletDefinition2, this.portletDefinition3);
     }
 
+    @Test(expected = org.apereo.portal.InvalidInputException.class)
+    public void getPortletsRejectsAnUnknownRequiredPermissionType() {
+        given(this.request.getParameter("requiredPermissionType")).willReturn("bogus");
+        this.portletsRESTController.getPortlets(this.request);
+    }
+
     @Test
     public void testGetPortletsWithNoPermissionsTypeSpecifiedDefaultsToManagePermissionsType() {
         this.givenUserHasPermissionForPortlets(
