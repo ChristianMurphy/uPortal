@@ -3,6 +3,7 @@ package org.apereo.portal.groups;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -11,6 +12,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -24,6 +26,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import javax.naming.Name;
@@ -31,6 +34,7 @@ import net.sf.ehcache.config.CacheConfiguration;
 import net.sf.ehcache.config.Configuration;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.jdbc.RDBMServices;
+import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
 import org.junit.After;
@@ -225,6 +229,49 @@ public class RDBMSEntityGroupStoreTest {
             store.findParentGroups(entityGroup);
             verify(parentGroupEntityGroupCache, times(4)).get(cacheKey);
             verify(parentGroupEntityGroupCache, times(1)).put(eq(cacheKey), any());
+        }
+    }
+
+    @Test
+    public void testChangedMembersLoseTheirCachedParentGroups() throws Exception {
+        final String entityCacheKey = entityKey + ":0";
+        final String groupCacheKey = entityLocalKey + ":0:" + serviceName;
+        when(entityGroup.isGroup()).thenReturn(true);
+        final EntityGroupImpl parent = mock(EntityGroupImpl.class);
+        when(parent.isDirty()).thenReturn(true);
+        when(ps.executeUpdate()).thenReturn(1);
+        when(parent.getRemovedMembers())
+                .thenReturn(new HashMap<>(Collections.singletonMap("entity", entity)));
+        when(parent.getAddedMembers())
+                .thenReturn(new HashMap<>(Collections.singletonMap("group", entityGroup)));
+        try (MockStaticUtil util = new MockStaticUtil()) {
+            store = new RDBMEntityGroupStore();
+            for (boolean membersOnly : new boolean[] {true, false}) {
+                parentGroupEntityCache.put(entityCacheKey, Collections.emptyList());
+                parentGroupEntityCache.put("other:0", Collections.emptyList());
+                parentGroupEntityGroupCache.put(groupCacheKey, Collections.emptyList());
+                if (membersOnly) {
+                    store.updateMembers(parent);
+                } else {
+                    store.update(parent);
+                }
+                assertNull(parentGroupEntityCache.get(entityCacheKey));
+                assertNull(parentGroupEntityGroupCache.get(groupCacheKey));
+                assertNotNull(parentGroupEntityCache.get("other:0"));
+            }
+        }
+    }
+
+    /** An entity has two identifiers, and its parent groups are cached under the underlying one. */
+    @Test
+    public void testMembersForgetTheirParentGroups() throws Exception {
+        final Cache parentGroups =
+                cacheManager.getCache("org.apereo.portal.groups.GroupMemberImpl.parentGroups");
+        try (MockStaticUtil util = new MockStaticUtil()) {
+            final EntityImpl member = new EntityImpl("12", IPortletDefinition.class);
+            parentGroups.put(member.getUnderlyingEntityIdentifier(), Collections.emptySet());
+            member.invalidateInParentGroupsCache(Collections.singleton(member));
+            assertNull(parentGroups.get(member.getUnderlyingEntityIdentifier()));
         }
     }
 

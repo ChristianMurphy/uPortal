@@ -222,7 +222,8 @@ public abstract class GroupMemberImpl implements IGroupMember {
 
     protected void invalidateInParentGroupsCache(Set<IGroupMember> members) {
         for (IGroupMember member : members) {
-            parentGroupsCache.evict(member.getEntityIdentifier());
+            // The key that getParentGroups() uses. An entity's own identifier is another one
+            parentGroupsCache.evict(member.getUnderlyingEntityIdentifier());
         }
     }
 
