@@ -1198,7 +1198,7 @@ its type and its stored values. Change your overlay in these cases:
   `NullSafeStringColumnConverter.NOT_NULL_PREFIX`.
 * **It catches the exception for an invalid fname.** A query or a save with an fname that has other
   characters than `A-Z`, `a-z`, `0-9`, `_` and `-` now fails with another exception. The message is
-  the same.
+  the same. `getPortletDefinitionByFname` and `getPermissionOwner` return `null` instead.
 
   | Where it fails | uPortal 5.17 | uPortal 6.0 |
   | --- | --- | --- |
@@ -2812,3 +2812,29 @@ Check these points:
 * `WEB-INF/jsp/Translator/`, the context `Translator-portlet.xml` and the script `modern-translator.js`
   are gone. A site that changed the JSP moves its change to a copy of the template in
   `admin-pages/translator/`.
+
+## The REST API answers 4xx to a request it can't use
+
+In 5.x the REST API answered some of these requests with 500 and the portal's error page. The log had a
+stack trace for each. A client that took 500 as a sign for "not found" or "not allowed" needs a change.
+
+| Request | Answer in 6.0 |
+| --- | --- |
+| `/api/fragmentList`, or a PAGS group, without the right to see it | 403 |
+| `/api/entities/{type}/{id}.json` and `/api/assignments/{type}/{id}.json` with an unknown type, `/api/entities.json` with an unknown `entityType[]` | 400 |
+| `/api/entities/{type}/{id}.json` for an entity that doesn't exist | 403, as for one that the user may not see |
+| `/api/assignments/...` and `/api/v5-5/permissions/assignments/users/{username}` for an unknown entity | 404 |
+| `/api/people.json` and `/api/v5-0/people` without an attribute that the user may search | 400 |
+| `/api/v4-3/pags/{name}.json` with JSON that can't be read (`POST`, `PUT`), or with another name in it (`PUT`) | 400 |
+| `/api/import` without a file | 400 |
+| `addFavorite` in `/api/layout` for an unknown portlet | 400 |
+| `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
+| `/s/{service}` for a portlet that doesn't exist or that the user may not see | 404 |
+| Any address that Spring Security's firewall refuses, such as one with `%3B` | 400 |
+
+`/api/assignments/target/{target}.json` answered 200 with an empty list for a well-formed target that
+doesn't exist. It now answers 404.
+
+An `fname` or a permission owner with a character that no `fname` can have, such as an apostrophe, is now
+an unknown one. Each address answers as it does for any other unknown `fname`. The code of a site that calls
+`getPortletDefinitionByFname` or `getPermissionOwner` with such a name gets `null` and not an exception.
