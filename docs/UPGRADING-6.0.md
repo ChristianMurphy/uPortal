@@ -210,7 +210,7 @@ token is still refused with 403.
 
 The `jsonView` bean in `mvcViews.xml` is now `org.apereo.portal.web.view.JsonLibCompatibleJsonView`,
 a `MappingJackson2JsonView` that writes null bean properties as json-lib did (`""`, `0`, `false`
-or `[]`, by type). The `json-lib-ext-spring` jar is gone. The layout API (`/api/layout`) and Popular Portlets give the
+or `[]`, by type). The `json-lib-ext-spring` jar is gone. The layout API (`/api/layout`) gives the
 same JSON as before. The `getData` resource URL of the Google Analytics configuration portlet now
 answers with the stored configuration. json-lib wrote the getters of Jackson's node class there
 instead. The portlet's page doesn't call that URL.
@@ -506,20 +506,70 @@ aggregation turned off, uPortal sends no `Cache-Control` for any of them, as bef
 * The portal's analytics script (`scripts/portal-analytics.js`) no longer stops Bootstrap drop-down
   menus from opening (uPortal f301239691).
 
+## Definitions of portlets that web components replaced
+
+Web components replaced eight of the portal's own portlets, and those portlets are gone:
+
+| Framework portlet in 5.17 | Web component |
+| --- | --- |
+| `Favorites` | `up-favorites` |
+| `PopularPortlets` | `up-popular-portlets` |
+| `SelfEditAccount` | `up-self-edit-account` |
+| `ResetMyLayout` | `up-reset-my-layout` |
+| `backgroundPreference` | `up-background-preference` |
+| `UserLocale` | `up-user-locale` |
+| `SessionTimeout` | `up-session-timeout` |
+| `Search` | `up-search`, or `up-search-launcher` when the `searchLaunchFname` preference is set |
+
+A channel whose definition still belongs to one of these portlets disappears from the page, and its
+link (`/p/<fname>`) opens the user's first page. The page doesn't show an error. The portal's log says "No
+portlet descriptor could be found for the portlet definition". Definitions are converted in these
+ways, whatever their fname:
+
+* **The copy tool** (`./gradlew dbMigrate`) converts them while it copies a 5.17 database into a
+  6.0 one.
+* **`./gradlew dataConvertPortlets`** in uPortal-start converts them in the database that 6.0
+  already uses. Run it once if the database wasn't copied. Deploy 6.0 first, and stop Tomcat on
+  every node. It changes the definitions and their parameters, and leaves permissions, categories
+  and layouts alone. Running it again does nothing.
+* **An import** (`./gradlew dataImport`) converts each definition file it reads, such as the files
+  in your own `data` directory. Import uPortal-start's
+  `data/base/portlet-type/Web_Component.portlet-type.xml` first. Without that type the import of
+  such a definition fails, and its message says so.
+
+The first two add the Web Component portlet type if the database lacks it.
+
+The conversion changes the type to `Web Component` and the descriptor to the framework portlet
+`WebComponent`, and adds the component's `webComponent.*` parameters. The ID, fname, title,
+permissions, groups, categories, lifecycle, preferences and other parameters stay. So do layouts,
+favorites and the choices users saved.
+
+The parameters `editable`, `hasHelp`, `hasAbout` and `configurable` are removed when they are `true`,
+because a web component has no portlet modes. Some other settings have no effect any more, such as
+a logout page on another site for Session Timeout. The copy tool lists each such setting as a
+warning, also with `--dry-run`. The other two log it. Look for "can't honor this setting", with the
+portlet's fname. The sections below say what each component reads.
+
+The conversion can't see changes your site made to the old portlets themselves. Overlays of their
+JSPs, flows or Spring contexts have no effect and can be deleted. Preference defaults that your
+site set for them in `WEB-INF/portlet.xml` are lost, because those entries are gone. Set such a
+value as a preference of the portlet definition, before or after the conversion. The conversion also leaves out a
+definition with `<webAppName>/uPortal</webAppName>` in place of `<isFramework>true</isFramework>`.
+Change it to the framework form first.
+
 ## Favorites is a web component
 
 The Favorites channel (`favorites`) was the Favorites portlet. It is now a **Web Component**
 channel that renders `<up-favorites>`, with its data from the new REST API
 `/api/v6-0/favorites`. Users see the same list; reordering and removing happen in place instead
-of in the portlet's EDIT mode.
+of in the portlet's EDIT mode. Guests see the favorites of the guest layout, or "You have no
+favorites", as before. They can't change them. The API refuses a guest's change with 401.
 
-Existing portals keep their Favorites portlet definition until it is converted. Convert it by
-importing uPortal-start's `data/base/portlet-type/Web_Component.portlet-type.xml`, then its
-`data/base/portlet-definition/favorites.portlet-definition.xml` (or your copy of it), which
-updates the channel in place; see
-[Converting existing Favorites channels](developer/web-components/README.md#converting-existing-favorites-channels)
-for definitions with another fname or customized preferences. The Favorites portlet itself will
-be removed in a later release.
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+The Favorites portlet is gone, with `jsp/Favorites/*.jsp`, `Favorites-portlet.xml` and the messages
+`favorites.edit`, `favorites.have.none.to.edit` and `favorites.invitation.to.marketplace`. The
+`.favorites` rules for its markup are gone from the Respondr skin.
 
 Unsafe requests to the new `/api/v6-0/` REST APIs need Spring Security's CSRF token (or an OIDC
 bearer token), like every unsafe request under `/api` (see
@@ -543,14 +593,10 @@ the Title and # Times filters, and paging. The differences:
 The texts the portlet's script had in English are new `popular.portlets.*` keys in
 `Messages.properties`. Translations that lack them show the English text.
 
-Existing portals keep their PopularPortlets definition until it is converted. Convert it by
-importing uPortal-start's `data/base/portlet-type/Web_Component.portlet-type.xml`, then its
-`data/base/portlet-definition/popular-portlets.portlet-definition.xml` (or your copy of it). A
-definition with another fname needs the type `Web Component`, the framework descriptor
-`WebComponent` and the parameters `webComponent.tagName` and `webComponent.moduleUrl`, both
-`up-popular-portlets`. See
-[Converting existing Popular Portlets channels](developer/web-components/README.md#converting-existing-popular-portlets-channels).
-The PopularPortlets portlet itself will be removed in a later release.
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+The PopularPortlets portlet is gone, with `jsp/PopularPortlets/listPortlets.jsp` and
+`PopularPortlets-portlet.xml`.
 
 ## Password Management is a web component
 
@@ -575,24 +621,16 @@ same account details. Users allowed to edit their own local account (`UP_USERS` 
   `userContext.xml` that uses choice or multi-value inputs is shown as text fields that edit the
   first value only.
 
-The project owner approved the first two (MOD-D45). The portlet's flow, kept until the
-channel is converted, has the same checks (see the sections on the account forms below).
+The project owner approved the first two (MOD-D45).
 
 The API acts on the signed-in user only and never takes a user name from the request. Guests get
 401, and a change needs the CSRF token of the user's own session (or a bearer token). No answer
 contains a password.
 
-Existing portals keep their Password Management definition until it is converted. Convert it by
-importing uPortal-start's `data/base/portlet-type/Web_Component.portlet-type.xml`, then its
-`data/base/portlet-definition/passwordmgr.portlet-definition.xml`, which updates the channel in
-place. For a definition with another fname, make these changes and keep everything else:
-
-* the type to `Web Component`, and the descriptor to the framework portlet `WebComponent`;
-* add the parameters `webComponent.tagName=up-self-edit-account` and
-  `webComponent.moduleUrl=up-self-edit-account`.
-
-The `SelfEditAccount` portlet, its `self-edit-account` flow and `SelfEditAccount-portlet.xml` will
-be removed in a later release. `UserAccountHelper` stays, because the API, the User
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+The `SelfEditAccount` portlet is gone, with its `self-edit-account` flow and JSPs and
+`SelfEditAccount-portlet.xml`. `UserAccountHelper` stays, because the API, the User
 Administration, forgot-password and reset-password flows and the tenant manager use it.
 
 ## Reset My Layout is a web component
@@ -615,15 +653,9 @@ Some things look different:
 * Failures show a message in the channel: the user's name could not be loaded (with Try again),
   the reset failed, or the session has expired.
 
-A channel whose definition names the `ResetMyLayout` framework portlet keeps rendering the
-portlet until it is converted. Convert it by importing uPortal-start's
-`data/base/portlet-type/Web_Component.portlet-type.xml` (if the Favorites conversion has not
-imported it already), then its `data/base/portlet-definition/reset-my-layout.portlet-definition.xml`.
-The import updates the channel by fname and keeps its ID, permissions and layout placements. A
-definition with another fname is converted by the same changes: the type becomes `Web Component`
-with the `WebComponent` framework portlet, and two parameters are added, `webComponent.tagName`
-and `webComponent.moduleUrl`, both `up-reset-my-layout`. The ResetMyLayout portlet, its context
-and its flow will be removed in a later release.
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+The ResetMyLayout portlet is gone, with its `reset-my-layout` flow and `ResetMyLayout-portlet.xml`.
 
 Administrators still reset other users' layouts in User Administration. That flow,
 `reset-user-layout`, is unchanged, except that the user's sessions also show the default layout
@@ -635,8 +667,10 @@ The Background Preference channel (`background-preference`) was the backgroundPr
 It is now a **Web Component** channel that renders `<up-background-preference>`. The element
 reads the offered images and the user's choice from
 `GET /api/v6-0/background-preference/{fname}` and saves a choice with a `PUT` to the same path.
-The API accepts only one of the offered images (or none), and answers anything else with 400.
-Guests get 401.
+The API saves only one of the offered images (or none), and answers anything else with 400. As in
+5.17, a definition's own default shows even if it isn't one of the offered images, and so does an
+earlier choice that is no longer offered. Guests who may use the channel see its background too, and
+their choice lasts the session. Other guests get 401.
 
 Users see the same control: "Change Background Image" opens a list of None and the images with
 their thumbnails, and the chosen image shows behind the page at once and on every page after.
@@ -663,15 +697,11 @@ entity, so choices made with the portlet stay. The container selector defaults t
 portlet's `portlet.xml` did, and must be one CSS style rule's selector. `applyOpacityTo` and
 `opacityCssValue` were never used by the portlet's view and are ignored.
 
-To convert an existing portal, import uPortal-start's Web Component portlet type (if another
-conversion has not imported it already), then its
-`data/quickstart/portlet-definition/background-preference.portlet-definition.xml`. The import
-updates the channel by fname and keeps its ID, layout placements and users' choices. A
-definition with another fname is converted by the same changes: the type becomes `Web Component`
-with the `WebComponent` framework portlet, and two parameters are added,
-`webComponent.tagName` and `webComponent.moduleUrl`, both `up-background-preference`. The
-backgroundPreference portlet, `ViewBackgroundPreferenceController` and its JSP stay in this
-release for definitions that are not converted yet, and will be removed later.
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+The backgroundPreference portlet is gone, with `ViewBackgroundPreferenceController`,
+`jsp/BackgroundPreference/viewBackgroundPreference.jsp` and `BackgroundPreference-portlet.xml`. The
+REST API answers 404 for a definition that still names it.
 
 ## The user locale selector is a web component
 
@@ -693,17 +723,9 @@ guest's lasts the session, as before. What changed:
 * The API accepts only the locales in `org.apereo.portal.i18n.LocaleManager.portal_locales`, and
   answers 400 to any other code. The portlet stored whatever code the form sent.
 
-Existing portals keep their User Locales Selector definition until it is converted. Convert it by
-importing uPortal-start's `data/base/portlet-type/Web_Component.portlet-type.xml`, then its
-`data/base/portlet-definition/user-locales-selector.portlet-definition.xml`, which updates the
-channel in place. For a definition with another fname, make these changes and keep everything
-else:
-
-* the type to `Web Component`, and the descriptor to the framework portlet `WebComponent`;
-* add the parameters `webComponent.tagName=up-user-locale` and
-  `webComponent.moduleUrl=up-user-locale`.
-
-The `UserLocale` portlet and its `locale-selector` flow will be removed in a later release.
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+The `UserLocale` portlet is gone, with its `locale-selector` flow and `UserLocale-portlet.xml`.
 `UserLocaleHelper` stays, because the REST API and the Translator portlet use it.
 
 ## Session Timeout is a web component
@@ -717,16 +739,9 @@ when the keep-alive fails, "Error resetting your session!" appears inside the wa
 in a browser alert. Tabs that still run the portlet and tabs that run the component share the
 logout time, so they postpone each other's warning while a portal is being upgraded.
 
-To convert an existing portal, import uPortal-start's Web Component portlet type (if the
-Favorites conversion has not imported it already), then its
-`data/base/portlet-definition/session-timeout.portlet-definition.xml`. The import updates the
-channel by fname and keeps its ID and layout placements. A definition with another fname is
-converted by the same changes: the type becomes `Web Component` with the `WebComponent`
-framework portlet, and three parameters are added:
-
-* `webComponent.tagName` and `webComponent.moduleUrl`, both `up-session-timeout`;
-* `webComponent.preferenceAttributes`, one mapping per line: `enabled=enabled`,
-  `dialog-display-seconds=dialogDisplaySeconds` and `logout-url=logoutURLFragment`.
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+They get the parameter `webComponent.preferenceAttributes`, which passes three preferences on.
 
 The `enabled`, `dialogDisplaySeconds` and `logoutURLFragment` preferences keep their meaning and
 defaults (`true`, 60 and `/Logout`). As with the portlet's script, a portal that can't report the
@@ -737,9 +752,11 @@ pointed it at another site, such as a CAS or single sign-on logout page, should 
 `/Logout` and set `logout.redirect` in `security.properties` to that page instead. `/Logout` ends
 the portal session and then sends the browser there.
 `resetSessionURLFragment` is no longer read, because the keep-alive is the REST API. A portal that
-pointed it at its own URL should check that `POST /api/v6-0/session/keep-alive` reaches uPortal. The
-SessionTimeout portlet, `SessionTimeoutViewController` and `scripts/session-timeout.js` stay in this
-release for definitions that are not converted yet, and will be removed later.
+pointed it at its own URL should check that `POST /api/v6-0/session/keep-alive` reaches uPortal.
+
+The SessionTimeout portlet is gone, with `SessionTimeoutViewController`, `jsp/SessionTimeout/*.jsp`,
+`SessionTimeout-portlet.xml` and `scripts/session-timeout.js`. That script now answers 404. Only the
+portlet's page linked it.
 
 ## Search is a web component, and the Search portlet is gone
 
@@ -758,20 +775,18 @@ type-ahead over the portlet list (`/api/portletList`). It suggests after one cha
 pause, and opens the chosen portlet maximized. `/api/v5-0/portal/search` stays, and the Lucene
 index is unchanged.
 
-Convert existing channels by importing uPortal-start's
-`data/base/portlet-type/Web_Component.portlet-type.xml` (once), then its
-`data/base/portlet-definition/search.portlet-definition.xml` and
-`data/base/portlet-definition/searchlauncher.portlet-definition.xml` (or your copies of them).
-The import updates each channel in place by fname, so layouts that place them keep working. A
-definition whose descriptor is still the `Search` framework portlet fails to render, because that
-portlet no longer exists.
+Existing definitions are converted, see
+[Definitions of portlets that web components replaced](#definitions-of-portlets-that-web-components-replaced).
+A definition with the `searchLaunchFname` preference becomes the launcher, and any other the search
+page.
 
-The channels no longer read the Search portlet's preferences:
+What becomes of the Search portlet's preferences:
 
-* `searchLaunchFname` becomes the launcher's `search-fname` attribute, set with the
-  `webComponent.attributes` parameter (`search-fname=search`).
-* `RESTSearch.type`, if you set it, becomes `<up-search>`'s `result-types` attribute: add the
-  parameter `webComponent.preferenceAttributes` with the value `result-types=RESTSearch.type`.
+* `searchLaunchFname` becomes the launcher's `search-fname` attribute. A converted definition passes
+  the preference on with `webComponent.preferenceAttributes`. A new one can set the attribute with
+  `webComponent.attributes` (`search-fname=search`).
+* `RESTSearch.type` becomes `<up-search>`'s `result-types` attribute the same way
+  (`result-types=RESTSearch.type`).
 * `RESTSearch`, `prepopulateAutoSuggestUrl`, `prepopulateUrlPattern`, `autoSuggestResultsProcessor`
   and `autocompleteMaxTextSize` have no effect. Type-ahead always uses the portlet list.
 
@@ -1726,25 +1741,21 @@ but the bean was `personValidator`, so `PersonFormValidator` never ran. `flowsCo
 gives the bean the alias `accountFormValidator`. Both forms now refuse a differing confirmation
 ("Passwords must match") and a new account with a taken user name ("Username is already in use").
 
-A site that overrides `self-edit-account/editLocalAccount.jsp` should start again from the new
-page. The old page's script compared the inputs' `textLength`, which is undefined on an input. Its
-error block showed the errors of a model called `person`, not `accountForm`.
+The Self Edit Account form is gone since
+([Password Management is a web component](#password-management-is-a-web-component)), so a site's
+overlay of `self-edit-account/editLocalAccount.jsp` has no effect.
 
 ## Self Edit Account asks for the current password
 
 In 5.x anyone at a signed-in user's screen could change that user's password in Self Edit Account
 without knowing it. The form now has a "Current Password" field, and the portal saves a new
 password only when that field holds the user's password. If it is empty, the form shows "Please
-enter your current password"; if it is wrong, "Provided password does not match the current
+enter your current password". If it is wrong, it shows "Provided password does not match the current
 account password". Saving changed attributes without a new password doesn't need it. User
 Administration, where an administrator sets other users' passwords, does not ask for one.
 
-The check is `PersonFormValidator.validateEditOwnAccount`. Web Flow calls it because the form's
-view-state in `self-edit-account.xml` is now `editOwnAccount` (the view is still
-`editLocalAccount`). A site that overrides `self-edit-account.xml` or
-`self-edit-account/editLocalAccount.jsp` should take the new state id and the `currentPassword`
-input from this version. A site with its own message bundles can translate the new key
-`please.enter.current.password`.
+The form is the `<up-self-edit-account>` web component, and `PUT /api/v6-0/account` makes the check.
+A site with its own message bundles can translate the new key `please.enter.current.password`.
 
 ## Password reset links expire
 

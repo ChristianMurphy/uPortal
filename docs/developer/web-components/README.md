@@ -485,7 +485,7 @@ Jackson for JSON (MOD-D22). Conventions:
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/v6-0/favorites` | `{"collections": [...], "portlets": [...], "marketplaceUrl": ...}` in layout order; one entry per portlet, only portlets the user may render. |
+| `GET /api/v6-0/favorites` | `{"collections": [...], "portlets": [...], "marketplaceUrl": ...}` in layout order; one entry per portlet, only portlets the user may render. A guest gets the guest layout's favorites, all locked; the other requests answer a guest 401. |
 | `POST /api/v6-0/favorites` with `{"fname": "calendar"}` | 201 and the new favorite (or 200 and the existing one); 403 without the `FAVORITE` permission; 404 for an unknown portlet; 409 when the layout has no favorites folder. |
 | `DELETE /api/v6-0/favorites/{nodeId}` | 204; removes every copy of a portlet; 403 for a locked favorite. |
 | `POST /api/v6-0/favorites/{nodeId}/move` with `{"before": "<nodeId>"}` or `{"after": "<nodeId>"}` | 200 and the favorites; moves among favorites of the same kind; 403 for a locked one. |
@@ -562,8 +562,8 @@ sign-in, because the session keeps the layout it loaded.
 | `GET /api/v6-0/background-preference/{fname}` | `{"containerSelector": ..., "images": [{"url", "thumbnailUrl", "caption"}, ...], "selected": url or null}` |
 | `PUT /api/v6-0/background-preference/{fname}` with `{"selected": url or null}` | Saves the choice and answers the same body; 400 for a URL that is not one of the offered images. |
 
-`fname` must be a Background Preference channel (the web component or the old portlet) that the
-user may use, else 404. The choice is the `*SelectedBackgroundImage` preference of the user's own
+`fname` must be a Background Preference channel that the user may use, else 404 (401 for a guest).
+`selected` can be an image that isn't offered, such as the definition's own default. The choice is the `*SelectedBackgroundImage` preference of the user's own
 portlet entity for the channel, the one the portlet used.
 
 ### User locale
@@ -620,56 +620,40 @@ was and adds a notice. The model-based tests reach all ten state values through 
 paths. Those paths cover every combination of state, notice and order the test events can
 produce, each checked with axe.
 
-### Converting existing Favorites channels
+### Converting existing channels
 
-uPortal-start's quickstart data publishes `favorites` as a Web Component channel. A portal
-upgraded from 5.x still has a channel whose descriptor is the framework portlet `Favorites`, and
-a channel is a Favorites channel by that descriptor, whatever its fname. Convert each one by
-changing, and keeping everything else (fname, ID, title, categories, permissions, layout
-placements):
+A portal upgraded from 5.x has definitions whose descriptor is the framework portlet `Favorites`, or
+another portlet that a web component replaced. A channel is a Favorites channel by that descriptor,
+whatever its fname. Such definitions are converted in these places (MOD-I133), which all take the
+rules from one class, `WebComponentConversion` (uPortal-io-types):
 
-* the type to `Web Component`, and the descriptor to the framework portlet `WebComponent`;
-* parameters: add `webComponent.tagName=up-favorites` and `webComponent.moduleUrl=up-favorites`,
-  remove `editable` (the component edits in place);
-* add `webComponent.preferenceAttributes=max-height-pixels=FavoritesController.maxHeightPixels`,
-  so that a `FavoritesController.maxHeightPixels` preference set on the definition or by users
-  still applies. uPortal-start's definition always has it: without the preference the element
-  gets no attribute and lists every favorite.
+* **The import.** `ExternalPortletDefinitionUnmarshaller` converts each definition before it stores
+  it. An import upgrader (`XsltDataUpgrader`) can't do this, because it runs only for a data version
+  without an importer, and 5.17 already exports version 5.0. So the format has no new version, and
+  a file from any version is converted.
+* **The copy tool.** The rule `convert-portlets` in `from-5.17.rules` works out the changed rows
+  before the copy (`WebComponentConverter`, uPortal-db-migrate): the type and the portlet name in
+  `UP_PORTLET_DEF`, removed and added rows in `UP_PORTLET_DEF_PARAM`, and a new row in
+  `UP_PORTLET_TYPE` if the source lacks the type. The verification expects the converted rows.
+* **In place.** `StoredPortletDefinitionConverter` converts the definitions in the portal's own
+  database, for a site that doesn't copy it. uPortal-start's `dataConvertPortlets` task runs it.
 
-For a deployment that upgrades now, the simplest way is to import the Web Component portlet
-type, then the converted definition, with uPortal-start:
+The class says for each portlet which component replaced it, which preferences become attributes,
+and which preferences and values the component can't honor. Those are reported in the import's log
+and as warnings of the copy tool. Everything else in the definition stays. UPGRADING-6.0 describes
+what a site sees.
 
-```sh
-./gradlew dataImport -Dfile=data/base/portlet-type/Web_Component.portlet-type.xml
-./gradlew dataImport -Dfile=data/base/portlet-definition/favorites.portlet-definition.xml
-```
+A portlet that is converted later needs a rule in that class, with a 5.17 definition in
+`WebComponentConversionTest`.
 
-The import finds the definition by fname and updates it in place (its ID does not change), so
-layouts that place or favorite the channel keep working.
+### The removed portlets
 
-The automated conversion belongs to the 6.0 data migration (MOD-D11), with one rule per
-converted portlet:
+The Favorites, Popular Portlets, Self-Edit Account, Reset My Layout, Background Preference, User
+Locale, Session Timeout and Search portlets are gone. These parts of them stay:
 
-* **Import upgrader.** uPortal only upgrades an import whose data version has no importer, so
-  the rule needs the 6.0 data version of `portlet-definition` files. An `XsltDataUpgrader`
-  from the 5.x version then rewrites definitions with the `Favorites` framework descriptor as
-  above, the same way `channel30DataUpgrader` upgrades older channel files.
-* **Copy-tool rule.** The copy tool's rules map tables and columns; this conversion rewrites
-  rows (`UP_PORTLET_DEF`: type and portlet name; `UP_PORTLET_DEF_PARAM`: added and removed
-  parameters). It needs a new rule kind that runs after the copy, for example
-  `convert-portlet descriptor=Favorites type="Web Component" add-param=... remove-param=editable`,
-  and the copy tool's verification must then expect those differences.
-
-### Deleting the Favorites portlet
-
-The portlet stays in uPortal for now, no longer used by uPortal-start's data, so that portals
-whose data still names the `Favorites` descriptor keep rendering until they convert it. Deleting
-it means removing `AbstractFavoritesController`, `FavoritesController`,
-`FavoritesEditController`, `properties/contexts/portlet/Favorites-portlet.xml`,
-`WEB-INF/jsp/Favorites/*.jsp` and the `Favorites` entry of `WEB-INF/portlet.xml`, and the
-messages only those JSPs use. `FavoritesUtils` and the options-menu script
-(`modern-favorite.js`) stay: the API and the theme use them. Do it once the conversion above
-ships in the 6.0 data migration, and say so in UPGRADING-6.0.
+* `FavoritesUtils` and the options menu's script, for the APIs and the theme;
+* the `reset-user-layout` and `edit-account` flows, for User Administration;
+* `UserAccountHelper` and `UserLocaleHelper`, for the APIs and other portlets.
 
 ### Reset My Layout
 
@@ -679,9 +663,7 @@ shared `reset-user-layout` subflow) is `<up-reset-my-layout>`
 `ready` states: `start` (Reset Now), `confirming` (Reset Layout and Cancel), `resetting` and
 `done` (Continue). Its actions are the two requests above. The component keeps the portlet's
 message keys. A 403 from the reset is Spring Security refusing the CSRF token of a session that
-ended, so the component treats it like a 401 and asks the user to sign in again. The portlet, its
-context and its flow stay until the 6.0 data migration converts existing channels (MOD-I133), as
-for Favorites; the `reset-user-layout` subflow stays for User Administration.
+ended, so the component treats it like a 401 and asks the user to sign in again.
 
 ### Background Preference
 
@@ -691,8 +673,7 @@ Its machine has `loading`, `failed`, `signedOut` and `ready` (`closed`, `open`, 
 background belongs to the page, outside the shadow root, so `page-background.ts` keeps one
 constructable stylesheet per document in `document.adoptedStyleSheets` and replaces its single
 rule on every change. The rule is built with `insertRule` and the CSSOM, so a selector or URL
-cannot add rules, and the URL comes only from the API's list. The portlet stays until the data
-migration converts its definitions (MOD-I133).
+cannot add rules.
 
 ## Conversion: Session Timeout
 
@@ -736,8 +717,8 @@ stands for.
    and portlet actions into REST calls.
 4. Publish the channel as a Web Component in uPortal-start's data, retarget its Playwright specs,
    add one that renders the component for a user whose locale is Spanish and one whose locale is
-   French (see `tests/ux/i18n/web-components-locale.spec.ts`), and document how existing
-   definitions are converted.
+   French (see `tests/ux/i18n/web-components-locale.spec.ts`), and add the portlet to
+   `WebComponentConversion` so that existing definitions are converted.
 
 ## The Search conversion
 
@@ -799,17 +780,6 @@ uPortal-start's `tests/ux/portlets/popular-portlets.spec.ts` was written against
 first and passes unchanged against the component. It finds the controls by role, label and text.
 Its last three tests are about the component.
 
-### Converting existing Popular Portlets channels
-
-Change, and keep everything else (fname, ID, title, categories, permissions):
-
-* the type to `Web Component`, and the descriptor to the framework portlet `WebComponent`;
-* parameters: add `webComponent.tagName=up-popular-portlets` and
-  `webComponent.moduleUrl=up-popular-portlets`.
-
-The portlet had no preferences. The import upgrader and copy-tool rule described for Favorites
-apply in the same way, with the `PopularPortlets` descriptor.
-
 ## Conversion: User Locale
 
 The User Locales Selector (`UserLocale`, a Web Flow with one JSP) became `<up-user-locale>`
@@ -828,8 +798,5 @@ the portal confirms, and a failure keeps the page and shows an alert. In `saved`
 disabled until the new page arrives. The model-based tests play 23 shortest paths, which cover
 all five states, and 27 simple paths.
 
-uPortal-start publishes `user-locales-selector` as a Web Component channel. Existing definitions
-are converted as UPGRADING-6.0 describes. The import upgrader and copy-tool rule are the same open
-item as for Favorites (MOD-I133). The `UserLocale` portlet, `UserLocale-portlet.xml` and the
-`locale-selector` flow stay until the 6.0 data migration converts existing definitions to the
-new type. `UserLocaleHelper` stays for the API and the Translator portlet.
+uPortal-start publishes `user-locales-selector` as a Web Component channel. `UserLocaleHelper` stays
+for the API, the Translator portlet and the snooper flow.
