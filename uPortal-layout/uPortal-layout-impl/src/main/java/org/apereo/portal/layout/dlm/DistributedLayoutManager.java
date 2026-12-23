@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Objects;
 import java.util.Random;
 import java.util.Set;
 import java.util.Vector;
@@ -912,7 +913,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
                         IPortletDefinitionParameter cp =
                                 (IPortletDefinitionParameter) pubParms.get(name);
 
-                        if (cp != null && cp.getValue().equals(newVal))
+                        if (cp != null && Objects.toString(cp.getValue(), "").equals(newVal))
                             /*
                              * new value matches that of published channel to
                              * remove any user parameter spec since not needed
@@ -952,7 +953,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
                     IPortletDefinitionParameter cp =
                             (IPortletDefinitionParameter) pubParms.get(name);
 
-                    if (cp != null && cp.getValue().equals(newVal))
+                    if (cp != null && Objects.toString(cp.getValue(), "").equals(newVal))
                         pendingActions.add(new LPARemoveParameter(nodeId, name, owner, ilfNode));
                     else
                         pendingActions.add(
