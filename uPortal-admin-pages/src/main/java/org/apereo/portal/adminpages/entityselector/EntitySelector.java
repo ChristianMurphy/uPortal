@@ -134,6 +134,14 @@ public class EntitySelector {
         return result;
     }
 
+    /** The names of what the user chose and {@link #getSelected} leaves out. */
+    public List<String> getLostNames(EntitySelection selection, IPerson person) {
+        final Map<String, String> lost = new LinkedHashMap<>(selection.getNamesByKey());
+        getSelected(selection, person)
+                .forEach(entity -> lost.remove(EntitySelection.keyOf(entity)));
+        return new ArrayList<>(lost.values());
+    }
+
     private View newView(
             EntitySelection selection,
             @Nullable JsonEntityBean entity,

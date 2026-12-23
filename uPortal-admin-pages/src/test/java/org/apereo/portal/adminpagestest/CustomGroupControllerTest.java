@@ -17,6 +17,7 @@ package org.apereo.portal.adminpagestest;
 import static org.apereo.portal.adminpages.AdminPagesMvc.ADMIN;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
@@ -142,6 +143,32 @@ public class CustomGroupControllerTest {
                     submit(post(review).param("name", "Staff 2")));
         }
         verify(pagsService).updatePagsDefinition(any(), eq(created));
+    }
+
+    @Test
+    public void showsTheReviewAgainWhenAGroupIsGone() throws Exception {
+        final String include = submit(name("Not staff"));
+        submit(post(include).param("add", "group:" + EVERYONE));
+        final String exclude = submit(post(include).param("next", ""));
+        submit(post(exclude).param("add", "group:" + STAFF));
+        final String review = submit(post(exclude).param("next", ""));
+        assertTrue(show(review).select("[role=alert]").isEmpty());
+
+        when(groups.getEntity("group", STAFF, false)).thenReturn(null);
+
+        final Document again =
+                mvc.content(
+                        mvc.performWithCsrf(ADMIN, post(review).param("name", "Not staff"))
+                                .andExpect(status().isOk())
+                                .andReturn());
+        assertEquals(
+                List.of(
+                        "The groups have changed since you saw them here. Check them, and save"
+                                + " again.",
+                        "These groups were deleted, or you may not view them any more. They are"
+                                + " left out: Staff <b>"),
+                again.select("[role=alert]").eachText());
+        verifyNoInteractions(pagsService);
     }
 
     @Test
