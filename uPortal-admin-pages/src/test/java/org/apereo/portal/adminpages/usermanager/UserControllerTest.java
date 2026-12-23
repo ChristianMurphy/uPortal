@@ -367,6 +367,12 @@ public class UserControllerTest {
                         "The layout and the settings of the user"),
                 page.select(".deletion-keeps li").eachText());
         assertEquals(
+                List.of(
+                        "A session that the user has open goes on until it ends.",
+                        "The name stays taken when the user has signed in, or while it has"
+                                + " permissions or memberships. A new account can't have it then."),
+                page.select(".deletion-keeps ~ p").eachText());
+        assertEquals(
                 List.of(USER + "/permissions?username=amy", "/uPortal/p/groupsmanager"),
                 page.select(".deletion-keeps a").eachAttr("href"));
     }
