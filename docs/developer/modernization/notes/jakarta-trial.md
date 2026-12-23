@@ -1,33 +1,31 @@
 # Trial of the whole portal on Jakarta
 
-Branch `chore/jakarta-trial` in uPortal, from `feat/uportal-6` at `29f02cb`. The trial won't be
-merged. Its products are the rename script, the list of what breaks, and the measurements below.
+Branch `chore/jakarta-trial` in uPortal, from `feat/uportal-6` at `29f02cb`, and in uPortal-start,
+from `835cb4c`. The trial won't be merged. Its products are the rename script, the list of what
+breaks, and the measurements below.
 
 ## Answer
 
 uPortal runs on Spring 6.2.19 with `hibernate-core-jakarta` 5.6.15 on Tomcat 10.1.63 and JDK 21.
-This answers the question of MOD-D59. The portal boots on a
-schema and data that it wrote itself. A user can sign in, and the built-in portlets render. The unit
-tests pass. No failure came from
-Hibernate, apart from two extra jars on the class path.
+This answers the question of MOD-D59. With uPortal-start, the portal boots with the
+14 other bundled WARs converted, and 467 of the project's Playwright tests pass. None fails because
+of Jakarta. The unit tests pass too. No failure came from Hibernate, apart from two extra jars on the
+class path.
 
 The script renames about 816 files. After it, the switch took 15 commits by hand. They change about 80
-files and add about 170 lines, without the copied Spring classes. Most of that can be done on `javax` today
-(see the ranked list).
+files and add about 170 lines, without the copied Spring classes. Most of that can be done on `javax`
+today (see the ranked list).
 
 **The portlet flows can cross as they are.** The copied Portlet MVC and Web Flow classes needed one
 changed line. The 26 flows needed none. ADR 0012 doesn't have to come before the switch.
 
 ## What was not tested
 
-* **Nothing ran in uPortal-start.** This session's permission check refused `add_repo` for it. There
-  is no uPortal-start branch, and its data, overlays, transform step, Playwright specs and replay
-  didn't run. I built a plain Tomcat 10.1 by hand with a small data set (6 users, 4 groups, about
-  30 portlet definitions).
+* The replay against 5.17, the query budgets and the other checks of uPortal-start. I didn't run its
+  CI: it runs the portal on JDK 11, which can't load Java 17 class files.
 * CAS sign-in, LDAP, Redis sessions, SMTP, Soffit, a cluster, JDK 25, and every database but HSQLDB.
-* DLM fragments. The data set has none.
-* The client-side code of the pages. jQuery comes from the resource-server WAR, which was missing.
-* 25 of the 26 flows past their first pages. The table under "ADR 0012" lists what I clicked.
+* The 9 right-to-left specs, which need `-PtestPortalLocales`.
+* Flows and steps that neither the specs nor the list under "ADR 0012" cover.
 * SpotBugs, Spotless and the ArchUnit freeze check in CI. I didn't read a CI run.
 
 ## Evidence
@@ -42,7 +40,17 @@ changed line. The 26 flows needed none. ADR 0012 doesn't have to come before the
 | Boot on Tomcat 10.1.63 | starts in about 17 seconds, as the `javax` portal does on 9.0.124 |
 | Sign-in, `session.json`, portal page | pass. The session id changes at sign-in |
 | CSRF | a POST without the token gets 403, and with the token it passes |
-| Converted portlet WAR | BookmarksPortlet 1.3.1 (Spring 4.3 Portlet MVC, Hibernate 3.6) from Maven Central, converted with Tomcat's `jakartaee-migration` 1.0.13, renders in the portal |
+| uPortal-start `portalInit` | passes with `-PjakartaTransform`: 14 WARs converted and deployed, and the data of uPortal, Calendar, NewsReader, Announcements and SimpleContent imported |
+| Playwright, `tests/api` and `tests/ux/smoke` | 263 passed, 0 failed |
+| Playwright, the other `tests/ux` directories | 204 passed, 9 skipped (Chromium 1243) |
+| `dataExport` | 93 portlet definitions and 12 layouts. One layout fails, and the `javax` build fails on it with the same error. The 12 files are the same from both |
+
+The rows above `portalInit` come from a plain Tomcat with a small data set of my own, before I had
+access to uPortal-start.
+
+`popular-portlets.spec.ts` failed once. Specs that ran earlier in the same database had added portlets
+to its list, and the row it looks for moved to page 2. After I cleared those rows, its 11 tests passed.
+They are part of the 204.
 
 **Control.** I ran the unchanged `javax` branch on Tomcat 9.0.124 and JDK 11 against the same
 database, and requested the same 70 or so pages and REST addresses from both. The differences:
@@ -133,8 +141,7 @@ Respondr Skin only writes a link tag. In a browser (Chromium 1243) these steps p
 
 * `locale-selector`: choose French, save, and go back to English
 * `user-manager` into `edit-account`: the form binds, and a wrong confirmation shows its message.
-  Saving stores the account, and then the details page fails, on the `javax` portal too. I think my
-  data set lacks a permission
+  Saving stores the account, and then the details page fails, on the `javax` portal too
 * `self-edit-account`: edit and save
 * `portlet-manager` into `edit-portlet`: choose a type and go to the summary, which shows the validation
   errors
@@ -163,20 +170,29 @@ path found none that the rename broke.
 To repeat on a later tip, run the script on that tip in place of the generated commits, then pick
 the manual commits.
 
-## For uPortal-start
+## uPortal-start
 
-* `shared/lib` needs uPortal's own portlet API, container API, driver API and taglib jars, because
-  Apache's name `javax.servlet`.
-* The assembly step that adds `PortletServlet` entries to each `web.xml` works unchanged on a 6.0
-  `web.xml`. I added the same entries with a script.
-* The WAR holds `jakarta.servlet-api` 6.0.0, from the Jakarta Tags API. Exclude it.
-* The migration tool left Bookmarks' old JSTL 1.1.2 in place. Its page rendered with it.
+The branch changes 4 files, all behind the existing `-PjakartaTransform`:
+
+* `tomcatDeploy` deploys the converted WAR. Before, the transform only wrote it to `build/jakarta`.
+* `shared/lib` gets uPortal's own portlet API, because Apache's names `javax.servlet`. The other
+  Pluto jars already come from uPortal.
+* The class paths of the import and export tools get `jakarta.servlet-api`. Without it, the imports of
+  Calendar, NewsReader, Announcements and SimpleContent fail with `NoClassDefFoundError`.
+* `gradle.properties.example` sets Tomcat 10.1.63 and the transform.
+
+I didn't have to change `server.xml`, the Pluto assembly step or the overlays. To repeat it, run
+`./gradlew install` in uPortal, set `uPortalVersion=5.17.10-SNAPSHOT`, and run `portalInit` and
+`tomcatStart` with `JAVA_HOME` on JDK 21.
+
+uPortal's WAR holds `jakarta.servlet-api` 6.0.0, from the Jakarta Tags API. Exclude it.
 
 ## Proposed LOG rows
 
 | ID | Row |
 | --- | --- |
-| MOD-I? | uPortal boots, signs in and renders its portlets on Spring 6.2.19, `hibernate-core-jakarta` 5.6.15 and Tomcat 10.1.63 on HSQLDB (`notes/jakarta-trial.md`). uPortal-start wasn't part of the trial. |
+| MOD-I? | uPortal runs on Spring 6.2.19, `hibernate-core-jakarta` 5.6.15 and Tomcat 10.1.63 on HSQLDB, with the 14 other bundled WARs converted. 467 Playwright tests pass (`notes/jakarta-trial.md`). |
+| MOD-I? | `dataExport` of layouts fails on a layout that needs a request (`No ServletRequestAttributes`). Not related to Jakarta. |
 | MOD-I? | The copied Portlet MVC and Web Flow classes need 1 changed line for Spring 6.2 and compile on Spring 7.0.11 with 3. The 26 flows need none on Web Flow 3.0.2. ADR 0012 doesn't have to come before the switch. |
 | MOD-I? | Spring 6.2 no longer calls the `determineTransactionManager` that uPortal overrides. It compiles, and every DAO call fails. |
 | MOD-I? | `hibernate-ehcache` and `hibernate-core-jakarta` each bring a second copy of classes the WAR has. |
