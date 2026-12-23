@@ -82,23 +82,39 @@ the result: node B missed a row that node A had added. `PortalDb` copies them no
 `feat/cache-provider-caffeine` does. `RawEventsDb` has no second-level cache.
 
 This costs messages. Every change to a `PortalDb` table sends two timestamps, before and after the
-commit. As in the aggregation unit, the clocks of the nodes have to agree. Ehcache also accepts a
-time that arrives late and is older than the one it has, so a node can take a result for current
-when two nodes change a table within the same second. The Caffeine branch only accepts newer
-times.
+commit. As in the aggregation unit, the clocks of the nodes have to agree.
 
-The fix is one commit that applies to `feat/uportal-6` alone. It can land before the others.
+### Don't land this without the Caffeine branch
 
-### What `feat/cache-provider-caffeine` needs
+With Ehcache, the copied timestamps bring a race that is new for `PortalDb`. A time from node A that
+arrives late replaces the newer time that node B wrote for its own commit. Node B then takes a
+cached result from before its commit for current, and misses its own change. The review of
+`11770ca793` measured this over real JGroups TCP. It happened in 4 of 4 tries with the copied
+timestamps, and in none with local ones.
 
-This was tried in a merge of that branch at `413f6a898e` with this one, which wasn't pushed.
+`ehcache.xml` doesn't get a fix. `feat/cache-provider-caffeine-r3` replaces it, and its timestamps
+regions accept a copied time only when it is newer. This branch must not land without
+`feat/cache-provider-caffeine-r3`. That includes the commit for the query regions, although it
+applies to `feat/uportal-6` alone.
+
+A site can't keep its own `ehcache.xml` after that switch. The portal doesn't read the file, and
+logs a warning when it finds `properties/ehcache.xml`. It doesn't start while
+`org.apereo.portal.ehcache.filename` is set. When the branches meet, these texts go:
+
+* the section "Your own `ehcache.xml`" of `UPGRADING-6.0.md`, with its steps for the timestamps and
+  the `.Query` regions
+* the sentence about a site's own `ehcache.xml` in the entry of `CHANGES.md`
+
+### Changes for the Caffeine branch
+
+This was tried in a merge of `feat/cache-provider-caffeine` at `413f6a898e` with this one, which wasn't pushed.
 
 * `cache-regions.properties` has `cluster=invalidate` on 21 `.Query` regions. They must be
   `cluster=local`. Its channel doesn't drop a message for a key that can't be serialized. It logs a
   warning and empties the region on the other servers.
 * In the merge, delete `ehcache.xml` again, and take that branch's `ClusterCacheInvalidationTest`
-  and its text in place of "Your own `ehcache.xml`" in `UPGRADING-6.0.md`. Its `UPGRADING-6.0.md` says that the caches
-  keep the replication of `ehcache.xml` except for the `PortalDb` timestamps. The exception goes.
+  and `UPGRADING-6.0.md`. That document says that the caches keep the replication of `ehcache.xml`
+  except for the `PortalDb` timestamps. The exception goes.
 * `TimestampsReplicationTest` was `AggregationTimestampsReplicationTest`. It and
   `ReplicatedKeySerializationTest` have to be rewritten for its cache manager.
 
@@ -136,8 +152,8 @@ the DAOs, the aggregation, the goldens and the Spring contexts passed, with 5 of
   `PortletPreferenceImpl` can probably be deleted, because a `String` has this type by default. The
   two `class` ones need a converter or `@JavaType`, and the event tables are large, which makes
   their stored text matter. Open.
-* **MOD-I426, MOD-I515**: fixed on this branch. `PortalDb` copies its timestamps, and no `.Query`
-  region replicates.
+* **MOD-I426, MOD-I515**: fixed by this branch together with `feat/cache-provider-caffeine-r3`.
+  `PortalDb` copies its timestamps, and no `.Query` region replicates.
 * **MOD-I?**: a cached query with a converter in its key broke the replication of other caches.
   `DateDimensionImpl.Query` had this fault on the integration branch. Fixed on this branch.
 * **MOD-I?**: `commons-math3` belongs in the modules that use it. Open.
