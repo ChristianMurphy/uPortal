@@ -20,8 +20,8 @@
 */-->
 <!--/*
     Choosing people, groups, categories or portlets. The model has the EntitySelector.View as
-    "selector". Each button posts to "path", which starts after the page's own path, with one of the parameters add, remove, next, back and
-    cancel. The browsed group and the search are sent along, so that the answer can redirect to them.
+    "selector". Each button posts to "path", which starts after the page's own path, with one of the
+    parameters add, remove, next, back and cancel. The browsed group and the search are sent along, so that the answer can redirect to them.
 
         <div th:replace="~{entity-selector/selector :: selector('/drafts/1/members', #{title}, #{subtitle}, #{next}, true)}">
 */-->
@@ -68,6 +68,10 @@
                     </div>
                 </th:block>
             </form>
+            <p th:if="${selector.customGroups}">
+                <a th:href="@{|${adminPage.path}/custom-group|(parent=${selector.entity.id}, from=${path})}"
+                   th:text="#{admin.custom-group.add(${selector.name(selector.entity)})}">Add a custom group to Everyone</a>
+            </p>
         </div>
 
         <form method="post" th:action="@{|${adminPage.path}${path}|}" class="entity-selection">
@@ -78,8 +82,9 @@
                th:text="#{admin.entity-selector.missing}">Choose one first.</p>
             <div class="selection-basket">
                 <p th:if="${selection.empty}" th:text="#{nothing.selected}">Nothing selected</p>
-                <ul th:unless="${selection.empty}">
-                    <li th:each="chosen : ${selection.namesByKey}">
+                <p th:if="${selector.hiddenCount > 0}" th:text="#{admin.entity-selector.hidden(${selector.hiddenCount})}">2 more that you may not view</p>
+                <ul th:unless="${selector.chosen.isEmpty()}">
+                    <li th:each="chosen : ${selector.chosen}">
                         <span th:text="${chosen.value}">Everyone</span>
                         <button type="submit" class="btn-text theme-secondary btn-sm" name="remove" th:value="${chosen.key}">
                             <span th:text="#{remove}">Remove</span>

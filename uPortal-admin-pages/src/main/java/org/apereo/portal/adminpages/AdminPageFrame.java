@@ -15,6 +15,7 @@
 package org.apereo.portal.adminpages;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 import org.apereo.portal.i18n.LocaleDirection;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.rendering.adminpage.AdminPageRegistry;
@@ -32,6 +33,9 @@ public class AdminPageFrame {
 
     /** The stylesheet's name in the build manifest of uPortal-webcomponents. */
     static final String STYLESHEET = "up-admin-pages";
+
+    private static final Pattern PATH = Pattern.compile("/[A-Za-z0-9_-][A-Za-z0-9_/-]*");
+    private static final Pattern PARAMETERS = Pattern.compile("[^\\s\\\\#]*");
 
     private final IPortletDefinition definition;
     private final IPerson person;
@@ -57,6 +61,17 @@ public class AdminPageFrame {
      */
     public String getPath() {
         return AdminPageRegistry.getPath(definition);
+    }
+
+    /**
+     * Whether the value is a path below a page's own, with or without parameters, such as {@code
+     * /groups?key=local.1}. A page checks a path that it gets from a request before it links or
+     * redirects to it, because {@code /../} would lead out of the page.
+     */
+    public static boolean isPathOfPage(String value) {
+        final String[] parts = value.split("\\?", 2);
+        return PATH.matcher(parts[0]).matches()
+                && (parts.length == 1 || PARAMETERS.matcher(parts[1]).matches());
     }
 
     /** The user, who may see the definition. */
