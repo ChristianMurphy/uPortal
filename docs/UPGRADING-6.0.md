@@ -2224,16 +2224,35 @@ sign-in. Exports of 5.17 write such a file for every user whose `default` profil
 import of a complete export could shut out many users. Those users now sign in with the default layout,
 and their first change is saved. This includes users whose profiles were imported before the upgrade.
 
-Owners of fragments are an exception. While an owner has an imported profile and no layout, the users
-of the fragment still can't sign in, as in 5.17. The portal would otherwise drop their changes to the
-fragment. Import the owner's `*.fragment-layout.xml`. This keeps the users' changes. After an import
-from the command line, restart the portal or wait until its cache of fragments expires. If the owner
-never had a layout, let the owner sign in and save one. The users then lose any changes that they had
-made to an earlier layout of that owner.
+Import the owners of fragments completely: their `*.fragment-layout.xml` as well as their profile. The
+next section says what users see while an owner's layout is missing.
 
 Import the layouts of the owners before those of other users. An import of a complete directory does
 that. If an owner's layout is missing, the import or export of a user with changes to that fragment
 fails, and the error now gives the owner's name.
+
+## Users can sign in while a fragment's layout is missing
+
+In 5.17, an owner whose layout couldn't be read kept everyone in the fragment's audience from signing in.
+After a reset of the owner's layout, the next sign-in of a user deleted the user's changes to that
+fragment.
+
+Now the portal leaves out a fragment that it can't read, and keeps the users' changes to it. After a
+reset, the fragment shows the system's layout, as before, until the owner saves a new one.
+
+Until the fragment is back, users with changes to it can't change their own layout. The layout API
+(`/api/layout`) and the favorites API answer 409 to them, and the page says that the change wasn't
+saved. Resetting their own layout still works. Other users of the fragment aren't affected.
+
+To end this, do one of these:
+
+* Import the owner's `*.fragment-layout.xml`. Users get their changes back. After an import from the
+  command line, restart the portal or wait until its cache of fragments expires.
+* Let the owner sign in and save a layout. Users then lose the changes that don't fit the new layout.
+* Delete the fragment's definition. Users then lose their changes to it.
+
+To find the fragment and its owner, look in the log for "Anomaly occurred while loading layout" or "has
+no layout".
 
 ## Layout actions on a node the layout no longer has answer 400
 

@@ -63,13 +63,10 @@ layouts compare the rows before and after:
 * a sign-in while the owner's profile has no layout id and no stylesheets;
 * nodes without a row in `UP_USER_LAYOUT`.
 
-## Open: an owner with the layout id 0
+## Later: sign-in without the fragment
 
-An owner has the layout id 0 before the first save, and again after a reset of the layout. The fragment
-is then the system's layout. A subscriber's next sign-in loses the changes to the fragment: a probe lost
-17 rows of `fixture-zoe`. It was so before this fix. An error in that case would shut out everyone in
-the fragment's audience, even users without changes. It would also do so for each new owner who has not
-saved a layout. That isn't decided yet.
+`sign-in-without-a-fragment.md` replaces the failed sign-in of a subscriber, and covers owners with the
+layout id 0. The import and the export of a subscriber still fail while the owner has no layout.
 
 ## Also found
 
@@ -87,7 +84,6 @@ saved a layout. That isn't decided yet.
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
-| MOD-I? | Layout | After a reset of a fragment owner's layout, the next sign-in of a subscriber loses the changes to that fragment. | Open |
 | MOD-I? | Data | After the import of a profile file, a user without a layout got error 500 at sign-in. | **Fixed**. A layout id without a layout counts as none |
 | MOD-I? | Layout | A portlet parameter without a value makes the save of a layout with that portlet fail, and with it the sign-in. | Open |
 | MOD-I? | Data | An exported layout lacks the style preferences of every profile but `default`. | Open. The file needs a profile name on its attribute elements |
