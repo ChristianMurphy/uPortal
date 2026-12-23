@@ -59,12 +59,14 @@ own changes.
 * `PermissionImporter` runs the script of a permission import and calls the method after it. The v3-1
   and v5-0 permission sets use it, and so does the older single `permission` format (v2-6), whose
   script writes to the same table.
-* `PermissionImporter` gets a factory of the authorization service, and asks it when an import runs.
-  With a direct reference the importers created the service while `portalDataHandlerService`, which
-  collects all importers and exporters, was itself being created. `PortalDataTypeTargetProviderImpl`
-  reads the types of data from it once, and got an empty list. Then `/api/import` and the other
-  checks of the import and export permissions answered no for every type.
-  `ImportPermissionTargetsTest` starts the root context and compares the two lists.
+* The importers take the authorization service directly, so Spring creates it while
+  `portalDataHandlerService` still collects the importers and exporters.
+  `PortalDataTypeTargetProviderImpl` used to read the types of data from it once, when it was created,
+  and got an empty list. `/api/import` and the exports then answered 401, also for an administrator.
+  It now asks for the types each time. There are 14, so a walk through the list costs next to nothing.
+  An importer of a site may take the service directly too, which had the same effect before this
+  branch. For a while a factory (`authorizationServiceFactory`) kept the old order of the beans. It
+  isn't needed any more.
 * An import of many files does this once per file. Each file is a transaction of its own, and files
   run in a thread pool. One removal at the end would need a new hook in
   `JaxbPortalDataHandlerService`, which treats all data types alike.
@@ -130,11 +132,12 @@ completely before, too.
   caller's own transaction and a rollback.
 
 * The order of the beans, from the log of Spring's bean factory while `ImportPermissionTargetsTest`
-  starts the root context (971 beans). With the direct reference 25 beans are created earlier than
-  before this branch. One of the beans that they ask for isn't initialized yet at that time:
-  `portalDataHandlerService`, asked by `PortalDataTypeTargetProviderImpl`. With the factory the 25 beans are
-  back in their place, and the beans that others get before they are initialized are the same as
-  before the branch.
+  starts the root context (971 beans). The reference of the importers makes Spring create 25 beans
+  earlier than before this branch. One of the beans that they ask for isn't initialized yet at that
+  time: `portalDataHandlerService`, asked by `PortalDataTypeTargetProviderImpl`. No other bean gets one
+  that isn't ready and that it got ready before.
+* `ImportPermissionTargetsTest` also has an importer of a site that takes the authorization service
+  directly, and checks that an administrator may import and export every type.
 
 Seeded faults, each in a copy of the code:
 

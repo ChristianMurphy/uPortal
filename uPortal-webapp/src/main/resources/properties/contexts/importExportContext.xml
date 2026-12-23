@@ -200,14 +200,8 @@
         </property>
         <property name="task" ref="import-membership_v2-6" />
     </bean>
-    <!-- The permission importers look the authorization service up when they run. It has to be
-         created after them, because it reads the targets of the import permission from the list of
-         importers and exporters. -->
-    <bean id="authorizationServiceFactory" class="org.springframework.beans.factory.config.ObjectFactoryCreatingFactoryBean">
-        <property name="targetBeanName"><idref bean="authorizationService" /></property>
-    </bean>
     <bean id="permissionSet31Importer" class="org.apereo.portal.io.xml.permission.PermissionImporter">
-        <property name="authorizationServiceFactory" ref="authorizationServiceFactory" />
+        <property name="authorizationService" ref="authorizationService" />
         <property name="threadSafe" value="false" />
         <property name="dataKeys">
             <util:constant static-field="org.apereo.portal.io.xml.permission.PermissionSetPortalDataType.IMPORT_31_DATA_KEY"/>
@@ -215,7 +209,7 @@
         <property name="task" ref="import-permission_set_v3-1" />
     </bean>
     <bean id="permissionSet50Importer" class="org.apereo.portal.io.xml.permission.PermissionImporter">
-        <property name="authorizationServiceFactory" ref="authorizationServiceFactory" />
+        <property name="authorizationService" ref="authorizationService" />
         <property name="threadSafe" value="false" />
         <property name="dataKeys">
             <util:constant static-field="org.apereo.portal.io.xml.permission.PermissionSetPortalDataType.IMPORT_50_DATA_KEY"/>
@@ -223,7 +217,7 @@
         <property name="task" ref="import-permission_set_v5-0" />
     </bean>
     <bean id="permission26Importer" class="org.apereo.portal.io.xml.permission.PermissionImporter">
-        <property name="authorizationServiceFactory" ref="authorizationServiceFactory" />
+        <property name="authorizationService" ref="authorizationService" />
         <property name="dataKeys">
             <util:constant static-field="org.apereo.portal.io.xml.permission.PermissionPortalDataType.IMPORT_26_DATA_KEY"/>
         </property>
