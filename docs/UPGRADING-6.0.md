@@ -2456,6 +2456,7 @@ with the permission, even after a short outage. The user has to add it again.
 The errors of `/api/v4-3/pags/` were `{ 'error': 'Not found' }`, which isn't JSON. They are
 `{"error":"Not found"}` now. `/api/ajax-success` answers `{"success":"true"}` as `application/json`, in
 place of `{ 'success': 'true' }` as plain text. A client that looks for the old text needs a change.
+So does a client of `/api/ajax-success` that accepts only `text/plain`: it gets a 406 now.
 
 ## The first version of layout.json works again
 
