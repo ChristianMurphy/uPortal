@@ -6,6 +6,7 @@ description = "Apereo uPortal Admin Pages"
  */
 dependencies {
     api project(':uPortal-web')
+    implementation project(':uPortal-groups:uPortal-groups-pags')
 
     api "org.thymeleaf:thymeleaf-spring5:${thymeleafVersion}"
 
