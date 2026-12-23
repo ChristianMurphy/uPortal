@@ -346,10 +346,11 @@ public class UpdatePreferencesServletMissingNodeTest {
     /** It answered 200, and the page kept columns that the database didn't have. */
     @Test
     public void changeColumnsWhoseSaveFailsIsTakenBack() throws Exception {
+        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN));
         servlet.setStylesheetUserPreferencesService(mock(IStylesheetUserPreferencesService.class));
         doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
 
-        servlet.changeColumns(request, response, TAB, new String[] {}, null, null);
+        servlet.changeColumns(request, response, TAB, new String[] {"100"}, null, null);
 
         assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
         verifyRestored();
@@ -379,13 +380,51 @@ public class UpdatePreferencesServletMissingNodeTest {
         final IStylesheetUserPreferencesService preferences =
                 mock(IStylesheetUserPreferencesService.class);
         servlet.setStylesheetUserPreferencesService(preferences);
-        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41"));
+        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41", "s42"));
+        when(ulm.deleteNode("s42")).thenReturn(true);
 
-        servlet.changeColumns(request, response, TAB, new String[] {"100"}, null, null);
+        // It names one column to delete, and two would have to go
+        servlet.changeColumns(
+                request, response, TAB, new String[] {"100"}, new String[] {"s42"}, COLUMN);
 
         assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
         verifyNoInteractions(preferences);
         verify(ulm, never()).saveUserLayout();
+    }
+
+    /** Neither column can go: one may not be deleted, and the other one's portlet may not move. */
+    @Test
+    public void fewerColumnsThanTheUserMayRemoveAreRefused() throws Exception {
+        final IStylesheetUserPreferencesService preferences =
+                mock(IStylesheetUserPreferencesService.class);
+        servlet.setStylesheetUserPreferencesService(preferences);
+        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41"));
+        when(ulm.getChildIds("s41")).thenReturn(enumeration(PORTLET));
+        when(ulm.canDeleteNode("s41")).thenReturn(true);
+
+        servlet.changeColumns(request, response, TAB, new String[] {"100"}, null, null);
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        verify(ulm, never()).moveNode(any(), any(), any());
+        verify(ulm, never()).deleteNode(any());
+        verify(ulm, never()).saveUserLayout();
+        verifyNoInteractions(preferences);
+    }
+
+    /** Deleting the column anyway would lose the portlet. */
+    @Test
+    public void aRefusedMoveKeepsTheColumn() throws Exception {
+        when(ulm.getChildIds(TAB)).thenReturn(enumeration(COLUMN, "s41"));
+        when(ulm.getChildIds("s41")).thenReturn(enumeration("n41", "n42"));
+        when(ulm.moveNode("n41", COLUMN, null)).thenReturn(true);
+        when(ulm.getCacheKey()).thenReturn("before", "with the moved portlet");
+
+        servlet.changeColumns(
+                request, response, TAB, new String[] {"100"}, new String[] {"s41"}, COLUMN);
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        verify(ulm, never()).deleteNode(any());
+        verifyRestored();
     }
 
     /** The widths are stored apart from the layout, so a reload doesn't take them back. */

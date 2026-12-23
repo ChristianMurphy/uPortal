@@ -509,16 +509,11 @@ class LayoutPane extends GalleryPane {
                                 : null;
                         };
 
-                        // Server expects at least 2 widths, pad single column with 0
-                        const widths =
-                            layout.columns.length === 1
-                                ? [layout.columns[0], 0]
-                                : layout.columns;
-
                         const options = {
                             action: 'changeColumns',
                             tabId: getActiveTabId(),
-                            widths: widths,
+                            // One for each column that stays: the server picks the ones that go
+                            widths: layout.columns,
                         };
 
                         persistence.update(options, (data) => {
