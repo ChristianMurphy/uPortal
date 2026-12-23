@@ -18,6 +18,7 @@ import static java.util.stream.Collectors.toList;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -29,6 +30,11 @@ import static org.mockito.Mockito.when;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.Proxy;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -38,9 +44,15 @@ import javax.portlet.PortletSession;
 import javax.servlet.DispatcherType;
 import javax.servlet.Filter;
 import javax.servlet.FilterChain;
+import javax.servlet.ServletException;
+import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
+import org.apache.catalina.Context;
+import org.apache.catalina.startup.Tomcat;
+import org.apache.tomcat.util.descriptor.web.FilterDef;
+import org.apache.tomcat.util.descriptor.web.FilterMap;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
@@ -56,7 +68,9 @@ import org.apereo.portal.spring.security.preauth.PortalPreAuthenticatedUserDetai
 import org.apereo.portal.url.ReplacedSessionIds;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.support.GenericXmlApplicationContext;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
@@ -72,6 +86,7 @@ import org.springframework.security.web.access.intercept.FilterSecurityIntercept
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.web.HttpRequestHandler;
 
 /**
  * Requests through the Spring Security filter chain that {@code securityContext.xml} sets up, with
@@ -84,6 +99,8 @@ public class SecurityFilterChainTest {
     private static final String TOKEN = "a.bearer.token";
     private static final String CSRF_TOKEN_KEY =
             HttpSessionCsrfTokenRepository.class.getName() + ".CSRF_TOKEN";
+
+    @Rule public final TemporaryFolder temp = new TemporaryFolder();
 
     private final IPersonManager personManager = mock(IPersonManager.class);
     private final IdTokenFactory idTokenFactory = mock(IdTokenFactory.class);
@@ -175,6 +192,26 @@ public class SecurityFilterChainTest {
 
         assertEquals(STUDENT, seen.get().getName());
         assertNotEquals(id, call.getSession(false).getId());
+    }
+
+    @Test
+    public void aBearerTokenForTheFirstUserOfASessionChangesTheCsrfToken() throws Exception {
+        final MockHttpServletRequest page = get("/f/welcome/normal/render.uP", null);
+        final AtomicReference<String> token = new AtomicReference<>();
+        send(
+                page,
+                (request, response) ->
+                        token.set(((CsrfToken) request.getAttribute("_csrf")).getToken()));
+        final HttpSession session = page.getSession(false);
+        assertEquals(200, post(session, token.get()));
+        session.removeAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        signInByBearerToken(STUDENT);
+
+        final String next = tokenOnAPageOf(session);
+
+        when(idTokenFactory.getBearerToken(any())).thenReturn(null);
+        assertEquals(403, post(session, token.get()));
+        assertEquals(200, post(session, next));
     }
 
     @Test
@@ -330,6 +367,152 @@ public class SecurityFilterChainTest {
             request.addHeader("X-CSRF-TOKEN", token);
         }
         return send(request).getStatus();
+    }
+
+    /**
+     * Another web application on the same Tomcat has a session, and the browser sends its id to the
+     * portal. The portal's session cookie is for all applications, as in uPortal-start.
+     */
+    @Test
+    public void aSignInGetsASessionIdOfItsOwn() throws Exception {
+        try (Server server = new Server()) {
+            final String other = server.get("/other/", null, "");
+            assertNotNull(other);
+
+            final String signedIn = server.get("/uPortal/Login?userName=" + STUDENT, other, null);
+
+            assertNotNull("a new session cookie", signedIn);
+            assertNotEquals(other, signedIn);
+            server.get("/uPortal/page", signedIn, STUDENT);
+            server.get("/uPortal/page", other, "anonymousUser");
+        }
+    }
+
+    @Test
+    public void aSignInWithABearerTokenGetsASessionIdOfItsOwn() throws Exception {
+        try (Server server = new Server()) {
+            final String other = server.get("/other/", null, "");
+            signInByBearerToken(STUDENT);
+
+            final String signedIn = server.get("/uPortal/api/v5-1/userinfo", other, STUDENT);
+
+            assertNotNull("a new session cookie", signedIn);
+            assertNotEquals(other, signedIn);
+            when(idTokenFactory.getBearerToken(any())).thenReturn(null);
+            when(idTokenFactory.getUserInfo(any())).thenReturn(null);
+            server.get("/uPortal/page", other, "anonymousUser");
+        }
+    }
+
+    /** The other application's session has the id of the portal's, as a portlet's does. */
+    @Test
+    public void aSwapOfTheIdentityGetsASessionIdOfItsOwn() throws Exception {
+        try (Server server = new Server()) {
+            final String admin = server.get("/uPortal/Login?userName=" + ADMIN, null, null);
+            assertEquals("the same id", admin, server.get("/other/", admin, ""));
+            server.get("/uPortal/page?swapTo=" + STUDENT, admin, ADMIN);
+
+            final String swapped = server.get("/uPortal/Login", admin, null);
+
+            assertNotNull("a new session cookie", swapped);
+            assertNotEquals(admin, swapped);
+            server.get("/uPortal/page", swapped, STUDENT);
+            server.get("/uPortal/page", admin, "anonymousUser");
+        }
+    }
+
+    /** The filter chain in Tomcat, next to an application that starts a session. */
+    private final class Server implements AutoCloseable {
+        private final Tomcat tomcat = new Tomcat();
+
+        Server() throws Exception {
+            tomcat.setBaseDir(temp.newFolder().getPath());
+            tomcat.setPort(0);
+            tomcat.getConnector();
+            final Context portal = application("/uPortal", this::page);
+            final FilterDef filter = new FilterDef();
+            filter.setFilterName("springSecurityFilterChain");
+            filter.setFilter(chain);
+            portal.addFilterDef(filter);
+            final FilterMap mapping = new FilterMap();
+            mapping.setFilterName(filter.getFilterName());
+            mapping.addURLPattern("/*");
+            portal.addFilterMap(mapping);
+            application("/other", (request, response) -> request.getSession(true));
+            tomcat.start();
+        }
+
+        @Override
+        public void close() throws Exception {
+            tomcat.stop();
+            tomcat.destroy();
+        }
+
+        private Context application(String path, HttpRequestHandler handler) throws Exception {
+            final Context application = tomcat.addContext(path, temp.newFolder().getPath());
+            application.setSessionCookiePath("/");
+            Tomcat.addServlet(application, "handler", new HandlerServlet(handler));
+            application.addServletMappingDecoded("/", "handler");
+            return application;
+        }
+
+        private void page(HttpServletRequest request, HttpServletResponse response)
+                throws IOException {
+            if (request.getParameter("swapTo") != null) {
+                targetOfSwap(request.getSession(false), request.getParameter("swapTo"));
+            }
+            final Authentication user = SecurityContextHolder.getContext().getAuthentication();
+            response.getWriter().print(user.getName());
+        }
+
+        /**
+         * Sends a request with the session id and checks which user it has.
+         *
+         * @return the session id in the answer's cookie, or null
+         */
+        String get(String path, String sessionId, String user) throws IOException {
+            final HttpURLConnection connection =
+                    (HttpURLConnection)
+                            new URL(
+                                            "http://localhost:"
+                                                    + tomcat.getConnector().getLocalPort()
+                                                    + path)
+                                    .openConnection(Proxy.NO_PROXY);
+            if (sessionId != null) {
+                connection.setRequestProperty("Cookie", "JSESSIONID=" + sessionId);
+            }
+            assertEquals(200, connection.getResponseCode());
+            final String body =
+                    new String(connection.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (user != null) {
+                assertEquals(path, user, body);
+            }
+            // The last one counts for a browser
+            String cookie = null;
+            for (final Map.Entry<String, List<String>> header :
+                    connection.getHeaderFields().entrySet()) {
+                if ("Set-Cookie".equalsIgnoreCase(header.getKey())) {
+                    for (final String value : header.getValue()) {
+                        cookie = value.replaceFirst("^JSESSIONID=([^;]*).*", "$1");
+                    }
+                }
+            }
+            return cookie;
+        }
+    }
+
+    private static final class HandlerServlet extends HttpServlet {
+        private final transient HttpRequestHandler handler;
+
+        HandlerServlet(HttpRequestHandler handler) {
+            this.handler = handler;
+        }
+
+        @Override
+        protected void service(HttpServletRequest request, HttpServletResponse response)
+                throws ServletException, IOException {
+            handler.handleRequest(request, response);
+        }
     }
 
     private void targetOfSwap(HttpSession session, String username) {

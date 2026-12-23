@@ -51,10 +51,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
-import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
-import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
 import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 /**
  * PortalPreAuthenticatedProcessingFilter enables Spring Security pre-authentication in uPortal by
@@ -97,9 +98,9 @@ public class PortalPreAuthenticatedProcessingFilter
 
     private ReplacedSessionIds replacedSessionIds;
 
-    /** Gives the session a new id when a bearer token adds a user to it. */
-    private final SessionAuthenticationStrategy bearerTokenSessionStrategy =
-            new ChangeSessionIdAuthenticationStrategy();
+    /** Replaces the CSRF token of a session, if it has one, when its first user is added. */
+    private final CsrfAuthenticationStrategy newCsrfToken =
+            new CsrfAuthenticationStrategy(new HttpSessionCsrfTokenRepository());
 
     /** The superclass has the same field, private and without a getter. */
     private SecurityContextRepository securityContextRepository =
@@ -143,6 +144,12 @@ public class PortalPreAuthenticatedProcessingFilter
     public void setSecurityContextRepository(SecurityContextRepository securityContextRepository) {
         super.setSecurityContextRepository(securityContextRepository);
         this.securityContextRepository = securityContextRepository;
+    }
+
+    /** Puts a replaced CSRF token on the request. Must be the one that the filter chain uses. */
+    @Autowired(required = false)
+    public void setCsrfTokenRequestHandler(CsrfTokenRequestHandler csrfTokenRequestHandler) {
+        newCsrfToken.setRequestHandler(csrfTokenRequestHandler);
     }
 
     /**
@@ -258,10 +265,31 @@ public class PortalPreAuthenticatedProcessingFilter
             HttpServletResponse response,
             org.springframework.security.core.Authentication authResult)
             throws IOException, ServletException {
-        if (StringUtils.isNotBlank(idTokenFactory.getBearerToken(request))) {
-            bearerTokenSessionStrategy.onAuthentication(authResult, request, response);
-        }
+        final boolean firstUser = !securityContextRepository.containsContext(request);
         super.successfulAuthentication(request, response, authResult);
+        // After the superclass, because it starts a session if the request has none
+        if (StringUtils.isNotBlank(idTokenFactory.getBearerToken(request))) {
+            useNewSessionId(request);
+            if (firstUser) {
+                newCsrfToken.onAuthentication(authResult, request, response);
+            }
+        }
+    }
+
+    /**
+     * Gives the session another id if it has the one that the request came with. Tomcat also gives
+     * that id to a session that has just been started, when another web application has a session
+     * with it and the session cookie is for all applications ({@code sessionCookiePath="/"}).
+     */
+    private static void useNewSessionId(HttpServletRequest request) {
+        final String requestedId = request.getRequestedSessionId();
+        final HttpSession session = request.getSession(false);
+        if (requestedId != null && session != null && requestedId.equals(session.getId())) {
+            final String newId = request.changeSessionId();
+            if (requestedId.equals(newId)) {
+                throw new IllegalStateException("The session kept the id of the request");
+            }
+        }
     }
 
     @Override
@@ -339,6 +367,7 @@ public class PortalPreAuthenticatedProcessingFilter
         }
 
         HttpSession s = request.getSession(true);
+        useNewSessionId(request);
         IPerson person = null;
         try {
             final HashMap<String, String> principals;
@@ -374,6 +403,7 @@ public class PortalPreAuthenticatedProcessingFilter
             request.getSession(false).invalidate();
             // Add the authentication failure
             request.getSession(true).setAttribute(LoginController.AUTH_ERROR_KEY, Boolean.TRUE);
+            useNewSessionId(request);
         }
 
         publishProfileSelectionEvent(person, request, identitySwapHelper);
