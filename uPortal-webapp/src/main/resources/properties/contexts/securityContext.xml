@@ -32,7 +32,9 @@
     <security:global-method-security />
 
     <!-- Spring Security pre-authentication -->
-    <security:http auto-config='true'>
+    <security:http auto-config='true'
+                   security-context-explicit-save="true"
+                   security-context-repository-ref="securityContextRepository">
         <security:custom-filter position="PRE_AUTH_FILTER" ref="portalPreAuthenticationFilter" />
         <security:intercept-url pattern="**" />
         <!-- A filter that authenticates a user calls the session strategy itself.  /Login starts a new
@@ -45,9 +47,22 @@
 
     <bean id="sessionAuthenticationStrategy" class="org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy" />
 
+    <!-- The code that authenticates a user saves the security context here.  Nothing saves a changed
+         context at the end of a request (Spring Security 6 behaves the same way). -->
+    <bean id="securityContextRepository"
+        class="org.springframework.security.web.context.DelegatingSecurityContextRepository">
+        <constructor-arg>
+            <list>
+                <bean class="org.springframework.security.web.context.RequestAttributeSecurityContextRepository" />
+                <bean class="org.springframework.security.web.context.HttpSessionSecurityContextRepository" />
+            </list>
+        </constructor-arg>
+    </bean>
+
     <bean id="portalPreAuthenticationFilter"
         class="org.apereo.portal.spring.security.preauth.PortalPreAuthenticatedProcessingFilter">
         <property name="authenticationManager" ref="authenticationManager" />
+        <property name="securityContextRepository" ref="securityContextRepository" />
     </bean>
 
     <bean id="preAuthProvider"

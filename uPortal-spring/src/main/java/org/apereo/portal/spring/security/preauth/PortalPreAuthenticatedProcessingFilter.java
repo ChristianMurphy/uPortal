@@ -48,10 +48,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.preauth.AbstractPreAuthenticatedProcessingFilter;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
 import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.NullSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 
 /**
  * PortalPreAuthenticatedProcessingFilter enables Spring Security pre-authentication in uPortal by
@@ -98,6 +101,10 @@ public class PortalPreAuthenticatedProcessingFilter
     private final SessionAuthenticationStrategy bearerTokenSessionStrategy =
             new ChangeSessionIdAuthenticationStrategy();
 
+    /** The superclass has the same field, private and without a getter. */
+    private SecurityContextRepository securityContextRepository =
+            new NullSecurityContextRepository();
+
     @Autowired
     public void setIdentitySwapperManager(IdentitySwapperManager identitySwapperManager) {
         this.identitySwapperManager = identitySwapperManager;
@@ -126,6 +133,16 @@ public class PortalPreAuthenticatedProcessingFilter
     @Autowired
     public void setReplacedSessionIds(ReplacedSessionIds replacedSessionIds) {
         this.replacedSessionIds = replacedSessionIds;
+    }
+
+    /**
+     * Where the security context is kept between requests. Must be the repository that the filter
+     * chain reads the context from. Nothing saves a changed context at the end of a request.
+     */
+    @Override
+    public void setSecurityContextRepository(SecurityContextRepository securityContextRepository) {
+        super.setSecurityContextRepository(securityContextRepository);
+        this.securityContextRepository = securityContextRepository;
     }
 
     /**
@@ -176,6 +193,7 @@ public class PortalPreAuthenticatedProcessingFilter
             throws IOException, ServletException {
 
         final HttpServletRequest httpServletRequest = (HttpServletRequest) request;
+        final HttpServletResponse httpServletResponse = (HttpServletResponse) response;
 
         // Set up some DEBUG logging for performance troubleshooting
         final long timestamp = System.currentTimeMillis();
@@ -203,10 +221,15 @@ public class PortalPreAuthenticatedProcessingFilter
                 SecurityContextHolder.clearContext();
             }
             logForLoginPath(currentPath);
-            doPortalAuthentication((HttpServletRequest) request, originalAuthentication);
+            doPortalAuthentication(httpServletRequest, httpServletResponse, originalAuthentication);
             chain.doFilter(request, response);
         } else if (logoutPath.equals(currentPath)) {
             SecurityContextHolder.clearContext();
+            // A sign-out from a swapped identity keeps the session. Take the context out of it.
+            securityContextRepository.saveContext(
+                    SecurityContextHolder.createEmptyContext(),
+                    httpServletRequest,
+                    httpServletResponse);
             logForLogoutPath(currentPath);
             chain.doFilter(request, response);
         }
@@ -297,6 +320,7 @@ public class PortalPreAuthenticatedProcessingFilter
 
     private void doPortalAuthentication(
             final HttpServletRequest request,
+            final HttpServletResponse response,
             final org.springframework.security.core.Authentication originalAuthentication) {
 
         IdentitySwapHelper identitySwapHelper = null;
@@ -336,6 +360,13 @@ public class PortalPreAuthenticatedProcessingFilter
 
             // Attempt to authenticate using the incoming request
             authenticationService.authenticate(request, principals, credentials, person);
+
+            // The authentication restored by a return from a swapped identity goes into the new
+            // session. Otherwise there is none yet, and the next request adds it.
+            final SecurityContext securityContext = SecurityContextHolder.getContext();
+            if (securityContext.getAuthentication() != null) {
+                securityContextRepository.saveContext(securityContext, request, response);
+            }
         } catch (Exception e) {
             // Log the exception
             logger.error("Exception authenticating the request", e);
