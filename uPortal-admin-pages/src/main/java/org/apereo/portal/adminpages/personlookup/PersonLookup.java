@@ -134,10 +134,16 @@ public class PersonLookup {
             return results;
         }
 
-        /** The display name, or the user name of a person without one. */
+        /** The display name, or the user name of a person whose display name shows nothing. */
         public String name(IPersonAttributes person) {
             final Object name = person.getAttributeValue("displayName");
-            return name != null ? name.toString() : person.getName();
+            return name == null || looksBlank(name.toString()) ? person.getName() : name.toString();
+        }
+
+        private static boolean looksBlank(String name) {
+            // A no-break space is a space, and no white space
+            return name.codePoints()
+                    .allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
         }
     }
 }
