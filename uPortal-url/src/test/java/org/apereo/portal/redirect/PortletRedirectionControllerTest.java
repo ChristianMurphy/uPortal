@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.redirect;
 
+import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -22,6 +23,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import org.apereo.portal.portlet.registry.IPortletWindowRegistry;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -49,7 +51,11 @@ public class PortletRedirectionControllerTest {
         final Map<String, IRedirectionUrl> services = new HashMap<>();
         services.put("person", single);
         services.put("location", pair);
+        final PortletRedirectionUrl hidden = new PortletRedirectionUrl();
+        hidden.setFname("hidden");
+        services.put("hidden", hidden);
         controller.setServices(services);
+        controller.setPortletWindowRegistry(mock(IPortletWindowRegistry.class));
 
         mvc = MockMvcBuilders.standaloneSetup(controller).build();
     }
@@ -73,6 +79,11 @@ public class PortletRedirectionControllerTest {
         mvc.perform(get("/s/person").servletPath("/s"))
                 .andExpect(status().isFound())
                 .andExpect(redirectedUrl("https://example.org/find?username="));
+    }
+
+    @Test
+    public void portletThatTheUserMayNotSeeIsNotFound() throws Exception {
+        mvc.perform(get("/s/hidden").servletPath("/s")).andExpect(status().isNotFound());
     }
 
     @Test

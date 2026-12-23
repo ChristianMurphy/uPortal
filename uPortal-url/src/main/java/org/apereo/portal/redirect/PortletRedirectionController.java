@@ -102,6 +102,11 @@ public class PortletRedirectionController {
         }
 
         String redirectUrl = getUrlString(url, request, pathElements);
+        if (redirectUrl == null) {
+            // Such as a portlet that the user may not see
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
 
         // send a redirect
         response.sendRedirect(redirectUrl);
@@ -181,6 +186,9 @@ public class PortletRedirectionController {
             final IPortletWindow portletWindow =
                     this.portletWindowRegistry.getOrCreateDefaultPortletWindowByFname(
                             request, portletUrl.getFname());
+            if (portletWindow == null) {
+                return null;
+            }
             final IPortalUrlBuilder portalUrlBuilder =
                     this.portalUrlProvider.getPortalUrlBuilderByPortletWindow(
                             request, portletWindow.getPortletWindowId(), portletUrl.getType());
