@@ -160,6 +160,25 @@ public class TenantServiceTest {
     }
 
     @Test
+    public void nameExistsWithSpacesAroundIt() {
+        assertTrue(tenantService.nameExists("Tenant1 Tenant1 "));
+        assertTrue(tenantService.nameExists("  tenant1 Tenant1"));
+
+        when(tenant.getName()).thenReturn("Tenant1 Tenant1 ");
+        assertTrue(tenantService.nameExists("Tenant1 Tenant1"));
+    }
+
+    /** A database may ignore more differences than case, such as accents. */
+    @Test
+    public void nameExistsWhenTheDatabaseFindsIt() {
+        when(tenantDao.getTenantByName("T\u00e9nant1 Tenant1")).thenReturn(tenant);
+        when(tenantDao.getTenantByName("Other")).thenThrow(new IllegalArgumentException());
+
+        assertTrue(tenantService.nameExists("T\u00e9nant1 Tenant1"));
+        assertFalse(tenantService.nameExists("Other"));
+    }
+
+    @Test
     public void testNotExistsTenantName() {
         boolean exists = tenantService.fnameExists("");
         assertFalse(exists);

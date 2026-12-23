@@ -325,14 +325,23 @@ public class TenantService {
     }
 
     /**
-     * Returns true if a tenant with the specified name exists, otherwise false. Upper and lower
-     * case count as the same.
+     * Returns true if a tenant with the specified name exists, otherwise false. Case and spaces
+     * around the name don't count, and neither does a difference that the database ignores.
      *
      * @since 4.3
      */
     public boolean nameExists(final String name) {
-        return tenantDao.getAllTenants().stream()
-                .anyMatch(tenant -> tenant.getName().equalsIgnoreCase(name));
+        final String trimmed = name.trim();
+        if (tenantDao.getAllTenants().stream()
+                .anyMatch(tenant -> tenant.getName().trim().equalsIgnoreCase(trimmed))) {
+            return true;
+        }
+        try {
+            return tenantDao.getTenantByName(trimmed) != null;
+        } catch (IllegalArgumentException e) {
+            // There is no such tenant
+            return false;
+        }
     }
 
     /**

@@ -174,6 +174,13 @@ public class TenantManagerControllerTest {
     }
 
     @Test
+    public void leavesOutTheSpacesAroundAName() throws Exception {
+        send(add("  New Name ", "")).andExpect(redirectedUrl(URL + "/report"));
+
+        verify(service).createTenant(eq("New Name"), eq("new_name"), any(), any(), any());
+    }
+
+    @Test
     public void skipsTheOptionalStepsThatAreNotChosen() throws Exception {
         send(add("\u5317\u6d77\u9053\u5927\u5b66", "hokkaido_u"))
                 .andExpect(redirectedUrl(URL + "/report"));
