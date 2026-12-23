@@ -35,8 +35,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.cache.CacheManager;
 
 /**
- * A Spring {@link CacheManager} with one Caffeine cache for each {@link CacheRegion} of a list. With an {@link InvalidationChannel}, the regions that replicate send their removals and
- * clears to the other nodes and apply theirs. Without one, every region is local.
+ * A Spring {@link CacheManager} with one Caffeine cache for each {@link CacheRegion} of a list.
+ * With an {@link InvalidationChannel}, the regions that replicate send their removals and clears to
+ * the other nodes and apply theirs. Without one, every region is local.
  *
  * <p>An unknown cache name gives null, as Spring's contract says. Hibernate's region factory
  * ({@code org.apereo.portal.cache.hibernate.InvalidatingRegionFactory}) uses the same regions.

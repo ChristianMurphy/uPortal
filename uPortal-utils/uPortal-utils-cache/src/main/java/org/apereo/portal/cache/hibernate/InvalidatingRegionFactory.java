@@ -36,11 +36,10 @@ import org.jspecify.annotations.Nullable;
  * entity, collection, natural id, query results and timestamps region is a cache of the manager, so
  * it replicates as its region says, and a clear after a merge reaches it with the rest.
  *
- * <p>Hibernate takes the factory as an instance in {@code
- * hibernate.cache.region.factory_class}. A region
- * that the manager doesn't have fails the session factory, with the region's name. The default
- * query results and timestamps regions fall back to their pre-5.3 names, as hibernate-jcache does.
- * {@link #releaseFromUse()} leaves the shared manager open.
+ * <p>Hibernate takes the factory as an instance in {@code hibernate.cache.region.factory_class}. A
+ * region that the manager doesn't have fails the session factory, with the region's name. The
+ * default query results and timestamps regions fall back to their pre-5.3 names, as
+ * hibernate-jcache does. {@link #releaseFromUse()} leaves the shared manager open.
  */
 public class InvalidatingRegionFactory extends RegionFactoryTemplate {
 

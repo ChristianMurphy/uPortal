@@ -86,16 +86,16 @@ public class InvalidationClusterTest {
                                         .replication(ReplicationMode.REMOVALS)
                                         .build(),
                                 CacheRegion.named(COPY)
-.replication(ReplicationMode.COPY)
-.forwardOnly()
-.build(),
+                                        .replication(ReplicationMode.COPY)
+                                        .forwardOnly()
+                                        .build(),
                                 // Keys "person:entry", tagged by person
                                 CacheRegion.named(TAGGED)
                                         .replication(ReplicationMode.REMOVALS)
                                         .taggedBy(
-(key, value) ->
-Collections.singleton(
-((String) key).split(":")[0]))
+                                                (key, value) ->
+                                                        Collections.singleton(
+                                                                ((String) key).split(":")[0]))
                                         .build()),
                         queueCapacity);
         nodes.add(node);

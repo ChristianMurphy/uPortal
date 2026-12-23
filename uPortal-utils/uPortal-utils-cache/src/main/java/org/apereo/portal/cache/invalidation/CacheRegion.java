@@ -163,8 +163,8 @@ public final class CacheRegion {
 
         /**
          * Lets a put give its entry its own time to live ({@link InvalidatingCache#put(Object,
-         * Object, Duration)}), which then applies in place of the region's time to live and time
-         * to idle. Those apply to the other entries.
+         * Object, Duration)}), which then applies in place of the region's time to live and time to
+         * idle. Those apply to the other entries.
          */
         public Builder perEntryExpiry() {
             this.perEntryExpiry = true;

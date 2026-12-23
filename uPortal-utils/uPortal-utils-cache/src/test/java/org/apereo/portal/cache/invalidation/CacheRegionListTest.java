@@ -43,9 +43,7 @@ public class CacheRegionListTest {
 
     private static Map<String, CacheRegion> regions(CacheRegionList list) {
         return list
-                .toRegions(
-                        (region, key, value) -> {},
-                        (key, value) -> Collections.emptySet())
+                .toRegions((region, key, value) -> {}, (key, value) -> Collections.emptySet())
                 .stream()
                 .collect(Collectors.toMap(CacheRegion::getName, Function.identity()));
     }
@@ -101,9 +99,7 @@ public class CacheRegionListTest {
                         .get("groups")
                         .getTimeToLive());
         assertEquals(
-                "the list itself is unchanged",
-                10,
-                regions(list).get("groups").getMaximumSize());
+                "the list itself is unchanged", 10, regions(list).get("groups").getMaximumSize());
     }
 
     @Test

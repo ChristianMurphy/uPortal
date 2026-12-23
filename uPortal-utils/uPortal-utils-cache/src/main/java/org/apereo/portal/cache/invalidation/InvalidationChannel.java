@@ -69,6 +69,9 @@ public final class InvalidationChannel implements AutoCloseable {
                     + "org.apereo.portal.utils.cache.SimpleCacheEntryTag;"
                     + "org.hibernate.cache.internal.*;org.hibernate.cache.spi.*;"
                     + "org.hibernate.engine.spi.*;org.hibernate.type.**;"
+                    + "org.hibernate.engine.jdbc.Size;"
+                    + "org.hibernate.engine.jdbc.Size$LobMultiplier;"
+                    + "org.hibernate.internal.util.compare.ComparableComparator;"
                     + "org.springframework.cache.interceptor.SimpleKey;"
                     + "org.springframework.cache.support.NullValue;!*";
 
@@ -86,6 +89,7 @@ public final class InvalidationChannel implements AutoCloseable {
     private final boolean clearOnMerge;
     private final UUID origin = UUID.randomUUID();
     private final Map<UUID, Long> lastSequences = new ConcurrentHashMap<>();
+
     /** The origins heard from since a merge that emptied nothing, or null if there was none. */
     private volatile @Nullable Set<UUID> heardSinceMerge;
 
