@@ -46,7 +46,7 @@
                 </td>
                 <td role="cell">
                     <span th:text="${#numbers.formatPercent(cache.value.effectiveness, 2, 0)}">75%</span>
-                    <small th:text="#{admin.cache-manager.hits-and-misses(${cache.value.hits}, ${cache.value.misses})}">(3 hits, 1 misses)</small>
+                    <small th:text="#{admin.cache-manager.hits-and-misses(${#strings.toString(cache.value.hits)}, ${#strings.toString(cache.value.misses)})}">(3 hits, 1 misses)</small>
                 </td>
                 <td role="cell"><a th:href="@{|${adminPage.path}/empty|(cache=${cache.key})}"
                        th:text="#{admin.cache-manager.flush}">Flush</a></td>
