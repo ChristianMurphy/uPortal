@@ -2001,3 +2001,28 @@ Check these points:
   `overlays/uPortal/src/main/resources/admin-pages/toggle-resources-aggregation/show.html`.
 * The page and the web components need a browser from 2024 or later. The first versions that work
   are Chrome 123 and Edge 123. For Firefox it is 123, and for Safari 17.5.
+
+## Groups Administration is an admin page
+
+The Groups Administration portlet (`groupsmanager`) is now a server-rendered page at
+`/uPortal/admin/groups-manager`. As for the page of Toggle Resources Aggregation above, the portlet
+definition, its permissions and its links stay as they are. The page works without JavaScript.
+
+These things work differently:
+
+* The page shows a group only to a user with the `VIEW_GROUP` permission on it. A site that gives some
+  people `EDIT_GROUP`, `DELETE_GROUP` or `CREATE_GROUP` on a group should check that they have
+  `VIEW_GROUP` there too.
+* "View Permissions" is shown only to users with the `VIEW_PERMISSIONS` permission. The portlet showed
+  it to everybody, with empty tables for users without the permission.
+* The edit links in the list of permissions open the Permissions Administration portlet. A user needs
+  access to that portlet as well. Before, the editor was a part of Groups Administration.
+* A custom group is created in steps of its own, in place of the dialog. The user gives its name, and
+  then chooses the groups to include and the groups to exclude. It needs at least one group. The description that the portal writes for it is
+  in the language of the user who creates it.
+* The names of member groups are links to those groups.
+
+The flows `WEB-INF/flows/groups-manager/` and `WEB-INF/flows/edit-group/`, the context
+`GroupsAdministration-portlet.xml` and the class `GroupFormValidator` are gone. The templates are in
+`admin-pages/groups-manager/` and `admin-pages/entity-selector/`. The flow `entity-selector` stays for
+the portlets that still use it.

@@ -140,9 +140,7 @@ The example is a portlet `Demo` with the fname `demo-page`.
      shows the form again.
    * Reuse the helper classes of the portlet. Move a class out of the portlet's package only when it
      needs the portlet API.
-   * Keep the state of a wizard in the session with `@SessionAttributes`, in a class that is
-     `Serializable`, because a site can keep its sessions in Redis. State that fits in the URL or in
-     hidden fields is better there: it survives two open tabs.
+   * Keep what a user enters in several steps in a draft, as "Steps and drafts" below explains.
 4. **Write the templates** in `src/main/resources/admin-pages/demo-page/`. Each starts with the
    license comment `<!--/* ... */-->` and this line, and has its content in an
    element with `th:fragment="content"`:
@@ -154,6 +152,8 @@ The example is a portlet `Demo` with the fname `demo-page`.
    * The content is a `div`, because the portal page already has the main landmark.
    * `th:action="@{/admin/demo-page/save}"` with `method="post"` adds the CSRF field to a form.
    * Headings start at `h3`, because the portal page has the page's title as an `h2`.
+   * Thymeleaf runs `th:insert` and `th:replace` before `th:each` on the same element. Put the
+     fragment into an element inside the one that repeats.
    * Use Bootstrap 6 classes, such as `btn-solid theme-primary` and `alert theme-danger`.
    * The page has to work without JavaScript. Put a script that improves it in its own file.
    * A template that needs a part of Bootstrap that isn't in the stylesheet adds it to
@@ -175,6 +175,43 @@ The example is a portlet `Demo` with the fname `demo-page`.
    uPortal-start) and the replay. Register the differences that the replay finds.
 10. **Tell the sites** in `docs/UPGRADING-6.0.md`: a site that has changed the JSPs has to move its
     changes to the templates.
+
+### Steps and drafts
+
+A task with several steps, such as creating a group, keeps what the user enters in a draft until the
+last step saves it. `Drafts` holds the drafts in the session. The draft's id is in the URL of each
+step, so two tabs don't disturb each other.
+
+```java
+final String id = drafts.add(session, new GroupDraft(...));          // the first step
+return "redirect:/admin/groups-manager/draft/" + id + "/members";
+
+final GroupDraft draft = drafts.get(session, id, GroupDraft.class);  // a later step reads it
+drafts.change(session, id, GroupDraft.class, d -> d.setName(name));  // and changes it
+drafts.remove(session, id);                                          // the last step has saved it
+```
+
+* A draft's class is `Serializable`, because a site can keep its sessions in Redis. Change a draft only
+  in `change`, or Redis doesn't get the change.
+* When the draft is gone, such as after the Back button, the user is sent to the start of the page with
+  a message. The controller doesn't have to do anything for this.
+* The last step checks the permission again.
+
+### Choosing people, groups, categories and portlets
+
+`EntitySelector` and the template `entity-selector/selector.html` replace the flow `entity-selector`,
+which Permissions Administration and Portlet Administration use as well. A draft holds an
+`EntitySelection`, which says what can be chosen and what was. `GroupsController.select` and
+`changeSelection` are a short example:
+
+```java
+model.addAttribute("selector", entitySelector.view(selection, entity, q, person));  // GET
+entitySelector.apply(change, selection, person);                                    // POST
+```
+
+The template posts one of `add`, `remove`, `next`, `back` and `cancel`, which `EntitySelector.Change`
+receives. The selector shows and accepts only what the user has permission to view. The helpers in
+`tests/ux/utils/ux-admin-utils.ts` (uPortal-start) work with the flow and with this template.
 
 ### The files that a conversion touches
 
