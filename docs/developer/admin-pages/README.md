@@ -241,8 +241,8 @@ Several portlets used the flows `entity-selector`, `person-lookup` and `edit-per
 parts that a page puts into its own templates and controllers. Each of them checks on the server
 what the user may see and change. The page's own checks come on top of that.
 
-`PickersTest` and `PermissionEditorControllerTest` have a small page with each of them, which is a
-short example to copy.
+`PickersTest`, `CustomGroupControllerTest` and `PermissionEditorControllerTest` have a small page with
+each of them, which is a short example to copy.
 
 ### Steps and drafts
 
@@ -286,6 +286,34 @@ The page's template puts it in, with its texts and the button that goes on:
 The template posts one of `add`, `remove`, `next`, `back` and `cancel`, which `EntitySelector.Change`
 receives. The selector shows and accepts only what the user has permission to view.
 
+* A selection that starts with something stored, such as the members of a group, gets it with
+  `addStored`. An entry that the user may not view is only counted, and stays until the page stores the
+  selection. Where only one can be chosen, the new choice
+  replaces the old one.
+* `getSelected(selection, page.getPerson())` gives the entities to store. It leaves out what was deleted,
+  and what the user chose and may not view any more. Use it for everything that you store, and not the
+  names of the selection.
+* When `next` was used and nothing is chosen, redirect to the same step with `change.addTo`. The
+  selector then asks for a choice.
+
+### Creating a custom group
+
+The dialog "Add Custom Group" of the flow is a set of steps at `/custom-group`. The members of such a
+group are the people who are in some groups and not in others. A page offers it with
+`selection.withCustomGroups()` and this empty class:
+
+```java
+@AdminPage("demo-page")
+public class DemoCustomGroupController extends CustomGroupController {
+    public DemoCustomGroupController(CustomGroups customGroups) {
+        super(customGroups);
+    }
+}
+```
+
+The selector shows the link in a group in which the user may create another. The last step goes back to
+the selector. A page with the permission editor has these steps already and doesn't have this class.
+
 ### Finding a person
 
 `PersonLookup` and the template `person-lookup/lookup.html` replace the flow `person-lookup`.
@@ -320,9 +348,10 @@ public class DemoPermissionController extends PermissionEditorController {
 }
 ```
 
-The editor is at `/permission` below the page's path, so the page can't use this path for something
-else. The page links to `new PermissionReference(owner, activity, target, back).getUrl(page)`. The Back
-link of the editor leads to `back`, which starts after the page's own path. The user needs
+The editor is at `/permission` and `/custom-group` below the page's path, so the page can't use these
+paths for something else. The page links to `new PermissionReference(owner, activity, target, back).getUrl(page)`. The Back
+link of the editor leads to `back`, which starts after the page's own path. It is left out when it
+would lead out of the page (`AdminPageFrame.isPathOfPage`). The user needs
 `VIEW_PERMISSIONS` to open the editor and `EDIT_PERMISSIONS` to save, as in Permissions
 Administration. `PermissionAssignments` lists the permissions on a target or of a principal.
 
