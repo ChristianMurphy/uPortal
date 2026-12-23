@@ -4,6 +4,13 @@
   compiled with `--release 21`, which replaces the `--release 11` of the
   entries below. uPortal-start runs the portal and its data tools on
   JDK 21. See [UPGRADING-6.0.md](UPGRADING-6.0.md).
+
+- **Portlet Administration is an admin page** at
+  `/uPortal/admin/portlet-admin`, without Spring Web Flow and JavaScript.
+  See "Portlet Administration is an admin page" in `UPGRADING-6.0.md`.
+  Three faults of the old form are fixed: a parameter can be cleared, a
+  portlet planned for noon or midnight is published at that time, and a
+  portlet with planned maintenance is published until it starts.
 - **Gradle wrapper bumped from 6.9.4 to 8.14.6.** Contributors using a
   system Gradle install (instead of the bundled wrapper) must move to
   Gradle 8.14 or newer; the wrapper remains the recommended entry point
