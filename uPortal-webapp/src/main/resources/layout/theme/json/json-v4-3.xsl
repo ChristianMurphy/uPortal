@@ -240,7 +240,7 @@
                                             </xsl:for-each>
                                             "parameters": {
                                                 <xsl:for-each select="parameter">
-                                                    "<xsl:value-of select="@name"/>": "<xsl:value-of select="upJsonTool:escapeForJson(@value)"/>"<xsl:if test="position() != last()">,</xsl:if>
+                                                    "<xsl:value-of select="upJsonTool:escapeForJson(@name)"/>": "<xsl:value-of select="upJsonTool:escapeForJson(@value)"/>"<xsl:if test="position() != last()">,</xsl:if>
                                                 </xsl:for-each>
                                             }
                                         }<xsl:if test="position() != last()">,</xsl:if>

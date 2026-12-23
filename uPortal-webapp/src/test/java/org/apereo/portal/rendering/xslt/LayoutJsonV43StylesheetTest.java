@@ -63,6 +63,7 @@ public class LayoutJsonV43StylesheetTest {
                                 "<layout><navigation allowAddTab='false'><tab ID='t'>"
                                         + "<channel ID='n' fname='one'>"
                                         + "<parameter name='mobileIconUrl' value='/i?a=\"b\"\\c'/>"
+                                        + "<parameter name='a\"b\"\\c' value='d'/>"
                                         + "</channel></tab></navigation></layout>")),
                 result);
         final JsonNode json =
@@ -70,6 +71,8 @@ public class LayoutJsonV43StylesheetTest {
 
         assertEquals("EXAMPLE\\sam \"s\"", json.path("user").asText());
         final JsonNode tab = json.path("layout").path("navigation").path("tabs").path(0);
-        assertEquals("/i?a=\"b\"\\c", tab.path("content").path(0).path("iconUrl").asText());
+        final JsonNode portlet = tab.path("content").path(0);
+        assertEquals("/i?a=\"b\"\\c", portlet.path("iconUrl").asText());
+        assertEquals("d", portlet.path("parameters").path("a\"b\"\\c").asText());
     }
 }
