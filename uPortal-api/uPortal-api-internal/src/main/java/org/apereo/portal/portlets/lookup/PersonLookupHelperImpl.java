@@ -137,8 +137,11 @@ public class PersonLookupHelperImpl implements IPersonLookupHelper {
     @Override
     public Set<String> getQueryAttributes(ExternalContext externalContext) {
         final PortletRequest portletRequest = (PortletRequest) externalContext.getNativeRequest();
-        final PortletPreferences preferences = portletRequest.getPreferences();
+        return getQueryAttributes(portletRequest.getPreferences());
+    }
 
+    @Override
+    public Set<String> getQueryAttributes(PortletPreferences preferences) {
         final Set<String> queryAttributes;
         final String[] configuredAttributes =
                 preferences.getValues(PERSON_LOOKUP_PERSON_LOOKUP_QUERY_ATTRIBUTES, null);
