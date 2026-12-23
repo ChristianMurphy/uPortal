@@ -528,7 +528,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         // https://github.com/uPortal-Project/uPortal/issues/1903 #2
         String memberKey = ent.getKey();
         Integer type = EntityTypesLocator.getEntityTypes().getEntityIDFromType(ent.getLeafType());
-        String cacheKey = memberKey + ":" + type.intValue();
+        String cacheKey = parentGroupEntityCacheKey(memberKey, type);
         List<IEntityGroup> list;
         final Cache.ValueWrapper cached = parentGroupEntityCache.get(cacheKey);
         if (cached == null) {
@@ -554,7 +554,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         String memberKey = group.getLocalKey();
         String serviceName = group.getServiceName().toString();
         Integer type = EntityTypesLocator.getEntityTypes().getEntityIDFromType(group.getLeafType());
-        String cacheKey = memberKey + ":" + type.intValue() + ":" + serviceName;
+        String cacheKey = parentGroupEntityGroupCacheKey(memberKey, type, serviceName);
         final Cache.ValueWrapper cached = parentGroupEntityGroupCache.get(cacheKey);
         List<IEntityGroup> list;
         if (cached == null) {
@@ -1294,6 +1294,34 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         }
     }
 
+    private static String parentGroupEntityCacheKey(String memberKey, Integer type) {
+        return memberKey + ":" + type;
+    }
+
+    private static String parentGroupEntityGroupCacheKey(
+            String memberKey, Integer type, String serviceName) {
+        return memberKey + ":" + type + ":" + serviceName;
+    }
+
+    /** Forgets the parent groups of the members that were added to or removed from the group. */
+    private void evictParentGroups(EntityGroupImpl group) {
+        final List<IGroupMember> changed = new ArrayList<>();
+        changed.addAll(group.getAddedMembers().values());
+        changed.addAll(group.getRemovedMembers().values());
+        for (IGroupMember member : changed) {
+            final Integer type =
+                    EntityTypesLocator.getEntityTypes().getEntityIDFromType(member.getLeafType());
+            if (member.isGroup()) {
+                final IEntityGroup child = (IEntityGroup) member;
+                parentGroupEntityGroupCache.evict(
+                        parentGroupEntityGroupCacheKey(
+                                child.getLocalKey(), type, child.getServiceName().toString()));
+            } else {
+                parentGroupEntityCache.evict(parentGroupEntityCacheKey(member.getKey(), type));
+            }
+        }
+    }
+
     /**
      * Insert and delete group membership rows. The transaction is maintained by the caller.
      *
@@ -1582,6 +1610,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 }
                 primUpdateMembers((EntityGroupImpl) group, conn);
                 commit(conn);
+                evictParentGroups((EntityGroupImpl) group);
             } catch (Exception ex) {
                 rollback(conn);
                 throw new GroupsException("Problem updating " + this + ex);
@@ -1618,6 +1647,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 try {
                     primUpdateMembers(egi, conn);
                     commit(conn);
+                    evictParentGroups(egi);
                 } catch (SQLException sqle) {
                     rollback(conn);
                     throw new GroupsException("Problem updating memberships for " + egi, sqle);
