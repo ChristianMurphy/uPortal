@@ -1,4 +1,4 @@
-# Handoff: Cache Manager, SQL Query and Snooper as admin pages
+# Handoff: more tools as admin pages
 
 Branch `feat/admin-pages-tools` in uPortal and uPortal-start, from `feat/admin-pages-foundation-r2`
 (uPortal `5eb96b8`, uPortal-start `f9fc023c`). In uPortal-start the
@@ -28,6 +28,17 @@ shows 0 as its maximum, and the disk counts are always 0.
 The shared stylesheet has one new class, `table-long-names`, for a table of four columns with long
 names in the first.
 
+## Portal Administration: converted
+
+It is a page of links to the other tools, for Portal Administrators. The quickstart has it in no tab.
+`tenant-portal-administration` is another portlet, a page of JspInvoker, and is unchanged. The link
+to the skin's settings came from a script of the skin's portlet and opened a window over the page.
+The page now makes the link itself, for a user who may configure `dynamic-respondr-skin`.
+
+## Import/Export: not on this branch yet
+
+It follows separately. The portlet is unchanged here.
+
 ## SQL Query: not converted, a decision is needed
 
 It isn't a tool for administrators. A site publishes it for a group of users, and its query holds
@@ -55,9 +66,11 @@ Local portal on JDK 11 and HSQLDB, Chromium 1243, about 9 GB of memory available
   on the old portlets (10 tests). The tests of `cache-manager.spec.ts` then passed on the page, and no selector or
   assertion had to change. New tests cover the page without JavaScript, and 403 for
   student, staff and faculty on each of its URLs.
-* `CacheManagerControllerTest` covers an administrator, a student and a guest for each GET and POST,
-  and a POST without the CSRF token.
-* axe finds nothing on the four views. The layout checks find nothing at the six widths. The first
+* Portal Administration had no spec. The new `portal-administration.spec.ts` passed on the portlet and
+  then on the page.
+* The controller tests cover an administrator, a student and a guest for each GET and POST, and a POST
+  without the CSRF token.
+* axe finds nothing on the views of both pages. The layout checks find nothing at the six widths. The first
   version failed them at 768 and 1024 pixels (headers in two lines) and at 320 pixels (text
   spacing).
 * In Spanish and French, each view fits at the six widths.
@@ -68,7 +81,8 @@ Local portal on JDK 11 and HSQLDB, Chromium 1243, about 9 GB of memory available
 
 ## Next step
 
-The owner decides about SQL Query and Snooper. The branch is complete without them.
+The owner decides about SQL Query and Snooper. The branch is complete without them. It has the four fixes
+of the foundation up to `e5d5aed6a` as cherry-picks.
 
 ## Proposed LOG rows
 
