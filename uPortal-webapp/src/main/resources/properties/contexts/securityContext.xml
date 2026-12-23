@@ -49,10 +49,11 @@
     <bean id="sessionAuthenticationStrategy" class="org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy" />
 
     <!-- With an attribute name set, the token is read from the session, or created, only when a page,
-         a URL or a protected request needs it. -->
+         a URL or a protected request needs it.  Each request gets another text for the same token,
+         and a submitted token may have any of these texts. -->
     <bean id="csrfTokenRequestHandler" class="org.apereo.portal.security.csrf.SharedCsrfTokenRequestHandler">
         <constructor-arg>
-            <bean class="org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler">
+            <bean class="org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler">
                 <property name="csrfRequestAttributeName" value="_csrf" />
             </bean>
         </constructor-arg>
