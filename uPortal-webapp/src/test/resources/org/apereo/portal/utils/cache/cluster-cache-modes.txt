@@ -194,5 +194,5 @@ org.apereo.portal.web.skin.Resources local
 org.apereo.portal.web.skin.Resources_DocumentFragment local
 org.apereo.portlet.soffit.connector.SoffitConnectorController.RESPONSE_CACHE local
 org.apereo.services.persondir.USER_INFO.merged local
-org.jasig.cas.client.proxy.EhcacheBackedProxyGrantingTicketStorageImpl.cache local
+org.apereo.cas.client.proxy.EhcacheBackedProxyGrantingTicketStorageImpl.cache local
 portletSpELExpressionCache local
