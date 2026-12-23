@@ -2048,3 +2048,14 @@ For developers and sites with their own JSPs:
 * `FragmentAdministrationHelper.swapToFragmentOwner` is gone. Code of your own can call the new
   `IdentitySwapperManager.impersonateUser(HttpSession, String, String)`, and your own class
   behind this interface, if you have one, needs the method too.
+
+## Fragment Audit is an admin page
+
+The portlet Audit DLM Fragments is now a server-rendered page at `/uPortal/admin/fragment-audit`. The
+points under "Toggle Resources Aggregation is an admin page" apply to it as well.
+
+* The flow `WEB-INF/flows/fragment-audit/` and the context `FragmentAudit-portlet.xml` are gone. A site
+  that changed the JSP moves its change to a copy of `admin-pages/fragment-audit/show.html`.
+* A user who may open the page and isn't a portal administrator sees a sentence that says why there is
+  no list. The portlet showed an empty one.
+* `/api/fragmentList` stays, with the same JSON. The page doesn't call it.
