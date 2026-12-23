@@ -153,6 +153,13 @@ public class TenantServiceTest {
     }
 
     @Test
+    public void nameExistsInUpperAndLowerCase() {
+        assertTrue(tenantService.nameExists("Tenant1 Tenant1"));
+        assertTrue(tenantService.nameExists("tenant1 TENANT1"));
+        assertFalse(tenantService.nameExists("Tenant1"));
+    }
+
+    @Test
     public void testNotExistsTenantName() {
         boolean exists = tenantService.fnameExists("");
         assertFalse(exists);

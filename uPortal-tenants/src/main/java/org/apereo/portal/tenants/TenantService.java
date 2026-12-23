@@ -325,21 +325,14 @@ public class TenantService {
     }
 
     /**
-     * Returns true if a tenant with the specified name exists, otherwise false.
+     * Returns true if a tenant with the specified name exists, otherwise false. Upper and lower
+     * case count as the same.
      *
      * @since 4.3
      */
     public boolean nameExists(final String name) {
-        boolean result = false; // default
-        try {
-            final ITenant tenant = this.tenantDao.getTenantByName(name);
-            result = tenant != null;
-        } catch (IllegalArgumentException iae) {
-            // This exception is completely fine;  it simply
-            // means there is no tenant with this name.
-            result = false;
-        }
-        return result;
+        return tenantDao.getAllTenants().stream()
+                .anyMatch(tenant -> tenant.getName().equalsIgnoreCase(name));
     }
 
     /**
