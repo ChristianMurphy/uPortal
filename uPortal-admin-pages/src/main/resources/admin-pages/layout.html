@@ -35,7 +35,7 @@
     <template shadowrootmode="open">
         <link rel="stylesheet" th:href="${adminPage.stylesheet}">
         <!--/* Focused on load, so that a screen reader says what the last form post did */-->
-        <div th:if="${adminNotice}" class="alert theme-success" role="status" tabindex="-1" autofocus
+        <div th:if="${adminNotice}" class="alert" th:classappend="|theme-${adminNotice.theme}|" role="status" tabindex="-1" autofocus
              th:text="${#messages.msgWithParams(adminNotice.code, adminNotice.arguments)}">Saved.</div>
         <th:block th:replace="${content}"></th:block>
     </template>

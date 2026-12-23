@@ -29,10 +29,12 @@ public class Notice implements Serializable {
     /** The name in the model, and so the variable in {@code layout.html}. */
     static final String ATTRIBUTE = "adminNotice";
 
+    private final String theme;
     private final String code;
     private final String[] arguments;
 
-    private Notice(String code, String... arguments) {
+    private Notice(String theme, String code, String... arguments) {
+        this.theme = theme;
         this.code = code;
         this.arguments = arguments;
     }
@@ -40,7 +42,18 @@ public class Notice implements Serializable {
     /** Tells the user, on the page after the redirect, that what they asked for was done. */
     public static void success(
             RedirectAttributes redirectAttributes, String code, String... arguments) {
-        redirectAttributes.addFlashAttribute(ATTRIBUTE, new Notice(code, arguments));
+        redirectAttributes.addFlashAttribute(ATTRIBUTE, new Notice("success", code, arguments));
+    }
+
+    /** Tells the user, on the page after the redirect, why it isn't the page they asked for. */
+    public static void warning(
+            RedirectAttributes redirectAttributes, String code, String... arguments) {
+        redirectAttributes.addFlashAttribute(ATTRIBUTE, new Notice("warning", code, arguments));
+    }
+
+    /** The color theme of Bootstrap for the message. */
+    public String getTheme() {
+        return theme;
     }
 
     public String getCode() {

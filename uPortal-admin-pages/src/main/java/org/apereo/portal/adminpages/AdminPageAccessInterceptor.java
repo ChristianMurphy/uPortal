@@ -71,7 +71,7 @@ public class AdminPageAccessInterceptor implements HandlerInterceptor {
         final IPerson person = personManager.getPerson(request);
         final IPortletDefinition definition =
                 person != null ? findDefinition(request, handler, person) : null;
-        if (definition == null) {
+        if (person == null || definition == null) {
             if (person == null || person.isGuest()) {
                 response.sendRedirect(loginRefUrlEncoder.encodeLoginAndRefUrl(request));
             } else {
@@ -84,6 +84,7 @@ public class AdminPageAccessInterceptor implements HandlerInterceptor {
                 AdminPageFrame.ATTRIBUTE,
                 new AdminPageFrame(
                         definition,
+                        person,
                         moduleResolver.resolve(request, AdminPageFrame.STYLESHEET),
                         locale));
         return true;

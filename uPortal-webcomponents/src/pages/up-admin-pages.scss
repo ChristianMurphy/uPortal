@@ -3,6 +3,7 @@
 // Bootstrap that only the admin pages need here. The build scales the rem lengths to the page's root
 // font size, as shared-styles.ts does for the components (see vite.config.ts).
 @use '../lib/styles/bootstrap';
+@use 'bootstrap/scss/content/lists';
 
 // The host defaults of the components (hostStyles in shared-styles.ts)
 :host {
@@ -15,5 +16,49 @@
     // Bootstrap 6 has no space between an alert and what follows
     .alert {
         margin-block-end: var(--spacer);
+    }
+
+    // The buttons at the end of a form, in a row that wraps
+    .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        margin-block-start: var(--spacer);
+    }
+
+    .form-field {
+        margin-block-end: var(--spacer);
+    }
+
+    .form-text,
+    .field-error {
+        margin-block: 0.25rem 0;
+        font-size: 0.875em;
+    }
+
+    .field-error {
+        color: var(--danger-fg-emphasis);
+    }
+
+    // The entity selector: browsing beside the selection, one below the other on a small screen
+    .entity-selector-columns {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+        gap: 1.5rem;
+    }
+
+    .entity-search {
+        display: flex;
+        gap: 0.5rem;
+        margin-block-end: var(--spacer);
+    }
+
+    .entity-choice {
+        text-align: end;
+    }
+
+    .selection-basket li {
+        margin-block-end: 0.25rem;
     }
 }

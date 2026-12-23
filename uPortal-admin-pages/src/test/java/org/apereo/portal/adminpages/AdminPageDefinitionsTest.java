@@ -33,6 +33,7 @@ import javax.portlet.PortletPreferences;
 import org.apereo.portal.portlet.container.services.PortletPreferencesFactory;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
+import org.apereo.portal.security.IPerson;
 import org.apereo.portal.web.skin.ResourcesAggregationHelper;
 import org.junit.Before;
 import org.junit.Test;
@@ -110,7 +111,8 @@ public class AdminPageDefinitionsTest {
         when(factory.createDefinitionPreferences(id, true)).thenReturn(preferences);
         final MockHttpServletRequest request = new MockHttpServletRequest();
         request.setAttribute(
-                AdminPageFrame.ATTRIBUTE, new AdminPageFrame(definition, "x.css", Locale.ENGLISH));
+                AdminPageFrame.ATTRIBUTE,
+                new AdminPageFrame(definition, mock(IPerson.class), "x.css", Locale.ENGLISH));
 
         assertSame(
                 preferences,

@@ -23,6 +23,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,7 +73,7 @@ import org.springframework.web.context.support.GenericWebApplicationContext;
  * controller, the portal's Messages bundles and Spring Security's CSRF filter. The portal's
  * services are mocks. The page under test is published as one portlet definition, whose fname is
  * the page's name, that {@link #ADMIN} may see and {@link #STUDENT} may not. {@link #publish} adds
- * others.
+ * others. The administrator has every other permission too.
  *
  * <p>{@link #withBean} adds the services that the page's controller needs. The controllers of the
  * other pages are created only when a request reaches them, so their services can be left out.
@@ -103,6 +104,7 @@ public final class AdminPagesMvc {
     /** Each definition's ID, which is its fname here, and the users who may see it. */
     private final Map<String, Set<String>> usersByDefinition = new HashMap<>();
 
+    private final Set<String> denied = new HashSet<>();
     private final List<Class<?>> controllers = new ArrayList<>();
     private final MockServletContext servletContext = new MockServletContext();
     private final MockHttpSession session = new MockHttpSession();
@@ -168,6 +170,12 @@ public final class AdminPagesMvc {
         return this;
     }
 
+    /** Takes every permission for this target away from the administrator. */
+    public AdminPagesMvc denying(String target) {
+        denied.add(target);
+        return this;
+    }
+
     private <T> AdminPagesMvc withBean(String name, Class<T> type, T bean) {
         root.registerBean(name, type, () -> bean);
         return this;
@@ -218,6 +226,8 @@ public final class AdminPagesMvc {
                                 usersByDefinition
                                         .getOrDefault(call.getArgument(0), Set.of())
                                         .contains(user));
+        when(principal.hasPermission(anyString(), anyString(), anyString()))
+                .thenAnswer(call -> ADMIN.equals(user) && !denied.contains(call.getArgument(2)));
         when(authorizationService.newPrincipal(user, IPerson.class)).thenReturn(principal);
 
         return mockMvc()

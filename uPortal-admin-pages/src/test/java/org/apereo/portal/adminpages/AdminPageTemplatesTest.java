@@ -66,13 +66,13 @@ public class AdminPageTemplatesTest {
     /**
      * A path that the template itself starts, so no value can turn it into {@code javascript:} or
      * another site: {@code @{/api/...}}, {@code @{${adminPage.path}}} or
-     * {@code @{|${adminPage.path}/...|}}, the last two also with parameters.
+     * {@code @{|${adminPage.path}...|}}, the last two also with parameters.
      */
     private static final Pattern PATH =
             Pattern.compile(
                     "@\\{(/[^/].*"
                             + "|\\$\\{adminPage\\.path}(\\(.*\\))?"
-                            + "|\\|\\$\\{adminPage\\.path}/.*\\|(\\(.*\\))?)}");
+                            + "|\\|\\$\\{adminPage\\.path}.*\\|(\\(.*\\))?)}");
 
     /**
      * Values that may be a whole address. A page whose data has links to other sites adds its
