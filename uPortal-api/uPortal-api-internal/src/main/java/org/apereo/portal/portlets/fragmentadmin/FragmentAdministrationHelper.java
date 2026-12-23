@@ -17,15 +17,13 @@ package org.apereo.portal.portlets.fragmentadmin;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import javax.portlet.PortletRequest;
 import org.apereo.portal.layout.dlm.ConfigurationLoader;
 import org.apereo.portal.layout.dlm.FragmentDefinition;
 import org.apereo.portal.security.IdentitySwapperManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.webflow.execution.RequestContext;
 
-/** Helper class for the FragmentAdministration web flow. */
+/** Finds the DLM fragments that a user may edit as their owner. */
 @Service("fragmentAdministrationHelper")
 public class FragmentAdministrationHelper {
 
@@ -43,8 +41,8 @@ public class FragmentAdministrationHelper {
     }
 
     /**
-     * @param remoteUser
-     * @return
+     * @param remoteUser the name of the user who wants to edit
+     * @return the name of each fragment whose owner the user may impersonate, by its owner
      */
     public Map<String, String> getAuthorizedDlmFragments(String remoteUser) {
         List<FragmentDefinition> fragments = this.configurationLoader.getFragments();
@@ -55,28 +53,5 @@ public class FragmentAdministrationHelper {
             }
         }
         return results;
-    }
-
-    /**
-     * @param remoteUser
-     * @param targetFragmentOwner
-     * @return "yes" for success, "no" if no fragment has that owner, such as when the user pressed
-     *     "Go" without a choice
-     */
-    public String swapToFragmentOwner(
-            final String remoteUser,
-            final String targetFragmentOwner,
-            RequestContext requestContext) {
-        // Someone who may impersonate everyone would be signed in under any name, even a new one
-        if (this.configurationLoader.getFragments().stream()
-                .noneMatch(fragment -> fragment.getOwnerId().equals(targetFragmentOwner))) {
-            return "no";
-        }
-
-        PortletRequest portletRequest =
-                (PortletRequest) requestContext.getExternalContext().getNativeRequest();
-        this.identitySwapperManager.impersonateUser(
-                portletRequest, remoteUser, targetFragmentOwner);
-        return "yes";
     }
 }

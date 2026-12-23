@@ -89,10 +89,10 @@
     <portlet>
         <portlet-name>ExitFragmentAdministration</portlet-name>
         <display-name xml:lang="en">Exit Fragment Administration</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
+        <portlet-class>org.apereo.portal.adminpages.AdminPagePortlet</portlet-class>
         <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/ExitFragmentAdministration-portlet.xml</value>
+            <name>adminPage</name>
+            <value>exit-fragment-administration</value>
         </init-param>
         <expiration-cache>-1</expiration-cache>
         <supports>
@@ -163,10 +163,10 @@
     <portlet>
         <portlet-name>FragmentAdministration</portlet-name>
         <display-name xml:lang="en">Fragment Administration</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
+        <portlet-class>org.apereo.portal.adminpages.AdminPagePortlet</portlet-class>
         <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/FragmentAdministration-portlet.xml</value>
+            <name>adminPage</name>
+            <value>fragment-administration</value>
         </init-param>
         <expiration-cache>-1</expiration-cache>
         <supports>
