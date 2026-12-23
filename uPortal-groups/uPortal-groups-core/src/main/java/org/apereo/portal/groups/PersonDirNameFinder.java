@@ -16,8 +16,8 @@ package org.apereo.portal.groups;
 
 import java.util.Map;
 import org.apache.commons.collections.map.ReferenceMap;
-import org.apache.commons.lang.StringUtils;
 import org.apereo.portal.security.IPerson;
+import org.apereo.portal.utils.BlankText;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 
@@ -75,7 +75,7 @@ public class PersonDirNameFinder implements IEntityNameFinder {
             String displayNameStr = "";
             if (displayName != null) {
                 displayNameStr = String.valueOf(displayName);
-                if (StringUtils.isNotEmpty(displayNameStr)) {
+                if (!BlankText.looksBlank(displayNameStr)) {
                     name = displayNameStr;
                 }
             }
