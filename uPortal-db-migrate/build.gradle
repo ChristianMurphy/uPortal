@@ -6,8 +6,8 @@ description = "Apereo uPortal Database Copy Migration Tool"
 /*
  * A standalone Spring Boot command-line application (Spring Boot 4, Spring Batch 6, Spring JDBC)
  * with its own dependency platform: the Spring Boot BOM, not the portal's Spring 4.3 stack. It has
- * no dependency on any other uPortal module at runtime, so a newer uPortal can run it against an
- * older database. The executable jar (classifier "exec") takes the JDBC drivers from the classpath
+ * no other uPortal module's libraries at runtime, so a newer uPortal can run it against an older
+ * database. The one class it uses from the portal (WebComponentConversion, below) needs the JDK only. The executable jar (classifier "exec") takes the JDBC drivers from the classpath
  * or from -Dloader.path; uPortal-start's dbMigrate task runs it.
  *
  * The one thing the tool needs from the portal code is which ID generator serves which table and
@@ -54,6 +54,11 @@ dependencies {
     // Spring Framework 7 logs through the commons-logging API, which the uPortal build excludes
     // everywhere; route it to SLF4J like the portal does
     implementation 'org.slf4j:jcl-over-slf4j'
+
+    // WebComponentConversion, the rules that the portlet definition import uses too
+    implementation(project(':uPortal-io:uPortal-io-types')) {
+        transitive = false
+    }
 
     [
         ':uPortal-api:uPortal-api-rest',
