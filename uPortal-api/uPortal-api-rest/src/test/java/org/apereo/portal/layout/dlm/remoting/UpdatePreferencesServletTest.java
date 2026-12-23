@@ -16,10 +16,14 @@ package org.apereo.portal.layout.dlm.remoting;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -61,6 +65,7 @@ import org.apereo.portal.utils.personalize.IPersonalizer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -400,6 +405,84 @@ public class UpdatePreferencesServletTest {
         updatePreferencesServlet.addTab(req, res, new String[] {"100"});
         assertEquals(400, res.getStatus());
         verify(ulm, never()).addNode(any(), any(), any());
+    }
+
+    private void allowAddTab() {
+        updatePreferencesServlet.setPersonEntityService(
+                this.createPersonEntityService(personEntity));
+        when(authPrincipal.hasPermission(
+                        IPermission.PORTAL_SYSTEM,
+                        IPermission.ADD_TAB_ACTIVITY,
+                        IPermission.ALL_TARGET))
+                .thenReturn(true);
+    }
+
+    @Test
+    public void testAddTabRefusesAWidthThatIsNoPercentage() throws IOException {
+        allowAddTab();
+        for (final String width : new String[] {repeat("5", 5000), "wide", "", "-1"}) {
+            res = new MockHttpServletResponse();
+            updatePreferencesServlet.addTab(req, res, new String[] {"50", width});
+            assertEquals(400, res.getStatus());
+        }
+        verify(ulm, never()).addNode(any(), any(), any());
+        verify(ulm, never()).saveUserLayout();
+    }
+
+    /** It saved the tab before its columns, so an empty tab stayed. */
+    @Test
+    public void testAddTabSavesNothingWhenAColumnFails() throws IOException {
+        allowAddTab();
+        when(ulm.getRootFolderId()).thenReturn("root");
+        when(ulm.addNode(any(), eq("root"), any())).then(returnsFirstArg());
+        when(ulm.addNode(any(), eq("tbd"), any()))
+                .then(returnsFirstArg())
+                .thenThrow(new IllegalStateException("from the test"));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> updatePreferencesServlet.addTab(req, res, new String[] {"50", "50"}));
+
+        verify(ulm, never()).saveUserLayout();
+        verify(ulm).loadUserLayout(true);
+    }
+
+    @Test
+    public void testAddTabSavesTheTabWithItsColumnsOnce() throws IOException {
+        allowAddTab();
+        when(ulm.addNode(any(), any(), any())).then(returnsFirstArg());
+
+        updatePreferencesServlet.addTab(req, res, new String[] {"50", "50"});
+
+        assertEquals(200, res.getStatus());
+        final InOrder order = inOrder(ulm);
+        order.verify(ulm, times(3)).addNode(any(), any(), any());
+        order.verify(ulm).saveUserLayout();
+        verify(ulm, times(1)).saveUserLayout();
+    }
+
+    /** It went on with the next copy of the portlet and answered 403 with the success text. */
+    @Test
+    public void testRemoveFavoriteStopsAtARefusedDelete() throws IOException {
+        when(messageSource.getMessage(any(), any(), any(), any()))
+                .then(invocation -> invocation.getArgument(0));
+        final IUserLayoutChannelDescription copy = mock(IUserLayoutChannelDescription.class);
+        when(copy.getFunctionalName()).thenReturn(favoritedPortlet1Fname);
+        when(copy.getChannelPublishId()).thenReturn(favoritedPortlet1Id);
+        when(copy.getChannelSubscribeId()).thenReturn("1112");
+        final FavoritesUtils twoCopies = mock(FavoritesUtils.class);
+        when(twoCopies.getFavoritePortletLayoutNodes(any()))
+                .thenReturn(Arrays.asList(favoritedPortlet1ChannelDescription, copy));
+        updatePreferencesServlet.setFavoritesUtils(twoCopies);
+        when(ulm.deleteNode(getFavoritedPortlet1SubscribeId)).thenReturn(false);
+
+        final ModelAndView answer =
+                updatePreferencesServlet.removeFavorite(favoritedPortlet1Id, req, res);
+
+        assertEquals(403, res.getStatus());
+        assertEquals("error.remove.favorite", answer.getModel().get("response"));
+        verify(ulm, never()).deleteNode("1112");
+        verify(ulm, never()).saveUserLayout();
     }
 
     private UpdatePreferencesServlet.IPersonEntityService createPersonEntityService(

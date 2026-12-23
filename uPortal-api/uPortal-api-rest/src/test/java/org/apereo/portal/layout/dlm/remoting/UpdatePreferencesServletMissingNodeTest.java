@@ -15,22 +15,30 @@
 package org.apereo.portal.layout.dlm.remoting;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.servlet.http.HttpServletResponse;
 import org.apereo.portal.PortalException;
 import org.apereo.portal.UserPreferencesManager;
+import org.apereo.portal.layout.IStylesheetUserPreferencesService;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
@@ -45,6 +53,7 @@ import org.apereo.portal.user.IUserInstanceManager;
 import org.apereo.portal.utils.personalize.IPersonalizer;
 import org.junit.Before;
 import org.junit.Test;
+import org.mockito.InOrder;
 import org.springframework.context.MessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -276,6 +285,7 @@ public class UpdatePreferencesServletMissingNodeTest {
         servlet.removeElement(request, response);
 
         assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+        verifyRestored();
     }
 
     /**
@@ -293,6 +303,183 @@ public class UpdatePreferencesServletMissingNodeTest {
 
         servlet.changeColumns(
                 request, response, TAB, new String[] {"100"}, new String[] {"s41", "s42"}, COLUMN);
+    }
+
+    // ------------------------------------------- what a failed action changed doesn't stay behind
+
+    /** The session's layout was read from the database again, and not saved since. */
+    private void verifyRestored() {
+        final InOrder order = inOrder(ulm);
+        order.verify(ulm).loadUserLayout(true);
+        order.verify(ulm, never()).saveUserLayout();
+    }
+
+    /** The move adds a column to the empty tab first. */
+    @Test
+    public void moveToAnEmptyTabThatFailsTakesItsNewColumnBack() throws Exception {
+        final IUserLayoutNodeDescription column = mock(IUserLayoutNodeDescription.class);
+        when(column.getId()).thenReturn("s50");
+        when(ulm.addNode(any(), eq(TAB), any())).thenReturn(column);
+        when(ulm.moveNode(PORTLET, "s50", null)).thenReturn(false);
+        when(ulm.getCacheKey()).thenReturn("before", "with the column");
+
+        servlet.moveElement(request, response, PORTLET, "appendAfter", TAB);
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        verifyRestored();
+    }
+
+    @Test
+    public void moveWhoseSaveFailsIsTakenBack() throws Exception {
+        when(ulm.moveNode(any(), any(), any())).thenReturn(true);
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+
+        servlet.moveElement(request, response, PORTLET, "appendAfter", COLUMN);
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        verifyRestored();
+    }
+
+    /** It answered 200, and the page kept columns that the database didn't have. */
+    @Test
+    public void changeColumnsWhoseSaveFailsIsTakenBack() throws Exception {
+        servlet.setStylesheetUserPreferencesService(mock(IStylesheetUserPreferencesService.class));
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+
+        servlet.changeColumns(request, response, TAB, new String[] {}, null, null);
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+        verifyRestored();
+    }
+
+    @Test
+    public void anActionThatWorksKeepsTheSessionsLayout() throws Exception {
+        when(ulm.moveNode(any(), any(), any())).thenReturn(true);
+
+        servlet.moveElement(request, response, PORTLET, "appendAfter", COLUMN);
+
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+        verify(ulm).saveUserLayout();
+        verify(ulm, never()).loadUserLayout(true);
+    }
+
+    /** A reload that fails too doesn't hide the action's own answer. */
+    @Test
+    public void aFailedReloadLeavesTheAnswerAsItIs() throws Exception {
+        when(ulm.deleteNode("s40")).thenReturn(true);
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+        doThrow(new PortalException("no database")).when(ulm).loadUserLayout(true);
+        request.setParameter("elementID", "s40");
+
+        servlet.removeElement(request, response);
+
+        assertEquals(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, response.getStatus());
+    }
+
+    /** A refused move changes nothing. All guests share one layout, so a reload would be wasted. */
+    @Test
+    public void aRefusedActionThatChangedNothingDoesNotReload() throws Exception {
+        when(ulm.moveNode(any(), any(), any())).thenReturn(false);
+        when(ulm.getCacheKey()).thenReturn("the same");
+
+        servlet.moveElement(request, response, PORTLET, "appendAfter", COLUMN);
+
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, response.getStatus());
+        verify(ulm, never()).loadUserLayout(true);
+    }
+
+    /** The shared document loses the node first, and the user's own layout fails after that. */
+    @Test
+    public void aDeleteThatFailsPartWayIsTakenBack() throws Exception {
+        final PortalException failure = new PortalException("half deleted");
+        when(ulm.getNode("s40")).thenReturn(folder).thenThrow(failure);
+        when(ulm.deleteNode("s40")).thenThrow(failure);
+        request.setParameter("elementID", "s40");
+
+        servlet.removeElement(request, response);
+
+        assertEquals(HttpServletResponse.SC_BAD_REQUEST, response.getStatus());
+        verifyRestored();
+    }
+
+    @Test
+    public void anUnexpectedFailureIsTakenBack() throws Exception {
+        when(ulm.deleteNode("s40")).thenThrow(new NullPointerException("from the test"));
+        request.setParameter("elementID", "s40");
+
+        assertThrows(NullPointerException.class, () -> servlet.removeElement(request, response));
+
+        verifyRestored();
+    }
+
+    @Test
+    public void aFailedPermissionsUpdateIsTakenBack() throws Exception {
+        when(folder.getId()).thenReturn(COLUMN);
+        when(ulm.updateNode(any())).thenThrow(new PortalException("half updated"));
+        request.setParameter("elementID", COLUMN);
+
+        assertThrows(PortalException.class, () -> servlet.updatePermissions(request, response));
+
+        verifyRestored();
+    }
+
+    /**
+     * Two requests of one session. The reload after the first one's failure would drop what the
+     * second has changed and not saved, so the second waits for the first.
+     */
+    @Test
+    public void actionsOfOneSessionRunOneAfterTheOther() throws Exception {
+        final CountDownLatch moving = new CountDownLatch(1);
+        final CountDownLatch goOn = new CountDownLatch(1);
+        when(ulm.moveNode(any(), any(), any()))
+                .thenAnswer(
+                        invocation -> {
+                            moving.countDown();
+                            assertTrue(goOn.await(30, TimeUnit.SECONDS));
+                            throw new PortalException("half moved");
+                        });
+        when(ulm.deleteNode("s40")).thenReturn(true);
+        request.setParameter("elementID", "s40");
+        final Thread first =
+                new Thread(
+                        () ->
+                                assertThrows(
+                                        PortalException.class,
+                                        () ->
+                                                servlet.moveElement(
+                                                        request,
+                                                        new MockHttpServletResponse(),
+                                                        PORTLET,
+                                                        "appendAfter",
+                                                        COLUMN)));
+        final Thread second =
+                new Thread(
+                        () -> {
+                            try {
+                                servlet.removeElement(request, new MockHttpServletResponse());
+                            } catch (IOException e) {
+                                throw new UncheckedIOException(e);
+                            }
+                        });
+        first.start();
+        assertTrue(moving.await(30, TimeUnit.SECONDS));
+        second.start();
+        try {
+            final long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+            while (second.getState() != Thread.State.BLOCKED && second.isAlive()) {
+                assertTrue("the second request waits", System.nanoTime() < end);
+                Thread.sleep(10);
+            }
+        } finally {
+            goOn.countDown();
+            first.join(30_000);
+            second.join(30_000);
+        }
+
+        final InOrder order = inOrder(ulm);
+        order.verify(ulm).loadUserLayout(true);
+        order.verify(ulm).deleteNode("s40");
+        order.verify(ulm).saveUserLayout();
     }
 
     private static Enumeration<String> enumeration(String... values) {
