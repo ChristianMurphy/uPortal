@@ -57,3 +57,34 @@ Left alone on purpose:
 * **Unread preferences stay in the definition.** They are reported and have no effect.
 * **`<webAppName>/uPortal</webAppName>` definitions aren't converted.** UPGRADING-6.0 says to change
   them first.
+
+## Evidence
+
+The definitions in `uPortal-io-types/src/test/resources/.../5.17` are the files of uPortal-start
+`master`, which publishes uPortal 5.17.
+
+| Check | Result |
+| --- | --- |
+| `WebComponentConversionTest` (io-types) | converts the nine 5.17 definitions and keeps the rest |
+| `HsqldbPortletConversionTest` (db-migrate) | passes. With `convert-portlets` taken out of the rules, five of its six tests fail |
+| Unit tests of io-types, api-internal, api-rest, portlets, db-migrate and webapp, and SpotBugs | pass |
+| `portalInit` with the quickstart data on HSQLDB | passes |
+| Import of the nine 5.17 definitions into that portal | all converted. Their exports equal those of uPortal-start's own definitions, apart from the lifecycle date. `search` and `search-launcher` differ by their old preferences and by `preferenceAttributes` in place of a fixed attribute |
+| Specs of the eight components on the converted definitions | 109 passed, and 65 more for search, locale, account, password and User Administration (Chromium 1243, about 9 GB of memory available) |
+| A definition put back to `Favorites` in the database, exported and imported | converted, with the same ID. Without the Web Component type the import fails with the message |
+| HTTP replay | no unexplained difference in 2387 requests. Without the new entry for `scripts/session-timeout.js` it reports 6 |
+| Equivalence in place, HSQLDB | 5.17.9 equals the reference, and this build equals 5.17.9 |
+| Copy of the 5.17.9 HSQLDB database into 6.0 | verified, also with `--verify-only`. Its uPortal export differs from 5.17.9's by exactly `copy-6.0.diff` |
+
+The last check found a fault that the tests with invented rows had missed: uPortal stores `_` before
+each preference value, so the copy tool warned about values that are fine. The test's rows now have
+the prefix.
+
+## Proposed LOG rows
+
+| ID | Area | Finding | State |
+| --- | --- | --- | --- |
+| MOD-I133 (update) | Data upgrade | The conversion of definitions that belong to replaced portlets is built, for the import and the copy tool, with one class of rules. | **Fixed**. The importer converts instead of a new data version |
+| MOD-I? | Portlets | Favorites, Popular Portlets, Reset My Layout, Self-Edit Account, Session Timeout, User Locale and Background Preference are deleted. `portlet.xml` has seven portlets fewer, and `flows` three flows fewer. | **Done** |
+| MOD-I? | Data upgrade | An import removes subscribe permissions of single users (MOD-I155). So does the export and import that converts a database that wasn't copied. | Open. UPGRADING-6.0 warns about it |
+| MOD-I? | Portlets | The `update-password` flow has no caller and creates a class that doesn't exist. | Open. Delete it with `portlets.account.selfedit` |
