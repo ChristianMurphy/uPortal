@@ -1011,7 +1011,6 @@
         $(".marketplace_screen_shots:first").addClass("active");
         $(".marketplace_release_notes>li:nth-child(-n+"+
                 defaults.visibleReleaseNoteCount+")").addClass("marketplace_show");
-        $('#${n}copy-modal').modal('hide');
         var lengthLink = $('#marketplace_show_more_less_link');
         if(lengthLink.length>0) {
             lengthLink = lengthLink[0];
