@@ -15,9 +15,11 @@
 package org.apereo.portal.portlet.dao.jpa;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.sql.Statement;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -35,6 +37,7 @@ import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.EventType;
 import org.hibernate.event.spi.PreLoadEvent;
 import org.hibernate.event.spi.PreLoadEventListener;
+import org.hibernate.stat.Statistics;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -53,7 +56,7 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 public class PortletDefinitionDeleteRaceTest extends BasePortalJpaDaoTest {
 
     private static final long WAIT_SECONDS = 30;
-    private static final int BATCH_SIZE = 4;
+    private static final int BATCH_SIZE = JpaPortletDefinitionDao.DEFINITIONS_PER_STATEMENT;
 
     /** Holds one chosen thread at its first pre-load, until released. */
     private static final class HoldBeforeCachePut implements PreLoadEventListener {
@@ -150,12 +153,13 @@ public class PortletDefinitionDeleteRaceTest extends BasePortalJpaDaoTest {
 
     @Test
     public void listsTheOthersWhenOneIsDeletedDuringTheRead() throws Exception {
-        // Hibernate reads the preferences in batches, and the last one has to come after the delete
+        // The definitions are read in batches, and the last one has to come after the delete. Its
+        // name is the last one too, because SQL Server reads them by name
         createDefinition("first");
         for (int i = 0; i < BATCH_SIZE; i++) {
             createDefinition("other" + i);
         }
-        final long last = createDefinition("last");
+        final long last = createDefinition("the-last");
         sessionFactory.getCache().evictAllRegions();
 
         final AtomicReference<Object> result = new AtomicReference<>();
@@ -214,5 +218,45 @@ public class PortletDefinitionDeleteRaceTest extends BasePortalJpaDaoTest {
         sessionFactory.getCache().evictEntityRegions();
 
         assertEquals("first", list());
+    }
+
+    @Test
+    public void readsSeveralDefinitionsWithAStatement() {
+        final int count = 40;
+        for (int i = 0; i < count; i++) {
+            createDefinition("portlet" + i);
+        }
+        sessionFactory.getCache().evictAllRegions();
+        final Statistics statistics = sessionFactory.getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+
+        assertEquals(count, portletDefinitionDao.getPortletDefinitions().size());
+        final long cold = statistics.getPrepareStatementCount();
+        assertTrue(cold + " statements", cold < count / 2);
+
+        statistics.clear();
+        assertEquals(count, portletDefinitionDao.getPortletDefinitions().size());
+        assertEquals(0, statistics.getPrepareStatementCount());
+    }
+
+    /** A second object for the same row breaks the next flush of the request. */
+    @Test
+    public void givesTheDefinitionThatTheRequestHasAlready() {
+        final String first = Long.toString(createDefinition("first"));
+        createDefinition("second");
+        list();
+
+        execute(
+                () -> {
+                    final IPortletDefinition known =
+                            portletDefinitionDao.getPortletDefinition(first);
+                    final List<IPortletDefinition> all =
+                            portletDefinitionDao.getPortletDefinitions();
+                    assertEquals(2, all.size());
+                    assertTrue(all.stream().anyMatch(definition -> definition == known));
+                    assertSame(all.get(0), portletDefinitionDao.getPortletDefinitions().get(0));
+                    return null;
+                });
     }
 }
