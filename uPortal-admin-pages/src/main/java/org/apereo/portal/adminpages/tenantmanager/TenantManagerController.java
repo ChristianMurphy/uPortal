@@ -164,7 +164,15 @@ public class TenantManagerController {
             RedirectAttributes redirectAttributes) {
         getTenant(fname);
         final List<TenantOperationResponse> responses = new ArrayList<>();
-        tenantService.deleteTenantByFName(fname, responses);
+        try {
+            tenantService.deleteTenantByFName(fname, responses);
+        } catch (RuntimeException e) {
+            // Unlike the other operations, this one throws after a step aborts
+            if (responses.stream().noneMatch(TenantManagerController::isAbort)) {
+                throw e;
+            }
+            logger.warn("The tenant {} wasn't removed", fname, e);
+        }
         return report(
                 new TenantReport("tenant.manager.remove.tenant", false, responses),
                 page,
@@ -201,6 +209,10 @@ public class TenantManagerController {
         return model.containsAttribute(REPORT)
                 ? "tenant-manager/report"
                 : "redirect:" + page.getPath();
+    }
+
+    private static boolean isAbort(TenantOperationResponse response) {
+        return response.getResult() == TenantOperationResponse.Result.ABORT;
     }
 
     private static String report(
