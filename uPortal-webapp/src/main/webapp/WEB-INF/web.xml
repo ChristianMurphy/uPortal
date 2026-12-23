@@ -102,6 +102,11 @@
     </filter>
 
     <filter>
+        <filter-name>apiTrailingSlashFilter</filter-name>
+        <filter-class>org.springframework.web.filter.DelegatingFilterProxy</filter-class>
+    </filter>
+
+    <filter>
       <filter-name>springSecurityFilterChain</filter-name>
       <filter-class>org.springframework.web.filter.DelegatingFilterProxy</filter-class>
     </filter>
@@ -297,6 +302,12 @@
     <filter-mapping>
         <filter-name>CAS Assertion ThreadLocal Filter</filter-name>
         <url-pattern>/Login</url-pattern>
+    </filter-mapping>
+
+    <!-- Before Spring Security, so that it checks the same address that the servlet answers -->
+    <filter-mapping>
+        <filter-name>apiTrailingSlashFilter</filter-name>
+        <url-pattern>/api/*</url-pattern>
     </filter-mapping>
 
     <filter-mapping>
