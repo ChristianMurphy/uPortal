@@ -129,16 +129,8 @@ public class PermissionsController {
         }
         addActivity(owner, activity, model);
         model.addAttribute("assignment", assignment);
-        final boolean all =
-                AllPermissions.isActivity(owner, activity)
-                        && IPermission.PERMISSION_TYPE_GRANT.equals(assignment.getType());
-        model.addAttribute("removesAll", all);
-        model.addAttribute(
-                "removesOwn",
-                all
-                        && allPermissions.isLostWith(
-                                getPrincipal(page.getPerson()),
-                                Map.of(principal, Assignment.Type.INHERIT_DENY)));
+        model.addAttribute("removesAll", removesAll(owner, activity, assignment));
+        model.addAttribute("removesOwn", removesOwn(owner, activity, assignment, page.getPerson()));
         return "permissions-administration/delete";
     }
 
@@ -149,6 +141,7 @@ public class PermissionsController {
             @RequestParam String principal,
             @RequestParam String target,
             @RequestParam String type,
+            @RequestParam(defaultValue = "false") boolean own,
             AdminPageFrame page,
             RedirectAttributes redirectAttributes) {
         catalog.checkMayEdit(page.getPerson());
@@ -158,12 +151,34 @@ public class PermissionsController {
             // Not what the user has confirmed
             return showCurrentList(owner, activity, page, redirectAttributes);
         }
+        if (!own && removesOwn(owner, activity, assignment, page.getPerson())) {
+            // It wasn't so when the user confirmed. The page says it now
+            redirectAttributes.addAttribute("owner", owner);
+            redirectAttributes.addAttribute("activity", activity);
+            redirectAttributes.addAttribute("principal", principal);
+            redirectAttributes.addAttribute("target", target);
+            return "redirect:" + page.getPath() + "/activity/delete";
+        }
         catalog.delete(owner, found, assignment);
         Notice.success(
                 redirectAttributes,
                 "admin.permissions-administration.deleted",
                 assignment.getPrincipalName());
         return "redirect:" + page.getPath() + pathOf(owner, activity);
+    }
+
+    private static boolean removesAll(String owner, String activity, StoredAssignment assignment) {
+        return AllPermissions.isActivity(owner, activity)
+                && IPermission.PERMISSION_TYPE_GRANT.equals(assignment.getType());
+    }
+
+    /** Whether the user would lose the permission to do everything too. */
+    private boolean removesOwn(
+            String owner, String activity, StoredAssignment assignment, IPerson person) {
+        return removesAll(owner, activity, assignment)
+                && allPermissions.isLostWith(
+                        getPrincipal(person),
+                        Map.of(assignment.getPrincipal(), Assignment.Type.INHERIT_DENY));
     }
 
     private static String showCurrentList(

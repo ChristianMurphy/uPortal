@@ -79,13 +79,27 @@ public class AllPermissions {
                 && findGrants(principal, changes).isEmpty();
     }
 
-    /** The principal strings that are granted the permission now and not after these changes. */
-    Set<String> getTakenGrants(Map<String, Assignment.Type> changes) {
+    /**
+     * The principal strings among the changes that are granted the permission now and not after, or
+     * that inherit it now and lose it.
+     */
+    List<String> getLosers(Map<String, Assignment.Type> changes) {
         final Map<String, String> types = getTypes();
+        if (!types.containsValue(IPermission.PERMISSION_TYPE_GRANT)) {
+            return List.of();
+        }
         return changes.keySet().stream()
-                .filter(key -> IPermission.PERMISSION_TYPE_GRANT.equals(types.get(key)))
                 .filter(key -> changes.get(key) != Assignment.Type.GRANT)
-                .collect(Collectors.toCollection(TreeSet::new));
+                .filter(
+                        key ->
+                                IPermission.PERMISSION_TYPE_GRANT.equals(types.get(key))
+                                        || isLostWith(key, changes))
+                .collect(Collectors.toList());
+    }
+
+    private boolean isLostWith(String principal, Map<String, Assignment.Type> changes) {
+        final JsonEntityBean entity = groupListHelper.getEntityForPrincipal(principal);
+        return entity != null && isLostWith(groupListHelper.getPrincipalForEntity(entity), changes);
     }
 
     /** As the permission policy does, a deny ends the way up through the groups. */
