@@ -767,7 +767,15 @@ public class UpdatePreferencesServlet {
 
         final IUserInstance ui = userInstanceManager.getUserInstance(request);
         final IPerson person = getPerson(ui, response);
+        if (person == null) {
+            return null; // A guest. The answer is 401
+        }
         final IPortletDefinition pdef = portletDefinitionRegistry.getPortletDefinition(channelId);
+        if (pdef == null) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return new ModelAndView(
+                    "jsonView", Collections.singletonMap("error", "No such portlet"));
+        }
         final Locale locale = RequestContextUtils.getLocale(request);
 
         final IAuthorizationPrincipal authPrincipal = this.getUserPrincipal(person.getUserName());
@@ -1100,6 +1108,9 @@ public class UpdatePreferencesServlet {
 
         IUserInstance ui = userInstanceManager.getUserInstance(request);
         IPerson person = getPerson(ui, response);
+        if (person == null) {
+            return null; // A guest. The answer is 401
+        }
         UserPreferencesManager upm = (UserPreferencesManager) ui.getPreferencesManager();
         IUserLayoutManager ulm = upm.getUserLayoutManager();
 
