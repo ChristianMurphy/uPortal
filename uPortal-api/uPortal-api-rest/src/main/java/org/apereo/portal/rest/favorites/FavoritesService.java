@@ -183,7 +183,7 @@ public class FavoritesService {
             throw new FavoritesException(HttpStatus.FORBIDDEN, "Favorite not permitted");
         }
 
-        final IUserLayoutManager layoutManager = getLayoutManager(request);
+        final IUserLayoutManager layoutManager = getChangeableLayout(request);
         final String contextPath = request.getContextPath();
         for (final IUserLayoutChannelDescription channel :
                 getFavoriteChannels(layoutManager.getUserLayout())) {
@@ -217,7 +217,7 @@ public class FavoritesService {
      */
     public void removeFavorite(HttpServletRequest request, String nodeId) {
         requireUser(request);
-        final IUserLayoutManager layoutManager = getLayoutManager(request);
+        final IUserLayoutManager layoutManager = getChangeableLayout(request);
         final IUserLayout layout = layoutManager.getUserLayout();
         final IUserLayoutNodeDescription node = findFavorite(layout, nodeId);
         if (!node.isDeleteAllowed()) {
@@ -263,7 +263,7 @@ public class FavoritesService {
             throw new FavoritesException(
                     HttpStatus.BAD_REQUEST, "Give exactly one of 'before' and 'after'");
         }
-        final IUserLayoutManager layoutManager = getLayoutManager(request);
+        final IUserLayoutManager layoutManager = getChangeableLayout(request);
         final IUserLayout layout = layoutManager.getUserLayout();
         final IUserLayoutNodeDescription node = findFavorite(layout, nodeId);
         final IUserLayoutNodeDescription target = findFavorite(layout, targetId);
@@ -309,6 +309,16 @@ public class FavoritesService {
                 .getUserInstance(request)
                 .getPreferencesManager()
                 .getUserLayoutManager();
+    }
+
+    private IUserLayoutManager getChangeableLayout(HttpServletRequest request) {
+        final IUserLayoutManager layoutManager = getLayoutManager(request);
+        if (layoutManager.isFragmentMissing()) {
+            throw new FavoritesException(
+                    HttpStatus.CONFLICT,
+                    "The layout can't be changed while a part of it isn't available");
+        }
+        return layoutManager;
     }
 
     private List<IUserLayoutChannelDescription> getFavoriteChannels(IUserLayout layout) {

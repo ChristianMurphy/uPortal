@@ -1782,6 +1782,9 @@ public class UpdatePreferencesServlet {
                 userInstanceManager.getUserInstance(request).getPreferencesManager();
         synchronized (upm) {
             final IUserLayoutManager ulm = upm.getUserLayoutManager();
+            if (ulm.isFragmentMissing()) {
+                return fragmentMissing(request, response);
+            }
             // Every change gives the layout a new key
             final String keyBefore = ulm.getCacheKey();
             final ModelAndView answer;
@@ -1798,6 +1801,21 @@ public class UpdatePreferencesServlet {
             }
             return answer;
         }
+    }
+
+    /** 409, before the action changes anything: neither the layout nor the style preferences */
+    private ModelAndView fragmentMissing(HttpServletRequest request, HttpServletResponse response) {
+        response.setStatus(HttpServletResponse.SC_CONFLICT);
+        final String message =
+                getMessage(
+                        "error.layout.fragment.missing",
+                        "The change was not saved, because part of the page is not available now",
+                        RequestContextUtils.getLocale(request));
+        final Map<String, String> body = new HashMap<>();
+        body.put("error", message);
+        // The favorites actions answer with this name
+        body.put("response", message);
+        return new ModelAndView("jsonView", body);
     }
 
     /** For an exception that the action answers itself: it can come after part of a change. */

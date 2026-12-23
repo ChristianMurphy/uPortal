@@ -27,6 +27,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -121,6 +122,28 @@ public class UpdatePreferencesServletMissingNodeTest {
         when(ulm.deleteNode(GONE)).thenThrow(gone);
         when(ulm.moveNode(eq(GONE), any(), any())).thenThrow(gone);
         when(ulm.moveNode(any(), eq(GONE), any())).thenThrow(gone);
+    }
+
+    /** Before anything changes: addTab stores the width of a column before it saves the layout */
+    @Test
+    public void changeWhileAFragmentIsMissingAnswers409() throws Exception {
+        when(ulm.isFragmentMissing()).thenReturn(true);
+        final IStylesheetUserPreferencesService preferences =
+                mock(IStylesheetUserPreferencesService.class);
+        servlet.setStylesheetUserPreferencesService(preferences);
+        final MessageSource messages = mock(MessageSource.class);
+        when(messages.getMessage(eq("error.layout.fragment.missing"), any(), any(), any()))
+                .thenReturn("not now");
+        servlet.setMessageSource(messages);
+
+        final ModelAndView answer = servlet.addTab(request, response, new String[] {"100"});
+
+        assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+        assertEquals("not now", answer.getModel().get("error"));
+        assertEquals("not now", answer.getModel().get("response"));
+        verifyNoInteractions(preferences);
+        verify(ulm).isFragmentMissing();
+        verifyNoMoreInteractions(ulm);
     }
 
     @Test

@@ -74,9 +74,14 @@ class ModernLayoutPreferencesPersistence {
             } else {
                 const errorText = await response.text();
                 console.error('Server error response:', errorText);
-                throw new Error(
+                const failure = new Error(
                     `HTTP ${response.status}: ${response.statusText}\n${errorText}`
                 );
+                // The layout can't be changed for now, and a reload wouldn't help
+                if (response.status === 409) {
+                    failure.userMessage = JSON.parse(errorText).error;
+                }
+                throw failure;
             }
         } catch (error) {
             console.error('Layout persistence error:', error);
@@ -85,7 +90,7 @@ class ModernLayoutPreferencesPersistence {
             this.fireEvent('onError', this, null, error.message, error);
 
             if (this.options.showErrors) {
-                this.showErrorMessage();
+                this.showErrorMessage(error.userMessage);
             }
 
             throw error;
@@ -123,7 +128,7 @@ class ModernLayoutPreferencesPersistence {
      * Tell the user that the change wasn't saved. The page still shows the change, so the message
      * stays until the user closes it. A screen reader reads it out (role="alert").
      */
-    showErrorMessage() {
+    showErrorMessage(message = this.options.messages.error) {
         const focusedBefore = document.activeElement;
         document.querySelector('.layout-persistence-error-message')?.remove();
 
@@ -157,7 +162,7 @@ class ModernLayoutPreferencesPersistence {
         alert.append(text, close);
         document.body.append(alert);
         // Screen readers announce a change inside an alert that is already on the page
-        text.textContent = this.options.messages.error;
+        text.textContent = message;
     }
 
     /** Back to where the user was, or to the page's content if that element is gone */
