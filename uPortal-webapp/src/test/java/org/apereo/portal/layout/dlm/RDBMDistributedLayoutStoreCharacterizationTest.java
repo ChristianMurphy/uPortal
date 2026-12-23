@@ -16,6 +16,7 @@ package org.apereo.portal.layout.dlm;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -73,15 +74,18 @@ import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.dlm.remoting.UpdatePreferencesServlet;
+import org.apereo.portal.layout.node.IUserLayoutChannelDescription;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
 import org.apereo.portal.layout.node.IUserLayoutNodeDescription;
 import org.apereo.portal.layout.node.UserLayoutFolderDescription;
 import org.apereo.portal.layout.om.IStylesheetDescriptor;
 import org.apereo.portal.layout.om.IStylesheetUserPreferences;
 import org.apereo.portal.portlet.dao.IPortletEntityDao;
+import org.apereo.portal.portlet.dao.jpa.PortletDefinitionParameterImpl;
 import org.apereo.portal.portlet.dao.jpa.PortletPreferenceImpl;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
+import org.apereo.portal.portlet.om.IPortletDefinitionParameter;
 import org.apereo.portal.portlet.om.IPortletEntity;
 import org.apereo.portal.portlet.om.IPortletPreference;
 import org.apereo.portal.portlet.om.IPortletType;
@@ -93,6 +97,7 @@ import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.provider.PersonImpl;
 import org.apereo.portal.services.AuthorizationServiceFacade;
+import org.apereo.portal.spring.locator.PortletDefinitionRegistryLocator;
 import org.apereo.portal.test.golden.DatabaseVendor;
 import org.apereo.portal.test.golden.GoldenFiles;
 import org.apereo.portal.user.IUserInstance;
@@ -465,6 +470,91 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         store.setUserLayout(newbie, profile, RDBMDistributedLayoutStore.getPLF(newbie), false);
         lines.addAll(rows(NEWBIE));
         verify("dlm/first-sign-in.txt", lines);
+    }
+
+    /**
+     * A portlet parameter without a value, which an import can store. It is no override of the
+     * definition, so nothing is stored for it, and the save doesn't fail.
+     */
+    @Test
+    public void savesALayoutWithAPortletParameterWithoutAValue() {
+        importAll();
+        parameter("snappy", null);
+        final IPerson zoe = person("fixture-zoe", ZOE);
+        final IUserProfile profile = profile(zoe);
+        layout(zoe, profile);
+
+        store.setUserLayout(zoe, profile, RDBMDistributedLayoutStore.getPLF(zoe), false);
+
+        assertEquals("stored overrides", 0, storedOverrides());
+    }
+
+    /** The user sets and removes a value for such a parameter, on a portlet of their own */
+    @Test
+    public void overridesAParameterWithoutAValueOnAnOwnPortlet() throws Exception {
+        overridesAParameterWithoutAValue("snappy");
+    }
+
+    /** The same on a portlet that comes from a fragment */
+    @Test
+    public void overridesAParameterWithoutAValueOnAFragmentsPortlet() throws Exception {
+        overridesAParameterWithoutAValue("xkcd");
+    }
+
+    private void overridesAParameterWithoutAValue(String fname) throws Exception {
+        final PortletDefinitionRegistryLocator locator =
+                new PortletDefinitionRegistryLocator(portletDefinitionRegistry);
+        locator.afterPropertiesSet();
+        try {
+            overrideAndReset(fname);
+        } finally {
+            locator.destroy();
+        }
+    }
+
+    private void overrideAndReset(String fname) throws Exception {
+        importAll();
+        parameter(fname, null);
+        final DistributedLayoutManager manager = signIn(profile(person("fixture-zoe", ZOE)));
+        final String nodeId = manager.getSubscribeId(fname);
+
+        setParameter(manager, nodeId, "mine");
+        assertEquals("mine", parameterOf(manager, nodeId));
+
+        setParameter(manager, nodeId, "");
+        assertNotEquals("mine", parameterOf(manager, nodeId));
+        assertEquals("stored overrides", 0, storedOverrides());
+    }
+
+    private int storedOverrides() {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM UP_LAYOUT_PARAM WHERE USER_ID = ? AND STRUCT_PARM_NM = 'empty'",
+                Integer.class,
+                ZOE);
+    }
+
+    private static void setParameter(DistributedLayoutManager manager, String nodeId, String value)
+            throws Exception {
+        final IUserLayoutChannelDescription channel =
+                (IUserLayoutChannelDescription) manager.getNode(nodeId);
+        channel.setParameterValue("empty", value);
+        assertTrue(manager.updateNode(channel));
+        manager.saveUserLayout();
+    }
+
+    private static String parameterOf(DistributedLayoutManager manager, String nodeId) {
+        return ((IUserLayoutChannelDescription) manager.getNode(nodeId)).getParameterValue("empty");
+    }
+
+    /** Gives a portlet definition the parameter "empty" */
+    private void parameter(String fname, String value) {
+        final IPortletDefinitionParameter parameter =
+                new PortletDefinitionParameterImpl("empty", value);
+        final IPortletDefinition definition = portlets.get(fname);
+        when(definition.getParameters()).thenReturn(Collections.singleton(parameter));
+        when(definition.getParameter("empty")).thenReturn(parameter);
+        when(definition.getParametersAsUnmodifiableMap())
+                .thenReturn(Collections.singletonMap("empty", parameter));
     }
 
     /**

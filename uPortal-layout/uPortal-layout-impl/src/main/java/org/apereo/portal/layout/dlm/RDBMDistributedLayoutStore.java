@@ -1830,7 +1830,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     } else {
                         // override only for adhoc or if diff from chan def
                         final IPortletDefinitionParameter cp = portletDef.getParameter(parmName);
-                        if (cp == null || !cp.getValue().equals(parmValue)) {
+                        if (cp == null || !Objects.toString(cp.getValue(), "").equals(parmValue)) {
                             parmStmt.clearParameters();
                             parmStmt.setInt(1, saveStructId);
                             parmStmt.setString(2, parmName);
