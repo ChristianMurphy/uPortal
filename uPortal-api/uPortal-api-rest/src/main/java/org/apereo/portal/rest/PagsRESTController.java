@@ -15,6 +15,7 @@
 package org.apereo.portal.rest;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
 import javax.servlet.http.HttpServletRequest;
@@ -113,7 +114,7 @@ public class PagsRESTController {
             decodedParentGroupName = URLDecoder.decode(parentGroupName, "UTF-8");
         } catch (UnsupportedEncodingException e) {
             res.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            return "{ 'error': 'The group name could not be read' }";
+            return error("The group name could not be read");
         }
 
         IPersonAttributesGroupDefinition inpt;
@@ -131,7 +132,7 @@ public class PagsRESTController {
                         IPerson.class);
         if (eids.length == 0) {
             res.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            return "{ 'error': 'Parent group does not exist: " + decodedParentGroupName + "' }";
+            return error("Parent group does not exist: " + decodedParentGroupName);
         }
         IEntityGroup parentGroup =
                 (IEntityGroup) GroupService.getGroupMember(eids[0]); // Names must be unique
@@ -156,10 +157,10 @@ public class PagsRESTController {
             pagsService.updatePagsDefinition(person, result);
         } catch (RuntimeAuthorizationException rae) {
             res.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            return "{ 'error': 'not authorized' }";
+            return error("not authorized");
         } catch (IllegalArgumentException iae) {
             res.setStatus(HttpServletResponse.SC_CONFLICT);
-            return "{ 'error': '" + iae.getMessage() + "' }";
+            return error(iae.getMessage());
         } catch (Exception e) {
             return serverError(res, SERVER_ERROR, e);
         }
@@ -197,11 +198,11 @@ public class PagsRESTController {
         }
         if (inpt == null) {
             res.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            return "{ 'error': 'Not found' }";
+            return error("Not found");
         }
         if (!name.equals(inpt.getName())) {
             res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': 'Group name in URL parameter must match name in JSON payload' }";
+            return error("Group name in URL parameter must match name in JSON payload");
         }
 
         IPerson person = personManager.getPerson(req);
@@ -211,7 +212,7 @@ public class PagsRESTController {
                     pagsService.getPagsDefinitionByName(person, name);
             if (currentDef == null) {
                 res.setStatus(HttpServletResponse.SC_NOT_FOUND);
-                return "{ 'error': 'Not found' }";
+                return error("Not found");
             }
             /*
              * Copy over the information being passed in to the JPA-managed
@@ -231,10 +232,10 @@ public class PagsRESTController {
             result = pagsService.updatePagsDefinition(person, currentDef);
         } catch (IllegalArgumentException iae) {
             res.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            return "{ 'error': '" + iae.getMessage() + "' }"; // should be escaped
+            return error(iae.getMessage());
         } catch (RuntimeAuthorizationException rae) {
             res.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            return "{ 'error': 'not authorized' }";
+            return error("not authorized");
         } catch (Exception e) {
             return serverError(res, SERVER_ERROR, e);
         }
@@ -252,7 +253,7 @@ public class PagsRESTController {
             int status) {
         if (pagsGroup == null) {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
-            return "{ 'error': 'Not Found' }";
+            return error("Not Found");
         }
         try {
             response.setStatus(status);
@@ -262,10 +263,14 @@ public class PagsRESTController {
         }
     }
 
+    private static String error(String message) {
+        return JsonNodeFactory.instance.objectNode().put("error", message).toString();
+    }
+
     /** Logs the exception, and answers 500 with a text that doesn't depend on it */
     private String serverError(HttpServletResponse response, String message, Exception e) {
         logger.error("Failed to answer a PAGS request", e);
         response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-        return "{ 'error': '" + message + "' }";
+        return error(message);
     }
 }
