@@ -495,6 +495,34 @@ public class UpdatePreferencesServletTest {
         };
     }
 
+    @Test
+    public void addsNoFavoriteForAnUnknownPortlet() throws IOException {
+        when(userInstanceManager.getUserInstance(req)).thenReturn(userInstance);
+        when(userInstance.getPerson()).thenReturn(person);
+        when(userInstance.getPreferencesManager()).thenReturn(upm);
+        when(upm.getUserLayoutManager()).thenReturn(ulm);
+
+        updatePreferencesServlet.addFavorite("x", req, res);
+
+        assertEquals(400, res.getStatus());
+    }
+
+    @Test
+    public void answersAGuest401() throws IOException {
+        when(userInstanceManager.getUserInstance(req)).thenReturn(userInstance);
+        when(userInstance.getPerson()).thenReturn(person);
+        when(person.isGuest()).thenReturn(true);
+        when(userInstance.getPreferencesManager()).thenReturn(upm);
+        when(upm.getUserLayoutManager()).thenReturn(ulm);
+
+        updatePreferencesServlet.addFavorite("x", req, res);
+        assertEquals(401, res.getStatus());
+
+        res = new MockHttpServletResponse();
+        updatePreferencesServlet.addTab(req, res, new String[] {"50", "50"});
+        assertEquals(401, res.getStatus());
+    }
+
     private Enumeration<String> createNodeIdsEnumeration(String... nodeIds) {
         return new Vector<String>(new HashSet<String>(Arrays.asList(nodeIds))).elements();
     }
