@@ -23,11 +23,39 @@ public class BlankTextTest {
 
     @Test
     public void findsTextThatShowsNothing() {
-        for (String blank : new String[] {null, "", " ", "\t", "\u00a0", " \u2007\u3000"}) {
+        for (String blank :
+                new String[] {
+                    null, "", " ", "\t", "\u00a0", " \u2007\u3000", "\u200b", "\u3164 "
+                }) {
             assertTrue(BlankText.looksBlank(blank));
         }
         for (String text : new String[] {"a", " a ", "\u00a0\ud83d\ude00"}) {
             assertFalse(BlankText.looksBlank(text));
+        }
+    }
+
+    @Test
+    public void findsInvisibleCharacters() {
+        for (String character :
+                new String[] {
+                    "\u200b",
+                    "\u200d",
+                    "\ufeff",
+                    "\u00ad",
+                    "\u202e",
+                    "\u0000",
+                    "\u2028",
+                    "\u3164",
+                    "\u2800",
+                    "\ufe0f",
+                    "\ud83d",
+                    "\udb40\udd00"
+                }) {
+            assertTrue(BlankText.hasInvisible("guest" + character));
+        }
+        for (String text :
+                new String[] {"", "a b", "a\u00a0b", "zo\u00eb \u674e", "\ud83d\ude00"}) {
+            assertFalse(text, BlankText.hasInvisible(text));
         }
     }
 

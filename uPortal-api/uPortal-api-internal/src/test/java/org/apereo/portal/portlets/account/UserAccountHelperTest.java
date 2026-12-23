@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -61,6 +62,8 @@ import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.apereo.portal.portletpublishing.xml.Preference;
 import org.apereo.portal.portlets.StringListAttribute;
 import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IPermission;
+import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPortalPasswordService;
 import org.apereo.portal.security.PersonFactory;
@@ -74,6 +77,7 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.MockitoAnnotations;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * The following methods are excluded from unit testing. It is difficult to mock objects that are
@@ -116,6 +120,11 @@ public class UserAccountHelperTest {
     private IPersonAttributeDao personAttributeDao;
 
     private IUserIdentityStore userIdentityStore;
+
+    private IPermissionStore permissionStore;
+
+    /** The groups that have each person as a direct member. */
+    private final Set<IEntityGroup> parentGroups = new HashSet<>();
 
     static {
         CURRENT_ATTRIBUTE_NAMES =
@@ -166,6 +175,10 @@ public class UserAccountHelperTest {
         when(userIdentityStore.getPortalUserId(any())).thenReturn(null);
         userAccountHelper.setPersonAttributeDao(personAttributeDao);
         userAccountHelper.setUserIdentityStore(userIdentityStore);
+        permissionStore = mock(IPermissionStore.class);
+        when(permissionStore.select(any(), any(), any(), any(), any()))
+                .thenReturn(new IPermission[0]);
+        userAccountHelper.setPermissionStore(permissionStore);
         userAccountHelper.setLocalAccountDao(accountDao);
         userAccountHelper.setPortalPasswordService(passwordService);
         userAccountHelper.setClock(Clock.fixed(NOW, ZoneOffset.UTC));
@@ -182,9 +195,21 @@ public class UserAccountHelperTest {
         when(person.getEntityIdentifier())
                 .thenReturn(new EntityIdentifier("editor", IPerson.class));
         final AuthorizationServiceFacade facade = mock(AuthorizationServiceFacade.class);
-        when(facade.newPrincipal("editor", IPerson.class)).thenReturn(principal);
+        when(facade.newPrincipal(any(), eq(IPerson.class)))
+                .thenAnswer(
+                        call -> {
+                            final IAuthorizationPrincipal other =
+                                    mock(IAuthorizationPrincipal.class);
+                            when(other.getPrincipalString()).thenReturn("2." + call.getArgument(0));
+                            return other;
+                        });
+        doReturn(principal).when(facade).newPrincipal("editor", IPerson.class);
+        final IEntity member = mock(IEntity.class);
+        when(member.getParentGroups()).thenReturn(parentGroups);
         try (MockedStatic<AuthorizationServiceFacade> instance =
-                mockStatic(AuthorizationServiceFacade.class)) {
+                        mockStatic(AuthorizationServiceFacade.class);
+                MockedStatic<GroupService> groups = mockStatic(GroupService.class)) {
+            groups.when(() -> GroupService.getEntity(any(), eq(IPerson.class))).thenReturn(member);
             instance.when(AuthorizationServiceFacade::instance).thenReturn(facade);
             test.run();
         }
@@ -251,17 +276,23 @@ public class UserAccountHelperTest {
 
     private void assertProblem(String problem, String... usernames) {
         for (String username : usernames) {
-            assertEquals(username, problem, userAccountHelper.getNewUsernameProblem(username));
+            withPermissions(
+                    () ->
+                            assertEquals(
+                                    username,
+                                    problem,
+                                    userAccountHelper.getNewUsernameProblem(username)));
         }
     }
 
     @Test
     public void createsAccountsOnlyForAcceptableNames() {
         assertProblem(null, "new", "New User", "zo\u00eb \u674e");
-        assertProblem("please.enter.username", null, "", " ", "\u00a0");
+        assertProblem("please.enter.username", null, "", " ", "\u00a0", "\u200b");
         assertProblem("username.space.at.end", " new", "new ", "new\u00a0", "\u3000new");
         assertProblem("username.too.long", String.join("", Collections.nCopies(101, "x")));
-        assertProblem("username.reserved", "guest", "GUEST", "visitor");
+        assertProblem("username.reserved", "guest", "GUEST", "visitor", "system", "System");
+        assertProblem("username.invisible.character", "guest\u200b", "\u200bnew", "ne\u00adw");
         assertProblem("username.in.use", TEST_USER_NAME);
         when(accountDao.existsIgnoringCase("jane doe")).thenReturn(true);
         assertProblem("username.differs.in.case.only", "jane doe");
@@ -282,6 +313,46 @@ public class UserAccountHelperTest {
                 .thenReturn(mock(IPersonAttributes.class));
 
         assertProblem("username.known", "signed-in", "ldap-user");
+    }
+
+    @Test
+    public void countsANameWithPermissionsAsTaken() {
+        when(permissionStore.select(null, "2.kept", null, null, null))
+                .thenReturn(new IPermission[] {mock(IPermission.class)});
+
+        assertProblem("username.in.use", "kept");
+        assertProblem(null, "new");
+    }
+
+    @Test
+    public void countsANameWithGroupMembershipsAsTaken() throws Exception {
+        final IEntityGroup group = mock(IEntityGroup.class);
+        parentGroups.add(group);
+
+        when(group.getServiceName()).thenReturn(new CompositeName("local"));
+        assertProblem("username.in.use", "kept");
+
+        // Computed from the person's attributes
+        when(group.getServiceName()).thenReturn(new CompositeName("pags"));
+        assertProblem(null, "new");
+    }
+
+    @Test
+    public void saysThatANameIsTakenWhenAnotherRequestWasFaster() {
+        when(accountDao.createPerson("new")).thenThrow(new DataIntegrityViolationException("key"));
+
+        withPermissions(
+                () ->
+                        assertEquals(
+                                "username.in.use",
+                                assertThrows(
+                                                NewUsernameException.class,
+                                                () ->
+                                                        userAccountHelper.createAccount(
+                                                                person, newAccount("new")))
+                                        .getProblem()),
+                "EDIT_USER new");
+        verify(accountDao, never()).updateAccount(any());
     }
 
     @Test

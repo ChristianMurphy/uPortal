@@ -28,6 +28,7 @@ import org.apereo.portal.adminpages.Notice;
 import org.apereo.portal.adminpages.personlookup.PersonLookup;
 import org.apereo.portal.portletpublishing.xml.Preference;
 import org.apereo.portal.portlets.StringListAttribute;
+import org.apereo.portal.portlets.account.NewUsernameException;
 import org.apereo.portal.portlets.account.PersonForm;
 import org.apereo.portal.portlets.account.UserAccountHelper;
 import org.apereo.portal.portlets.lookup.IPersonLookupHelper;
@@ -97,7 +98,12 @@ public class AccountController {
 
         account.setUsername(username);
         copy(form, fields, submitted, account);
-        accounts.createAccount(admin, account);
+        try {
+            accounts.createAccount(admin, account);
+        } catch (NewUsernameException e) {
+            // Another request was faster
+            return showForm(null, form, fields, Map.of("username", e.getProblem()), model);
+        }
         if (personLookupHelper.findPerson(admin, username) == null) {
             // The directory still remembers that there was nobody with this name
             Notice.success(redirectAttributes, "admin.user-manager.created-later", username);
