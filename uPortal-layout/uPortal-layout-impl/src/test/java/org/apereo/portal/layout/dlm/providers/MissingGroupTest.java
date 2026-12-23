@@ -120,6 +120,21 @@ public class MissingGroupTest {
                 new ArrayList<>(e.getGroups()));
     }
 
+    /** The caller has to know about a person who may have been in the audience, and only those */
+    @Test
+    public void tellsAPersonWhoMayHaveBeenInTheAudience() {
+        final FragmentDefinition fragment = new FragmentDefinition("Marketing") {};
+        fragment.addEvaluator(missing());
+        assertThrows(MissingGroupException.class, () -> fragment.isInAudience(new PersonImpl()));
+
+        fragment.addEvaluator(group("mine", true));
+        assertTrue(fragment.isInAudience(new PersonImpl()));
+
+        final FragmentDefinition other = new FragmentDefinition("Other") {};
+        other.addEvaluator(paren(Paren.Type.AND, missing(), group("other", false)));
+        assertFalse(other.isInAudience(new PersonImpl()));
+    }
+
     private static boolean isShown(Evaluator audience) {
         final FragmentDefinition fragment = new FragmentDefinition("Marketing") {};
         fragment.addEvaluator(audience);

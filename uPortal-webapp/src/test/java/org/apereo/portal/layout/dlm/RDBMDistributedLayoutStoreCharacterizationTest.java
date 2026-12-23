@@ -56,6 +56,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
@@ -656,6 +657,154 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
+     * A group of the audience isn't found. Nobody can tell whether the subscriber is a member, so
+     * the changes stay until the group is back.
+     */
+    @Test
+    public void subscriberKeepsChangesWhileAGroupOfTheAudienceIsMissing() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        final String exported = export("fixture-zoe").asXML();
+
+        answerAudience(this::missingGroup);
+        final DistributedUserLayout without = signInAsZoe();
+        assertTrue(without.isFragmentMissing());
+        assertEquals(
+                Arrays.asList("Welcome", "_favorite", vendor.storedString("Mine ✓ « » &")),
+                tabNames(without.getLayout()));
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
+        assertEquals("export without the group", exported, export("fixture-zoe").asXML());
+
+        answerAudience(() -> true);
+        final DistributedUserLayout with = signInAsZoe();
+        assertFalse(with.isFragmentMissing());
+        assertEquals("page with the group", page, outline(with.getLayout()));
+        assertEquals("rows with the group", stored, stored(ZOE));
+    }
+
+    /** The group can come back at any time, also during the sign-in */
+    @Test
+    public void subscriberKeepsChangesWhenTheGroupComesBackDuringTheSignIn() {
+        importAll();
+        signInAsZoe();
+        final List<String> stored = stored(ZOE);
+        final AtomicInteger questions = new AtomicInteger();
+        answerAudience(() -> questions.getAndIncrement() > 0 || missingGroup());
+
+        assertTrue(signInAsZoe().isFragmentMissing());
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
+    }
+
+    /**
+     * Changes to the layout are refused while the group is missing, and what the merge changes for
+     * another fragment isn't stored. The session can change the layout again once the group is
+     * back.
+     */
+    @Test
+    public void changesAreRefusedWhileAGroupOfTheAudienceIsMissing() throws Exception {
+        importAll();
+        signInAsZoe();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager before = signIn(profile);
+        // This stores the order of all tabs, with that of Welcome
+        addTab(before, "Before");
+        before.saveUserLayout();
+        final List<String> stored = stored(ZOE);
+        assertTrue(stored.toString(), stored.toString().contains("=u11l1"));
+
+        answerAudience(this::missingGroup);
+        answerAudience("Welcome", () -> false);
+        final DistributedLayoutManager manager = signIn(profile);
+        assertTrue(manager.isFragmentMissing());
+        assertRefused(() -> addTab(manager, "New"));
+        manager.saveUserLayout();
+        assertEquals("rows after a refused change", stored, stored(ZOE));
+
+        answerAudience(() -> true);
+        assertFalse(manager.isFragmentMissing());
+        assertFalse("left Welcome", stored(ZOE).toString().contains("=u11l1"));
+        addTab(manager, "New");
+        manager.saveUserLayout();
+        final List<String> tabs = tabNames(signInAsZoe().getLayout());
+        assertTrue(
+                tabs.toString(),
+                tabs.containsAll(
+                        Arrays.asList(vendor.storedString("Umbenannt 名前 🎉"), "Before", "New")));
+    }
+
+    /** Without changes to the fragment there is nothing to keep */
+    @Test
+    public void userWithoutChangesCanChangeTheLayoutWhileAGroupIsMissing() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        answerAudience(this::missingGroup);
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+        assertFalse(manager.isFragmentMissing());
+        addTab(manager, "Mine");
+        manager.saveUserLayout();
+
+        answerAudience(() -> true);
+        final DistributedLayoutManager with = signIn(person("newbie", NEWBIE), profile);
+        assertTrue(tabNames(with.getUserLayoutDOM()).contains("Mine"));
+        assertNotNull(firstTabOf(FIXTURE_LO, 1, with));
+    }
+
+    /** A change to the system's layout, which a fragment shows before its owner's first save */
+    @Test
+    public void changeToTheSystemsLayoutStaysWhileAGroupOfTheAudienceIsMissing() throws Exception {
+        importAll();
+        importSystemLayoutWithATab();
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        profile(person("fixture-lo", FIXTURE_LO));
+        resetFragmentOwner();
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+        final IUserLayoutFolderDescription tab =
+                (IUserLayoutFolderDescription) manager.getNode(firstTabOf(FIXTURE_LO, 0, manager));
+        tab.setName("Renamed");
+        assertTrue(manager.updateNode(tab));
+        manager.saveUserLayout();
+        final List<String> stored = stored(NEWBIE);
+
+        answerAudience(this::missingGroup);
+        assertTrue(signIn(person("newbie", NEWBIE), profile).isFragmentMissing());
+        assertEquals(stored, stored(NEWBIE));
+    }
+
+    /** The group exists, and the subscriber isn't in it any more: the changes go, as before */
+    @Test
+    public void subscriberWhoLeavesTheAudienceLosesTheChanges() {
+        importAll();
+        signInAsZoe();
+        assertTrue(stored(ZOE).toString().contains("=u10l1s7"));
+
+        answerAudience(() -> false);
+        assertFalse(signInAsZoe().isFragmentMissing());
+        assertFalse(stored(ZOE).toString(), stored(ZOE).toString().contains("=u10l1"));
+
+        answerAudience(() -> true);
+        final List<String> tabs = tabNames(signInAsZoe().getLayout());
+        assertFalse(tabs.toString(), tabs.contains(vendor.storedString("Umbenannt 名前 🎉")));
+    }
+
+    private void answerAudience(BooleanSupplier answer) {
+        answerAudience("Fixture Ünïcødé", answer);
+    }
+
+    private void answerAudience(String fragment, BooleanSupplier answer) {
+        final Evaluator evaluator = mock(Evaluator.class);
+        when(evaluator.isApplicable(any())).thenAnswer(i -> answer.getAsBoolean());
+        ReflectionTestUtils.setField(
+                fragments.get(fragment),
+                "evaluators",
+                new ArrayList<>(Collections.singletonList(evaluator)));
+    }
+
+    private boolean missingGroup() {
+        throw new MissingGroupException("Deleted", "local.1");
+    }
+
+    /**
      * A reset gives the owner the layout id 0, and the fragment shows the system's layout. The
      * subscriber's changes to the owner's old layout stay until the owner saves a new one.
      */
@@ -772,6 +921,17 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(file, exporter.exportData("fixture-zoe").second.asXML());
     }
 
+    private void importSystemLayoutWithATab() {
+        store.importLayout(
+                read(
+                        fixture("system.layout.xml")
+                                .replace(
+                                        "</folder>\n</layout>",
+                                        "<folder hidden=\"false\" immutable=\"false\""
+                                                + " name=\"System tab\" type=\"regular\""
+                                                + " unremovable=\"false\"/></folder></layout>")));
+    }
+
     private org.dom4j.Element exportWithWarnings(String userName, List<String> warnings) {
         final ch.qos.logback.classic.Logger log =
                 (ch.qos.logback.classic.Logger)
@@ -820,14 +980,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     public void changeToTheSystemsLayoutInAFragmentDoesNotKeepTheUserFromChanges()
             throws Exception {
         importAll();
-        store.importLayout(
-                read(
-                        fixture("system.layout.xml")
-                                .replace(
-                                        "</folder>\n</layout>",
-                                        "<folder hidden=\"false\" immutable=\"false\""
-                                                + " name=\"System tab\" type=\"regular\""
-                                                + " unremovable=\"false\"/></folder></layout>")));
+        importSystemLayoutWithATab();
         final IUserProfile profile = profile(person("newbie", NEWBIE));
         profile(person("fixture-lo", FIXTURE_LO));
         resetFragmentOwner();

@@ -297,19 +297,23 @@ public class FragmentDefinition extends EvaluatorGroup {
     }
 
     /** A person whom only a missing group could have let in doesn't get the fragment. */
-    private boolean isApplicable(Evaluator evaluator, IPerson p) {
+    @Override
+    public boolean isApplicable(IPerson p) {
         try {
-            return evaluator.isApplicable(p);
+            return isInAudience(p);
         } catch (MissingGroupException e) {
-            report(e);
             return false;
         }
     }
 
-    @Override
-    public boolean isApplicable(IPerson p) {
+    /**
+     * @throws MissingGroupException if the answer depends on a missing group. The person doesn't
+     *     get the fragment then, but may still have been in its audience.
+     */
+    public boolean isInAudience(IPerson p) {
 
         boolean isApplicable = false;
+        MissingGroupException missing = null;
         if (LOG.isInfoEnabled())
             LOG.info(
                     ">>>> calling " + name + ".isApplicable( " + p.getAttribute("username") + " )");
@@ -318,9 +322,14 @@ public class FragmentDefinition extends EvaluatorGroup {
                 LOG.debug("isApplicable()=false due to evaluators collection being null");
             } else {
                 for (Evaluator v : evaluators) {
-                    if (isApplicable(v, p)) {
-                        isApplicable = true;
-                        break;
+                    try {
+                        if (v.isApplicable(p)) {
+                            isApplicable = true;
+                            break;
+                        }
+                    } catch (MissingGroupException e) {
+                        report(e);
+                        missing = e.and(missing);
                     }
                 }
             }
@@ -344,6 +353,9 @@ public class FragmentDefinition extends EvaluatorGroup {
                             + isApplicable);
         }
 
+        if (!isApplicable && missing != null) {
+            throw missing;
+        }
         return isApplicable;
     }
 

@@ -1345,14 +1345,18 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             }
         } else {
             final Locale locale = profile.getLocaleManager().getLocales().get(0);
+            final List<FragmentDefinition> undecidedFragmentDefinitions = new ArrayList<>();
             final List<FragmentDefinition> applicableFragmentDefinitions =
-                    this.fragmentUtils.getFragmentDefinitionsApplicableToPerson(person);
+                    this.fragmentUtils.getFragmentDefinitionsApplicableToPerson(
+                            person, undecidedFragmentDefinitions);
             final List<Document> applicableLayouts =
                     this.fragmentUtils.getFragmentDefinitionUserViewLayouts(
                             applicableFragmentDefinitions, locale);
             final IntegrationResult integrationResult = new IntegrationResult();
             fragmentMissing =
-                    this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale);
+                    this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale)
+                            || this.hasChangesToUndecidedFragment(
+                                    PLF, undecidedFragmentDefinitions, locale);
             // The merge drops changes to nodes that it doesn't find. Those to a missing fragment
             // stay in the user's own layout, in this session and in the database.
             final Document mergedPLF = fragmentMissing ? (Document) PLF.cloneNode(true) : PLF;
@@ -1382,19 +1386,40 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final Document plf, final List<FragmentDefinition> fragments, final Locale locale) {
         for (final UserView userView :
                 this.fragmentUtils.getFragmentDefinitionUserViews(fragments, locale)) {
-            if (userView.getLayout() == null || userView.getLayoutId() == 0) {
-                final Pattern nodeId =
-                        Pattern.compile(
-                                Constants.FRAGMENT_ID_USER_PREFIX
-                                        + userView.getUserId()
-                                        + Constants.FRAGMENT_ID_LAYOUT_PREFIX
-                                        + "[1-9][0-9]*[a-z][0-9]+");
-                if (hasAttributeValue(plf.getDocumentElement(), nodeId)) {
-                    return true;
-                }
+            if ((userView.getLayout() == null || userView.getLayoutId() == 0)
+                    && hasChanges(plf, userView, "[1-9][0-9]*")) {
+                return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Whether the user's own layout names nodes of a fragment that is left out because a group of
+     * its audience isn't found. It may be found again later. The merge doesn't find any node of the
+     * fragment, so changes to a system's layout count too.
+     */
+    private boolean hasChangesToUndecidedFragment(
+            final Document plf, final List<FragmentDefinition> fragments, final Locale locale) {
+        for (final UserView userView :
+                this.fragmentUtils.getFragmentDefinitionUserViews(fragments, locale)) {
+            if (hasChanges(plf, userView, "[0-9]+")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasChanges(
+            final Document plf, final UserView userView, final String layoutId) {
+        final Pattern nodeId =
+                Pattern.compile(
+                        Constants.FRAGMENT_ID_USER_PREFIX
+                                + userView.getUserId()
+                                + Constants.FRAGMENT_ID_LAYOUT_PREFIX
+                                + layoutId
+                                + "[a-z][0-9]+");
+        return hasAttributeValue(plf.getDocumentElement(), nodeId);
     }
 
     private static boolean hasAttributeValue(final Element element, final Pattern value) {
