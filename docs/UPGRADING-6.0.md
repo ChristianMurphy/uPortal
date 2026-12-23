@@ -2003,3 +2003,24 @@ Check these points:
 * The page needs Chrome or Edge 111, Firefox 123, or Safari 16.4. An older browser shows the portal
   page with nothing in it. uPortal supports the latest version of each browser and the one before
   ([Supported Browsers](SUPPORTED_BROWSERS.md)).
+
+## Groups Administration is an admin page
+
+The Groups Administration portlet (`groupsmanager`) is now a server-rendered page at
+`/uPortal/admin/groupsmanager`. As for the page of Toggle Resources Aggregation above, the portlet
+definition, its permissions and its links stay as they are. The page works without JavaScript.
+
+These things work differently:
+
+* "View Permissions" is shown only to users with the `VIEW_PERMISSIONS` permission. The portlet showed
+  it to everybody, with empty tables for users without the permission.
+* The permission editor has a Save button. The portlet stored each choice at once.
+* A custom group is created in steps of its own, in place of the dialog. The user gives its name, and
+  then chooses the groups to include and the groups to exclude. It needs at least one group. The
+  description that the portal writes for it is in the language of the user who creates it.
+* The names of member groups are links to those groups.
+
+The flows `WEB-INF/flows/groups-manager/` and `WEB-INF/flows/edit-group/`, the context
+`GroupsAdministration-portlet.xml` and the class `GroupFormValidator` are gone. The templates are in
+`admin-pages/groups-manager/`, `admin-pages/entity-selector/` and `admin-pages/permission-editor/`. The
+flows `entity-selector` and `edit-permission` stay for the portlets that still use them.
