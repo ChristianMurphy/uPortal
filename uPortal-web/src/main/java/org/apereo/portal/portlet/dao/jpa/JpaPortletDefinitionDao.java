@@ -16,7 +16,6 @@ package org.apereo.portal.portlet.dao.jpa;
 
 import com.google.common.base.Function;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import javax.persistence.EntityManager;
 import javax.persistence.TypedQuery;
@@ -45,7 +44,7 @@ import org.springframework.stereotype.Repository;
 public class JpaPortletDefinitionDao extends BasePortalJpaDao
         implements IPortletDefinitionDao, HibernateConfigurationAware {
 
-    private CriteriaQuery<PortletDefinitionImpl> findAllPortletDefinitions;
+    private CriteriaQuery<Long> findAllPortletDefinitionIds;
     private CriteriaQuery<PortletDefinitionImpl> findDefinitionByNameQuery;
     private CriteriaQuery<PortletDefinitionImpl> findDefinitionByNameOrTitleQuery;
     private CriteriaQuery<PortletDefinitionImpl> searchDefinitionByNameOrTitleQuery;
@@ -107,19 +106,16 @@ public class JpaPortletDefinitionDao extends BasePortalJpaDao
         this.nameParameter = this.createParameterExpression(String.class, "name");
         this.titleParameter = this.createParameterExpression(String.class, "title");
 
-        this.findAllPortletDefinitions =
+        this.findAllPortletDefinitionIds =
                 this.createCriteriaQuery(
-                        new Function<CriteriaBuilder, CriteriaQuery<PortletDefinitionImpl>>() {
-                            @Override
-                            public CriteriaQuery<PortletDefinitionImpl> apply(CriteriaBuilder cb) {
-                                final CriteriaQuery<PortletDefinitionImpl> criteriaQuery =
-                                        cb.createQuery(PortletDefinitionImpl.class);
-                                final Root<PortletDefinitionImpl> definitionRoot =
-                                        criteriaQuery.from(PortletDefinitionImpl.class);
-                                criteriaQuery.select(definitionRoot);
-
-                                return criteriaQuery;
-                            }
+                        cb -> {
+                            final CriteriaQuery<Long> criteriaQuery = cb.createQuery(Long.class);
+                            final Root<PortletDefinitionImpl> definitionRoot =
+                                    criteriaQuery.from(PortletDefinitionImpl.class);
+                            criteriaQuery.select(
+                                    definitionRoot.get(
+                                            PortletDefinitionImpl_.internalPortletDefinitionId));
+                            return criteriaQuery;
                         });
 
         this.findDefinitionByNameQuery =
@@ -323,11 +319,18 @@ public class JpaPortletDefinitionDao extends BasePortalJpaDao
     @PortalTransactionalReadOnly
     @OpenEntityManager(unitName = PERSISTENCE_UNIT_NAME)
     public List<IPortletDefinition> getPortletDefinitions() {
-        final TypedQuery<PortletDefinitionImpl> query =
-                this.createCachedQuery(this.findAllPortletDefinitions);
-
-        final List<PortletDefinitionImpl> portletDefinitions = query.getResultList();
-        return new ArrayList<>(new LinkedHashSet<IPortletDefinition>(portletDefinitions));
+        // A query for the definitions fails when one of them is deleted before it was read as a
+        // whole, or when the cached result still has it
+        final List<IPortletDefinition> portletDefinitions = new ArrayList<>();
+        for (final Long id :
+                this.createCachedQuery(this.findAllPortletDefinitionIds).getResultList()) {
+            final IPortletDefinition portletDefinition =
+                    this.getEntityManager().find(PortletDefinitionImpl.class, id);
+            if (portletDefinition != null) {
+                portletDefinitions.add(portletDefinition);
+            }
+        }
+        return portletDefinitions;
     }
 
     @Override
