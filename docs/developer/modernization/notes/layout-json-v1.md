@@ -19,10 +19,26 @@ are in `json.xsl` now:
 
 * A tab lists the portlets of all its columns, in their order.
 * A portlet with `hideFromMobile=true` stays out.
-* While an administrator impersonates the user, a portlet with `blockImpersonation=true` stays out.
 
 `columns-js.xsl` leaves out hidden tabs, which uPortal 4 listed. A descriptor `DLMMobileColumns` in
 a site's own database isn't used any more, and such a site gets the same fields from the new stylesheet.
+
+### Impersonation
+
+`mobile-column.xsl` also had a rule for `blockImpersonation`. It never applied to the JSON of uPortal 4,
+because `jsonRenderingPipelineContext.xml` didn't pass `userImpersonating` to the stylesheet. An
+administrator who impersonated a user got the blocked portlets in the JSON, and the page hid them.
+
+The pipeline has `UserImpersonationTransformerConfigurationSource` now, as the pipeline of the page does.
+The first version leaves the blocked portlets out. The source adds its value to the cache key, which
+keeps the user's own answer and the administrator's apart in both caches. v4-3 shares the pipeline.
+Its only change is `layout.globals.userImpersonation`, which was always `false`. It still lists the
+blocked portlets.
+
+### Characters that JSON escapes
+
+A user name or a `mobileIconUrl` with `"` or `\` gave invalid JSON in both versions. Both stylesheets
+escape them now. The fix of v4-3 is a commit of its own, which also suits upstream.
 
 ## Who reads a layout address
 
@@ -42,9 +58,18 @@ a site's own database isn't used any more, and such a site gets the same fields 
 * On a local portal, `/api/v1/dlm/layout.json` answered 500 with the old files and 200 with the new ones.
   `tests/api/layout-json-v1.spec.ts` passed there as guest and as student. It compares the portlets of each
   tab with v4-3, on both addresses, and opens the first portlet and its icon.
-* The replay on that portal had no unexplained difference for these addresses, with six new entries. Four
+* `JsonLayoutImpersonationTest` runs both versions through the beans and caches of
+  `jsonRenderingPipelineContext.xml`. Both of its tests fail without the impersonation source.
+  `LayoutJsonV43StylesheetTest` and a new test of the first version failed before the escaping.
+* On the local portal, an administrator impersonated a user with a blocked portlet in the layout. The
+  first version left it out for the administrator and listed it for the user before and after. v4-3 gave both
+  the same answer but for `userImpersonation`. The portlet's icon address had `"` and `\`.
+* The reviewer compared the old and new stylesheets on one portal. Guest, student and admin got identical
+  JSON. The replay on an empty database had 2387 requests and no unexplained difference. Both were
+  before the changes for impersonation and escaping.
+* The replay on the local portal, repeated after those changes, had no unexplained difference for these addresses, with six new entries. Four
   requests to `/api/groups` and `/api/portlet-list` differed. Earlier tests had used that portal's database,
-  and the replay needs a fresh one, which only its CI run has.
+  and the replay needs a fresh one.
 
 ## Proposed LOG row
 
