@@ -66,6 +66,9 @@ sourceSets {
     main {
         java {
             srcDir 'src/main/java'
+            // Jakarta trial only: the Ehcache 2 classes of spring-context-support 5.3.39,
+            // which Spring 6 removed. The switch to Caffeine makes them unnecessary.
+            srcDir 'src/vendored-spring/java'
             srcDir generatedSourcesDir
         }
     }
