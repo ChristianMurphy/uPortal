@@ -29,6 +29,7 @@
 	<bean class="org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping">
         <property name="interceptors">
             <list>
+                <ref bean="adminPagePermalinkInterceptor"/>
                 <bean class="org.apereo.portal.url.GuestSessionExpirationInterceptor">
                     <!--
                     <property name="unauthenticatedUserSessionTimeout" value="${org.apereo.portal.PortalSessionManager.unauthenticatedUserSessionTimeout}" />

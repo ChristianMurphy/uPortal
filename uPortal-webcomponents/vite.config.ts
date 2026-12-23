@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
+import { remScaleHost, scaleRem } from './src/lib/styles/rem-scale';
 
 /**
  * The components to build, by custom element name. Each one is an entry,
@@ -18,6 +19,17 @@ const components = [
 ];
 
 export default defineConfig({
+    plugins: [
+        {
+            // The components' stylesheet is scaled when they load it (shared-styles.ts). The admin
+            // pages link theirs as a file, so the build scales it.
+            name: 'uportal:scale-page-styles',
+            transform: (code, id) =>
+                id.endsWith('/src/pages/up-admin-pages.scss')
+                    ? { code: scaleRem(code) + remScaleHost, map: null }
+                    : undefined,
+        },
+    ],
     // Built files import each other relatively, so the bundle works under any context path
     base: './',
     build: {
@@ -31,9 +43,13 @@ export default defineConfig({
         // build/dist/manifest.json maps each entry name to its content-hashed file
         manifest: 'manifest.json',
         rolldownOptions: {
-            input: Object.fromEntries(
-                components.map((name) => [name, `src/components/${name}/${name}.ts`]),
-            ),
+            input: {
+                ...Object.fromEntries(
+                    components.map((name) => [name, `src/components/${name}/${name}.ts`]),
+                ),
+                // The stylesheet of the server-rendered admin pages (uPortal-admin-pages)
+                'up-admin-pages': 'src/pages/up-admin-pages.scss',
+            },
             output: {
                 entryFileNames: 'assets/[name]-[hash].js',
                 chunkFileNames: 'assets/[name]-[hash].js',

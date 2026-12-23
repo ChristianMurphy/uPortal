@@ -86,7 +86,9 @@ public class MultipartConfigTest {
         }
         final String expected = "100000/-1/10240";
         assertEquals(
-                "{AnalyticsEventsServlet="
+                "{AdminPagesServlet="
+                        + expected
+                        + ", AnalyticsEventsServlet="
                         + expected
                         + ", HealthCheckServlet="
                         + expected

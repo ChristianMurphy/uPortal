@@ -1,5 +1,6 @@
 rootProject.name = 'uPortal'
 
+include 'uPortal-admin-pages'
 include 'uPortal-core'
 include 'uPortal-concurrency'
 include 'uPortal-db-migrate'

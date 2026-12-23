@@ -14,19 +14,33 @@
  */
 package org.apereo.portal.portlet.container.services;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import javax.portlet.PortletPreferences;
 import javax.servlet.http.HttpServletRequest;
+import org.apache.pluto.container.om.portlet.PortletDefinition;
+import org.apache.pluto.container.om.portlet.Preferences;
+import org.apache.pluto.container.om.portlet.impl.PortletPreferencesType;
+import org.apereo.portal.portlet.dao.jpa.PortletPreferenceImpl;
+import org.apereo.portal.portlet.om.IPortletDefinition;
+import org.apereo.portal.portlet.om.IPortletDefinitionId;
+import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.security.ISecurityContext;
 import org.junit.Before;
 import org.junit.Test;
 
-/** Tests which users {@link PortletPreferencesFactoryImpl} treats as guests. */
+/**
+ * Tests which users {@link PortletPreferencesFactoryImpl} treats as guests, and the preferences of
+ * a portlet definition.
+ */
 public class PortletPreferencesFactoryImplTest {
 
     private final IPersonManager personManager = mock(IPersonManager.class);
@@ -77,6 +91,30 @@ public class PortletPreferencesFactoryImplTest {
 
         assertTrue(factory.isGuestUser(request));
         assertTrue(factory.isStoreInMemory(request));
+    }
+
+    @Test
+    public void definitionPreferencesAddToTheDefaultsAndAreReadOnlyForARender() throws Exception {
+        final Preferences defaults = new PortletPreferencesType();
+        defaults.addPreference("sql").addValue("select 1");
+        defaults.addPreference("dataSource").addValue("PortalDb");
+        final PortletDefinition descriptor = mock(PortletDefinition.class);
+        when(descriptor.getPortletPreferences()).thenReturn(defaults);
+        final IPortletDefinitionId id = mock(IPortletDefinitionId.class);
+        final IPortletDefinition definition = mock(IPortletDefinition.class);
+        when(definition.getPortletDefinitionId()).thenReturn(id);
+        when(definition.getPortletPreferences())
+                .thenReturn(List.of(new PortletPreferenceImpl("sql", false, "select 2")));
+        final IPortletDefinitionRegistry definitions = mock(IPortletDefinitionRegistry.class);
+        when(definitions.getPortletDefinition(id)).thenReturn(definition);
+        when(definitions.getParentPortletDescriptor(id)).thenReturn(descriptor);
+        factory.setPortletDefinitionRegistry(definitions);
+
+        final PortletPreferences preferences = factory.createDefinitionPreferences(id, true);
+
+        assertEquals("select 2", preferences.getValue("sql", null));
+        assertEquals("PortalDb", preferences.getValue("dataSource", null));
+        assertThrows(IllegalStateException.class, preferences::store);
     }
 
     private static IPerson personWithSecurityContext(boolean authenticated) {

@@ -147,6 +147,13 @@ public class PortletPreferencesFactoryImpl implements PortletPreferencesFactory 
         }
     }
 
+    @Override
+    public PortletPreferences createDefinitionPreferences(
+            IPortletDefinitionId portletDefinitionId, boolean render) {
+        return new PortletDefinitionPreferencesImpl(
+                portletDefinitionRegistry, transactionOperations, portletDefinitionId, render);
+    }
+
     protected boolean isStoreInMemory(HttpServletRequest containerRequest) {
         if (this.storeGuestPreferencesInMemory && isGuestUser(containerRequest)) {
             return true;

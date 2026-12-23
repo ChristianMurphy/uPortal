@@ -21,6 +21,7 @@ dependencies {
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
     testImplementation "${servletApiDependency}"
 
+    compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
     compileOnly "javax.ccpp:ccpp:${ccppVersion}"
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-driver-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')

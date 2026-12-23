@@ -45,6 +45,7 @@
         <context:include-filter type="regex" expression=".*\.rendering\.PortletEventCoordinatationService"/>
     </context:component-scan>
     <context:component-scan base-package="org.apereo.portal">
+        <context:exclude-filter type="regex" expression="org\.apereo\.portal\.adminpages\..+"/>
         <context:exclude-filter type="regex" expression="org\.apereo\.portal\.json\.rendering\..+"/>
         <context:exclude-filter type="regex" expression="org\.apereo\.portal\.layout\.dlm\.remoting\..+"/>
         <context:exclude-filter type="regex" expression="org\.apereo\.portal\.portlets\..+"/>

@@ -1,0 +1,26 @@
+description = "Apereo uPortal Admin Pages"
+
+/*
+ * uPortal's admin tools as Spring MVC pages with Thymeleaf under /uPortal/admin/ (ADR 0012).
+ * See docs/developer/admin-pages/README.md.
+ */
+dependencies {
+    api project(':uPortal-web')
+    // The helper classes of the portlets that become pages
+    implementation project(':uPortal-portlets')
+
+    api "org.thymeleaf:thymeleaf-spring5:${thymeleafVersion}"
+
+    compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
+    compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
+    compileOnly "${servletApiDependency}"
+
+    testImplementation "org.springframework:spring-test:${springVersion}"
+    testImplementation "org.springframework.security:spring-security-config:${springSecurityVersion}"
+    testImplementation "org.springframework.security:spring-security-test:${springSecurityVersion}"
+    testImplementation "org.jsoup:jsoup:${jsoupVersion}"
+    testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
+    testImplementation project(':uPortal-pluto:uPortal-pluto-container-driver-api')
+    testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
+    testImplementation "${servletApiDependency}"
+}
