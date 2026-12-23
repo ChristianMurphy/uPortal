@@ -118,7 +118,7 @@
                 <spring:message code="code" />
               </label>
             </legend>
-            <input id="${ns}TranslationCode" type="text" name="id" class="uptrans-mfrm-code form-control" />
+            <input id="${ns}TranslationCode" type="text" name="id" class="uptrans-mfrm-code form-control" required />
           </fieldset>
           <fieldset>
             <legend>
@@ -126,7 +126,7 @@
                 <spring:message code="value" />
               </label>
             </legend>
-            <textarea id="${ns}TranslationValue" name="value" class="uptrans-mfrm-value form-control"></textarea>
+            <textarea id="${ns}TranslationValue" name="value" class="uptrans-mfrm-value form-control" required></textarea>
           </fieldset>
           <input class="btn btn-secondary" type="submit" value="<spring:message code="submit" />" />
         </div>
@@ -135,9 +135,10 @@
         <input type="hidden" name="action" value="postTranslation" />
         <input type="hidden" name="type" value="modify" />
       </form>
-
-      <div class="portlet-msg-success" style="display: none;"></div>
     </div>
+    <%-- Outside the form's container, which is hidden once a new message is saved --%>
+    <div class="portlet-msg-success" style="display: none;"></div>
+    <div class="portlet-msg-error" role="alert" style="display: none;"></div>
   </div>
 
   <div class="uptrans-entities-wrapper">
@@ -171,7 +172,9 @@
           },
           messages: {
               messageTranslationSaved: '<spring:message code="message.translation.has.been.succesfully.saved" htmlEscape="false" javaScriptEscape="true" />',
-              portletTranslationSaved: '<spring:message code="portlet.definition.translation.has.been.succesfully.saved" htmlEscape="false" javaScriptEscape="true" />'
+              portletTranslationSaved: '<spring:message code="portlet.definition.translation.has.been.succesfully.saved" htmlEscape="false" javaScriptEscape="true" />',
+              messageIncomplete: '<spring:message code="translation.message.incomplete" htmlEscape="false" javaScriptEscape="true" />',
+              translationNotSaved: '<spring:message code="translation.save.fail" htmlEscape="false" javaScriptEscape="true" />'
           }
       });
   });
