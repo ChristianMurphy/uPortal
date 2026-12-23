@@ -11,13 +11,17 @@ Branch `feat/admin-pages-translator` in uPortal and uPortal-start, on top of
 | The texts of a portlet | who may manage that portlet | `IAuthorizationPrincipal.canManage`, the `MANAGE` activities of `UP_PORTLET_PUBLISH` |
 | The messages in the database | who has all permissions of the portal | `ALL_PERMISSIONS` of `UP_SYSTEM`. uPortal's data grants it to Portal Administrators only |
 
-`TranslatorAccess` has both checks, and every GET and POST asks it. The portlet couldn't save, so no
-user loses a function that worked. Portal Developers have no `MANAGE` grant in uPortal's data. Their
-list is empty, and the page and UPGRADING-6.0 say why.
+`TranslatorAccess` has both checks, and every GET and POST asks it. Portal Developers have no
+`MANAGE` grant in uPortal's data. Their list is empty, and the page and UPGRADING-6.0 say why.
 
 ## Differences from the portlet
 
-* It saves. The portlet's script posted to a wrong address.
+* It saves the fields that the user changed. The form has the values that it showed in hidden
+  fields. `IPortletDefinitionDao.changeTranslations` locks the portlet and reads its texts again, so
+  saves of the same moment wait for each other.
+* A language without a text has no row in `UP_PORTLET_DEF_MDATA`. Hibernate doesn't load a row without a
+  text, so an older one is deleted at the next save of that portlet.
+* The languages have their region in the list, and the text fields have `lang` and `dir="auto"`.
 * The kind, the language and the entry are in the URL. A Show button replaces the script that followed
   the two selects.
 * The original title is above the translated one. It was missing.
@@ -25,6 +29,7 @@ list is empty, and the page and UPGRADING-6.0 say why.
   shows in that language too.
 * The form refuses a text that is too long for its column, and a message whose placeholder isn't
   complete.
+* Add Message replaces the text of a message that has the same code and language.
 
 ## Evidence
 
@@ -41,13 +46,9 @@ Local portal on JDK 11 and HSQLDB, Chromium 1243.
   The spec also checks what the page says to a user who may not manage a portlet. The replay wasn't
   run again.
 
-## Open
-
-* A new message replaces the text of an existing one with the same code and language, as the portlet's
-  server side did.
-
 ## Proposed LOG rows
 
 | ID | Area | Finding | Status |
 | --- | --- | --- | --- |
 | MOD-I? | Import and export | The export of a portlet definition leaves out its translations, so an import into another portal loses them. This has been so since 4.0, whose exporter was the first with this XML format: `PortletDefinitionImporterExporter` never read the translations, which are in `UP_PORTLET_DEF_MDATA`. The format has no place for them. `portlet-definition-5.0.xsd` allows one `title`, `name` and `desc` without a language, as its older versions do. It matters more now that Translator saves. | **Open.** It needs an optional element in the schema, the exporter and the importer. |
+| MOD-I? | Translator | A message in the database can be changed on the page and not deleted. | **Open.** `IMessageDao.deleteMessage` exists. |

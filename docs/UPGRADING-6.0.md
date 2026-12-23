@@ -2125,8 +2125,8 @@ tenants, their template data and the settings in `servicesContext.xml` stay as t
 ## Translator is an admin page
 
 The Translator portlet is now a server-rendered page at `/uPortal/admin/translator`. The points under
-"Toggle Resources Aggregation is an admin page" apply to it as well. The portlet couldn't save a
-translation. The page can, for these users:
+"Toggle Resources Aggregation is an admin page" apply to it as well. The page saves translations, for
+these users:
 
 * Portal Administrators and Portal Developers can open the page, as before. The permissions of the
   portlet definition say so.
@@ -2143,6 +2143,7 @@ translation. The page can, for these users:
 Check these points:
 
 * A field that is empty or has the original text isn't stored, and users see the original.
+* The page stores only the fields that the user changed. What someone else changed in the meantime stays.
 * `WEB-INF/jsp/Translator/`, the context `Translator-portlet.xml` and the script `modern-translator.js`
   are gone. A site that changed the JSP moves its change to a copy of the template in
   `admin-pages/translator/`.
