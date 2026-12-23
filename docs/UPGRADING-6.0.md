@@ -1930,6 +1930,11 @@ own:
   refused.
 * **Portlet resource URLs** hold the CSRF token, so they are now different on each page. A browser
   can't reuse the answer it got for a resource URL of an earlier page.
+* **Requests without a session.** Spring Security made a CSRF token for each request and started a
+  session to store it. It now does so only when the token is read. The answer to a guest's
+  `/health-check` has no `JSESSIONID` cookie any more. A load balancer's checks no longer fill the
+  server with sessions. A check that expects the
+  cookie has to change.
 * **Your own rendering pipeline.** The theme gets a placeholder in its `CSRF_TOKEN` parameter.
   `csrfTokenIncorporationComponent`, right after `themeCachingComponent`, replaces it with the
   token. A theme that writes the parameter into the page doesn't have to change.

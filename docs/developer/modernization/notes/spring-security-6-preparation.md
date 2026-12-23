@@ -80,11 +80,15 @@ send the token as the session has it, and version 6 refuses that by default.
 ## Evidence
 
 * `SecurityFilterChainTest` sends requests through the chain of `securityContext.xml`. All 12 tests
-  pass. With `securityContext.xml` and the filter of `29f02cbd4a`, 6 of them fail. One is
-  about the session id after a sign-in and one about `AuthorizationFilter`. Two count reads from the
-  session, and two are about the form of the token. The other 6 guard what must not change.
+  pass. With `securityContext.xml` and the filter of `29f02cbd4a`, 6 of them fail. They
+  check the session id after a sign-in, `AuthorizationFilter`, what is read from the session, and
+  the form of the token. The other 6 guard what must not change.
 * `CsrfTokenInCachedPageTest`, the tests of uPortal-security-core, uPortal-rendering,
   uPortal-utils-core and uPortal-api-rest, and SpotBugs pass on a local machine.
+* The HTTP replay run 51235295452 of uPortal-start compared 2387 requests and 277 routes for 5 roles
+  with 5.17. It found one new difference: the answer to a guest's `/health-check` has no session
+  cookie any more, because no CSRF token is made for it. That is intended. The run failed on it, and the
+  registry of the branch in uPortal-start has it now.
 * The runs of uPortal CI, and of uPortal-start's Integration and HTTP replay workflows, are in the
   report of this topic.
 
