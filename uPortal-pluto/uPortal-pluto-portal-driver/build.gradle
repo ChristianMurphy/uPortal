@@ -4,7 +4,8 @@ description = "Apereo uPortal Pluto: Apache Pluto Portal Driver 2.1.0-M3"
 dependencies {
     api project(':uPortal-pluto:uPortal-pluto-container')
     api("jakarta.servlet.jsp.jstl:jakarta.servlet.jsp.jstl-api:${plutoJstlApiVersion}") {
-        // Tomcat has it, and the WAR must not
+        // Tomcat has them, so they don't belong in the WAR
+        exclude group: 'jakarta.el', module: 'jakarta.el-api'
         exclude group: 'jakarta.servlet', module: 'jakarta.servlet-api'
     }
     api "org.glassfish.web:jakarta.servlet.jsp.jstl:${plutoJstlVersion}"

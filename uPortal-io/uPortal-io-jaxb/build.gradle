@@ -17,7 +17,11 @@ dependencies {
     jaxb "jakarta.xml.bind:jakarta.xml.bind-api:${jaxbApiVersion}"
     jaxb "org.jvnet.jaxb:jaxb-plugins:${jaxb2basicsVersion}"
     api "jakarta.xml.bind:jakarta.xml.bind-api:${jaxbApiVersion}"
-    api "org.jvnet.jaxb:jaxb-plugins-runtime:${jaxb2basicsVersion}"
+    api("org.jvnet.jaxb:jaxb-plugins-runtime:${jaxb2basicsVersion}") {
+        // One JAXB runtime in the web application, com.sun.xml.bind:jaxb-impl. This artifact holds the
+        // same classes as com.sun.xml.bind:jaxb-core.
+        exclude group: 'org.glassfish.jaxb', module: 'jaxb-core'
+    }
 }
 
 /*

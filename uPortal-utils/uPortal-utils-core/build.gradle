@@ -31,7 +31,11 @@ dependencies {
     // The JAXB runtime that resource-server-api brought, which reads skin.xml and the import
     // and export files. Without it, person-directory's older 2.2.7 would be chosen.
     runtimeOnly "com.sun.xml.bind:jaxb-impl:${jaxbImplVersion}"
-    api "org.jvnet.jaxb:jaxb-plugins-runtime:${jaxb2basicsVersion}"
+    api("org.jvnet.jaxb:jaxb-plugins-runtime:${jaxb2basicsVersion}") {
+        // One JAXB runtime in the web application, com.sun.xml.bind:jaxb-impl. This artifact holds the
+        // same classes as com.sun.xml.bind:jaxb-core.
+        exclude group: 'org.glassfish.jaxb', module: 'jaxb-core'
+    }
     api "org.slf4j:jcl-over-slf4j:${slf4jVersion}"
     api "org.springframework:spring-beans:${springVersion}"
     api "org.springframework:spring-context:${springVersion}"
