@@ -2063,16 +2063,16 @@ token, or stop using those calls.
 
 In 5.x the Self Edit Account and User Administration forms saved a password whose confirmation
 differed, and "Create a User" with a user name that was already taken saved over that account
-(MOD-I195). Web Flow looks for a validator bean named after the form's model, `accountFormValidator`,
-but the bean was `personValidator`, so `PersonFormValidator` never ran. `flowsContext.xml` now
-gives the bean the alias `accountFormValidator`. Both forms now refuse a differing confirmation
+(MOD-I195), because the validator of both forms never ran. Both now refuse a differing confirmation
 ("Passwords must match") and a new account with a taken user name ("Username is already in use").
 "Create a User" also refuses a blank user name ("Please enter a username"). In 5.x it stored an
 account with a blank name.
 
 The Self Edit Account form is gone since
 ([Password Management is a web component](#password-management-is-a-web-component)), so a site's
-overlay of `self-edit-account/editLocalAccount.jsp` has no effect.
+overlay of `self-edit-account/editLocalAccount.jsp` has no effect. User Administration is
+[an admin page](#user-administration-is-an-admin-page) with checks of its own, so the class
+`PersonFormValidator` is gone, with its beans `personValidator` and `accountFormValidator`.
 
 ## Self Edit Account asks for the current password
 
