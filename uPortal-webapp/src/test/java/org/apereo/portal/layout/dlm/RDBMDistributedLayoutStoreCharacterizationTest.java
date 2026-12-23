@@ -2057,8 +2057,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
     /**
      * On the fragment's first tab, Word of the Day may not leave the second column. The first
-     * column goes in its place. Its portlets come from the fragment too, and a move of them would
-     * be lost with their column at the next load, so the user gets copies.
+     * column goes in its place. Its portlets come from the fragment too, and keep their ids.
      */
     @Test
     public void aColumnWithAPortletThatMayNotMoveStays() throws Exception {
@@ -2069,6 +2068,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final List<String> columns = children(manager, tabId);
         assertEquals(
                 Arrays.asList("fixture-rich-content", "xkcd"), fnames(manager, columns.get(0)));
+        final List<String> expected = new ArrayList<>(children(manager, columns.get(1)));
+        expected.addAll(children(manager, columns.get(0)));
 
         assertEquals(200, changeColumns(manager, tabId, "100"));
 
@@ -2077,6 +2078,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(
                 Arrays.asList("phd-comics", "word-of-the-day", "fixture-rich-content", "xkcd"),
                 fnames(stored, columns.get(1)));
+        assertEquals(expected, children(stored, columns.get(1)));
     }
 
     /** With a request that names the locked column, nothing changes. */
@@ -2133,16 +2135,23 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 fnames(stored, second));
     }
 
-    /** A fragment's folder can't be copied out of its column, so the other column goes. */
+    /** A folder that the fragment has in the column moves with its portlets. */
     @Test
-    public void aColumnWithAFragmentsFolderStays() throws Exception {
+    public void aFragmentsFolderInARemovedColumnMovesWithItsPortlets() throws Exception {
         importAll();
         final org.dom4j.Element fragment = fragmentWithoutMoveLock();
-        node(fragment, "s11")
-                .addElement("folder")
-                .addAttribute("ID", "s20")
-                .addAttribute("name", "Nested")
-                .addAttribute("type", "regular")
+        final org.dom4j.Element nested =
+                node(fragment, "s11")
+                        .addElement("folder")
+                        .addAttribute("ID", "s20")
+                        .addAttribute("name", "Nested")
+                        .addAttribute("type", "regular")
+                        .addAttribute("hidden", "false")
+                        .addAttribute("immutable", "false")
+                        .addAttribute("unremovable", "false");
+        nested.addElement("channel")
+                .addAttribute("ID", "n21")
+                .addAttribute("fname", "snappy")
                 .addAttribute("hidden", "false")
                 .addAttribute("immutable", "false")
                 .addAttribute("unremovable", "false");
@@ -2151,13 +2160,112 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
         final String tabId = fragmentTab(manager);
         final List<String> columns = children(manager, tabId);
-        assertEquals(3, children(manager, columns.get(1)).size());
+        final List<String> expected = new ArrayList<>(children(manager, columns.get(0)));
+        expected.addAll(children(manager, columns.get(1)));
+        final String folder = expected.get(4);
 
         assertEquals(200, changeColumns(manager, tabId, "100"));
 
-        final DistributedLayoutManager stored = signIn(person("newbie", NEWBIE), profile);
-        assertEquals(columns.subList(1, 2), children(stored, tabId));
-        assertEquals(5, children(stored, columns.get(1)).size());
+        for (int i = 0; i < 2; i++) {
+            final DistributedLayoutManager stored = signIn(person("newbie", NEWBIE), profile);
+            assertEquals(columns.subList(0, 1), children(stored, tabId));
+            assertEquals(expected, children(stored, columns.get(0)));
+            assertEquals(Collections.singletonList("snappy"), fnames(stored, folder));
+        }
+    }
+
+    /**
+     * Three columns to one on the Welcome tab: the fragment's portlets keep their ids, which the
+     * user's preferences and window states are stored under. The second sign-in changes nothing.
+     */
+    @Test
+    public void aFragmentsPortletsKeepTheirIdsWhenColumnsGo() throws Exception {
+        importFragments();
+        final DistributedLayoutManager manager = zoesSession();
+        final String own = addPortlet(manager, addColumn(manager, WELCOME_TAB));
+        final List<String> expected = new ArrayList<>(children(manager, WELCOME_FIRST));
+        expected.addAll(Arrays.asList(CALENDAR, FILES, own));
+
+        assertEquals(200, changeColumns(manager, WELCOME_TAB, "100"));
+
+        List<String> stored = null;
+        for (int i = 0; i < 2; i++) {
+            final DistributedLayoutManager next = zoesSession();
+            assertEquals(Collections.singletonList(WELCOME_FIRST), children(next, WELCOME_TAB));
+            assertEquals(expected, children(next, WELCOME_FIRST));
+            if (stored != null) {
+                assertEquals(stored, rows(ZOE));
+            }
+            stored = rows(ZOE);
+        }
+    }
+
+    /** What the fragment's owner does later still reaches the portlets. */
+    @Test
+    public void theOwnerCanRemoveOrLockAPortletAfterItsColumnWent() throws Exception {
+        importFragments();
+        assertEquals(200, changeColumns(zoesSession(), WELCOME_TAB, "100"));
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks calendar esup-filemanager-demo"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+
+        importWithout("welcome-lo.fragment-layout.xml", CALENDAR);
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks esup-filemanager-demo"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+
+        importLocked("welcome-lo.fragment-layout.xml", FILES, "moveAllowed");
+        assertFalse(fnamesIn(zoesSession()).contains("esup-filemanager-demo"));
+    }
+
+    /** A portlet that the user may not see doesn't keep its column, and goes with it. */
+    @Test
+    public void aPortletThatTheUserMayNotSeeGoesWithItsColumn() throws Exception {
+        importFragments();
+        final String files =
+                portlets.get("esup-filemanager-demo").getPortletDefinitionId().getStringId();
+        forbidden.add(files);
+        assertEquals(200, changeColumns(zoesSession(), WELCOME_TAB, "100"));
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks calendar"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+
+        forbidden.clear();
+
+        assertEquals(
+                List.of(WELCOME_FIRST + " bookmarks calendar"),
+                columnsOf(zoesSession(), WELCOME_TAB));
+    }
+
+    /** The fragment's portlets had moved and their column was deleted when the action failed. */
+    @Test
+    public void aFailureAfterAFragmentsPortletsMovedTakesTheMovesBack() throws Exception {
+        importFragments();
+        final DistributedLayoutManager manager = zoesSession();
+        manager.saveUserLayout();
+        final List<String> before = columnsOf(manager, WELCOME_TAB);
+        final List<String> stored = layoutRows();
+
+        assertEquals(
+                400,
+                changeColumns(
+                        manager,
+                        WELCOME_TAB,
+                        new String[] {"100"},
+                        new String[] {WELCOME_SECOND, "s9999"},
+                        WELCOME_FIRST));
+
+        assertEquals(before, columnsOf(manager, WELCOME_TAB));
+        manager.saveUserLayout();
+        assertEquals("rows after the next save", stored, layoutRows());
+        assertEquals(before, columnsOf(zoesSession(), WELCOME_TAB));
+    }
+
+    /** Without the counters for node ids and saves, which a failed action uses up too */
+    private List<String> layoutRows() {
+        return rows(ZOE).stream()
+                .filter(row -> row.startsWith("UP_LAYOUT_"))
+                .collect(Collectors.toList());
     }
 
     /** The fixture fragment, with a Word of the Day that may leave its column */
