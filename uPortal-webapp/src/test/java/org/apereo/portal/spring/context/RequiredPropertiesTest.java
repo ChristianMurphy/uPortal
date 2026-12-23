@@ -38,7 +38,6 @@ import org.apereo.portal.io.xml.permission.PermissionSetsDataFunction;
 import org.apereo.portal.layout.profile.ServerProfileMapperImpl;
 import org.apereo.portal.layout.profile.StickyProfileMapperImpl;
 import org.apereo.portal.portlets.login.LoginPortletHelper;
-import org.apereo.portal.portlets.swapper.AttributeSwapperHelperImpl;
 import org.apereo.portal.redirect.PortletRedirectionController;
 import org.apereo.portal.rendering.BranchingRenderingPipeline;
 import org.apereo.portal.rendering.IPortalRenderingPipeline;
@@ -184,7 +183,6 @@ public class RequiredPropertiesTest {
     @Test
     public void uPortalsOwnXmlSetsThePropertiesWithoutACheck() throws Exception {
         final Map<Class<?>, List<String>> required = new LinkedHashMap<>();
-        required.put(AttributeSwapperHelperImpl.class, List.of("personAttributeDao"));
         required.put(ProfilesDataFunction.class, List.of("dataSource"));
         required.put(PermissionSetsDataFunction.class, List.of("dataSource"));
         required.put(AspectApplyingAspect.class, List.of("advices"));

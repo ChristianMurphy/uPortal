@@ -9,6 +9,7 @@ dependencies {
     // The helper classes of the portlets that become pages
     implementation project(':uPortal-portlets')
     implementation project(':uPortal-groups:uPortal-groups-pags')
+    implementation project(':uPortal-persondir')
 
     api "org.thymeleaf:thymeleaf-spring5:${thymeleafVersion}"
 
