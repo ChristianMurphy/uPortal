@@ -1495,9 +1495,8 @@ list REST API) returns the same instants as before.
 
 ## Passwords with letters outside ASCII
 
-Local account passwords may contain any Unicode text. uPortal hashes a password as its UTF-8 bytes
-(Jasypt's digester), as 5.x did, so stored hashes are the same whatever the server's default
-charset was. You don't need to reset any password.
+Local account passwords may contain any Unicode text. uPortal hashes a password as its UTF-8 bytes,
+as 5.x did, so a stored hash doesn't depend on the server's default charset. You don't need to reset any password.
 
 The sign-in path changed. 5.x turned the typed password into bytes with the
 JVM's default charset before checking it. On a server whose default charset wasn't UTF-8 (Java 11
@@ -1507,6 +1506,43 @@ accounts, LDAP and JAAS.
 
 `CliPasswordUpdateTool` reads the new password from standard input as UTF-8. Run it in a terminal
 that uses UTF-8 when the password has letters outside ASCII.
+
+## Stronger password hashes, and no jasypt
+
+**Local accounts.** uPortal 5 stored a password as an MD5 or SHA-256 hash made with jasypt. 6.0
+makes new hashes with Spring Security's PBKDF2 encoder. They start with
+`{pbkdf2@SpringSecurity_v5_8}` and are 124 characters long. The column `UP_PERSON_DIR.ENCRPTD_PSWD`
+has room for 256, so the schema doesn't change.
+
+You don't have to do anything for the accounts you have. An `(MD5)` or `(SHA256)` hash still works,
+also in imported user files. When the account's owner signs in, the portal replaces the hash. The
+date of the last password change doesn't change. An account whose owner never signs in keeps its
+old hash. A sign-in with a local account now takes the server a fraction of a second of CPU time,
+because the new hash is slow to compute on purpose.
+
+uPortal 5 can't read a new hash. Keep the database backup from before the upgrade if you may go
+back, or reset the passwords there. uPortal 5 also refuses these hashes in user files that 6.0
+exports.
+
+**Encrypted property values.** Values in `ENC(...)` that you encrypted with jasypt and the key in
+`UP_JASYPT_KEY` work as before, and so do new ones made with jasypt's command line tool in its
+default settings. If a value can't be decrypted, the error now has the property's name.
+
+**Soffits.** The encrypted tokens have the same format as before, so soffits built with an older
+`uPortal-soffit-renderer` can read them. `uPortal-soffit-core` no longer brings jasypt. Add
+`org.jasypt:jasypt` to your build if your own code uses it.
+
+**Your own `securityContext.xml`.** The bean `stringEncryptionService` has new class names. The
+properties `password`, `algorithm`, `provider` and `keyObtentionIterations` are the same, and the
+format too:
+
+| Before | 6.0 |
+| --- | --- |
+| `org.apereo.portal.security.JasyptPBEStringEncryptionServiceImpl` | `org.apereo.portal.security.PasswordBasedStringEncryptionService` |
+| `org.jasypt.encryption.pbe.StandardPBEStringEncryptor` | `org.apereo.portal.soffit.service.PasswordBasedTextEncryptor` |
+
+**Your own code.** An `ILocalAccountDao` of your own needs `upgradePasswordHash` for the upgrade at
+sign-in. Without it, old hashes remain.
 
 ## PostgreSQL: do not run `vacuumlo`
 

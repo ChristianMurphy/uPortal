@@ -16,6 +16,7 @@ package org.apereo.portal.security;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
@@ -87,5 +88,39 @@ public class StoredPasswordHashesTest {
     @Test(expected = IllegalArgumentException.class)
     public void anUnknownFormatIsRefused() {
         service.validatePassword("secret", "secret");
+    }
+
+    @Test
+    public void aDamagedHashMatchesNothing() {
+        assertFalse(service.validatePassword("", "(MD5)"));
+        assertFalse(service.validatePassword("", "(SHA256)AAAA"));
+        // Only the salt
+        assertFalse(service.validatePassword("", "(SHA256)AAAAAAAAAAA="));
+    }
+
+    @Test
+    public void aNewHashIsStrongerAndFitsTheColumn() {
+        for (final String name : names()) {
+            final String password = made.getProperty(name + ".password");
+            final String hash = service.encryptPassword(password);
+            assertTrue(name, hash.startsWith("{pbkdf2@SpringSecurity_v5_8}"));
+            // UP_PERSON_DIR.ENCRPTD_PSWD is a VARCHAR(256) in 5.17 and 6
+            assertEquals(name, 124, hash.length());
+            assertTrue(name, service.validatePassword(password, hash));
+            assertFalse(name, service.validatePassword(password + "x", hash));
+            assertNotEquals(name, hash, service.encryptPassword(password));
+        }
+        assertTrue(
+                service.validatePassword(
+                        made.getProperty("decomposed.password"),
+                        service.encryptPassword(made.getProperty("accented.password"))));
+    }
+
+    @Test
+    public void onlyAnOldHashNeedsAnUpgrade() {
+        assertTrue(service.isUpgradeNeeded(made.getProperty("ascii.md5")));
+        assertTrue(service.isUpgradeNeeded(made.getProperty("ascii.sha256")));
+        assertFalse(service.isUpgradeNeeded(service.encryptPassword("secret")));
+        assertFalse(service.isUpgradeNeeded(null));
     }
 }

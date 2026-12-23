@@ -19,4 +19,14 @@ public interface IPortalPasswordService {
     String encryptPassword(String cleartext);
 
     boolean validatePassword(String cleartext, String encrypted);
+
+    /**
+     * Whether {@link #encryptPassword} now makes a stronger hash than this one. A sign-in, which
+     * knows the password, can then store a new hash.
+     *
+     * @since 6.0
+     */
+    default boolean isUpgradeNeeded(String encrypted) {
+        return false;
+    }
 }

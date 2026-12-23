@@ -159,6 +159,28 @@ public class JpaLocalAccountDaoImpl extends BasePortalJpaDao implements ILocalAc
         return account;
     }
 
+    /**
+     * One statement compares and stores, so that a sign-in can't bring an old password back or fail
+     * because someone else changes the account. The entity's version stays, for the same reason: a
+     * form that is open on the account can still be saved.
+     */
+    @Override
+    @PortalTransactional
+    public boolean upgradePasswordHash(ILocalAccountPerson account, String hash) {
+        Validate.notNull(account, "account can not be null");
+        Validate.notEmpty(hash, "hash can not be empty");
+
+        return this.getEntityManager()
+                        .createQuery(
+                                "UPDATE LocalAccountPersonImpl a SET a.password = :hash"
+                                        + " WHERE a.id = :id AND a.password = :oldHash")
+                        .setParameter("hash", hash)
+                        .setParameter("id", account.getId())
+                        .setParameter("oldHash", account.getPassword())
+                        .executeUpdate()
+                > 0;
+    }
+
     @Override
     @PortalTransactional
     public void deleteAccount(ILocalAccountPerson account) {

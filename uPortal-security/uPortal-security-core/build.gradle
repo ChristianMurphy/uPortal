@@ -11,7 +11,6 @@ dependencies {
     runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}",
             "org.bouncycastle:bcprov-jdk15on:${bouncyVersion}",  // for RSASSA-PSS
             "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
-    implementation "org.jasypt:jasypt:${jasyptVersion}"
 
     testImplementation "${servletApiDependency}"
 

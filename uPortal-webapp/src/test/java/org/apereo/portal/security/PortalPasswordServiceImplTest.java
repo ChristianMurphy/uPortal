@@ -23,14 +23,14 @@ public class PortalPasswordServiceImplTest {
 
     IPortalPasswordService passwordService = new PortalPasswordServiceImpl();
 
-    /** Test that new password encryptions are via SHA256. */
+    /** Test that new password encryptions are via PBKDF2. */
     @Test
-    public void testSHAPassword() {
+    public void testNewPassword() {
         String encrypted = passwordService.encryptPassword("admin");
 
         assertTrue(
-                "Expected encrypted password to start with '(SHA256)' but was [" + encrypted + "]",
-                encrypted.startsWith("(SHA256)"));
+                "Expected encrypted password to start with '{pbkdf2@' but was [" + encrypted + "]",
+                encrypted.startsWith("{pbkdf2@"));
         assertTrue(passwordService.validatePassword("admin", encrypted));
 
         assertFalse(passwordService.validatePassword("bob", encrypted));
