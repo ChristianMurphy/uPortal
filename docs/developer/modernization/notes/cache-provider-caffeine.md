@@ -1,0 +1,85 @@
+<!-- markdownlint-disable -->
+
+# The portal's caches on Caffeine (P4-3 step S6, S6a and S6b)
+
+Branches `feat/cache-provider-caffeine` in uPortal (from `29f02cbd4`) and uPortal-start (from
+`835cb4cac`). S6a and S6b are one series here. JGroups 5 (S6c) isn't part of it.
+
+## Cause
+
+Spring 6 and Hibernate 6 have no Ehcache 2 integration, so Ehcache 2 blocked the switch to Jakarta.
+`feat/cache-invalidation-channel` built the replacement, and nothing used it.
+
+## What changed
+
+* `properties/cache-regions.properties` lists every cache. `CacheRegionList` reads it and merges the
+  site's `org.apereo.portal.cache.region.<name>` properties over it, one setting at a time.
+* `PortalCacheManagerFactoryBean` builds the one `cacheManager` bean. Spring's cache API and
+  Hibernate's region factories for both cached units use it.
+* The tag purge, the PAGS membership purge, per-entry expiry, statistics and the health report now
+  run on those caches. Hibernate stops the portal at startup when a region is missing.
+* Ehcache 2, `hibernate-ehcache`, `ehcache-jgroups3replication` and their adapters are gone. The
+  ArchUnit rule recorded 0 uses and is a plain rule.
+
+## Comparison with ehcache.xml
+
+A script compared name, size, time to live, time to
+idle, replication mode, tags (`tagTrackingCacheEventListener` or `searchable`) and the health report
+(`insufficientSizeCacheEventListener`).
+
+| | `ehcache.xml` | `cache-regions.properties` |
+| --- | --- | --- |
+| Caches | 181 | 180 |
+| `invalidate` | 108 | 108 |
+| `removals` | 2 | 2 |
+| `copy` | 1 | 2 |
+| `local` | 70 | 68 |
+
+179 caches are identical. There are two differences, both on purpose:
+
+* `default-update-timestamps-region` was local and now copies.
+* `org.jasig.cas.client.proxy.EhcacheBackedProxyGrantingTicketStorageImpl.cache` is gone. Its class
+  went earlier.
+
+`CacheRegionsMatchEhcacheTest` makes the same comparison in the build. It has not run yet.
+
+Ehcache 2 evicted the least recently used entry. Caffeine also weighs how often an entry is used, so
+a full cache can evict a different entry.
+
+## Found on the way
+
+* The channel's key filter was narrowed to the classes the portal sends. Its first version refused
+  `org.hibernate.engine.jdbc.Size`, its `LobMultiplier` and `ComparableComparator`, which are part of
+  Hibernate's entity keys. A server that can't read a key empties the region, so each remote change
+  would have emptied it. `HibernateRegionClusterTest` failed on that, and the three classes are now
+  in the filter.
+
+## State
+
+The main code of every module compiles. In `uPortal-utils-cache`, 66 of 67 tests passed before the
+filter fix above, and the run with the fix is still to come. The converted tests of the other modules
+have not been compiled or run, and neither has the portal or the cluster test.
+
+## Choices
+
+* The purge by tag sends one message for each replicated tagged cache. It removes the person's
+  entries on every server, where the old one removed them on one.
+* A server that can't start its JGroups channel doesn't start.
+* The portal doesn't start while `org.apereo.portal.ehcache.filename` is set. A site that set it to
+  avoid JGroups would otherwise connect without knowing.
+* A name that `CacheFactory` doesn't know gets 1000 entries for 600 s on one server, as
+  `defaultCache` gave it, and a warning.
+* `uPortal-hibernate` has no source left. It stays as the parent of the dialect modules.
+* No tool converts a site's `ehcache.xml`. UPGRADING has a table of the settings.
+
+## Known cost
+
+Hibernate first writes a timestamp 60 s ahead, then the real one. The copies only move forward, so
+after a change on one server, the others don't use cached queries on that table for up to 60 s.
+This already held for the aggregation unit and now holds for `PortalDb`.
+
+## Merge conflicts to expect
+
+`decision-marker-loops` (MOD-I405) changes the Ehcache version of `PermissionDecisionCacheRaceTest`.
+This branch rewrote that test over `TwoLinkedServers`. It doesn't touch `AuthorizationImpl` or
+`DecisionCacheMarker`, whose comments still mention Ehcache.
