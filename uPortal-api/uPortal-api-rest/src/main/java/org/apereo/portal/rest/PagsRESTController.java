@@ -33,7 +33,6 @@ import org.apereo.portal.services.GroupService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,13 +51,16 @@ public class PagsRESTController {
      Tried to use ResponseEntities but the ran into conflicts when using <mvc:annotation-driven/>
     */
 
+    private static final String SERVER_ERROR =
+            "The server could not complete the request. Its log has the cause.";
+    private static final String UNREADABLE_JSON = "The JSON of the group could not be read";
+
     @Autowired private PagsService pagsService;
 
     @Autowired private IPersonManager personManager;
 
     @Autowired private ObjectMapper objectMapper;
 
-    @SuppressWarnings("unused")
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @RequestMapping(
@@ -80,8 +82,7 @@ public class PagsRESTController {
         try {
             decodedPagsGroupName = URLDecoder.decode(pagsGroupName, "UTF-8");
         } catch (UnsupportedEncodingException e) {
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': '" + e.toString() + "' }";
+            return serverError(res, SERVER_ERROR, e);
         }
 
         IPerson person = personManager.getPerson(request);
@@ -112,15 +113,14 @@ public class PagsRESTController {
             decodedParentGroupName = URLDecoder.decode(parentGroupName, "UTF-8");
         } catch (UnsupportedEncodingException e) {
             res.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            return "{ 'error': '" + e.getMessage() + "' }";
+            return "{ 'error': 'The group name could not be read' }";
         }
 
         IPersonAttributesGroupDefinition inpt;
         try {
             inpt = objectMapper.readValue(json, PersonAttributesGroupDefinitionImpl.class);
         } catch (Exception e) {
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': '" + e.getMessage() + "' }"; // should be escaped
+            return serverError(res, UNREADABLE_JSON, e);
         }
 
         // Obtain a real reference to the parent group
@@ -161,11 +161,7 @@ public class PagsRESTController {
             res.setStatus(HttpServletResponse.SC_CONFLICT);
             return "{ 'error': '" + iae.getMessage() + "' }";
         } catch (Exception e) {
-            e.printStackTrace();
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': '"
-                    + NestedExceptionUtils.getMostSpecificCause(e).getMessage()
-                    + "' }";
+            return serverError(res, SERVER_ERROR, e);
         }
         return respondPagsGroupJson(res, result, person, HttpServletResponse.SC_CREATED);
     }
@@ -190,16 +186,14 @@ public class PagsRESTController {
         try {
             name = URLDecoder.decode(pagsGroupName, "UTF-8");
         } catch (UnsupportedEncodingException e) {
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': '" + e.toString() + "' }";
+            return serverError(res, SERVER_ERROR, e);
         }
 
         IPersonAttributesGroupDefinition inpt;
         try {
             inpt = objectMapper.readValue(json, PersonAttributesGroupDefinitionImpl.class);
         } catch (Exception e) {
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': '" + e.toString() + "' }"; // should be escaped
+            return serverError(res, UNREADABLE_JSON, e);
         }
         if (inpt == null) {
             res.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -242,8 +236,7 @@ public class PagsRESTController {
             res.setStatus(HttpServletResponse.SC_FORBIDDEN);
             return "{ 'error': 'not authorized' }";
         } catch (Exception e) {
-            res.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': '" + NestedExceptionUtils.getMostSpecificCause(e) + "' }";
+            return serverError(res, SERVER_ERROR, e);
         }
         return respondPagsGroupJson(res, result, person, HttpServletResponse.SC_ACCEPTED);
     }
@@ -265,8 +258,14 @@ public class PagsRESTController {
             response.setStatus(status);
             return objectMapper.writeValueAsString(pagsGroup);
         } catch (Exception e) {
-            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            return "{ 'error': '" + e.toString() + "' }";
+            return serverError(response, SERVER_ERROR, e);
         }
+    }
+
+    /** Logs the exception, and answers 500 with a text that doesn't depend on it */
+    private String serverError(HttpServletResponse response, String message, Exception e) {
+        logger.error("Failed to answer a PAGS request", e);
+        response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        return "{ 'error': '" + message + "' }";
     }
 }

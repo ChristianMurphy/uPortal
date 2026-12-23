@@ -42,6 +42,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 public class PagsRESTControllerTest {
     public static final String USER_NAME = "jdoe";
 
+    private static final String SERVER_ERROR =
+            "{ 'error': 'The server could not complete the request. Its log has the cause.' }";
+
+    private static final RuntimeException FAILURE =
+            new DataIntegrityViolationException(
+                    "could not execute statement", new SQLException("unique index"));
+
     @InjectMocks private PagsRESTController pagsRESTController;
 
     @Mock private IPersonManager personManager;
@@ -111,25 +118,42 @@ public class PagsRESTControllerTest {
         org.junit.Assert.assertEquals(404, res.getStatus());
     }
 
+    /** web.xml sends an exception that leaves the controller to the static 500.html */
     @Test
-    public void testFailedUpdateAnswersTheMessageOfTheDatabase() throws Exception {
+    public void testFailedFindLeavesTheAnswerToTheErrorPage() throws Exception {
+        Mockito.when(pagsService.getPagsDefinitionByName(null, "groupname")).thenThrow(FAILURE);
+
+        Assert.assertThrows(
+                DataIntegrityViolationException.class,
+                () -> pagsRESTController.findPagsGroup(req, res, "groupname"));
+
+        Assert.assertEquals("", res.getContentAsString());
+    }
+
+    @Test
+    public void testFailedWriteOfTheJsonAnswersAFixedText() throws Exception {
+        final IPersonAttributesGroupDefinition group =
+                new PersonAttributesGroupDefinitionImpl("groupname", "this is awesome");
+        Mockito.when(pagsService.getPagsDefinitionByName(null, "groupname")).thenReturn(group);
+        Mockito.when(mapper.writeValueAsString(group)).thenThrow(FAILURE);
+
+        assertServerError(SERVER_ERROR, pagsRESTController.findPagsGroup(req, res, "groupname"));
+    }
+
+    @Test
+    public void testFailedUpdateAnswersAFixedText() throws Exception {
         final PersonAttributesGroupDefinitionImpl input =
                 new PersonAttributesGroupDefinitionImpl("groupname", "this is awesome");
         Mockito.when(mapper.readValue("{}", PersonAttributesGroupDefinitionImpl.class))
                 .thenReturn(input);
-        Mockito.when(pagsService.getPagsDefinitionByName(null, "groupname"))
-                .thenThrow(
-                        new DataIntegrityViolationException(
-                                "could not execute statement", new SQLException("unique index")));
+        Mockito.when(pagsService.getPagsDefinitionByName(null, "groupname")).thenThrow(FAILURE);
 
-        String response = pagsRESTController.updatePagsGroup(req, res, "groupname", "{}");
-
-        Assert.assertEquals("{ 'error': 'java.sql.SQLException: unique index' }", response);
-        Assert.assertEquals(500, res.getStatus());
+        assertServerError(
+                SERVER_ERROR, pagsRESTController.updatePagsGroup(req, res, "groupname", "{}"));
     }
 
     @Test
-    public void testFailedCreateAnswersTheMessageOfTheDatabase() throws Exception {
+    public void testFailedCreateAnswersAFixedText() throws Exception {
         final PersonAttributesGroupDefinitionImpl input =
                 new PersonAttributesGroupDefinitionImpl("groupname", "this is awesome");
         final EntityIdentifier parentId = new EntityIdentifier("parent", IEntityGroup.class);
@@ -137,9 +161,7 @@ public class PagsRESTControllerTest {
         Mockito.when(mapper.readValue("{}", PersonAttributesGroupDefinitionImpl.class))
                 .thenReturn(input);
         Mockito.when(pagsService.createPagsDefinition(null, parent, "groupname", "this is awesome"))
-                .thenThrow(
-                        new DataIntegrityViolationException(
-                                "could not execute statement", new SQLException("unique index")));
+                .thenThrow(FAILURE);
 
         final String response;
         try (MockedStatic<GroupService> groups = Mockito.mockStatic(GroupService.class)) {
@@ -154,7 +176,23 @@ public class PagsRESTControllerTest {
             response = pagsRESTController.createPagsGroup(req, res, "parent", "{}");
         }
 
-        Assert.assertEquals("{ 'error': 'unique index' }", response);
+        assertServerError(SERVER_ERROR, response);
+    }
+
+    @Test
+    public void testUnreadableJsonAnswersAFixedText() throws Exception {
+        Mockito.when(mapper.readValue("{}", PersonAttributesGroupDefinitionImpl.class))
+                .thenThrow(FAILURE);
+        final String expected = "{ 'error': 'The JSON of the group could not be read' }";
+
+        assertServerError(expected, pagsRESTController.createPagsGroup(req, res, "parent", "{}"));
+        res = new MockHttpServletResponse();
+        assertServerError(
+                expected, pagsRESTController.updatePagsGroup(req, res, "groupname", "{}"));
+    }
+
+    private void assertServerError(String expected, String response) {
+        Assert.assertEquals(expected, response);
         Assert.assertEquals(500, res.getStatus());
     }
 }
