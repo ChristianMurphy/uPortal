@@ -78,7 +78,11 @@ public class AdminPageTemplatesTest {
      * Values that may be a whole address. A page whose data has links to other sites adds its
      * expression, once its controller lets only {@code http:} and {@code https:} through.
      */
-    private static final Set<String> CHECKED_ADDRESSES = Set.of("${adminPage.stylesheet}");
+    private static final Set<String> CHECKED_ADDRESSES =
+            Set.of(
+                    "${adminPage.stylesheet}",
+                    // The controller of Tenant Manager starts it with mailto:
+                    "${tenant.contactAddress}");
 
     private static final Pattern LETTERS = Pattern.compile("\\p{L}{2,}");
 

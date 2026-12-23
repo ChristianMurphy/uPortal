@@ -250,4 +250,9 @@
             display: block;
         }
     }
+
+    // WCAG 2.2 asks for 24 pixels
+    .check {
+        --check-size: 1.5rem;
+    }
 }

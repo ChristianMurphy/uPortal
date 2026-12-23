@@ -220,7 +220,8 @@ public final class AdminPagesMvc {
         return this;
     }
 
-    private <T> AdminPagesMvc withBean(String name, Class<T> type, T bean) {
+    /** Adds a service that the page's controller asks for by name. */
+    public <T> AdminPagesMvc withBean(String name, Class<T> type, T bean) {
         root.registerBean(name, type, () -> bean);
         return this;
     }
