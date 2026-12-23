@@ -34,6 +34,7 @@ import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.apereo.portal.portlet.dao.IPortletEntityDao;
 import org.apereo.portal.portlet.om.IPortletEntity;
+import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.security.provider.BrokenSecurityContext;
@@ -45,6 +46,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.jdbc.core.ConnectionCallback;
@@ -87,6 +89,7 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     private IStylesheetUserPreferencesDao stylesheetUserPreferencesDao;
     private ILocalAccountDao localAccountDao;
     private Cache userLockCache;
+    private IAuthorizationService authorizationService;
 
     @Autowired
     public void setPortletEntityDao(@Qualifier("persistence") IPortletEntityDao portletEntityDao) {
@@ -102,6 +105,12 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     @Autowired
     public void setLocalAccountDao(ILocalAccountDao localAccountDao) {
         this.localAccountDao = localAccountDao;
+    }
+
+    /** Lazy, because the authorization service needs beans that may need this one. */
+    @Autowired
+    public void setAuthorizationService(@Lazy IAuthorizationService authorizationService) {
+        this.authorizationService = authorizationService;
     }
 
     @Autowired
@@ -171,6 +180,8 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                                                 IPerson.class.getName()),
                                         "No ENTITY_TYPE_ID in UP_ENTITY_TYPE for IPerson");
 
+                        // Takes effect after the outermost transaction, also when that fails
+                        authorizationService.forgetPermissionDecisions();
                         jdbcOperations.update(
                                 "DELETE FROM UP_PERMISSION WHERE PRINCIPAL_KEY=? AND PRINCIPAL_TYPE=?",
                                 userName,

@@ -70,6 +70,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** */
 @Service("authorizationService")
@@ -1173,8 +1175,27 @@ public class AuthorizationImpl implements IAuthorizationService {
      *
      * <p>Only the removal of the marker is needed for that, so it comes first. The clears free the
      * memory of the old entries. An old permission set is replaced when it is read again.
+     *
+     * <p>Until the commit, other checks read the old permissions and cache what they find under a
+     * new marker. Within a transaction all this is done again after the outermost one, whatever its
+     * outcome: checks in a transaction that is rolled back have cached permissions that never came
+     * to be.
      */
-    private void forgetPermissionDecisions() {
+    @Override
+    public void forgetPermissionDecisions() {
+        removeMarkerAndDecisions();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            removeMarkerAndDecisions();
+                        }
+                    });
+        }
+    }
+
+    private void removeMarkerAndDecisions() {
         this.decisionCacheMarker.remove();
         this.hasUnblockedGrantCache.clear();
         this.doesPrincipalHavePermissionCache.clear();

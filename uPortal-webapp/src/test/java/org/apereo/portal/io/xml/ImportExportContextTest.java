@@ -78,6 +78,7 @@ import org.apereo.portal.io.xml.ssd.StylesheetDescriptorPortalDataType;
 import org.apereo.portal.io.xml.user.UserPortalDataType;
 import org.apereo.portal.layout.dlm.FragmentDefinition;
 import org.apereo.portal.layout.dlm.IFragmentDefinitionDao;
+import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.utils.Tuple;
@@ -208,6 +209,7 @@ public class ImportExportContextTest {
         beanFactory.registerSingleton("PortalDb", dataSource);
         beanFactory.registerSingleton(
                 "transactionManager", new DataSourceTransactionManager(dataSource));
+        beanFactory.registerSingleton("authorizationService", mock(IAuthorizationService.class));
         for (final String name : UNUSED_SCRIPT_ATTRIBUTES) {
             beanFactory.registerSingleton(name, new Object());
         }
