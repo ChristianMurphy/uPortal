@@ -8,7 +8,7 @@
  *  3. spill:    no element's content runs out of its box, and no two controls overlap.
  *  4. wrap:     where the measured width (the viewport for a page, else the root's own) is
  *               768 pixels or more, buttons, tabs, menu items, table headers, labels and
- *               badges stay on one line.
+ *               badges stay on one line. Below that, none of their words breaks in two.
  *  5. collapse: a component with content keeps a usable size, and images keep their
  *               proportions.
  *  6. spacing:  with the WCAG 1.4.12 text spacing applied, check 2 still passes.
@@ -425,16 +425,44 @@ function lineCount(element: Element): number {
     return rows.length;
 }
 
-/* 4: from 768px of width, one-line controls and labels wrap; from 1024px, the tab bar does */
+/* The first word of the element's shown text that is on more than one line */
+function brokenWord(element: Element): string | undefined {
+    const lineHeight = Number.parseFloat(globalThis.getComputedStyle(element).lineHeight) || 16;
+    const texts = [element, ...composedElements(element)]
+        .filter((each) => isShown(each))
+        .flatMap((each) => ownText(each));
+    for (const text of texts) {
+        for (const word of (text.textContent ?? '').matchAll(/\p{L}+/gu)) {
+            const range = document.createRange();
+            range.setStart(text, word.index);
+            range.setEnd(text, word.index + word[0].length);
+            const tops = [...range.getClientRects()].map((rect) => rect.top);
+            if (Math.max(...tops) - Math.min(...tops) > lineHeight / 2) {
+                return word[0];
+            }
+        }
+    }
+    return undefined;
+}
+
+/*
+ * 4: one-line controls and labels wrap from 768px of width on, and below that in the middle of a
+ * word; from 1024px, the tab bar does
+ */
 function wrapProblems(visible: Element[], width: number): Problem[] {
-    if (width < 768) return [];
-    const problems = visible
-        .filter(
-            (element) =>
-                element.matches(
-                    'button, .btn, [role="tab"], .nav-link, [role="menuitem"], .dropdown-item, th, label, .badge',
-                ) && (element.textContent ?? '').trim() !== '',
-        )
+    const oneLine = visible.filter(
+        (element) =>
+            element.matches(
+                'button, .btn, [role="tab"], .nav-link, [role="menuitem"], .dropdown-item, th, label, .badge',
+            ) && (element.textContent ?? '').trim() !== '',
+    );
+    if (width < 768) {
+        return oneLine.flatMap((element) => {
+            const word = brokenWord(element);
+            return word === undefined ? [] : [problem('wrap', element, `breaks "${word}"`)];
+        });
+    }
+    const problems = oneLine
         .map((element) => [element, lineCount(element)] as const)
         .filter(([, lines]) => lines > 1)
         .map(([element, lines]) => problem('wrap', element, `${lines} lines`));
