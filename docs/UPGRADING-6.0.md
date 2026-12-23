@@ -2400,9 +2400,10 @@ To end this, do one of these:
 * Take the users out of the fragment's audience: import its `*.fragment-definition.xml` with another
   audience. Users then lose their changes to the fragment. The portal can't delete a definition.
 
-Make a full backup while all fragments are there. After a reset of the owner's layout, the exported
-`*.layout.xml` of a user with changes to it is damaged: its import fails, or loses those changes. The
-export logs a warning, "The exported layout of user", with the names of the user and the owner.
+Make a full backup while all fragments are there. While the owner has no layout of their own, the
+exported `*.layout.xml` of a user with changes to the fragment is damaged: its import fails, or loses
+those changes. The export logs a warning, "The exported layout of user", with the names of the user and
+the owner. Bring the owner's layout back, then export again.
 
 To find the fragment and its owner, look in the log for "Anomaly occurred while loading layout" or "has
 no layout".
