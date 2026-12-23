@@ -227,21 +227,28 @@ public final class WebComponentConverter {
                     names.put(rs.getLong(1), rs.getString(2));
                 },
                 d.preferencesId);
-        names.forEach(
-                (id, name) ->
-                        d.preferences.put(
-                                name,
-                                source.queryForList(
-                                        "SELECT "
-                                                + column(PREFERENCE_VALUES, "PREF_VALUE")
-                                                + " FROM "
-                                                + table(PREFERENCE_VALUES)
-                                                + " WHERE "
-                                                + column(PREFERENCE_VALUES, "PORTLET_PREF_ID")
-                                                + " = ? ORDER BY "
-                                                + column(PREFERENCE_VALUES, "VALUE_ORDER"),
-                                        String.class,
-                                        id)));
+        for (Map.Entry<Long, String> name : names.entrySet()) {
+            List<String> values = new ArrayList<>();
+            source.query(
+                    "SELECT "
+                            + column(PREFERENCE_VALUES, "PREF_VALUE")
+                            + " FROM "
+                            + table(PREFERENCE_VALUES)
+                            + " WHERE "
+                            + column(PREFERENCE_VALUES, "PORTLET_PREF_ID")
+                            + " = ? ORDER BY "
+                            + column(PREFERENCE_VALUES, "VALUE_ORDER"),
+                    rs -> {
+                        values.add(preferenceValue(rs.getString(1)));
+                    },
+                    name.getKey());
+            d.preferences.put(name.getValue(), values);
+        }
+    }
+
+    /** uPortal writes "_" before each value that isn't null (NullSafeStringColumnMapper). */
+    private static String preferenceValue(String stored) {
+        return stored != null && stored.startsWith("_") ? stored.substring(1) : stored;
     }
 
     /** The Web Component type of the source, or a new row with the next free ID. */

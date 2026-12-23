@@ -151,7 +151,8 @@ public class HsqldbPortletConversionTest {
                 String.format(
                         "UP_PORTLET_PREF VALUES (%d, 0, '%s', FALSE, FALSE, %d, 0)",
                         id, name, definition));
-        insert(String.format("UP_PORTLET_PREF_VALUES VALUES (%d, '%s', 0)", id, value));
+        // uPortal writes "_" in front of every value that isn't null
+        insert(String.format("UP_PORTLET_PREF_VALUES VALUES (%d, '_%s', 0)", id, value));
     }
 
     private int run(String... extra) {
@@ -234,7 +235,9 @@ public class HsqldbPortletConversionTest {
                                 + " ORDER BY PORTLET_DEF_ID, PARAM_NAME"));
         assertEquals(
                 Arrays.asList(
-                        "1|search", "2|portletListProcessor", "3|https://sso.example.edu/logout"),
+                        "1|_search",
+                        "2|_portletListProcessor",
+                        "3|_https://sso.example.edu/logout"),
                 target(
                         "SELECT PORTLET_PREF_ID, PREF_VALUE FROM UP_PORTLET_PREF_VALUES ORDER BY"
                                 + " PORTLET_PREF_ID"));
