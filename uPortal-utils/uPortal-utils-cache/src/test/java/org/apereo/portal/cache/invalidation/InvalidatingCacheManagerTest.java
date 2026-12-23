@@ -16,7 +16,9 @@ package org.apereo.portal.cache.invalidation;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.Test;
 import org.springframework.cache.Cache;
 
@@ -68,6 +71,49 @@ public class InvalidatingCacheManagerTest {
         assertTrue(expiry.getExpiresAfter("own").get().compareTo(Duration.ofSeconds(29)) > 0);
         assertTrue(expiry.getExpiresAfter("region").get().compareTo(Duration.ofMinutes(4)) > 0);
         assertEquals("value", cache.get("own").get());
+    }
+
+    /**
+     * The portlet output caches: an entry with its own time to live keeps to it, read or not, and
+     * the others keep to the region's time to idle, but never beyond its time to live.
+     */
+    @Test
+    public void entriesWithoutTheirOwnTimeToLiveKeepToTheRegionsTimes() {
+        final AtomicLong nanos = new AtomicLong();
+        final InvalidatingCache cache =
+                new InvalidatingCacheManager(
+                                Collections.singletonList(
+                                        CacheRegion.named("output")
+                                                .timeToLive(Duration.ofSeconds(100))
+                                                .timeToIdle(Duration.ofSeconds(60))
+                                                .perEntryExpiry()
+                                                .build()),
+                                null,
+                                Collections.emptySet(),
+                                Runnable::run,
+                                nanos::get)
+                        .getCache("output");
+        cache.put("own", "value", Duration.ofSeconds(80));
+        cache.put("read", "value");
+        cache.put("idle", "value");
+        cache.putIfAbsent("absent", "value");
+        cache.get("loaded", () -> "value");
+
+        nanos.set(Duration.ofSeconds(50).toNanos());
+        assertNotNull(cache.get("own"));
+        assertNotNull(cache.get("read"));
+        nanos.set(Duration.ofSeconds(70).toNanos());
+        assertNotNull("within its own time to live", cache.get("own"));
+        assertNotNull("read 20 seconds ago", cache.get("read"));
+        for (String idle : Arrays.asList("idle", "absent", "loaded")) {
+            assertNull(idle, cache.get(idle));
+        }
+        nanos.set(Duration.ofSeconds(81).toNanos());
+        assertNull("a read does not extend its own time to live", cache.get("own"));
+        nanos.set(Duration.ofSeconds(99).toNanos());
+        assertNotNull(cache.get("read"));
+        nanos.set(Duration.ofSeconds(101).toNanos());
+        assertNull("a read does not extend the time to live", cache.get("read"));
     }
 
     @Test
@@ -140,6 +186,63 @@ public class InvalidatingCacheManagerTest {
         assertNull(value.get());
         assertNull(cache.get("other", () -> null));
         assertTrue(cache.get("other") != null);
+    }
+
+    @Test
+    public void aNullKeyIsNeverCached() {
+        final InvalidatingCache cache =
+                manager(CacheRegion.named("n").perEntryExpiry().build()).getCache("n");
+        cache.put(null, "value");
+        cache.put(null, "value", Duration.ofSeconds(1));
+        assertNull(cache.putIfAbsent(null, "value"));
+        assertNull(cache.get(null));
+        assertNull(cache.get(null, String.class));
+        assertEquals("loaded", cache.get(null, () -> "loaded"));
+        cache.evict(null);
+        assertFalse(cache.evictIfPresent(null));
+        assertEquals(0, cache.getNativeCache().estimatedSize());
+    }
+
+    @Test
+    public void aRegionCanBeAddedLater() {
+        final InvalidatingCacheManager manager = manager(CacheRegion.named("listed").build());
+        final InvalidatingCache listed = manager.getCache("listed");
+        assertSame(listed, manager.addIfAbsent(CacheRegion.named("listed").build()));
+        final InvalidatingCache added =
+                manager.addIfAbsent(CacheRegion.named("added").maximumSize(7).build());
+        assertSame(added, manager.getCache("added"));
+        assertEquals(7, added.getRegion().getMaximumSize());
+        assertEquals(Arrays.asList("added", "listed"), new ArrayList<>(manager.getCacheNames()));
+    }
+
+    @Test
+    public void cleanUpDropsTheExpiredEntriesOfACacheNobodyUses() {
+        final AtomicLong nanos = new AtomicLong();
+        final InvalidatingCacheManager manager =
+                new InvalidatingCacheManager(
+                        Collections.singletonList(
+                                CacheRegion.named("unused")
+                                        .timeToLive(Duration.ofSeconds(10))
+                                        .build()),
+                        null,
+                        Collections.emptySet(),
+                        Runnable::run,
+                        nanos::get);
+        manager.getCache("unused").put("k", "v");
+        nanos.set(Duration.ofMinutes(1).toNanos());
+        assertEquals(1, manager.getStatistics("unused").getSize());
+        manager.cleanUp();
+        assertEquals(0, manager.getStatistics("unused").getSize());
+    }
+
+    @Test
+    public void theEntriesOfAForwardOnlyRegionCanNotExpire() {
+        try {
+            CacheRegion.named("times").forwardOnly().timeToLive(Duration.ofSeconds(1)).build();
+            fail();
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("times"));
+        }
     }
 
     @Test

@@ -46,7 +46,12 @@ public class InvalidationChannelTest {
 
     @Before
     public void start() throws Exception {
-        channel = new InvalidationChannel(transport);
+        channel =
+                new InvalidationChannel(
+                        transport,
+                        InvalidationChannel.DEFAULT_QUEUE_CAPACITY,
+                        InvalidationChannel.DEFAULT_KEY_FILTER.replace(
+                                ";!*", ";" + FailsWhenRead.class.getName() + ";!*"));
         channel.start(target);
     }
 
@@ -281,6 +286,37 @@ public class InvalidationChannelTest {
     public void aKeyOverTheFilterLimitsClearsItsRegion() throws Exception {
         receive(1, remove("r", new long[20_000]), remove("r", "k"));
         assertEquals(Arrays.asList("clear r", "remove r k"), target.calls);
+    }
+
+    /** With the clear on a merge turned off, what was sent during the split is let go as well. */
+    @Test
+    public void aMergeThatKeepsTheCachesAlsoAcceptsTheGapItLeft() throws Exception {
+        channel.close();
+        channel = new InvalidationChannel(transport, false);
+        channel.start(target);
+        receive(1, remove("r", "a"));
+
+        transport.receiver().membersMerged();
+        receive(5, remove("r", "b"));
+        assertEquals(Arrays.asList("remove r a", "remove r b"), target.calls);
+
+        receive(7, remove("r", "c"));
+        assertEquals(
+                "a later gap is a loss of its own",
+                Arrays.asList("remove r a", "remove r b", "clearAll", "remove r c"),
+                target.calls);
+    }
+
+    @Test
+    public void aKeyFilterMustNotAllowEveryClass() {
+        for (String pattern : Arrays.asList("*", "**", "java.base/*", " * ")) {
+            try {
+                new InvalidationChannel(transport, 10, "java.lang.*;" + pattern + ";!*");
+                fail(pattern);
+            } catch (IllegalArgumentException expected) {
+                assertTrue(expected.getMessage().contains("every class"));
+            }
+        }
     }
 
     @Test
