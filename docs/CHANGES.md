@@ -94,9 +94,11 @@
   Jadira Usertype 3.2.0.GA → 6.0.1.GA (later reduced to its SPI, see
   below);
   Javassist 3.30.2-GA (the 3.22 Hibernate asks for cannot define its
-  proxy classes on JDK 21); the portal keeps dom4j 1.6.1. Adopters with code or settings
+  proxy classes on JDK 21). Adopters with code or settings
   that touch Hibernate directly should read
   [UPGRADING-6.0.md](UPGRADING-6.0.md).
+- **dom4j 1.6.1 → 2.2.0**, now `org.dom4j:dom4j`. The packages are the
+  same. Exclude `dom4j:dom4j` if a library in your overlay brings it.
 - **Joda-Time removed from the database mappings and the event
   aggregation API.** The event, event aggregation and cookie entities
   map `java.time` types, and Joda-Time, Jadira's Joda-Time types and
