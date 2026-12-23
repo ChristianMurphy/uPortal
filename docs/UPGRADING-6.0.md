@@ -2019,3 +2019,32 @@ preferences.
 * The search for a person shows every result in one table. The portlet had pages of ten results and
   filters. `org.apereo.portal.portlets.lookup.PersonLookup.maxResults` still limits the number of
   results, to 25 by default.
+
+## Fragment Administration and its exit are admin pages
+
+The portlets Fragment Administration and Exit Fragment Administration are now server-rendered pages at
+`/uPortal/admin/fragment-admin` and `/uPortal/admin/fragment-admin-exit`. The points under "Toggle
+Resources Aggregation is an admin page" apply to them as well. Keep `fragment-admin-exit` in the
+layouts of your fragment owners. It still puts the bar with the Exit button on each of their pages.
+
+What changed for users:
+
+* After "Go" without a choice, the page says to choose a fragment. The portlet signed an administrator in as a new portal
+  user called `NONE`. If you find that user in your portal, you can delete it.
+* The page accepts only the owners of the fragments in its list.
+* Somebody who acts as another user already has to return to their own account before they choose a
+  fragment. The portlet returned them to it without a word.
+* Exit works only for somebody who came from Fragment Administration or acts as another user. A
+  fragment owner who signed in with the owner's own account sees the bar without the button. They
+  sign out as usual.
+
+For developers and sites with their own JSPs:
+
+* The flows `fragment-administration` and `exit-fragment-administration` are gone, with
+  `WEB-INF/jsp/FragmentAdministration/` and the contexts of the two portlets. A site that changed a JSP
+  moves its change to a copy of `admin-pages/fragment-administration/show.html` or
+  `admin-pages/exit-fragment-administration/show.html`. The bar comes from the class
+  `ExitFragmentAdministrationChannel`, and the skin can still style it as `#portalFragAdminExit`.
+* `FragmentAdministrationHelper.swapToFragmentOwner` is gone. Code of your own can call the new
+  `IdentitySwapperManager.impersonateUser(HttpSession, String, String)`, and your own class
+  behind this interface, if you have one, needs the method too.
