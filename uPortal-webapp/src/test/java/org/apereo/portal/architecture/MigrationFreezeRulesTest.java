@@ -22,10 +22,11 @@ import static com.tngtech.archunit.library.freeze.FreezingArchRule.freeze;
 import static org.junit.Assert.assertTrue;
 
 import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.AccessTarget.CodeUnitAccessTarget;
+import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.properties.HasName;
-import com.tngtech.archunit.core.domain.properties.HasParameterTypes;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
@@ -93,9 +94,19 @@ public class MigrationFreezeRulesTest {
             HasName.Predicates.nameMatching(
                     "org\\.hibernate\\.(Session|SharedSessionContract|StatelessSession)");
 
-    private static final DescribedPredicate<HasParameterTypes> HAS_ONE_PARAMETER =
+    /** A call or a method reference to a method of Spring's Assert that takes no message */
+    private static final DescribedPredicate<JavaAccess<?>> ASSERT_WITHOUT_MESSAGE =
             DescribedPredicate.describe(
-                    "have one parameter", method -> method.getRawParameterTypes().size() == 1);
+                    "Assert without a message",
+                    access ->
+                            access.getTargetOwner()
+                                            .getName()
+                                            .equals("org.springframework.util.Assert")
+                                    && access.getTarget() instanceof CodeUnitAccessTarget
+                                    && ((CodeUnitAccessTarget) access.getTarget())
+                                                    .getRawParameterTypes()
+                                                    .size()
+                                            == (access.getName().equals("doesNotContain") ? 2 : 1));
 
     private static JavaClasses portalClasses;
 
@@ -169,14 +180,15 @@ public class MigrationFreezeRulesTest {
                 .check(portalClasses);
     }
 
-    /** Spring 6 removed the methods of {@code Assert} that take only the value to check. */
+    /**
+     * Spring 6 removed the methods of {@code Assert} without a message. They take only the value to
+     * check, or two texts for {@code doesNotContain}.
+     */
     @Test
     public void noAssertWithoutMessage() {
         noClasses()
                 .should()
-                .callMethodWhere(
-                        target(owner(name("org.springframework.util.Assert")))
-                                .and(target(HAS_ONE_PARAMETER)))
+                .accessTargetWhere(ASSERT_WITHOUT_MESSAGE)
                 .as("no call to Spring's Assert without a message")
                 .because("Spring 6 removed those methods; pass a message as the last argument")
                 .check(portalClasses);
