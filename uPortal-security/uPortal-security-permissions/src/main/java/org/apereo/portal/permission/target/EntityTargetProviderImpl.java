@@ -23,10 +23,13 @@ import java.util.List;
 import java.util.Set;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
+import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.permission.target.IPermissionTarget.TargetType;
+import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.security.IPermission;
+import org.apereo.portal.services.GroupService;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /**
@@ -63,17 +66,17 @@ public class EntityTargetProviderImpl implements IPermissionTargetProvider, Seri
     private static final long serialVersionUID = 1L;
 
     /**
-     * The order in which a key is looked up. The group service makes a member for every key that it
-     * is asked for, also when there is no such person or portlet, so the types whose lookup can
-     * find nothing come first.
+     * The order in which a key is looked up. The lookup of a group or category finds nothing when
+     * there is none with the key. The group service makes a person or a portlet for every key, so
+     * these come last. A key with {@link IPermission#PORTLET_PREFIX} isn't looked up as a person.
      */
     private static final List<TargetType> LOOKUP_ORDER =
             Collections.unmodifiableList(
                     Arrays.asList(
                             TargetType.GROUP,
                             TargetType.CATEGORY,
-                            TargetType.PORTLET,
-                            TargetType.PERSON));
+                            TargetType.PERSON,
+                            TargetType.PORTLET));
 
     private Set<TargetType> allowedTargetTypes = new LinkedHashSet<>();
 
@@ -156,15 +159,33 @@ public class EntityTargetProviderImpl implements IPermissionTargetProvider, Seri
          * order of LOOKUP_ORDER.
          */
         for (TargetType targetType : allowedTargetTypes) {
+            if (targetType == TargetType.PERSON && key.startsWith(IPermission.PORTLET_PREFIX)) {
+                continue;
+            }
             JsonEntityBean entity = groupListHelper.getEntity(targetType.toString(), key, false);
             if (entity != null) {
                 IPermissionTarget target =
-                        new PermissionTargetImpl(entity.getId(), entity.getName(), targetType);
+                        new PermissionTargetImpl(
+                                entity.getId(), entity.getName(), getType(entity, targetType));
                 return target;
             }
         }
 
         return null;
+    }
+
+    /**
+     * The lookup of a group also finds a category, and the other way round. The members that it can
+     * have tell which one it is.
+     */
+    private TargetType getType(JsonEntityBean entity, TargetType lookedUp) {
+        if (lookedUp != TargetType.GROUP && lookedUp != TargetType.CATEGORY) {
+            return lookedUp;
+        }
+        final IEntityGroup group = GroupService.findGroup(entity.getId());
+        return group != null && groupListHelper.getEntityType(group) == EntityEnum.CATEGORY
+                ? TargetType.CATEGORY
+                : TargetType.GROUP;
     }
 
     /*
