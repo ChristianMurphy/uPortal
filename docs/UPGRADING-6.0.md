@@ -1552,16 +1552,14 @@ settings.
 ## Clusters: permission changes and portal events
 
 **Permission changes take effect at once on the node that makes them, and on the other nodes as
-soon as the removal arrives.** uPortal 5 cached each permission
-decision on the node that made it, in `AuthorizationImpl.PRINCIPAL_HAS_PERMISSION` (180 s) and
-`AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT` (300 s), and kept it after a grant or a
-revocation. A revoked permission was still granted for up to 5 minutes to sessions that had
-already used it. uPortal 6.0 clears both caches whenever a permission is added, removed or
-updated. `ehcache.xml` now replicates their removals over JGroups, and the other nodes clear
-theirs too. A portal with its own `ehcache.xml` needs the JGroups replicator on both caches,
-with `replicatePuts=false, replicateUpdates=false, replicateRemovals=true` (see uPortal's
-copy). Each permission change now costs a round of fresh permission checks, on every
-node.
+soon as the removal arrives.** Each node caches its permission decisions in
+`AuthorizationImpl.PRINCIPAL_HAS_PERMISSION` (180 s) and
+`AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT` (300 s). uPortal 6.0 clears both caches
+whenever a permission is added, removed or updated. `ehcache.xml` now replicates their removals over
+JGroups, and the other nodes clear theirs too. A portal with its own `ehcache.xml` needs the JGroups
+replicator on both caches, with `replicatePuts=false, replicateUpdates=false,
+replicateRemovals=true` (see uPortal's copy). Each permission change now costs a round of fresh
+permission checks, on every node.
 
 An answer from before a permission change isn't used after it. This applies at once on the node that
 made the change. The removal is sent to the other nodes asynchronously, and it applies there as soon
@@ -1577,7 +1575,14 @@ The cached answers are also refreshed after an import of permissions and after a
 you have your own copy of `importExportContext.xml`, take over the class `PermissionImporter` and its
 `authorizationService` property for the beans `permissionSet31Importer`, `permissionSet50Importer`
 and `permission26Importer`. Code of your own that writes to `UP_PERMISSION` without
-`IAuthorizationService` has to call its new method `forgetPermissionDecisions()`.
+`IAuthorizationService` has to call its new method `forgetPermissionDecisions()`. The default of that
+method does nothing. An `IAuthorizationService` of your own that caches permissions needs its own
+version of it, and one that wraps uPortal's has to pass the call on.
+
+An import from the command line runs in its own JVM. With `ehcache-no-jgroups.xml` a running portal
+isn't told about it, so restart the portal after you import permissions. With uPortal's `ehcache.xml`
+the import joins the JGroups cluster and sends its removals to the running nodes, if it uses the same
+database and can connect to their JGroups ports.
 
 In your own `ehcache.xml`:
 
