@@ -99,6 +99,6 @@ restore.
 | MOD-I534 | **Fixed** on `fix/layout-action-errors-r2` in both repositories. |
 | MOD-I535 | **Fixed** on `fix/layout-action-errors-r2`. |
 | MOD-I574 | Still **open**, add: two layout actions of one session no longer overlap (`fix/layout-action-errors-r2`). A render that loads the layout again during an action still can. |
-| MOD-I? | API. `FavoritesService`, `FavoritesEditController` and `UserLocaleHelper` change the layout outside the action lock of `UpdatePreferencesServlet`, and a failing action can drop their unsaved change. **Open.** |
-| MOD-I? | API. `updateAttributes` writes its structure attributes before the layout's save, and a failed save doesn't take them back. **Open.** |
-| MOD-I? | UI. `window.up.notify` shows a message for five seconds without a `role`, so a screen reader doesn't read it. **Open.** |
+| MOD-I603 | API. `FavoritesService`, `FavoritesEditController` and `UserLocaleHelper` change the layout outside the action lock of `UpdatePreferencesServlet`, and a failing action can drop their unsaved change. **Open.** |
+| MOD-I604 | API. `updateAttributes` writes its structure attributes before the layout's save, and a failed save doesn't take them back. **Open.** |
+| MOD-I605 | UI. `window.up.notify` shows a message for five seconds without a `role`, so a screen reader doesn't read it. **Open.** |

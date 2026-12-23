@@ -57,9 +57,9 @@ The assertions at the end of that test have to be swapped on `test/admin-portlet
   in place of `cluster=local`. The lines in `cluster-cache-modes.txt` stay `remove`.
 * `ParentGroupsCacheGuard` uses Spring's `Cache` only, so it works with either provider.
 
-## Proposed LOG rows (MOD-I?)
+## LOG rows
 
 | Row | Area | Issue | Proposed status |
 | --- | --- | --- | --- |
-| MOD-I? | Groups | After a change of a group's members, the portal showed the old groups of a member for some minutes. Portlet Administration seemed not to store a category. | Fixed on `fix/portlet-admin-categories`. Upstream has it since 4.3.0, and in a second cache since 5.15.0. |
-| MOD-I? | Groups, cluster | The store's caches of parent groups didn't send removals to the other nodes. | Fixed on the same branch. A read on another node during a change can still store old groups. |
+| MOD-I596 | Groups | After a change of a group's members, the portal showed the old groups of a member for some minutes. Portlet Administration seemed not to store a category. | Fixed on `fix/portlet-admin-categories`. Upstream has it since 4.3.0, and in a second cache since 5.15.0. |
+| MOD-I597 | Groups, cluster | The store's caches of parent groups didn't send removals to the other nodes. | Fixed on the same branch. A read on another node during a change can still store old groups. |

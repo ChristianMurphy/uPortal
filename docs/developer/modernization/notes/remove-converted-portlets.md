@@ -101,7 +101,7 @@ The runs of 415f7c0fe (uPortal) and 2974f6fa2 (uPortal-start):
 | --- | --- | --- |
 | uPortal CI | 51237836699 | passed |
 | DB integration | 51237848034 | passed |
-| DB copy tool | 51237845224 | failed in `postgres,sqlserver,oracle`: SQL Server refused to drop a test database after `noNextIdAboveTheLargestLongFailsTheRun`. The cause isn't known, and branch `test/sqlserver-drop-in-use` looks for it |
+| DB copy tool | 51237845224 | failed in `postgres,sqlserver,oracle`: SQL Server refused to drop a test database after `noNextIdAboveTheLargestLongFailsTheRun`. Run 51230222702 of the first version failed the same way, and run 38149727101 of October did in `CopyFaultIT`, before this branch. The cause isn't known, and branch `test/sqlserver-drop-in-use` looks for it |
 | uPortal-start CI | 51237847433 | passed |
 | Integration | 51237852002 | passed |
 | HTTP replay | 51237854953 | passed |
@@ -112,5 +112,5 @@ The runs of 415f7c0fe (uPortal) and 2974f6fa2 (uPortal-start):
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
 | MOD-I133 (update) | Data upgrade | The conversion of definitions that belong to replaced portlets is built, for the import and the copy tool, with one class of rules. | **Fixed**. The importer converts instead of a new data version |
-| MOD-I? | Portlets | Favorites, Popular Portlets, Reset My Layout, Self-Edit Account, Session Timeout, User Locale and Background Preference are deleted. `portlet.xml` has seven portlets fewer, and `flows` three flows fewer. | **Done** |
-| MOD-I? | Portlets | The `update-password` flow has no caller and creates a class that doesn't exist. | Open. Delete it with `portlets.account.selfedit` |
+| MOD-I601 | Portlets | Favorites, Popular Portlets, Reset My Layout, Self-Edit Account, Session Timeout, User Locale and Background Preference are deleted. `portlet.xml` has seven portlets fewer, and `flows` three flows fewer. | **Done** |
+| MOD-I602 | Portlets | The `update-password` flow has no caller and creates a class that doesn't exist. | Open. Delete it with `portlets.account.selfedit` |

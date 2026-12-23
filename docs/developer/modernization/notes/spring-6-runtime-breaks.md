@@ -111,8 +111,8 @@ On JDK 21, at the last code commit:
 
 | ID | Row |
 | --- | --- |
-| MOD-I? | `TransactionManagerCachingTransactionInterceptor` is gone, and Spring caches the transaction managers. With 4 threads a lookup takes about 16 ns, and took about 310 ns. At the switch only the signature in `DialectAwareTransactionInterceptor` changes. |
-| MOD-I? | Spring 6.2 matches the type arguments of injection points. The aggregation DAOs are injected through a wildcard, and `GenericInjectionPointsTest` fails on a new mismatch. |
-| MOD-I? | Since Spring 6, `getMessage()` of a Spring exception leaves out the cause. Log lines that print only the message add the root cause, or log the stack trace. Answers of the PAGS API have a fixed text. |
-| MOD-I? | Cernunnos no longer brings JavaMail 1.4.1. The `exclude` lines keep their `javax` names after the switch. |
-| MOD-I? | The attribute swapper stores a serializable copy of the attribute names, so flows opened after a swap no longer fail. |
+| MOD-I591 | `TransactionManagerCachingTransactionInterceptor` is gone, and Spring caches the transaction managers. With 4 threads a lookup takes about 16 ns, and took about 310 ns. At the switch only the signature in `DialectAwareTransactionInterceptor` changes. |
+| MOD-I592 | Spring 6.2 matches the type arguments of injection points. The aggregation DAOs are injected through a wildcard, and `GenericInjectionPointsTest` fails on a new mismatch. |
+| MOD-I593 | Since Spring 6, `getMessage()` of a Spring exception leaves out the cause. Log lines that print only the message add the root cause, or log the stack trace. Answers of the PAGS API have a fixed text. |
+| MOD-I594 | Cernunnos no longer brings JavaMail 1.4.1. The `exclude` lines keep their `javax` names after the switch. |
+| MOD-I595 | The attribute swapper stores a serializable copy of the attribute names, so flows opened after a swap no longer fail. |

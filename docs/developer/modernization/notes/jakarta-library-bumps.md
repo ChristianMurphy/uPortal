@@ -75,13 +75,13 @@ reads its methods.
 
 ## Proposed rows
 
-* **MOD-I?**: XML answers of `/api` through XStream: keep or drop at the Jakarta switch. Since
+* **MOD-I598**: XML answers of `/api` through XStream: keep or drop at the Jakarta switch. Since
   Spring 5.3, `/api/groups.xml` and the like answer 404. From reading the mappings, XML is left
   only where a path ends in a variable and its value ends in `.xml`, as in
   `/api/v5-0/people/{username}`. The user `ann.xml` gets XML there by accident. The XML follows from
   the Java classes, and no client of it is known. Dropping it means removing the `MarshallingView`
   bean and XStream together, because one missing library also stops the JSON answers. Open, for
   the owner.
-* **MOD-I?**: `spring-ldap-core-tiger`, `webjars-locator-core` and uPortal-tenants'
+* **MOD-I599**: `spring-ldap-core-tiger`, `webjars-locator-core` and uPortal-tenants'
   `javax.mail` are declared and unused. **Done** on this branch.
-* **MOD-I?**: dom4j 1.6.1 (P5-i). **Done** on this branch: 2.2.0, with the old artifact excluded.
+* **MOD-I600**: dom4j 1.6.1 (P5-i). **Done** on this branch: 2.2.0, with the old artifact excluded.

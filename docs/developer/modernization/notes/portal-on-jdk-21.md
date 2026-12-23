@@ -131,6 +131,6 @@ the version is unchanged. repo.maven.apache.org answered 429 here. PR 450 needs 
 
 | ID | Area | Finding | Status |
 | --- | --- | --- | --- |
-| MOD-I? | JDK 21 | P4-2 moves the portal and its CI jobs to JDK 21, and uPortal is compiled with `--release 21`, as ADR 0002 and 0003 say | **Fixed** (`build/portal-on-jdk-21`). Closes MOD-I367: the reference recording stays on 11 |
-| MOD-I? | JDK 25 | The CalendarPortlet and NewsReaderPortlet imports fail on JDK 25: `js-engine-1.1-jdk14.jar` registers a Rhino engine without Rhino, and `ScriptEngineManager` no longer skips it | **Open**, for P6 |
-| MOD-I? | Tests | `InvalidationClusterTest.aRemovalByTagRemovesTheTaggedEntriesOnEveryNode` waits for one of two removed entries and checks the other at once (uPortal run 51225523528, job 158226079043) | **Open.** Wait for both |
+| MOD-I589 | JDK 21 | P4-2 moves the portal and its CI jobs to JDK 21, and uPortal is compiled with `--release 21`, as ADR 0002 and 0003 say | **Fixed** (`build/portal-on-jdk-21`). Closes MOD-I367: the reference recording stays on 11 |
+| MOD-I590 | JDK 25 | The CalendarPortlet and NewsReaderPortlet imports fail on JDK 25: `js-engine-1.1-jdk14.jar` registers a Rhino engine without Rhino, and `ScriptEngineManager` no longer skips it | **Open**, for P6 |
+| MOD-I588 | Tests | `InvalidationClusterTest.aRemovalByTagRemovesTheTaggedEntriesOnEveryNode` waits for one of two removed entries and checks the other at once (uPortal run 51225523528, job 158226079043) | **Fixed** in landing 28 |
