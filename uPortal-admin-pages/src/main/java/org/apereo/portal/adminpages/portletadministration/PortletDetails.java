@@ -189,7 +189,6 @@ public class PortletDetails implements Serializable {
             publish = read("publishDate", publishDate, publishTime, errors);
             checkFuture("publishDate", publish, now, "auto.publish.date.must.be.future", errors);
         }
-        form.setPublishDate(null);
         form.setPublishDateTime(publish != null ? Date.from(publish.toInstant()) : null);
 
         ZonedDateTime expiration = null;
@@ -199,7 +198,6 @@ public class PortletDetails implements Serializable {
             checkFuture(
                     "expirationDate", expiration, now, "auto.expire.date.must.be.future", errors);
         }
-        form.setExpirationDate(null);
         form.setExpirationDateTime(expiration != null ? Date.from(expiration.toInstant()) : null);
     }
 
