@@ -76,24 +76,22 @@ public class PermissionAssignments {
     public List<JsonPermission> getAssignmentsOnTarget(String target, boolean includeInherited) {
         Set<UniquePermission> directAssignments = new HashSet<>();
 
-        // first get the permissions explicitly set for this principal
-        IPermission[] directPermissions = permissionStore.select(null, null, null, target, null);
-        for (IPermission permission : directPermissions) {
-            directAssignments.add(
-                    new UniquePermission(
-                            permission.getOwner(),
-                            permission.getActivity(),
-                            permission.getPrincipal(),
-                            false));
-        }
-
         JsonEntityBean entity = groupListHelper.getEntityForPrincipal(target);
         Set<UniquePermission> inheritedAssignments = new HashSet<>();
         List<JsonPermission> permissions = new ArrayList<>();
         if (entity != null) {
-            IAuthorizationPrincipal p =
-                    this.authorizationService.newPrincipal(
-                            entity.getId(), entity.getEntityType().getClazz());
+            IAuthorizationPrincipal p = getPrincipal(entity);
+
+            // A permission is stored with the key of its target, not with the principal string
+            for (IPermission permission :
+                    permissionStore.select(null, null, null, p.getKey(), null)) {
+                directAssignments.add(
+                        new UniquePermission(
+                                permission.getOwner(),
+                                permission.getActivity(),
+                                permission.getPrincipal(),
+                                false));
+            }
 
             if (includeInherited) {
                 IGroupMember member = GroupService.getGroupMember(p.getKey(), p.getType());
@@ -164,9 +162,7 @@ public class PermissionAssignments {
 
         Set<UniquePermission> directAssignments = new HashSet<>();
 
-        IAuthorizationPrincipal p =
-                authorizationService.newPrincipal(
-                        entity.getId(), entity.getEntityType().getClazz());
+        IAuthorizationPrincipal p = getPrincipal(entity);
 
         // first get the permissions explicitly set for this principal
         IPermission[] directPermissions =
@@ -218,6 +214,13 @@ public class PermissionAssignments {
         Collections.sort(result);
 
         return result;
+    }
+
+    /** The class of a group's entity type is the class of its members, such as {@code IPerson}. */
+    private IAuthorizationPrincipal getPrincipal(JsonEntityBean entity) {
+        final EntityEnum type = entity.getEntityType();
+        return authorizationService.newPrincipal(
+                entity.getId(), type.isGroup() ? IEntityGroup.class : type.getClazz());
     }
 
     private JsonPermission getPermissionForPrincipal(
