@@ -109,7 +109,9 @@ public class MediatingFactoryBean<T> extends AbstractFactoryBean<T> implements B
                     this.logger.info(
                             msg
                                     + " "
-                                    + NestedExceptionUtils.getMostSpecificCause(e).getMessage()
+                                    + e
+                                    + ", root cause: "
+                                    + NestedExceptionUtils.getMostSpecificCause(e)
                                     + " (enable debug for stack trace)");
                 }
             }

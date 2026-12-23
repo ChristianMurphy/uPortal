@@ -16,7 +16,7 @@ package org.apereo.portal.spring.beans.factory;
 
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.endsWith;
+import static org.mockito.ArgumentMatchers.matches;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
@@ -58,6 +58,11 @@ public class MediatingFactoryBeanTest {
         factoryBean.afterPropertiesSet();
 
         assertEquals("value", factoryBean.getObject());
-        verify(logger).info(endsWith("('broken'):  no such host (enable debug for stack trace)"));
+        verify(logger)
+                .info(
+                        matches(
+                                "(?s).*org\\.springframework\\.beans\\.factory\\.BeanCreationException: .*"
+                                        + ", root cause: java\\.lang\\.IllegalStateException: no such host"
+                                        + " \\(enable debug for stack trace\\)"));
     }
 }
