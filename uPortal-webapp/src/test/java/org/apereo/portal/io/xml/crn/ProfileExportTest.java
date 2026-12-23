@@ -15,6 +15,7 @@
 package org.apereo.portal.io.xml.crn;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -23,6 +24,7 @@ import javax.sql.DataSource;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.om.IStylesheetDescriptor;
+import org.apereo.portal.layout.om.IStylesheetUserPreferences;
 import org.apereo.portal.test.BasePortalJpaDaoTest;
 import org.apereo.portal.utils.Tuple;
 import org.danann.cernunnos.runtime.PojoTask;
@@ -143,5 +145,27 @@ public class ProfileExportTest extends BasePortalJpaDaoTest {
         assertEquals("The profile Zoë uses", profile.elementText("description"));
         assertEquals("DLMTabsColumns", profile.element("structure").attributeValue("name"));
         assertEquals("Respondr", profile.element("theme").attributeValue("name"));
+    }
+
+    @Test
+    public void exportsAThemeStylesheetParameter() {
+        this.execute(
+                () -> {
+                    final IStylesheetDescriptor theme =
+                            stylesheetDescriptorDao.getStylesheetDescriptorByName("Respondr");
+                    final IStylesheetUserPreferences preferences =
+                            stylesheetUserPreferencesDao.createStylesheetUserPreferences(
+                                    theme, 42, 1);
+                    preferences.setStylesheetParameter("skin", "mySkin");
+                    stylesheetUserPreferencesDao.storeStylesheetUserPreferences(preferences);
+                    return null;
+                });
+
+        final Element profile =
+                this.execute(() -> exporter().exportData("fixture-zoe|default").second);
+        final Element parameter = profile.element("theme").element("parameter");
+        assertNotNull("the theme parameter is not exported", parameter);
+        assertEquals("skin", parameter.elementText("name"));
+        assertEquals("mySkin", parameter.elementText("value"));
     }
 }

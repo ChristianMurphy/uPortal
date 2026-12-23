@@ -80,7 +80,7 @@
                                                         </for-each>
                                                     </if>
                                                     <if test="${groovy(themeStylesheetPrefs != null)}">
-                                                        <for-each attribute-name="paramEntry" items="${groovy(themeStylesheetPrefs.populateStylesheetParameters(new java.util.LinkedHashMap()).entrySet())}">
+                                                        <for-each attribute-name="paramEntry" items="${groovy(themeStylesheetPrefs.populateStylesheetParameters(new org.apereo.portal.utils.MapPopulator()).getMap().entrySet())}">
                                                             <append-node parent="${singleNode(theme)}">
                                                                 <parameter>
                                                                     <name>${groovy(paramEntry.getKey())}</name>
