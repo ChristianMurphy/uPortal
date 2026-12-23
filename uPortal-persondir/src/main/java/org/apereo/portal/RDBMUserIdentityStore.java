@@ -180,7 +180,7 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                                                 IPerson.class.getName()),
                                         "No ENTITY_TYPE_ID in UP_ENTITY_TYPE for IPerson");
 
-                        // Takes effect after the outermost transaction, also when that fails
+                        // Now, and again after the outermost transaction, also when that fails
                         authorizationService.forgetPermissionDecisions();
                         jdbcOperations.update(
                                 "DELETE FROM UP_PERMISSION WHERE PRINCIPAL_KEY=? AND PRINCIPAL_TYPE=?",
