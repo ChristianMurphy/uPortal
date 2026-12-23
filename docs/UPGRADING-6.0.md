@@ -2243,3 +2243,32 @@ Browsers and proxies now follow the portlet's settings. Under uPortal 5 a shared
 already store these responses until their `Expires`. Now it keeps a `private` one out of its
 shared cache, and stores a `public` one for its `max-age`. Make sure that no portlet of yours with
 per-user data in its resources sets `cache-scope` to `public`. A portlet with an `expiration-cache` of 0 doesn't send caching headers, as before.
+
+## Toggle Resources Aggregation is an admin page
+
+The Toggle Resources Aggregation portlet is now a server-rendered page at
+`/uPortal/admin/toggle-resources-aggregation`. The last part of the URL is the fname of the portlet
+definition. It is the first of uPortal's admin portlets to become a page. They all follow the same rules, which the
+[admin pages guide](developer/admin-pages/README.md) explains.
+
+You don't have to change anything for the page to work:
+
+* The portlet definition, its permissions and its place in layouts stay as they are. Don't delete
+  the definition, because it says who may use the page.
+* `/p/toggle-resources-aggregation`, favorites, search results and the Portal Administration links
+  lead to the page.
+* A user without permission gets 403 at the page's own URL. At `/p/toggle-resources-aggregation` they
+  get their home page, as before.
+
+Check these points:
+
+* A proxy or a rule in front of the portal that lists its paths has to let `/uPortal/admin/` through.
+  The portal had nothing under that path before.
+* The flow `WEB-INF/flows/toggle-resources-aggregation/` and the context
+  `ToggleResourcesAggregation-portlet.xml` are gone. A site that changed the JSP moves its change to
+  a copy of the page's template. In uPortal-start the copy is
+  `overlays/uPortal/src/main/resources/admin-pages/toggle-resources-aggregation/show.html`.
+* A tab that has the portlet in its layout showed the form before. It now shows a link to the page.
+* The page needs Chrome or Edge 111, Firefox 123, or Safari 16.4. An older browser shows the portal
+  page with nothing in it. uPortal supports the latest version of each browser and the one before
+  ([Supported Browsers](SUPPORTED_BROWSERS.md)).
