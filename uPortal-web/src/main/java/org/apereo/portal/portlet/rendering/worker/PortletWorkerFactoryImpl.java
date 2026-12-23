@@ -26,8 +26,8 @@ import org.apereo.portal.portlet.om.IPortletWindowId;
 import org.apereo.portal.portlet.registry.IPortletEntityRegistry;
 import org.apereo.portal.portlet.registry.IPortletWindowRegistry;
 import org.apereo.portal.portlet.rendering.IPortletRenderer;
-import org.apereo.portal.portlet.rendering.webcomponent.WebComponentChannelRenderer;
-import org.apereo.portal.portlet.rendering.webcomponent.WebComponentRenderExecutionWorker;
+import org.apereo.portal.portlet.rendering.channel.PortalChannelRenderExecutionWorker;
+import org.apereo.portal.portlet.rendering.channel.PortalChannelRenderer;
 import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,7 +49,7 @@ public class PortletWorkerFactoryImpl implements IPortletWorkerFactory {
     private IUserInstanceManager userInstanceManager;
     private IPortletEntityRegistry portletEntityRegistry;
     private IPortletWindowRegistry portletWindowRegistry;
-    private WebComponentChannelRenderer webComponentChannelRenderer;
+    private List<PortalChannelRenderer> channelRenderers;
 
     public void setErrorPortletFName(String errorPortletFName) {
         this.errorPortletFName = errorPortletFName;
@@ -71,9 +71,8 @@ public class PortletWorkerFactoryImpl implements IPortletWorkerFactory {
     }
 
     @Autowired
-    public void setWebComponentChannelRenderer(
-            WebComponentChannelRenderer webComponentChannelRenderer) {
-        this.webComponentChannelRenderer = webComponentChannelRenderer;
+    public void setChannelRenderers(List<PortalChannelRenderer> channelRenderers) {
+        this.channelRenderers = channelRenderers;
     }
 
     @Autowired
@@ -159,10 +158,12 @@ public class PortletWorkerFactoryImpl implements IPortletWorkerFactory {
             throw new RuntimeException(
                     "Failed to retrieve the specified PortletWindow:  " + portletWindowId);
         }
-        if (webComponentChannelRenderer.isWebComponent(portletWindow)) {
-            // Web-component channels are rendered by the portal, not the portlet container
-            return new WebComponentRenderExecutionWorker(
-                    webComponentChannelRenderer, request, response, portletWindow);
+        for (final PortalChannelRenderer channelRenderer : channelRenderers) {
+            if (channelRenderer.supports(portletWindow)) {
+                // The portal renders this channel, not the portlet container
+                return new PortalChannelRenderExecutionWorker(
+                        channelRenderer, request, response, portletWindow);
+            }
         }
         return new PortletRenderExecutionWorker(
                 portletThreadPool,

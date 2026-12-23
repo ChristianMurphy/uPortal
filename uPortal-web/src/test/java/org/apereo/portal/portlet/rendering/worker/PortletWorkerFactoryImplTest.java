@@ -20,6 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletEntity;
@@ -27,8 +28,8 @@ import org.apereo.portal.portlet.om.IPortletWindow;
 import org.apereo.portal.portlet.om.IPortletWindowId;
 import org.apereo.portal.portlet.registry.IPortletWindowRegistry;
 import org.apereo.portal.portlet.rendering.IPortletRenderer;
-import org.apereo.portal.portlet.rendering.webcomponent.WebComponentChannelRenderer;
-import org.apereo.portal.portlet.rendering.webcomponent.WebComponentRenderExecutionWorker;
+import org.apereo.portal.portlet.rendering.channel.PortalChannelRenderExecutionWorker;
+import org.apereo.portal.portlet.rendering.channel.PortalChannelRenderer;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -38,7 +39,7 @@ public class PortletWorkerFactoryImplTest {
 
     private PortletWorkerFactoryImpl factory;
     private IPortletWindowRegistry windowRegistry;
-    private WebComponentChannelRenderer webComponentChannelRenderer;
+    private PortalChannelRenderer channelRenderer;
     private MockHttpServletRequest request;
     private MockHttpServletResponse response;
     private IPortletWindowId windowId;
@@ -47,7 +48,7 @@ public class PortletWorkerFactoryImplTest {
     @Before
     public void setUp() {
         windowRegistry = mock(IPortletWindowRegistry.class);
-        webComponentChannelRenderer = mock(WebComponentChannelRenderer.class);
+        channelRenderer = mock(PortalChannelRenderer.class);
         request = new MockHttpServletRequest();
         response = new MockHttpServletResponse();
         windowId = mock(IPortletWindowId.class);
@@ -63,20 +64,20 @@ public class PortletWorkerFactoryImplTest {
 
         factory = new PortletWorkerFactoryImpl();
         factory.setPortletWindowRegistry(windowRegistry);
-        factory.setWebComponentChannelRenderer(webComponentChannelRenderer);
+        factory.setChannelRenderers(List.of(mock(PortalChannelRenderer.class), channelRenderer));
         factory.setPortletThreadPool(mock(ExecutorService.class));
         factory.setPortletRenderer(mock(IPortletRenderer.class));
         factory.setExecutionInterceptors(Collections.emptyList());
     }
 
     @Test
-    public void rendersWebComponentChannelsWithoutThePortletContainer() {
-        when(webComponentChannelRenderer.isWebComponent(window)).thenReturn(true);
+    public void rendersChannelsWithARendererWithoutThePortletContainer() {
+        when(channelRenderer.supports(window)).thenReturn(true);
 
         final IPortletRenderExecutionWorker worker =
                 factory.createRenderWorker(request, response, windowId);
 
-        assertTrue(worker instanceof WebComponentRenderExecutionWorker);
+        assertTrue(worker instanceof PortalChannelRenderExecutionWorker);
     }
 
     @Test

@@ -29,6 +29,8 @@ import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletEntity;
 import org.apereo.portal.portlet.om.IPortletPreference;
 import org.apereo.portal.portlet.om.IPortletWindow;
+import org.apereo.portal.portlet.rendering.channel.PortalChannelRenderExecutionWorker;
+import org.apereo.portal.portlet.rendering.channel.PortalChannelRenderer;
 import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.jspecify.annotations.Nullable;
@@ -55,12 +57,12 @@ import org.springframework.web.util.HtmlUtils;
  *
  * <p>A module script is emitted only for the first channel that needs it in a request, so a module
  * loads once per page even when its channel is placed several times. Channels are rendered in page
- * order (see {@link WebComponentRenderExecutionWorker}), so that first channel is the first on the
+ * order (see {@link PortalChannelRenderExecutionWorker}), so that first channel is the first on the
  * page. A minimized channel renders nothing, like a portlet that honours the minimized window
  * state.
  */
 @Component
-public class WebComponentChannelRenderer {
+public class WebComponentChannelRenderer implements PortalChannelRenderer {
 
     /** Request attribute holding the module URLs already emitted in the current request. */
     static final String EMITTED_MODULES_ATTRIBUTE =
@@ -79,7 +81,8 @@ public class WebComponentChannelRenderer {
     }
 
     /** True when the window shows a web-component channel. */
-    public boolean isWebComponent(IPortletWindow portletWindow) {
+    @Override
+    public boolean supports(IPortletWindow portletWindow) {
         return WebComponentChannel.isWebComponent(
                 portletWindow.getPortletEntity().getPortletDefinition());
     }
@@ -89,6 +92,7 @@ public class WebComponentChannelRenderer {
      *
      * @throws IllegalArgumentException if the channel's parameters are invalid
      */
+    @Override
     public String render(HttpServletRequest request, IPortletWindow portletWindow) {
         final WindowState windowState = portletWindow.getWindowState();
         if (WindowState.MINIMIZED.equals(windowState)) {

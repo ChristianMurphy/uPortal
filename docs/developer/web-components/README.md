@@ -64,7 +64,7 @@ the channel's render, and the theme leaves placeholders for the channel's title 
 what the execution manager returns.
 
 The execution manager creates its render workers through `IPortletWorkerFactory`. For a
-web-component channel `PortletWorkerFactoryImpl` returns a `WebComponentRenderExecutionWorker`
+web-component channel `PortletWorkerFactoryImpl` returns a `PortalChannelRenderExecutionWorker`
 instead of a worker that calls the portlet container. That worker:
 
 * does nothing when submitted, and renders on the request thread the first time the execution
