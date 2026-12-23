@@ -4,6 +4,7 @@
 // font size, as shared-styles.ts does for the components (see vite.config.ts).
 @use '../lib/styles/bootstrap';
 @use 'bootstrap/scss/content/lists';
+@use 'bootstrap/scss/forms/check';
 
 // The host defaults of the components (hostStyles in shared-styles.ts)
 :host {
@@ -95,5 +96,14 @@
 
     .selection-basket li {
         margin-block-end: 0.25rem;
+    }
+
+    // A wide table scrolls sideways on a phone and keeps its words whole
+    .table-responsive {
+        overflow-wrap: break-word;
+
+        .form-control {
+            min-width: 10rem;
+        }
     }
 }
