@@ -54,7 +54,7 @@ public class CacheRegionListTest {
                 list(
                         "# comment",
                         "plain = size=10",
-                        "full=size=20, ttl=30,tti=40 , cluster=invalidate, tagged,"
+                        "full=size=20, ttl=30,tti=40 , cluster=invalidate, tagged=person  portlet,"
                                 + " report-when-full, entry-ttl",
                         "times = size=unlimited, cluster=copy, forward-only, keep-on-clear-all");
         final Map<String, CacheRegion> regions = regions(list);
@@ -73,6 +73,7 @@ public class CacheRegionListTest {
         assertEquals(Duration.ofSeconds(40), full.getTimeToIdle());
         assertEquals(ReplicationMode.INVALIDATE, full.getReplication());
         assertNotNull(full.getTagger());
+        assertEquals(new HashSet<>(Arrays.asList("person", "portlet")), full.getTagTypes());
         assertNotNull(full.getEvictionListener());
         assertTrue(full.hasPerEntryExpiry());
 
@@ -86,13 +87,14 @@ public class CacheRegionListTest {
 
     @Test
     public void aSiteChangesOneSettingAndKeepsTheOthers() throws Exception {
-        final CacheRegionList list = list("groups = size=10, ttl=30, cluster=invalidate, tagged");
+        final CacheRegionList list =
+                list("groups = size=10, ttl=30, cluster=invalidate, tagged=person");
         final CacheRegion groups =
                 regions(list.with(Collections.singletonMap("groups", "size=5000"))).get("groups");
         assertEquals(5000, groups.getMaximumSize());
         assertEquals(Duration.ofSeconds(30), groups.getTimeToLive());
         assertEquals(ReplicationMode.INVALIDATE, groups.getReplication());
-        assertNotNull(groups.getTagger());
+        assertEquals(Collections.singleton("person"), groups.getTagTypes());
 
         assertNull(
                 regions(list.with(Collections.singletonMap("groups", "ttl=none")))
@@ -116,7 +118,8 @@ public class CacheRegionListTest {
                 new String[][] {
                     {"maxElements=5", "maxElements=5"},
                     {"tag", "'tag'"},
-                    {"tagged=true", "tagged=true"},
+                    {"cluster=removals, tagged", "tagged=username"},
+                    {"report-when-full=true", "report-when-full=true"},
                     {"size", "'size'"},
                     {"", "''"},
                     {"size=5,", "''"},

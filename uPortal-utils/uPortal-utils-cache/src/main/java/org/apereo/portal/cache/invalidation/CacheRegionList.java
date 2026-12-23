@@ -46,7 +46,9 @@ import org.jspecify.annotations.Nullable;
  *   <li>{@code tti}: the seconds an entry lives after it was last written or read, or {@code none}
  *       (the default)
  *   <li>{@code cluster}: the {@link ReplicationMode} in lower case, {@code local} by default
- *   <li>{@code tagged}: entries can be removed by tag
+ *   <li>{@code tagged}: entries can be removed by tag. A cache with a {@code cluster} setting other
+ *       than {@code local} names the types of its tags, separated by spaces, as in {@code
+ *       tagged=username}
  *   <li>{@code report-when-full}: an entry dropped because the cache is full is reported
  *   <li>{@code entry-ttl}: an entry can have its own time to live
  *   <li>{@code forward-only}: a copied number replaces only a smaller one
@@ -68,7 +70,7 @@ public final class CacheRegionList {
     private static final String FORWARD_ONLY = "forward-only";
     private static final String KEEP_ON_CLEAR_ALL = "keep-on-clear-all";
 
-    private static final List<String> WITH_VALUE = Arrays.asList(SIZE, TTL, TTI, CLUSTER);
+    private static final List<String> WITH_VALUE = Arrays.asList(SIZE, TTL, TTI, CLUSTER, TAGGED);
     private static final List<String> FLAGS =
             Arrays.asList(TAGGED, REPORT_WHEN_FULL, ENTRY_TTL, FORWARD_ONLY, KEEP_ON_CLEAR_ALL);
 
@@ -191,7 +193,8 @@ public final class CacheRegionList {
         if (timeToIdle != null) {
             region.timeToIdle(timeToIdle);
         }
-        region.replication(mode(name, settings.getOrDefault(CLUSTER, "local")));
+        final ReplicationMode mode = mode(name, settings.getOrDefault(CLUSTER, "local"));
+        region.replication(mode);
         if (settings.containsKey(ENTRY_TTL)) {
             region.perEntryExpiry();
         }
@@ -201,8 +204,20 @@ public final class CacheRegionList {
         if (whenFull != null && settings.containsKey(REPORT_WHEN_FULL)) {
             region.onEviction(whenFull);
         }
-        if (tagger != null && settings.containsKey(TAGGED)) {
+        final String tagTypes = settings.get(TAGGED);
+        if (tagTypes != null && tagTypes.isEmpty() && mode != ReplicationMode.LOCAL) {
+            // Without the types, each removal by tag would go to every node for nothing
+            throw new IllegalArgumentException(
+                    "Cache "
+                            + name
+                            + " is not local, so it must name the types of its tags, as in"
+                            + " tagged=username");
+        }
+        if (tagger != null && tagTypes != null) {
             region.taggedBy(tagger);
+            if (!tagTypes.isEmpty()) {
+                region.tagTypes(Arrays.asList(tagTypes.split("\\s+")));
+            }
         }
         return region.build();
     }
