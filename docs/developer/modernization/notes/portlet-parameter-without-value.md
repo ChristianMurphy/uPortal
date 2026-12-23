@@ -34,13 +34,13 @@ All of this ran on HSQLDB. Each of the four places has a test that fails without
 
 ## Also seen
 
-A user's override of a parameter on a portlet of their own is stored, but the next sign-in shows the
-value of the definition again. A store test showed it, and it is so for a parameter with an empty
-value too. It isn't part of this fix.
+A value stored for a parameter of a user's own portlet is never read, because the per-parameter override
+flag was removed in 2010 (a51ff9fa9a, UP-2656). No page of uPortal sets one. This won't be fixed. Storing
+these values could stop later.
 
 ## Proposed LOG rows
 
 | ID | Area | Finding | State |
 | --- | --- | --- | --- |
 | MOD-I? | Layout | A portlet parameter without a value made the save of a layout and the portlet lists fail. | **Fixed** |
-| MOD-I? | Layout | A user's override of a portlet parameter on a portlet of their own isn't read back. | Open |
+| MOD-I? | Layout | A value stored for a parameter of a user's own portlet is never read. No page of uPortal sets one. | Won't fix. Storing these values could stop later |
