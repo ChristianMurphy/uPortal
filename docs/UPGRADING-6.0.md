@@ -1158,7 +1158,10 @@ sizes, lifetimes and replication that `ehcache.xml` last had, except these two:
 
 * `default-update-timestamps-region` now copies its values to the other servers, as
   `AggrEvents.default-update-timestamps-region` does. Without that a server could keep using a
-  cached query result after another server had changed the table.
+  cached query result after another server had changed the table. The price is that for up to 60
+  seconds after a change of a table, the other servers run each cached query of that table again
+  every time in place of using the cached result. Before a change, Hibernate marks the table as
+  changed 60 seconds in the future, and the other servers keep that later time.
 * `org.jasig.cas.client.proxy.EhcacheBackedProxyGrantingTicketStorageImpl.cache` is gone with the
   class that used it.
 
