@@ -16,20 +16,24 @@ package org.apereo.portal.io.xml.portlet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
+import ch.qos.logback.core.AppenderBase;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import javax.persistence.EntityManager;
 import javax.persistence.EntityManagerFactory;
+import javax.persistence.EntityNotFoundException;
 import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.hibernate.StaleCollectionReloadIntegrator;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
@@ -46,6 +50,11 @@ import org.hibernate.Session;
 import org.hibernate.cache.spi.access.CollectionDataAccess;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.engine.spi.SharedSessionContractImplementor;
+import org.hibernate.event.service.spi.EventListenerGroup;
+import org.hibernate.event.service.spi.EventListenerRegistry;
+import org.hibernate.event.spi.EventType;
+import org.hibernate.event.spi.LoadEventListener;
+import org.hibernate.event.spi.PreLoadEventListener;
 import org.hibernate.persister.collection.CollectionPersister;
 import org.junit.After;
 import org.junit.Before;
@@ -80,6 +89,7 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
     @Autowired private IPortletTypeDao portletTypeDao;
     @Autowired private IPortletDefinitionDao portletDefinitionDao;
 
+    private final List<Runnable> cleanups = new ArrayList<>();
     private EntityManagerFactory emf;
     private SessionFactoryImplementor sessionFactory;
     private ExternalPortletDefinitionUnmarshaller unmarshaller;
@@ -101,6 +111,7 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
 
     @After
     public void evictCache() {
+        cleanups.forEach(Runnable::run);
         sessionFactory.getCache().evictAllRegions();
     }
 
@@ -254,20 +265,97 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
     @Test
     public void aNodeThatCachedTheIdOfADeletedRowReadsTheLifecycleAgain() {
         final long id = createDefinitionWithAStaleLifecycle();
-        final ListAppender<ILoggingEvent> log = new ListAppender<>();
+        final List<String> log = startLog();
+        assertEquals(PortletLifecycleState.APPROVED, stateOnThisNode(id));
+        assertEquals(PortletLifecycleState.APPROVED, stateOnThisNode(id));
+        assertEquals(log.toString(), 1, log.size());
+        assertTrue(log.get(0), log.get(0).contains(".lifecycleEntries of " + id + " "));
+    }
+
+    /** Another request, or a replicated removal, evicts the entry after this one has read it. */
+    @Test
+    public void anEntryEvictedWhileItIsReadIsReadAgainToo() {
+        final long id = createDefinitionWithAStaleLifecycle();
+        final AtomicInteger loads = new AtomicInteger();
+        // Loading the row comes after reading its id from the cache, and before the failure
+        final LoadEventListener evictOnLoad =
+                (event, type) -> {
+                    if (PortletLifecycleEntryImpl.class
+                            .getName()
+                            .equals(event.getEntityClassName())) {
+                        loads.incrementAndGet();
+                        sessionFactory
+                                .getCache()
+                                .evictCollectionData(lifecyclePersister().getRole(), id);
+                    }
+                };
+        prependListener(EventType.LOAD, evictOnLoad);
+
+        assertEquals(PortletLifecycleState.APPROVED, stateOnThisNode(id));
+        assertTrue("evicted during the read", loads.get() > 0);
+    }
+
+    /** A row that can't be read from the database either. */
+    @Test
+    public void aLastingFaultIsLoggedOnceForEachRequest() {
+        final long id = createDefinitionWithAStaleLifecycle();
+        final AtomicInteger reads = new AtomicInteger();
+        final PreLoadEventListener fault =
+                event -> {
+                    if (event.getEntity() instanceof PortletLifecycleEntryImpl) {
+                        reads.incrementAndGet();
+                        throw new EntityNotFoundException("from the test");
+                    }
+                };
+        prependListener(EventType.PRE_LOAD, fault);
+        final List<String> log = startLog();
+
+        // The first request finds the stale entry, and the second one no entry at all
+        for (int request = 1; request <= 2; request++) {
+            final EntityManager em = emf.createEntityManager();
+            try {
+                assertNull(em.find(PortletDefinitionImpl.class, id));
+            } finally {
+                em.close();
+            }
+            assertEquals("log lines after request " + request, request, log.size());
+        }
+        assertEquals("reads from the database", 2, reads.get());
+    }
+
+    /** The messages that the reload logs until the end of the test. */
+    private List<String> startLog() {
+        final List<String> messages = new ArrayList<>();
+        final AppenderBase<ILoggingEvent> appender =
+                new AppenderBase<ILoggingEvent>() {
+                    @Override
+                    protected void append(ILoggingEvent event) {
+                        messages.add(event.getFormattedMessage());
+                    }
+                };
         final Logger logger =
                 (Logger) LoggerFactory.getLogger(StaleCollectionReloadIntegrator.class);
-        log.start();
-        logger.addAppender(log);
-        try {
-            assertEquals(PortletLifecycleState.APPROVED, stateOnThisNode(id));
-            assertEquals(PortletLifecycleState.APPROVED, stateOnThisNode(id));
-        } finally {
-            logger.detachAppender(log);
-        }
-        assertEquals(log.list.toString(), 1, log.list.size());
-        final String message = log.list.get(0).getFormattedMessage();
-        assertTrue(message, message.contains(".lifecycleEntries of " + id + " "));
+        appender.start();
+        logger.addAppender(appender);
+        cleanups.add(() -> logger.detachAppender(appender));
+        return messages;
+    }
+
+    /** Adds the listener in front of Hibernate's own until the end of the test. */
+    private <T> void prependListener(EventType<T> type, T listener) {
+        final EventListenerGroup<T> group =
+                sessionFactory
+                        .getServiceRegistry()
+                        .getService(EventListenerRegistry.class)
+                        .getEventListenerGroup(type);
+        final List<T> before = new ArrayList<>();
+        group.listeners().forEach(before::add);
+        cleanups.add(
+                () -> {
+                    group.clearListeners();
+                    before.forEach(group::appendListener);
+                });
+        group.prependListener(listener);
     }
 
     @Test
