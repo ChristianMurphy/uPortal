@@ -15,7 +15,6 @@
 package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
@@ -27,7 +26,9 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +49,7 @@ import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.cache.invalidation.ReplicationMode;
 import org.apereo.portal.cache.invalidation.TwoLinkedServers;
+import org.apereo.portal.events.aggr.login.LoginPortalEventAggregator;
 import org.hibernate.Session;
 import org.hibernate.cache.CacheException;
 import org.hibernate.cache.spi.access.CollectionDataAccess;
@@ -234,6 +236,7 @@ public class HibernateCacheRegionsTest {
     public void theKeysOfEverySentRegionReachTheOtherServer() {
         try (TwoLinkedServers servers = new TwoLinkedServers()) {
             final Set<String> checked = new TreeSet<>();
+            final List<String> emptied = new ArrayList<>();
             for (final Map.Entry<String, String> unit : UNITS.entrySet()) {
                 final EntityManagerFactory entityManagerFactory =
                         boot(unit.getKey(), unit.getValue(), servers.a());
@@ -245,26 +248,33 @@ public class HibernateCacheRegionsTest {
                                         if (servers.a().getCache(name).getRegion().getReplication()
                                                 != ReplicationMode.LOCAL) {
                                             checked.add(name);
-                                            assertRemovedOnB(servers, name, key);
+                                            if (!removedAloneOnB(servers, name, key)) {
+                                                emptied.add(name + " for " + key);
+                                            }
                                         }
                                     });
                 } finally {
                     entityManagerFactory.close();
                 }
             }
+            assertEquals(
+                    "Regions emptied, as the other server refused the key",
+                    Collections.emptyList(),
+                    emptied);
             assertTrue("Checked only these: " + checked, checked.size() >= 60);
         }
     }
 
-    private static void assertRemovedOnB(TwoLinkedServers servers, String name, Object key) {
+    /** Whether B removed the key's entry and kept the others. */
+    private static boolean removedAloneOnB(TwoLinkedServers servers, String name, Object key) {
         final InvalidatingCache b = servers.b().getCache(name);
         b.put(key, "old");
         b.put("another entry", "kept");
         servers.a().getCache(name).evict(key);
         servers.deliver();
         assertNull(name + " removes " + key, b.get(key));
-        // An emptied cache would hide a key that the other server could not read
-        assertNotNull(name + " was emptied for " + key, b.get("another entry"));
+        // B empties a cache when it can't read the key
+        return b.get("another entry") != null;
     }
 
     /** Region -> a key as Hibernate builds it, for entities, collections and natural ids. */
@@ -327,7 +337,8 @@ public class HibernateCacheRegionsTest {
         } else if (java == LocalTime.class) {
             return LocalTime.of(3, 4);
         } else if (java == Class.class) {
-            return String.class;
+            // The only classes in a natural id are the aggregators'
+            return LoginPortalEventAggregator.class;
         } else if (java.isEnum()) {
             return java.getEnumConstants()[0];
         }
