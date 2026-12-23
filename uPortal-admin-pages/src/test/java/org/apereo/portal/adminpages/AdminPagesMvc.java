@@ -21,6 +21,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -102,6 +103,7 @@ public final class AdminPagesMvc {
     /** Each definition's ID, which is its fname here, and the users who may see it. */
     private final Map<String, Set<String>> usersByDefinition = new HashMap<>();
 
+    private final List<Class<?>> controllers = new ArrayList<>();
     private final MockServletContext servletContext = new MockServletContext();
     private final MockHttpSession session = new MockHttpSession();
     private final HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
@@ -155,6 +157,15 @@ public final class AdminPagesMvc {
     /** Adds a service, usually a mock, that the page's controller asks for. */
     public <T> AdminPagesMvc withBean(Class<T> type, T bean) {
         return withBean(type.getName(), type, bean);
+    }
+
+    /**
+     * Adds a controller that no page of the portal has, to test a part that pages share. It has to
+     * be outside the package {@code org.apereo.portal.adminpages}, whose controllers are pages.
+     */
+    public AdminPagesMvc withController(Class<?> controller) {
+        controllers.add(controller);
+        return this;
     }
 
     private <T> AdminPagesMvc withBean(String name, Class<T> type, T bean) {
@@ -255,6 +266,7 @@ public final class AdminPagesMvc {
             context.setParent(root);
             context.setServletContext(servletContext);
             context.register(AdminPagesConfiguration.class);
+            controllers.forEach(context::register);
             context.addBeanFactoryPostProcessor(
                     factory -> {
                         for (final String name : factory.getBeanNamesForType(Object.class)) {
