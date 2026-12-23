@@ -90,6 +90,11 @@ public class PortalPermissionEvaluator implements PermissionEvaluator {
                             + targetDomainObject.getClass());
         }
 
+        if (activity == null) {
+            // Nothing to see, such as an entity that doesn't exist
+            return false;
+        }
+
         logger.trace(
                 "In hasPermission() - principal=[{}], owner=[{}], activity=[{}], targetId=[{}] ",
                 principal,
@@ -97,14 +102,8 @@ public class PortalPermissionEvaluator implements PermissionEvaluator {
                 activity.getActivityFname(),
                 targetId);
 
-        if (activity != null) {
-            final boolean hasPermission =
-                    principal.hasPermission(
-                            activity.getOwnerFname(), activity.getActivityFname(), targetId);
-            return hasPermission;
-        } else {
-            return false;
-        }
+        return principal.hasPermission(
+                activity.getOwnerFname(), activity.getActivityFname(), targetId);
     }
 
     @Override

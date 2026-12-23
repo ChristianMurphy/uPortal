@@ -320,6 +320,15 @@ public class PermissionsAdministrationTest {
         verifyNothingWasDeleted();
     }
 
+    /** The store fails for a principal without the number of its type. */
+    @Test
+    public void asksTheStoreOnlyForAReadablePrincipal() throws Exception {
+        mvc.performWithCsrf(ADMIN, delete("amy", "DETAILS").param("type", "GRANT"))
+                .andExpect(redirectedUrl(URL + "/activity" + ACTIVITY));
+
+        verify(store, never()).select(any(), eq("amy"), any(), any(), any());
+    }
+
     private static MockHttpServletRequestBuilder delete(String principal, String target) {
         return post(URL + "/activity/delete")
                 .param("owner", "UP_ERROR")

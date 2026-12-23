@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
@@ -49,6 +50,9 @@ class PermissionCatalog {
 
     private static final Comparator<IPermissionTarget> TARGETS_BY_NAME =
             Comparator.comparing(PermissionCatalog::nameOf, String.CASE_INSENSITIVE_ORDER);
+
+    /** The number of the entity type, then the key. The store can't read anything else. */
+    private static final Pattern PRINCIPAL = Pattern.compile("\\d{1,9}\\..+", Pattern.DOTALL);
 
     private final IPermissionOwnerDao permissionOwnerDao;
     private final IPermissionTargetProviderRegistry targetProviderRegistry;
@@ -140,6 +144,9 @@ class PermissionCatalog {
 
     @Nullable StoredAssignment findAssignment(
             String owner, IPermissionActivity activity, String principal, String target) {
+        if (!PRINCIPAL.matcher(principal).matches()) {
+            return null;
+        }
         final IPermission[] stored =
                 permissionStore.select(owner, principal, activity.getFname(), target, null);
         return Arrays.stream(stored)
