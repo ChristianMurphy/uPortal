@@ -2333,8 +2333,12 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
     `notes/admin-pages-tenant-manager.md`, `notes/admin-pages-translator.md`).
   * A person lookup takes the user name literally.
 
-  The first run on `staging/landing-32` found an outdated list of database differences in
-  `DaoQueryGoldenTest`, on the databases that ignore case.
+  The first run on `staging/landing-32` failed for four reasons. Landing 32 fixes three of them:
+  * `DaoQueryGoldenTest` had an outdated list of differences for the databases that ignore case.
+  * uPortal-start's `install-browsers.sh` couldn't stop a hung `apt-get`, which runs as root and kept
+    its lock.
+  * uPortal-start's `config-window.spec.ts` pressed Enter before the window had the focus.
+  * Portal Activity mixed two intervals (MOD-I671). This fix comes later.
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -3073,6 +3077,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I668 | Translator | A message in the database can be changed on the page and not deleted | **Open.** `IMessageDao.deleteMessage` exists. (`notes/admin-pages-translator.md`) |
 | MOD-I669 | Tenants | When administrators add the same tenant at the same moment, it can be stored with the contact of one of them and have the contact of another in its administrators group. An update of the tenant repairs it | **Open.** `TenantService.createTenant` could check and create under a lock. A cluster needs a lock in the database. |
 | MOD-I670 | Admin pages | On MariaDB, a user name in another case in the address of a person's page finds two results and answers 500 | **Open.** 404 would fit. |
+| MOD-I671 | Portlets | Portal Activity's "now" box takes the latest five-minute count of each group. These can be from different intervals: a group had 30 users beside a total of 6, and `portal-activity.spec.ts` failed (job 158617540718). It is an old fault, also in 5.17 | **Open.** `fix/portal-activity-now` counts one interval for all groups. |
 
 ## Open questions
 
