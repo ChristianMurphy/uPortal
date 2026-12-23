@@ -214,20 +214,31 @@ public class SecurityFilterChainTest {
     @Test
     public void aRequestThatNeedsNoCsrfTokenDoesNotReadItFromTheSession() throws Exception {
         final AtomicInteger reads = new AtomicInteger();
-        final HttpSession session =
-                new MockHttpSession() {
-                    @Override
-                    public Object getAttribute(String name) {
-                        if (name.equals(CSRF_TOKEN_KEY)) {
-                            reads.incrementAndGet();
-                        }
-                        return super.getAttribute(name);
-                    }
-                };
 
-        send(get("/api/session.json", session));
+        send(get("/api/session.json", sessionThatCounts(reads, CSRF_TOKEN_KEY)));
 
         assertEquals("reads of the token", 0, reads.get());
+    }
+
+    @Test
+    public void aRequestDoesNotLookForARequestKeptBeforeASignIn() throws Exception {
+        final AtomicInteger reads = new AtomicInteger();
+
+        send(get("/api/session.json", sessionThatCounts(reads, "SPRING_SECURITY_SAVED_REQUEST")));
+
+        assertEquals("reads of the kept request", 0, reads.get());
+    }
+
+    private static HttpSession sessionThatCounts(AtomicInteger reads, String attribute) {
+        return new MockHttpSession() {
+            @Override
+            public Object getAttribute(String name) {
+                if (name.equals(attribute)) {
+                    reads.incrementAndGet();
+                }
+                return super.getAttribute(name);
+            }
+        };
     }
 
     @Test
