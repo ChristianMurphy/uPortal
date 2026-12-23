@@ -1273,9 +1273,15 @@ If you customized any of the following, adapt it before you upgrade:
 * **dom4j.** The portal contains `org.dom4j:dom4j` 2.2.0 in place of `dom4j:dom4j` 1.6.1. The
   packages are the same. If a library in your overlay brings the old artifact, exclude
   `dom4j:dom4j`, or `WEB-INF/lib` gets two copies of the same classes. dom4j 2 throws an
-  exception when code creates an element or attribute whose name is invalid in XML. The old
-  artifact also brought `xml-apis` 1.0.b2, which is gone. The JDK has these classes. Hibernate
+  exception when code creates an element or attribute whose name is invalid in XML. Hibernate
   5.6 doesn't use dom4j.
+* **XML files with an external DTD that dom4j reads.** `new SAXReader()` in dom4j 2 doesn't load
+  an external DTD. An entity from that DTD becomes empty text, an attribute doesn't get its default
+  value, and dom4j doesn't report an error. Cernunnos reads the documents of `.crn` scripts this way, and
+  uPortal reads the tenant template files this way. uPortal's own files for them don't use a DTD.
+  In your files, declare the entities inside the document (`<!DOCTYPE a [<!ENTITY ...>]>`), which
+  still works. Your own code can turn the DTD on again, for files that you trust:
+  `reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", true)`.
 * **A custom dialect that overrides an exporter**, as uPortal's `MySQL5InnoDBCompressedDialect`
   does: the `Exporter` methods take a third argument, a `SqlStringGenerationContext`. The
   two-argument methods still compile and throw `IllegalStateException` when called.
@@ -1451,6 +1457,18 @@ reader waits for the first to commit.
 configuration sets `hibernate.dialect` for the portal's persistence units to
 `org.hibernate.dialect.SQLServer2005Dialect` or a later SQL Server dialect, remove the setting or
 use `org.apereo.portal.utils.hibernate4.dialects.SQLServer2005NoHoldLockDialect`.
+
+## Libraries that uPortal didn't use are gone
+
+These jars are no longer in the web application. If code in your overlay uses one, declare the
+library in your own build.
+
+| Jar | What it was |
+| --- | --- |
+| `spring-ldap-core-tiger` 2.4.4 | `SimpleLdapTemplate` and the rest of `org.springframework.ldap.core.simple`. Use `LdapTemplate` of `spring-ldap-core`, which stays |
+| `webjars-locator-core` 0.59 | `org.webjars.WebJarAssetLocator`. Spring's resource handlers use it to find a WebJar without its version |
+| `classgraph` 4.8.173 | Came with `webjars-locator-core` |
+| `xml-apis` 1.0.b2 | Came with dom4j 1.6.1. The JDK has these classes |
 
 ## Timestamps are stored in UTC
 
