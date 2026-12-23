@@ -14,29 +14,38 @@
  */
 package org.apereo.portal.security.provider;
 
+import java.util.Optional;
 import java.util.UUID;
+import org.apereo.portal.utils.cache.CacheLookup;
 import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 
 /**
- * A marker entry in {@code HAS_UNBLOCKED_GRANT} that tells a permission check whether a permission
- * changed while it ran. Without it, a check that read the permissions before a change could store
- * its result after the caches were cleared, and the old decision would stay cached until it
- * expired.
+ * Decides whether a cached answer about permissions may still be used. The marker is one random
+ * value in a cache of its own. Each answer is cached together with the marker that was there before
+ * anything it depends on was read, and it is used only while that same marker is there.
  *
- * <p>{@link AuthorizationImpl} removes the marker before each step of a change: before it removes
- * the changed principals' permission sets, before it clears {@code HAS_UNBLOCKED_GRANT} and before
- * it clears {@code PRINCIPAL_HAS_PERMISSION}. The cache replicates removals, so the marker goes on
- * the other nodes too, in the same order as the steps. A check reads the marker before it reads
- * anything its result depends on, and stores the result only while that marker is still in the
- * cache. If the marker goes between the check and the put, the result is taken out again.
+ * <p>The rule: read the marker first, then the cached answer. If the answer has another marker,
+ * compute it again from data read from now on, and cache it with the marker that was read.
  *
- * <p>The marker lives in the cache itself and is read through Spring's {@link Cache} API, so a
- * removal sent by another node is seen without a cache event listener.
+ * <p>{@link AuthorizationImpl} removes the marker after it stored a change. The next check puts a
+ * new one, so every answer cached under the old marker is out of use at once, in all three caches
+ * and however late it is stored: decisions, the policy's answers and permission sets. An answer
+ * that was computed from a cached one has the marker its own check read first, and that is never a
+ * newer one than the cached answer has. The caches can therefore be emptied in any order, or not at
+ * all.
+ *
+ * <p>The marker's cache sends its removals, so the marker goes on the other nodes too. Each node
+ * puts a marker of its own. The marker has no time to live, because its end puts every cached
+ * answer out of use. It is read through Spring's {@link Cache} API, so a removal sent by another
+ * node is seen without a cache event listener.
  */
 final class DecisionCacheMarker {
 
-    /** The marker's key. The decision caches' own keys are {@code CacheKey}s. */
-    static final String KEY = DecisionCacheMarker.class.getName();
+    static final String CACHE_NAME = "org.apereo.portal.security.provider.DecisionCacheMarker";
+
+    /** The marker's key in its cache. */
+    static final String KEY = "marker";
 
     private final Cache cache;
 
@@ -44,44 +53,54 @@ final class DecisionCacheMarker {
         this.cache = cache;
     }
 
+    static DecisionCacheMarker of(CacheManager cacheManager) {
+        return new DecisionCacheMarker(CacheLookup.requireCache(cacheManager, CACHE_NAME));
+    }
+
     /**
      * Returns the marker in the cache, and puts a new one there if there is none. Call it before
-     * reading the permissions, groups or cached decisions that the result depends on.
+     * reading a cached answer, or the permissions and groups that an answer depends on.
      */
     String current() {
-        final String present = read();
+        final String present = cache.get(KEY, String.class);
         if (present != null) {
             return present;
         }
-        // A plain put: Ehcache refuses putIfAbsent on a cache with a replicator. When two checks
-        // put a marker at once, the one whose marker is replaced doesn't store its result.
+        // A plain put is enough. When two checks put a marker at once, the answers of the one whose
+        // marker is replaced are computed again.
         final String created = UUID.randomUUID().toString();
         cache.put(KEY, created);
         return created;
     }
 
-    /** Removes the marker, on this node and, as the cache replicates removals, on the others. */
+    /**
+     * Puts every answer cached so far out of use, on this node and, as the cache sends its
+     * removals, on the others. Call it after the change is stored.
+     */
     void remove() {
         cache.evict(KEY);
     }
 
-    /**
-     * Stores a result computed after {@link #current()} returned {@code marker}, unless the marker
-     * was removed since. If it is removed between the check and the put, {@code undo} takes the
-     * result out again.
-     */
-    void store(String marker, Runnable put, Runnable undo) {
-        if (!marker.equals(read())) {
-            return;
-        }
-        put.run();
-        if (!marker.equals(read())) {
-            undo.run();
-        }
+    /** The answer cached under this marker, if there is one. */
+    static Optional<Boolean> get(Cache answers, Object key, String marker) {
+        final Answer answer = answers.get(key, Answer.class);
+        return answer != null && answer.marker.equals(marker)
+                ? Optional.of(answer.value)
+                : Optional.empty();
     }
 
-    private String read() {
-        final Cache.ValueWrapper present = cache.get(KEY);
-        return present == null ? null : (String) present.get();
+    /** Caches an answer whose inputs were all read after {@link #current()} returned the marker. */
+    static void put(Cache answers, Object key, String marker, boolean value) {
+        answers.put(key, new Answer(marker, value));
+    }
+
+    private static final class Answer {
+        private final String marker;
+        private final boolean value;
+
+        Answer(String marker, boolean value) {
+            this.marker = marker;
+            this.value = value;
+        }
     }
 }

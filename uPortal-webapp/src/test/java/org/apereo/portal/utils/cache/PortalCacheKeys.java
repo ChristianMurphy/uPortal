@@ -81,7 +81,10 @@ final class PortalCacheKeys {
         keys.put(
                 "org.apereo.portal.security.provider.AnyUnblockedGrantPermissionPolicy"
                         + ".HAS_UNBLOCKED_GRANT",
-                unblockedGrants(cacheManager));
+                unblockedGrants());
+        // The checks for the decisions above left it there
+        final String marker = "org.apereo.portal.security.provider.DecisionCacheMarker";
+        keys.put(marker, keysOf(cacheManager, marker));
         keys.put("org.apereo.portal.layout.dlm.LAYOUT_CACHE", layouts(cacheManager));
         keys.put(
                 "org.apereo.portal.layout.dlm.FragmentActivator.userViews",
@@ -189,7 +192,7 @@ final class PortalCacheKeys {
                 "org.apereo.portal.security.provider.AuthorizationImpl.PRINCIPAL_HAS_PERMISSION");
     }
 
-    private static Collection<?> unblockedGrants(InvalidatingCacheManager cacheManager) {
+    private static Collection<?> unblockedGrants() {
         final IPermissionOwner owner = mock(IPermissionOwner.class);
         when(owner.getFname()).thenReturn("UP_SYSTEM");
         final IPermissionActivity activity = mock(IPermissionActivity.class);
@@ -210,12 +213,6 @@ final class PortalCacheKeys {
                             activity,
                             target));
         }
-        // The marker of a permission change, which the checks above left there
-        keys.addAll(
-                keysOf(
-                        cacheManager,
-                        "org.apereo.portal.security.provider.AnyUnblockedGrantPermissionPolicy"
-                                + ".HAS_UNBLOCKED_GRANT"));
         return keys;
     }
 

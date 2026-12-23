@@ -116,6 +116,11 @@ public final class TwoLinkedServers implements AutoCloseable {
         drain().forEach(Message::deliver);
     }
 
+    /** Sends what a clear on A sends, after a test emptied A's cache in steps of its own. */
+    public void sendClear(String region) {
+        channelA.publishClear(region);
+    }
+
     @Override
     public void close() {
         a.close();
@@ -136,6 +141,14 @@ public final class TwoLinkedServers implements AutoCloseable {
 
         Message(Invalidation invalidation) {
             this.invalidation = invalidation;
+        }
+
+        public String getRegion() {
+            return invalidation.getRegion();
+        }
+
+        public boolean isClear() {
+            return invalidation.getKind() == Invalidation.Kind.CLEAR;
         }
 
         public void deliver() {

@@ -43,7 +43,7 @@ import org.apereo.portal.security.IPermission;
 import org.apereo.portal.services.GroupService;
 import org.junit.Test;
 import org.mockito.MockedStatic;
-import org.springframework.cache.concurrent.ConcurrentMapCache;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /** Which target stands for all targets of a type, with the types that the provider gives. */
@@ -101,7 +101,7 @@ public class AnyUnblockedGrantPermissionPolicyTargetTest {
                 .thenReturn(new IPermission[] {permission});
 
         final AnyUnblockedGrantPermissionPolicy policy = new AnyUnblockedGrantPermissionPolicy();
-        policy.setHasUnblockedGrantCache(new ConcurrentMapCache("test"));
+        policy.setCacheManager(new ConcurrentMapCacheManager());
         ReflectionTestUtils.setField(policy, "permissionOwnerDao", owners);
         ReflectionTestUtils.setField(policy, "targetProviderRegistry", providers);
         try (MockedStatic<GroupService> groupService = mockStatic(GroupService.class)) {

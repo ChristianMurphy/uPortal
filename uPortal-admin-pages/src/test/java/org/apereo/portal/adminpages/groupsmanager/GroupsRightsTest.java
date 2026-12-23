@@ -45,7 +45,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
-import org.springframework.cache.concurrent.ConcurrentMapCache;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -80,7 +80,7 @@ public class GroupsRightsTest {
         final IPermissionTargetProviderRegistry providers =
                 mock(IPermissionTargetProviderRegistry.class);
         when(providers.getTargetProvider(any())).thenReturn(targets);
-        policy.setHasUnblockedGrantCache(new ConcurrentMapCache("test"));
+        policy.setCacheManager(new ConcurrentMapCacheManager());
         ReflectionTestUtils.setField(policy, "permissionOwnerDao", owners);
         ReflectionTestUtils.setField(policy, "targetProviderRegistry", providers);
 

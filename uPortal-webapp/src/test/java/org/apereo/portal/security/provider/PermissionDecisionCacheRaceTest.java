@@ -16,18 +16,21 @@ package org.apereo.portal.security.provider;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -37,10 +40,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import org.apereo.portal.cache.invalidation.CacheRegion;
+import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
 import org.apereo.portal.cache.invalidation.ReplicationMode;
 import org.apereo.portal.cache.invalidation.TwoLinkedServers;
 import org.apereo.portal.concurrency.caching.MapBackedEntityCache;
+import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.permission.IPermissionActivity;
 import org.apereo.portal.permission.IPermissionOwner;
@@ -92,6 +98,9 @@ public class PermissionDecisionCacheRaceTest {
     private static final String STUDENT = "student";
     private static final String STUDENT_PRINCIPAL = "2." + STUDENT;
 
+    /** An activity the database doesn't define: only administrators may do it. */
+    private static final String UNDEFINED_ACTIVITY = "UNDEFINED";
+
     /** The change node A makes. */
     private enum Change {
         GRANT,
@@ -108,8 +117,18 @@ public class PermissionDecisionCacheRaceTest {
     private final boolean after;
 
     private final PermissionStore store = new PermissionStore();
-    private final IAuthorizationPrincipal student = mock(IAuthorizationPrincipal.class);
-    private final IPermission grant = new PermissionImpl(OWNER);
+    private final IAuthorizationPrincipal student =
+            principal(STUDENT, STUDENT_PRINCIPAL, IPerson.class);
+    private final IPermission grant = grant(OWNER, STUDENT_PRINCIPAL, ACTIVITY, TARGET);
+    private final IAuthorizationPrincipal group = principal("class", "3.class", IEntityGroup.class);
+
+    /** The group that {@link #group} is in. */
+    private final IAuthorizationPrincipal parent =
+            principal("school", "3.school", IEntityGroup.class);
+
+    private final IAuthorizationPrincipal member = principal("member", "2.member", IPerson.class);
+    private final IAuthorizationPrincipal otherMember =
+            principal("other", "2.other", IPerson.class);
     private final TwoLinkedServers nodes = new TwoLinkedServers();
     private Node a;
     private Node b;
@@ -120,16 +139,27 @@ public class PermissionDecisionCacheRaceTest {
         this.after = change == Change.GRANT;
     }
 
+    private static IAuthorizationPrincipal principal(String key, String string, Class<?> type) {
+        final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class, string);
+        when(principal.getKey()).thenReturn(key);
+        when(principal.getType()).thenReturn((Class) type);
+        when(principal.getPrincipalString()).thenReturn(string);
+        when(principal.isGroup()).thenReturn(type == IEntityGroup.class);
+        return principal;
+    }
+
+    private static IPermission grant(
+            String owner, String principal, String activity, String target) {
+        final IPermission grant = new PermissionImpl(owner);
+        grant.setActivity(activity);
+        grant.setPrincipal(principal);
+        grant.setTarget(target);
+        grant.setType(IPermission.PERMISSION_TYPE_GRANT);
+        return grant;
+    }
+
     @Before
     public void setUp() {
-        when(student.getKey()).thenReturn(STUDENT);
-        when(student.getType()).thenReturn((Class) IPerson.class);
-        when(student.getPrincipalString()).thenReturn(STUDENT_PRINCIPAL);
-        when(student.isGroup()).thenReturn(false);
-        grant.setActivity(ACTIVITY);
-        grant.setPrincipal(STUDENT_PRINCIPAL);
-        grant.setTarget(TARGET);
-        grant.setType(IPermission.PERMISSION_TYPE_GRANT);
         if (change == Change.REVOKE) {
             store.add(grant);
         }
@@ -138,13 +168,14 @@ public class PermissionDecisionCacheRaceTest {
         b = new Node(nodes.b());
         for (String cache :
                 new String[] {
+                    DecisionCacheMarker.CACHE_NAME,
                     AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME,
                     AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME,
                     IPermissionSet.class.getName()
                 }) {
-            assertNotEquals(
-                    cache + " sends its removals",
-                    ReplicationMode.LOCAL,
+            assertEquals(
+                    cache + " sends its removals only",
+                    ReplicationMode.REMOVALS,
                     nodes.a().getCache(cache).getRegion().getReplication());
         }
     }
@@ -154,7 +185,7 @@ public class PermissionDecisionCacheRaceTest {
         store.inSelect.release();
         for (Node node : new Node[] {a, b}) {
             if (node != null) {
-                node.decisions.inPut.release();
+                node.releaseAll();
             }
         }
         nodes.close();
@@ -162,10 +193,17 @@ public class PermissionDecisionCacheRaceTest {
 
     /** One portal node: its caches, its AuthorizationImpl and its permission policy. */
     private final class Node {
+        private final InvalidatingCacheManager caches;
         private final AuthorizationImpl authorization;
         private final DecisionCache decisions;
+        private final DecisionCache grants;
+        private final Hold inSetPut = new Hold();
+        private final Hold afterSetPut = new Hold();
+        private final Deque<Runnable> inLoops = new ArrayDeque<>();
+        private String loopCache;
 
         Node(InvalidatingCacheManager cacheManager) {
+            caches = cacheManager;
             final MapBackedEntityCache permissionSets =
                     new MapBackedEntityCache(
                             new MapCacheProvider<>(
@@ -182,6 +220,12 @@ public class PermissionDecisionCacheRaceTest {
 
             final IGroupMember noGroups = mock(IGroupMember.class);
             when(noGroups.getParentGroups()).thenReturn(Collections.emptySet());
+            final IEntityGroup parentGroup = mock(IEntityGroup.class);
+            when(parentGroup.getParentGroups()).thenReturn(Collections.emptySet());
+            final IEntityGroup entityGroup = mock(IEntityGroup.class);
+            when(entityGroup.getParentGroups()).thenReturn(Collections.singleton(parentGroup));
+            final IGroupMember inGroup = mock(IGroupMember.class);
+            when(inGroup.getParentGroups()).thenReturn(Collections.singleton(entityGroup));
             authorization =
                     new AuthorizationImpl() {
                         // The portal looks these up through static locators
@@ -193,13 +237,34 @@ public class PermissionDecisionCacheRaceTest {
 
                         @Override
                         public IAuthorizationPrincipal getPrincipal(IPermission permission) {
-                            assertEquals(STUDENT_PRINCIPAL, permission.getPrincipal());
-                            return student;
+                            for (IAuthorizationPrincipal changed :
+                                    new IAuthorizationPrincipal[] {student, group, parent}) {
+                                if (changed.getPrincipalString()
+                                        .equals(permission.getPrincipal())) {
+                                    return changed;
+                                }
+                            }
+                            throw new AssertionError(permission.getPrincipal());
                         }
 
                         @Override
                         public IGroupMember getGroupMember(IAuthorizationPrincipal principal) {
-                            return noGroups;
+                            if (principal == group) {
+                                return entityGroup;
+                            }
+                            if (principal == parent) {
+                                return parentGroup;
+                            }
+                            return principal == student ? noGroups : inGroup;
+                        }
+
+                        @Override
+                        public IAuthorizationPrincipal newPrincipal(IGroupMember groupMember) {
+                            if (groupMember == parentGroup) {
+                                return parent;
+                            }
+                            assertSame(entityGroup, groupMember);
+                            return group;
                         }
 
                         @Override
@@ -210,20 +275,26 @@ public class PermissionDecisionCacheRaceTest {
 
                         @Override
                         protected void cacheAdd(IPermissionSet permissionSet) {
+                            inSetPut.here();
                             permissionSets.add(permissionSet);
-                        }
-
-                        @Override
-                        protected void cacheRemove(IAuthorizationPrincipal principal) {
-                            permissionSets.remove(principal.getPrincipalString());
+                            afterSetPut.here();
                         }
                     };
             authorization.setCacheManager(cacheManager);
             decisions =
                     new DecisionCache(
                             cacheManager.getCache(
-                                    AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME));
+                                    AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME),
+                            this);
             authorization.setDoesPrincipalHavePermissionCache(decisions);
+            grants =
+                    new DecisionCache(
+                            cacheManager.getCache(
+                                    AnyUnblockedGrantPermissionPolicy
+                                            .HAS_UNBLOCKED_GRANT_CACHE_NAME),
+                            this);
+            authorization.setHasUnblockedGrantCache(grants);
+            policy.setHasUnblockedGrantCache(grants);
             authorization.setPermissionStore(store);
             authorization.setCachePermissions(true);
             authorization.setDefaultPermissionPolicy(policy);
@@ -236,7 +307,67 @@ public class PermissionDecisionCacheRaceTest {
 
         /** What a request of the student's session asks: may the student subscribe? */
         boolean check() {
-            return authorization.doesPrincipalHavePermission(student, OWNER, ACTIVITY, TARGET);
+            return check(student, ACTIVITY);
+        }
+
+        boolean check(IAuthorizationPrincipal principal, String activity) {
+            return authorization.doesPrincipalHavePermission(principal, OWNER, activity, TARGET);
+        }
+
+        void releaseAll() {
+            for (Hold hold :
+                    Arrays.asList(
+                            decisions.inPut,
+                            decisions.afterPut,
+                            grants.inPut,
+                            grants.afterPut,
+                            inSetPut,
+                            afterSetPut)) {
+                hold.release();
+            }
+        }
+
+        /**
+         * Runs a check inside the loop of the next "remove all" of the cache on this node, and the
+         * second one inside the loop after that, if the node empties the cache twice.
+         */
+        void inNextLoopsOf(String cache, Runnable... checks) {
+            loopCache = cache;
+            inLoops.addAll(Arrays.asList(checks));
+        }
+
+        /**
+         * Empties a cache. A provider removes the entries one key after the other, and checks go on
+         * meanwhile: a check inside the loop still finds the entries whose turn has not come, and
+         * the loop doesn't come back for an entry the check puts.
+         */
+        void removeAll(String cache) {
+            final InvalidatingCache target = caches.getCache(cache);
+            if (!hasLoopOf(cache)) {
+                target.clear();
+                return;
+            }
+            final Runnable check = inLoops.remove();
+            final Map<Object, Object> entries = target.getNativeCache().asMap();
+            final List<Object> keys = new ArrayList<>(entries.keySet());
+            check.run();
+            keys.forEach(entries::remove);
+            if (this == a) {
+                nodes.sendClear(cache);
+            }
+        }
+
+        private boolean hasLoopOf(String cache) {
+            return !inLoops.isEmpty() && cache.equals(loopCache);
+        }
+    }
+
+    /** What the messages of node A do on node B. */
+    private void deliverToB(TwoLinkedServers.Message message) {
+        if (message.isClear() && b.hasLoopOf(message.getRegion())) {
+            b.removeAll(message.getRegion());
+        } else {
+            message.deliver();
         }
     }
 
@@ -258,17 +389,20 @@ public class PermissionDecisionCacheRaceTest {
         when(owners.getPermissionActivity(anyString(), anyString()))
                 .thenAnswer(
                         call ->
-                                activityMocks.computeIfAbsent(
-                                        call.getArgument(0) + "/" + call.getArgument(1),
-                                        key -> {
-                                            final IPermissionActivity activity =
-                                                    mock(IPermissionActivity.class);
-                                            when(activity.getFname())
-                                                    .thenReturn((String) call.getArgument(1));
-                                            when(activity.getTargetProviderKey())
-                                                    .thenReturn(TARGET_PROVIDER);
-                                            return activity;
-                                        }));
+                                call.getArgument(1).equals(UNDEFINED_ACTIVITY)
+                                        ? null
+                                        : activityMocks.computeIfAbsent(
+                                                call.getArgument(0) + "/" + call.getArgument(1),
+                                                key -> {
+                                                    final IPermissionActivity activity =
+                                                            mock(IPermissionActivity.class);
+                                                    when(activity.getFname())
+                                                            .thenReturn(
+                                                                    (String) call.getArgument(1));
+                                                    when(activity.getTargetProviderKey())
+                                                            .thenReturn(TARGET_PROVIDER);
+                                                    return activity;
+                                                }));
         return owners;
     }
 
@@ -299,10 +433,14 @@ public class PermissionDecisionCacheRaceTest {
 
     /** Node A makes the change, as the permissions API does. */
     private void change() {
+        change(grant);
+    }
+
+    private void change(IPermission permission) {
         if (change == Change.GRANT) {
-            a.authorization.addPermissions(new IPermission[] {grant});
+            a.authorization.addPermissions(new IPermission[] {permission});
         } else {
-            a.authorization.removePermissions(new IPermission[] {grant});
+            a.authorization.removePermissions(new IPermission[] {permission});
         }
     }
 
@@ -311,15 +449,15 @@ public class PermissionDecisionCacheRaceTest {
      * sends reach node B one after the other, and the session's requests go on meanwhile.
      */
     @Test
-    public void aCheckBetweenTheRemovalsDoesNotKeepTheOldDecision() {
+    public void aCheckBetweenTheReplicatedRemovalsDoesNotKeepTheOldDecision() {
         assertEquals("node B before the change", before, b.check());
 
         change();
         final List<TwoLinkedServers.Message> removals = nodes.drain();
-        assertFalse("node A sent the change", removals.isEmpty());
+        assertFalse("node A replicated the change", removals.isEmpty());
         final List<String> seen = new ArrayList<>();
         for (TwoLinkedServers.Message removal : removals) {
-            removal.deliver();
+            deliverToB(removal);
             seen.add(removal + " -> " + b.check());
         }
 
@@ -332,12 +470,12 @@ public class PermissionDecisionCacheRaceTest {
      * the change is answered from PRINCIPAL_HAS_PERMISSION.
      */
     private void assertCachedAgain(Node node, String nodeName) {
-        final int hits = node.decisions.hits.get();
+        final int puts = node.decisions.puts.get();
         assertEquals(after, node.check());
         assertEquals(
                 nodeName + " answered the next check from PRINCIPAL_HAS_PERMISSION",
-                hits + 1,
-                node.decisions.hits.get());
+                puts,
+                node.decisions.puts.get());
     }
 
     /**
@@ -367,7 +505,9 @@ public class PermissionDecisionCacheRaceTest {
         assertNull("the check failed", failed.get());
 
         change();
-        nodes.deliver();
+        for (TwoLinkedServers.Message removal : nodes.drain()) {
+            deliverToB(removal);
+        }
         hold.release();
         check.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS));
         assertFalse("the check finished", check.isAlive());
@@ -404,9 +544,9 @@ public class PermissionDecisionCacheRaceTest {
     }
 
     /**
-     * A check computes the old decision and finds the marker in place, then waits inside its put
-     * into PRINCIPAL_HAS_PERMISSION while node A changes the permission and both nodes clear their
-     * caches. Its put comes after the clear, so it has to take the decision out again.
+     * A check computes the old decision, then waits inside its put into PRINCIPAL_HAS_PERMISSION
+     * while node A changes the permission and both nodes clear their caches. Its put comes after
+     * the clear, and no later check may use what it stored.
      */
     private void aCheckHeldInItsPutDuringTheChange(Node node, String nodeName)
             throws InterruptedException {
@@ -429,6 +569,345 @@ public class PermissionDecisionCacheRaceTest {
         aCheckHeldInItsPutDuringTheChange(b, "node B");
     }
 
+    /**
+     * A member asks for the first time while the node empties HAS_UNBLOCKED_GRANT. The loop hasn't
+     * removed the old answer of the member's group yet, and doesn't remove the answer the member
+     * gets. The member's next check must see the change of the group's permission.
+     */
+    private void aMembersCheckInTheLoopOverTheGrants(Node node, String nodeName) {
+        final IPermission groupGrant = grant(OWNER, group.getPrincipalString(), ACTIVITY, TARGET);
+        if (change == Change.REVOKE) {
+            store.add(groupGrant);
+        }
+        assertEquals("another member before", before, node.check(otherMember, ACTIVITY));
+
+        final AtomicReference<Boolean> inLoop = new AtomicReference<>();
+        node.inNextLoopsOf(
+                AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME,
+                () -> inLoop.set(node.check(member, ACTIVITY)));
+        change(groupGrant);
+        for (TwoLinkedServers.Message removal : nodes.drain()) {
+            deliverToB(removal);
+        }
+
+        assertNotNull("the check ran in the loop", inLoop.get());
+        assertEquals("the member's next check on " + nodeName, after, node.check(member, ACTIVITY));
+    }
+
+    @Test
+    public void aMembersCheckInTheLoopOverTheGrantsOfTheChangingNodeIsNotKept() {
+        aMembersCheckInTheLoopOverTheGrants(a, "node A");
+    }
+
+    @Test
+    public void aMembersCheckInTheLoopOverTheGrantsOfTheOtherNodeIsNotKept() {
+        aMembersCheckInTheLoopOverTheGrants(b, "node B");
+    }
+
+    /**
+     * The student asks for an activity the database doesn't define while the node empties
+     * PRINCIPAL_HAS_PERMISSION. AuthorizationImpl answers with the administrator decision, whose
+     * old entry the loop hasn't removed yet. The next check must see whether the student is an
+     * administrator now.
+     */
+    private void aCheckOfAnUndefinedActivityInTheLoopOverTheDecisions(Node node, String nodeName) {
+        final IPermission administrator =
+                grant(
+                        IPermission.PORTAL_SYSTEM,
+                        STUDENT_PRINCIPAL,
+                        IPermission.ALL_PERMISSIONS_ACTIVITY,
+                        IPermission.ALL_TARGET);
+        store.delete(grant);
+        if (change == Change.REVOKE) {
+            store.add(administrator);
+        }
+        assertEquals(
+                "administrator before",
+                before,
+                node.authorization.doesPrincipalHavePermission(
+                        student,
+                        IPermission.PORTAL_SYSTEM,
+                        IPermission.ALL_PERMISSIONS_ACTIVITY,
+                        IPermission.ALL_TARGET));
+
+        final AtomicReference<Boolean> inLoop = new AtomicReference<>();
+        node.inNextLoopsOf(
+                AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME,
+                () -> inLoop.set(node.check(student, UNDEFINED_ACTIVITY)));
+        change(administrator);
+        for (TwoLinkedServers.Message removal : nodes.drain()) {
+            deliverToB(removal);
+        }
+
+        assertNotNull("the check ran in the loop", inLoop.get());
+        assertEquals(
+                "the next check on " + nodeName, after, node.check(student, UNDEFINED_ACTIVITY));
+    }
+
+    /** As above, but the check waits inside its put until the whole change is over. */
+    private void aCheckOfAnUndefinedActivityStoredAfterTheLoops(Node node, String nodeName)
+            throws InterruptedException {
+        final IPermission administrator =
+                grant(
+                        IPermission.PORTAL_SYSTEM,
+                        STUDENT_PRINCIPAL,
+                        IPermission.ALL_PERMISSIONS_ACTIVITY,
+                        IPermission.ALL_TARGET);
+        store.delete(grant);
+        if (change == Change.REVOKE) {
+            store.add(administrator);
+        }
+        assertEquals(
+                "administrator before",
+                before,
+                node.authorization.doesPrincipalHavePermission(
+                        student,
+                        IPermission.PORTAL_SYSTEM,
+                        IPermission.ALL_PERMISSIONS_ACTIVITY,
+                        IPermission.ALL_TARGET));
+
+        final AtomicReference<Boolean> decided = new AtomicReference<>();
+        final Thread check =
+                new Thread(
+                        () -> decided.set(node.check(student, UNDEFINED_ACTIVITY)),
+                        "permission-check");
+        final Hold inPut = node.decisions.inPut;
+        inPut.holdNextOf(check);
+        node.inNextLoopsOf(
+                AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME,
+                () -> {
+                    check.start();
+                    inPut.awaitReached();
+                });
+        change(administrator);
+        for (TwoLinkedServers.Message removal : nodes.drain()) {
+            deliverToB(removal);
+        }
+        inPut.release();
+        check.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS));
+
+        assertNotNull("the held check finished", decided.get());
+        assertEquals(
+                "the next check on " + nodeName, after, node.check(student, UNDEFINED_ACTIVITY));
+    }
+
+    @Test
+    public void aCheckOfAnUndefinedActivityStoredAfterTheLoopsOfTheChangingNodeIsNotKept()
+            throws InterruptedException {
+        aCheckOfAnUndefinedActivityStoredAfterTheLoops(a, "node A");
+    }
+
+    @Test
+    public void aCheckOfAnUndefinedActivityStoredAfterTheLoopsOfTheOtherNodeIsNotKept()
+            throws InterruptedException {
+        aCheckOfAnUndefinedActivityStoredAfterTheLoops(b, "node B");
+    }
+
+    @Test
+    public void aCheckOfAnUndefinedActivityInTheLoopOverTheDecisionsOfTheChangingNodeIsNotKept() {
+        aCheckOfAnUndefinedActivityInTheLoopOverTheDecisions(a, "node A");
+    }
+
+    @Test
+    public void aCheckOfAnUndefinedActivityInTheLoopOverTheDecisionsOfTheOtherNodeIsNotKept() {
+        aCheckOfAnUndefinedActivityInTheLoopOverTheDecisions(b, "node B");
+    }
+
+    private void changeOnBothNodes(IPermission permission) {
+        change(permission);
+        for (TwoLinkedServers.Message removal : nodes.drain()) {
+            deliverToB(removal);
+        }
+    }
+
+    /** A grant to the group's own group. For a revocation it is in the store already. */
+    private IPermission grantToParent() {
+        final IPermission permission = grant(OWNER, parent.getPrincipalString(), ACTIVITY, TARGET);
+        if (change == Change.REVOKE) {
+            store.add(permission);
+        }
+        return permission;
+    }
+
+    /**
+     * Holds a check in its put, makes the change, lets the put happen and holds the check again
+     * right after it. Another check runs at that moment, and then the first one goes on.
+     */
+    private Boolean askRightAfterALatePut(
+            Hold inPut,
+            Hold afterPut,
+            Runnable lateCheck,
+            IPermission permission,
+            Callable<Boolean> otherCheck)
+            throws Exception {
+        final AtomicReference<Throwable> failed = new AtomicReference<>();
+        final Thread late = new Thread(lateCheck, "late-check");
+        late.setUncaughtExceptionHandler((thread, e) -> failed.set(e));
+        inPut.holdNextOf(late);
+        afterPut.holdNextOf(late);
+        late.start();
+        inPut.awaitReached();
+        changeOnBothNodes(permission);
+        inPut.release();
+        afterPut.awaitReached();
+        final Boolean answer = otherCheck.call();
+        afterPut.release();
+        late.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS));
+        assertFalse("the late check finished", late.isAlive());
+        assertNull("the late check failed", failed.get());
+        return answer;
+    }
+
+    /**
+     * A group's answer that is stored after the change must not become the source of a member's
+     * answer.
+     */
+    private void aLateAnswerOfAGroupIsNotUsed(Node node, String nodeName) throws Exception {
+        final IPermission permission = grantToParent();
+        node.grants.heldKey = Arrays.asList(group.getKey(), TARGET);
+
+        final Boolean first =
+                askRightAfterALatePut(
+                        node.grants.inPut,
+                        node.grants.afterPut,
+                        () -> node.check(group, ACTIVITY),
+                        permission,
+                        () -> node.check(member, ACTIVITY));
+
+        assertEquals("the member's first check on " + nodeName, after, first);
+        assertEquals("the member's next check on " + nodeName, after, node.check(member, ACTIVITY));
+        assertEquals("the group's next check on " + nodeName, after, node.check(group, ACTIVITY));
+    }
+
+    @Test
+    public void aLateAnswerOfAGroupIsNotUsedOnTheChangingNode() throws Exception {
+        aLateAnswerOfAGroupIsNotUsed(a, "node A");
+    }
+
+    @Test
+    public void aLateAnswerOfAGroupIsNotUsedOnTheOtherNode() throws Exception {
+        aLateAnswerOfAGroupIsNotUsed(b, "node B");
+    }
+
+    /** The same for the student's permission set, the source of all of the student's answers. */
+    private void aLatePermissionSetIsNotUsed(Node node, String nodeName) throws Exception {
+        // Another object, because the late check has the lock of the first one
+        final IAuthorizationPrincipal sameStudent =
+                principal(STUDENT, STUDENT_PRINCIPAL, IPerson.class);
+
+        final Boolean first =
+                askRightAfterALatePut(
+                        node.inSetPut,
+                        node.afterSetPut,
+                        node::check,
+                        grant,
+                        () -> node.check(sameStudent, ACTIVITY));
+
+        assertEquals("the first check on " + nodeName, after, first);
+        assertEquals("the next check on " + nodeName, after, node.check());
+        assertCachedAgain(node, nodeName);
+    }
+
+    @Test
+    public void aLatePermissionSetIsNotUsedOnTheChangingNode() throws Exception {
+        aLatePermissionSetIsNotUsed(a, "node A");
+    }
+
+    @Test
+    public void aLatePermissionSetIsNotUsedOnTheOtherNode() throws Exception {
+        aLatePermissionSetIsNotUsed(b, "node B");
+    }
+
+    /**
+     * The group asks while the node empties HAS_UNBLOCKED_GRANT, which still has the old answer of
+     * the group's own group. The member asks later, or in a second loop if there is one.
+     */
+    private void anAnswerOfAGroupFromTheLoopIsNotUsed(Node node, String nodeName) {
+        final IPermission permission = grantToParent();
+        assertEquals("the parent group before", before, node.check(parent, ACTIVITY));
+
+        node.inNextLoopsOf(
+                AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME,
+                () -> node.check(group, ACTIVITY),
+                () -> node.check(member, ACTIVITY));
+        changeOnBothNodes(permission);
+
+        assertEquals("the member's next check on " + nodeName, after, node.check(member, ACTIVITY));
+        assertEquals("the group's next check on " + nodeName, after, node.check(group, ACTIVITY));
+    }
+
+    @Test
+    public void anAnswerOfAGroupFromTheLoopOfTheChangingNodeIsNotUsed() {
+        anAnswerOfAGroupFromTheLoopIsNotUsed(a, "node A");
+    }
+
+    @Test
+    public void anAnswerOfAGroupFromTheLoopOfTheOtherNodeIsNotUsed() {
+        anAnswerOfAGroupFromTheLoopIsNotUsed(b, "node B");
+    }
+
+    /**
+     * Node B missed the removals during a network split. MergeViewCacheClearer then empties its
+     * caches one after the other, in no fixed order, and the student asks after each of them.
+     */
+    @Test
+    public void theCachesCanBeEmptiedInAnyOrder() {
+        final List<String> caches =
+                Arrays.asList(
+                        DecisionCacheMarker.CACHE_NAME,
+                        IPermissionSet.class.getName(),
+                        AnyUnblockedGrantPermissionPolicy.HAS_UNBLOCKED_GRANT_CACHE_NAME,
+                        AuthorizationImpl.PRINCIPAL_HAS_PERMISSION_CACHE_NAME);
+        final List<List<String>> wrong = new ArrayList<>();
+        for (List<String> order : orders(caches)) {
+            store.delete(grant);
+            if (change == Change.REVOKE) {
+                store.add(grant);
+            }
+            for (String cache : caches) {
+                b.removeAll(cache);
+            }
+            assertEquals("before", before, b.check());
+
+            change();
+            nodes.drain(); // lost in the split
+            for (String cache : order) {
+                b.removeAll(cache);
+                b.check();
+            }
+            if (b.check() != after) {
+                wrong.add(order);
+            }
+        }
+        assertEquals("orders that keep the old decision", Collections.emptyList(), wrong);
+    }
+
+    private static List<List<String>> orders(List<String> names) {
+        if (names.isEmpty()) {
+            return Collections.singletonList(Collections.emptyList());
+        }
+        final List<List<String>> orders = new ArrayList<>();
+        for (String first : names) {
+            final List<String> others = new ArrayList<>(names);
+            others.remove(first);
+            for (List<String> rest : orders(others)) {
+                final List<String> order = new ArrayList<>();
+                order.add(first);
+                order.addAll(rest);
+                orders.add(order);
+            }
+        }
+        return orders;
+    }
+
+    /** When the marker expires, every cached answer has to be computed again. */
+    @Test
+    public void theMarkerDoesNotExpire() {
+        final CacheRegion marker = nodes.a().getCache(DecisionCacheMarker.CACHE_NAME).getRegion();
+        assertNull(marker.getTimeToLive());
+        assertNull(marker.getTimeToIdle());
+    }
+
     /** Holds one chosen thread at a point of the code, until the test releases it. */
     private static final class Hold {
         private final AtomicReference<Thread> thread = new AtomicReference<>();
@@ -445,6 +924,14 @@ public class PermissionDecisionCacheRaceTest {
             release.countDown();
         }
 
+        void awaitReached() {
+            try {
+                assertTrue("reached the hold", reached.await(WAIT_SECONDS, TimeUnit.SECONDS));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
         /** Called at the point: the chosen thread waits here the first time it passes. */
         void here() {
             if (thread.compareAndSet(Thread.currentThread(), null)) {
@@ -459,16 +946,22 @@ public class PermissionDecisionCacheRaceTest {
     }
 
     /**
-     * PRINCIPAL_HAS_PERMISSION as AuthorizationImpl sees it: counts the hits, and can hold a thread
-     * inside its next put, before the value reaches the cache.
+     * A decision cache as the code under test sees it: counts the puts, can hold a thread inside a
+     * put, before or after the value reaches the cache, and empties the cache through its node.
      */
     private static final class DecisionCache implements Cache {
         private final Cache cache;
+        private final Node node;
         private final Hold inPut = new Hold();
-        private final AtomicInteger hits = new AtomicInteger();
+        private final Hold afterPut = new Hold();
+        private final AtomicInteger puts = new AtomicInteger();
 
-        DecisionCache(Cache cache) {
+        /** What the key of a put has to contain for a hold. */
+        private volatile List<String> heldKey = Collections.emptyList();
+
+        DecisionCache(Cache cache, Node node) {
             this.cache = cache;
+            this.node = node;
         }
 
         @Override
@@ -488,11 +981,7 @@ public class PermissionDecisionCacheRaceTest {
 
         @Override
         public <T> T get(Object key, Class<T> type) {
-            final T value = cache.get(key, type);
-            if (value != null) {
-                hits.incrementAndGet();
-            }
-            return value;
+            return cache.get(key, type);
         }
 
         @Override
@@ -502,8 +991,15 @@ public class PermissionDecisionCacheRaceTest {
 
         @Override
         public void put(Object key, Object value) {
-            inPut.here();
+            final boolean held = heldKey.stream().allMatch(key.toString()::contains);
+            if (held) {
+                inPut.here();
+            }
             cache.put(key, value);
+            puts.incrementAndGet();
+            if (held) {
+                afterPut.here();
+            }
         }
 
         @Override
@@ -518,7 +1014,7 @@ public class PermissionDecisionCacheRaceTest {
 
         @Override
         public void clear() {
-            cache.clear();
+            node.removeAll(cache.getName());
         }
     }
 
