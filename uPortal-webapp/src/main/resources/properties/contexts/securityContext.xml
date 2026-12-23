@@ -41,12 +41,25 @@
              session, and portalPreAuthenticationFilter changes the session id for a bearer token. -->
         <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy"
                                      authentication-strategy-explicit-invocation="true" />
+        <security:request-cache ref="requestCache" />
         <!-- Apply Spring Security's baked-in CSRF solution to most non-GET, non-HEAD requests -->
         <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher"
                        request-handler-ref="csrfTokenRequestHandler" />
     </security:http>
 
     <bean id="sessionAuthenticationStrategy" class="org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy" />
+
+    <!-- Keeps a GET request that needs a sign-in, to repeat it afterwards.  Only a request with this
+         parameter, which the redirect to the kept request has, is looked up in the session. -->
+    <bean id="requestCache" class="org.springframework.security.web.savedrequest.HttpSessionRequestCache">
+        <property name="matchingRequestParameterName" value="continue" />
+        <property name="requestMatcher">
+            <bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
+                <constructor-arg value="/**" />
+                <constructor-arg value="GET" />
+            </bean>
+        </property>
+    </bean>
 
     <!-- With an attribute name set, the token is read from the session, or created, only when a page,
          a URL or a protected request needs it.  Each request gets another text for the same token,
