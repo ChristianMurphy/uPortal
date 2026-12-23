@@ -58,12 +58,6 @@
         <property name="attributeSwapperHelper" ref="attributeSwapperHelper" />
     </bean>
 
-    <bean id="personValidator" class="org.apereo.portal.portlets.account.PersonFormValidator"/>
-    <!-- Web Flow looks for a validator named after the view-state's model ("<model>Validator").
-         The edit-account flow calls its model accountForm. -->
-    <alias name="personValidator" alias="accountFormValidator"/>
-
-
     <bean id="portalConversionService"
         class="org.apereo.portal.utils.web.flow.PortalConversionService"/>
 
