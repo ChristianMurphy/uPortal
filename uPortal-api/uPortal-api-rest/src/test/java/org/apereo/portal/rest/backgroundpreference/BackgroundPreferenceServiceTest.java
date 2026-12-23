@@ -38,7 +38,6 @@ import org.apereo.portal.portlet.container.services.PortletPreferencesFactory;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
 import org.apereo.portal.portlet.om.IPortletDefinitionParameter;
-import org.apereo.portal.portlet.om.IPortletDescriptorKey;
 import org.apereo.portal.portlet.om.IPortletEntity;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.portlet.registry.IPortletEntityRegistry;
@@ -65,7 +64,6 @@ public class BackgroundPreferenceServiceTest {
     private MobileDeviceRole mobileDeviceRole;
     private IPerson person;
     private IPortletDefinition definition;
-    private IPortletDescriptorKey descriptorKey;
     private Preferences preferences;
     private BackgroundPreferenceService service;
     private HttpServletRequest request;
@@ -146,8 +144,6 @@ public class BackgroundPreferenceServiceTest {
         when(personManager.getPerson(any(HttpServletRequest.class))).thenReturn(person);
 
         definition = mock(IPortletDefinition.class);
-        descriptorKey = mock(IPortletDescriptorKey.class);
-        when(definition.getPortletDescriptorKey()).thenReturn(descriptorKey);
         when(definition.getPortletDefinitionId()).thenReturn(mock(IPortletDefinitionId.class));
         final IPortletDefinitionParameter tagName = mock(IPortletDefinitionParameter.class);
         when(tagName.getValue()).thenReturn("up-background-preference");
@@ -330,15 +326,6 @@ public class BackgroundPreferenceServiceTest {
     }
 
     @Test
-    public void acceptsTheOldPortlet() {
-        when(definition.getParameter("webComponent.tagName")).thenReturn(null);
-        when(descriptorKey.isFrameworkPortlet()).thenReturn(true);
-        when(descriptorKey.getPortletName()).thenReturn("backgroundPreference");
-
-        assertEquals(2, service.getPreference(request, FNAME).getImages().size());
-    }
-
-    @Test
     public void refusesChannelsThatAreNotBackgroundPreferences() {
         expectRefusal(HttpStatus.NOT_FOUND, () -> service.getPreference(request, "unknown"));
 
@@ -348,8 +335,6 @@ public class BackgroundPreferenceServiceTest {
         expectRefusal(HttpStatus.NOT_FOUND, () -> service.setPreference(request, FNAME, GALAXY));
 
         when(definition.getParameter("webComponent.tagName")).thenReturn(null);
-        when(descriptorKey.isFrameworkPortlet()).thenReturn(true);
-        when(descriptorKey.getPortletName()).thenReturn("Favorites");
         expectRefusal(HttpStatus.NOT_FOUND, () -> service.getPreference(request, FNAME));
         assertEquals(0, preferences.stores);
     }
