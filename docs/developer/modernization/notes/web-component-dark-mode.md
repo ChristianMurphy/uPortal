@@ -34,4 +34,4 @@ The fix was seen in Chromium. Nobody has looked at Firefox or Safari.
 
 | ID | Area | Issue | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Web components | On a computer in dark mode, the web components had dark inputs on Respondr's light pages, such as the search box. The build turned Bootstrap's `light-dark()` into variables that follow the system's setting. | **Fixed** ("fix(webcomponents): follow the page's color scheme, not the system's"): the CSS target is the first browsers with `light-dark()`. |
+| MOD-I580 | Web components | On a computer in dark mode, the web components had dark inputs on Respondr's light pages, such as the search box. The build turned Bootstrap's `light-dark()` into variables that follow the system's setting. | **Fixed** ("fix(webcomponents): follow the page's color scheme, not the system's"): the CSS target is the first browsers with `light-dark()`. |

@@ -33,6 +33,9 @@ definition, because the next request would otherwise find it in the cache with a
 A fix in `JpaPortletDefinitionDao` alone would have to repeat the retry in every method that loads
 definitions, and each query there loads the collection too. The listener covers them all.
 
+A second `find` in the same session after that null still returns a definition with an empty
+lifecycle. It does the same without the listener.
+
 ## Choice
 
 The listener is limited to `PortletDefinitionImpl.lifecycleEntries`, the collection of this row.
@@ -65,7 +68,7 @@ This comes from reading the source of Hibernate 4.3.11. There, `locateLoadingCol
 owner's id. A `CollectionKey` compiles but never matches, and the listener would then retry after
 every failure. `Integrator.integrate` and the method that evicts a collection differ too.
 
-## Proposed LOG row
+## LOG row
 
 | Row | Status |
 | --- | --- |

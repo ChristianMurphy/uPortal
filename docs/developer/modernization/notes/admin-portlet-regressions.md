@@ -64,6 +64,7 @@ More about some of them:
 ## What upstream needs
 
 I checked with `git apply --check` against `45f199c30`. There are no upstream branches yet.
+The commits are those of the topic branch. Landing 28 folded some of them together.
 
 | Fix | Commits here | Needed for upstream |
 | --- | --- | --- |
@@ -164,14 +165,14 @@ I recommend CSS custom properties, if a site needs the feature. Until the owner 
 settings page could refuse to turn it on for a skin without a `.less` file, since doing so takes
 the style away from every page.
 
-## Proposed LOG rows (MOD-I?)
+## LOG rows
 
 | Row | Area | Issue | Proposed status |
 | --- | --- | --- | --- |
-| MOD-I? | Statistics | No report opened, because of `commandName`. The chart data answered 503, because of `java.time` dates in the report form. | Fixed on `fix/admin-portlet-regressions`. Regressions of 6.0 only. |
-| MOD-I? | Translator | It couldn't save a translation, and didn't say so. | Fixed on the same branch. Upstream has it since 5.17.3. |
-| MOD-I? | Marketplace | It couldn't save a rating, and searched categories only. A title with an apostrophe couldn't be rated either. | Fixed on the same branch. Upstream has the first two since 5.17.3, and the third since 4.1.0. |
-| MOD-I? | User Administration | The empty form of a new user stored an account with a blank name. | Fixed on the same branch. Upstream has it since 3.3.0-M1. |
-| MOD-I? | Fragment Administration | "Go" without a choice signed an administrator in as a new user called NONE. | Fixed on the same branch. Upstream has it since 3.3.0-M1. |
-| MOD-I? | Skins | Dynamic skins compile LESS, and uPortal's skins are SCSS since 5.17.3. | Open. The options are SCSS, CSS custom properties or removal. |
-| MOD-I? | Respondr | Pages still use classes and attributes that Bootstrap 5 dropped, such as `hidden`, `glyphicon` and `data-slide`. | Open. This note lists them. |
+| MOD-I581 | Statistics | No report opened, because of `commandName`. The chart data answered 503, because of `java.time` dates in the report form. | Fixed on `fix/admin-portlet-regressions`. Regressions of 6.0 only. |
+| MOD-I582 | Translator | It couldn't save a translation, and didn't say so. | Fixed on the same branch. Upstream has it since 5.17.3. |
+| MOD-I583 | Marketplace | It couldn't save a rating, and searched categories only. A title with an apostrophe couldn't be rated either. | Fixed on the same branch. Upstream has the first two since 5.17.3, and the third since 4.1.0. |
+| MOD-I584 | User Administration | The empty form of a new user stored an account with a blank name. | Fixed on the same branch. Upstream has it since 3.3.0-M1. |
+| MOD-I585 | Fragment Administration | "Go" without a choice signed an administrator in as a new user called NONE. | Fixed on the same branch. Upstream has it since 3.3.0-M1. |
+| MOD-I586 | Skins | Dynamic skins compile LESS, and uPortal's skins are SCSS since 5.17.3. | Open. The options are SCSS, CSS custom properties or removal. |
+| MOD-I587 | Respondr | Pages still use classes and attributes that Bootstrap 5 dropped, such as `hidden`, `glyphicon` and `data-slide`. | Open. This note lists them. |

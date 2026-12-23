@@ -103,12 +103,12 @@ CI run 51227735988 passed on `fe11dec54`. The review asked for these:
 The brief left out the servlet methods that Servlet 6 dropped, such as `encodeUrl` (portlets may
 still call them), and the CC/PP `ProfileFactory` call.
 
-## Proposed LOG rows
+## LOG rows
 
 | ID | Area | Finding | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Spring | Spring 6 removed `@Required`. 26 classes relied on it to stop the portal when a bean definition left a property out. | **Fixed:** 16 classes check their properties at startup, one takes its property in the constructor and 9 don't need a check. An ArchUnit rule blocks new uses. |
-| MOD-I? | Spring | Spring 6 removed the `Assert` methods without a message. uPortal had 20 such calls in 13 files. | **Fixed:** each has a message. An ArchUnit rule blocks new uses. |
-| MOD-I? | Portlets | Pluto's 3 `ServletOutputStream` subclasses lacked `isReady` and `setWriteListener`, so a call to either ended in an `AbstractMethodError`. | **Fixed:** the modules compile against Servlet 3.1, and the streams have both methods. |
-| MOD-I? | Portlets | `HttpServletPortletResponseWrapper` guarded `setContentLength` but not Servlet 3.1's `setContentLengthLong`. A servlet that a portlet included could set the length of the whole page. | **Fixed:** both go through the same check. |
-| MOD-I? | Build | The `xjc` task ran the jaxb2-basics Ant task inside Gradle's JVM, set a system property there, and didn't declare the XJC classpath as an input. | **Fixed:** XJC runs in its own JVM. The generated classes are the same. |
+| MOD-I575 | Spring | Spring 6 removed `@Required`. 26 classes relied on it to stop the portal when a bean definition left a property out. | **Fixed:** 16 classes check their properties at startup, one takes its property in the constructor and 9 don't need a check. An ArchUnit rule blocks new uses. |
+| MOD-I576 | Spring | Spring 6 removed the `Assert` methods without a message. uPortal had 20 such calls in 13 files. | **Fixed:** each has a message. An ArchUnit rule blocks new uses. |
+| MOD-I577 | Portlets | Pluto's 3 `ServletOutputStream` subclasses lacked `isReady` and `setWriteListener`, so a call to either ended in an `AbstractMethodError`. | **Fixed:** the modules compile against Servlet 3.1, and the streams have both methods. |
+| MOD-I578 | Portlets | `HttpServletPortletResponseWrapper` guarded `setContentLength` but not Servlet 3.1's `setContentLengthLong`. A servlet that a portlet included could set the length of the whole page. | **Fixed:** both go through the same check. |
+| MOD-I579 | Build | The `xjc` task ran the jaxb2-basics Ant task inside Gradle's JVM, set a system property there, and didn't declare the XJC classpath as an input. | **Fixed:** XJC runs in its own JVM. The generated classes are the same. |
