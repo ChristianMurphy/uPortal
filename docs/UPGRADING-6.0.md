@@ -355,6 +355,17 @@ uPortal 6.0 is compiled for Java 21. On an older Java, Tomcat can't start the po
 * A server error that prints the message of a `NullPointerException` now names the null field,
   where Java 11 gave an empty message.
 
+## The portlet search index is built again
+
+The portlet search uses Lucene 10.6 instead of 8.11. Lucene 10 can't read an index that Lucene 8
+wrote. When uPortal starts, it deletes such an index, logs a warning ("The search index in ... is
+from an older Lucene version and is built again") and writes a new one from the portlet registry.
+You don't have to do anything. The index is in `/WEB-INF/index`, or in the directory that
+`org.apereo.portal.index.relativePath` gives. uPortal deletes only Lucene's files there.
+
+uPortal 5.17 can't read the new index. If you go back to 5.17 on the same web application
+directory, delete the index directory first.
+
 ## uPortal-start runs Tomcat 9
 
 uPortal-start installs Tomcat 9.0 instead of 8.5, and these answers look different:
@@ -771,8 +782,8 @@ Both are now **Web Component** channels from one module, `up-search`:
 
 Users see the same box, results, details and "No Results Found" message. Both boxes keep the
 type-ahead over the portlet list (`/api/portletList`). It suggests after one character and a 200 ms
-pause, and opens the chosen portlet maximized. `/api/v5-0/portal/search` stays, and the Lucene
-index is unchanged.
+pause, and opens the chosen portlet maximized. `/api/v5-0/portal/search` stays, and so do
+the fields of the Lucene index.
 
 Convert existing channels by importing uPortal-start's
 `data/base/portlet-type/Web_Component.portlet-type.xml` (once), then its

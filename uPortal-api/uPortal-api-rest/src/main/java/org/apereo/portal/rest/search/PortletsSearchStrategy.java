@@ -28,6 +28,7 @@ import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexReader;
+import org.apache.lucene.index.StoredFields;
 import org.apache.lucene.queryparser.classic.MultiFieldQueryParser;
 import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.Query;
@@ -115,11 +116,12 @@ public class PortletsSearchStrategy implements ISearchStrategy {
             final Query q = queryParser.parse(queryString);
             final IndexSearcher searcher = new IndexSearcher(indexReader);
             final TopDocs topDocs = searcher.search(q, 50);
+            final StoredFields storedFields = searcher.storedFields();
             Arrays.stream(topDocs.scoreDocs)
                     .forEach(
                             scoreDoc -> {
                                 try {
-                                    final Document document = searcher.doc(scoreDoc.doc);
+                                    final Document document = storedFields.document(scoreDoc.doc);
                                     final IPortletDefinition portlet =
                                             portletDefinitionRegistry.getPortletDefinitionByFname(
                                                     document.get(SearchField.FNAME.getValue()));

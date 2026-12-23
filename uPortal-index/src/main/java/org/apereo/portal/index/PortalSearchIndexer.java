@@ -26,11 +26,14 @@ import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
 import org.apache.lucene.document.TextField;
+import org.apache.lucene.index.IndexFileNames;
+import org.apache.lucene.index.IndexFormatTooOldException;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.Term;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.store.Lock;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionParameter;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
@@ -71,16 +74,48 @@ public class PortalSearchIndexer {
             return;
         }
 
-        final IndexWriterConfig indexWriterConfig = new IndexWriterConfig(new StandardAnalyzer());
-        indexWriterConfig
-                .setCommitOnClose(true)
-                .setOpenMode(IndexWriterConfig.OpenMode.CREATE_OR_APPEND);
-
-        try (IndexWriter indexWriter = new IndexWriter(directory, indexWriterConfig)) {
+        try (IndexWriter indexWriter = openIndexWriter()) {
             final List<IPortletDefinition> portlets = portletRegistry.getAllPortletDefinitions();
             portlets.forEach(portlet -> indexPortlet(portlet, indexWriter));
         } catch (Exception e) {
             logger.error("Unable to update index", e);
+        }
+    }
+
+    /**
+     * Opens the index for writing. Lucene reads only the indexes of its own and the previous major
+     * version, so an index that an older uPortal wrote is deleted and built again.
+     */
+    private IndexWriter openIndexWriter() throws IOException {
+        try {
+            return new IndexWriter(directory, newIndexWriterConfig());
+        } catch (IndexFormatTooOldException e) {
+            logger.warn(
+                    "The search index in {} is from an older Lucene version and is built again: {}",
+                    directory,
+                    e.getMessage());
+            // OpenMode.CREATE reads the old index first and fails in the same way
+            deleteIndex();
+            return new IndexWriter(directory, newIndexWriterConfig());
+        }
+    }
+
+    private IndexWriterConfig newIndexWriterConfig() {
+        return new IndexWriterConfig(new StandardAnalyzer())
+                .setCommitOnClose(true)
+                .setOpenMode(IndexWriterConfig.OpenMode.CREATE_OR_APPEND);
+    }
+
+    /** Deletes Lucene's files and leaves any other file in the directory alone. */
+    private void deleteIndex() throws IOException {
+        try (Lock lock = directory.obtainLock(IndexWriter.WRITE_LOCK_NAME)) {
+            for (String file : directory.listAll()) {
+                if (file.startsWith(IndexFileNames.SEGMENTS)
+                        || IndexFileNames.CODEC_FILE_PATTERN.matcher(file).matches()) {
+                    lock.ensureValid();
+                    directory.deleteFile(file);
+                }
+            }
         }
     }
 
