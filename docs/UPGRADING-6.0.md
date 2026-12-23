@@ -2024,3 +2024,26 @@ The flows `WEB-INF/flows/groups-manager/` and `WEB-INF/flows/edit-group/`, the c
 `GroupsAdministration-portlet.xml` and the class `GroupFormValidator` are gone. The templates are in
 `admin-pages/` in the folders `groups-manager`, `entity-selector`, `custom-group` and `permission-editor`. The
 flows `entity-selector` and `edit-permission` stay for the portlets that still use them.
+
+## Permissions Administration is an admin page
+
+The Permissions Administration portlet (`permissionsmanager`) is now a server-rendered page at
+`/uPortal/admin/permissionsmanager`. As for the pages above, the portlet definition, its permissions
+and its links stay as they are. The page works without JavaScript.
+
+These things work differently:
+
+* The page shows who has a permission only to users with the `VIEW_PERMISSIONS` permission. To change
+  it, they need `EDIT_PERMISSIONS`. Without these, a user sees the categories and the names of the
+  permissions.
+* The target of a new assignment is found with a search in place of a field that suggests names. The
+  same goes for the question whether someone has a permission.
+* The answer to that question lists the targets of the permission that was asked for. The portlet listed
+  every permission of the person or group. A link leads to all of them.
+* The permission editor has a Save button. The portlet stored each choice at once.
+* The list of assignments has one field that filters by principal and target, and 50 rows on a page.
+
+The flow `WEB-INF/flows/permissions-administration/` and the context
+`PermissionsAdministration-portlet.xml` are gone. A site that changed the JSPs moves its changes to the
+templates in `admin-pages/permissions-administration/`. The REST calls under `/api` that the portlet used
+stay.
