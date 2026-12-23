@@ -15,7 +15,11 @@
 package org.apereo.portal.cache.invalidation;
 
 import java.time.Duration;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -37,6 +41,7 @@ public final class CacheRegion {
     private final boolean forwardOnly;
     private final @Nullable EvictionListener evictionListener;
     private final @Nullable EntryTagger tagger;
+    private final Set<String> tagTypes;
 
     private CacheRegion(Builder builder) {
         this.name = builder.name;
@@ -48,6 +53,7 @@ public final class CacheRegion {
         this.forwardOnly = builder.forwardOnly;
         this.evictionListener = builder.evictionListener;
         this.tagger = builder.tagger;
+        this.tagTypes = builder.tagTypes;
     }
 
     public static Builder named(String name) {
@@ -96,6 +102,14 @@ public final class CacheRegion {
         return tagger;
     }
 
+    /**
+     * The types of the tags that the region's entries have on any node, or an empty set when they
+     * aren't known. A removal by a tag of another type needs no message to the other nodes.
+     */
+    public Set<String> getTagTypes() {
+        return tagTypes;
+    }
+
     @Override
     public String toString() {
         return name
@@ -110,7 +124,7 @@ public final class CacheRegion {
                 + ", "
                 + replication
                 + (forwardOnly ? ", forwardOnly" : "")
-                + (tagger == null ? "" : ", tagged")
+                + (tagger == null ? "" : ", tagged" + tagTypes)
                 + "]";
     }
 
@@ -124,6 +138,7 @@ public final class CacheRegion {
         private boolean forwardOnly;
         private @Nullable EvictionListener evictionListener;
         private @Nullable EntryTagger tagger;
+        private Set<String> tagTypes = Collections.emptySet();
 
         private Builder(String name) {
             this.name = Objects.requireNonNull(name, "name");
@@ -197,6 +212,12 @@ public final class CacheRegion {
          */
         public Builder taggedBy(EntryTagger tagger) {
             this.tagger = Objects.requireNonNull(tagger, "tagger");
+            return this;
+        }
+
+        /** Names every type of tag that the entries can have ({@link #getTagTypes()}). */
+        public Builder tagTypes(Collection<String> tagTypes) {
+            this.tagTypes = Collections.unmodifiableSet(new TreeSet<>(tagTypes));
             return this;
         }
 

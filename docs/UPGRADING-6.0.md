@@ -1193,7 +1193,7 @@ and write a property for each cache that differs:
 | A replicator with `replicateRemovals=true` alone | `cluster=removals` |
 | A replicator with `replicateRemovals=true`, `replicateUpdates=true` and `replicateUpdatesViaCopy=false` | `cluster=invalidate` |
 | A replicator that copies puts and updates | `cluster=copy` |
-| `tagTrackingCacheEventListener`, or `searchable` | `tagged` |
+| `tagTrackingCacheEventListener`, or `searchable` | `tagged`, or `tagged=username` on a cache whose `cluster` isn't `local`. List each type of tag in the cache, separated by spaces |
 | `insufficientSizeCacheEventListener` | `report-when-full` |
 | `overflowToDisk`, `diskPersistent`, `memoryStoreEvictionPolicy` | None. Caches are in memory only, and Caffeine chooses what to evict |
 | `defaultCache` | None. See below |

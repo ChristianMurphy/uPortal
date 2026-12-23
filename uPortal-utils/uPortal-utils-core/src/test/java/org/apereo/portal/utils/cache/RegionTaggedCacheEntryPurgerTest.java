@@ -15,15 +15,21 @@
 package org.apereo.portal.utils.cache;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Set;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.cache.invalidation.InvalidationChannel;
+import org.apereo.portal.cache.invalidation.InvalidationTransport;
+import org.apereo.portal.cache.invalidation.ReplicationMode;
 import org.junit.Test;
 
 /** The logout purge: a person's entries go from every tagged cache, by their key or value. */
@@ -69,6 +75,52 @@ public class RegionTaggedCacheEntryPurgerTest {
         assertNotNull(byValue.get("staff-1"));
         assertNotNull(untagged.get("student-1"));
         assertEquals(0, purger.purgeCacheEntries(STUDENT));
+    }
+
+    /** Only another server may hold the person's entries, so what this one holds doesn't count. */
+    @Test
+    public void tellsTheOtherServersOnlyOfTagsThatTheCacheUses() {
+        final RecordingTransport sent = new RecordingTransport();
+        try (InvalidatingCacheManager cacheManager =
+                new InvalidatingCacheManager(
+                        Arrays.asList(
+                                CacheRegion.named("layouts")
+                                        .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
+                                        .tagTypes(Collections.singleton("username"))
+                                        .replication(ReplicationMode.INVALIDATE)
+                                        .build()),
+                        new InvalidationChannel(sent))) {
+            final RegionTaggedCacheEntryPurger purger = new RegionTaggedCacheEntryPurger();
+            purger.setCacheManager(cacheManager);
+
+            purger.purgeCacheEntries(new SimpleCacheEntryTag<>("entityManagerId", "uPortalDb.6"));
+            purger.purgeCacheEntries(STUDENT);
+        }
+
+        // Closing the channel sends what is still queued
+        assertEquals(sent.text.toString(), 1, count(sent.text.toString(), "layouts"));
+        assertTrue(sent.text.toString().contains("student"));
+        assertFalse(sent.text.toString().contains("entityManagerId"));
+    }
+
+    private static int count(String text, String part) {
+        return text.split(part, -1).length - 1;
+    }
+
+    /** Keeps the bytes of each batch as text, with the names and tags readable in it. */
+    private static final class RecordingTransport implements InvalidationTransport {
+        final StringBuffer text = new StringBuffer();
+
+        @Override
+        public void start(Receiver receiver) {}
+
+        @Override
+        public void send(byte[] batch) {
+            text.append(new String(batch, StandardCharsets.ISO_8859_1));
+        }
+
+        @Override
+        public void close() {}
     }
 
     private static final class Tagged implements TaggedCacheEntry {

@@ -262,7 +262,17 @@ public class HibernateCacheRegionsTest {
                     .forEach(
                             (name, keys) -> {
                                 checked.add(name);
+                                final CacheRegion region = servers.a().getCache(name).getRegion();
                                 for (Object key : keys) {
+                                    for (Object tag :
+                                            RegionTaggedCacheEntryPurger.tagsOf(key, null)) {
+                                        assertTrue(
+                                                name + " names the type of " + tag,
+                                                region.getTagTypes()
+                                                        .contains(
+                                                                ((CacheEntryTag) tag)
+                                                                        .getTagType()));
+                                    }
                                     if (!removedAloneOnB(servers, name, key)) {
                                         emptied.add(name + " for " + key);
                                     }
