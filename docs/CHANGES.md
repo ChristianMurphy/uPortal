@@ -126,6 +126,10 @@
   CLOB columns to `text` so that new databases keep matching existing
   ones, and `PortletPreferenceImpl`'s `PREF_NAME`/`PREF_VALUE` (long
   VARCHAR columns) are no longer annotated `@Lob`.
+- **On a cluster, a cached query sees what another node changed.** Hibernate's table timestamps
+  for the portal database are now copied to the other nodes, and the `.Query` caches in
+  `ehcache.xml` aren't replicated any more. A site with its own `ehcache.xml` makes the same two
+  changes. See [UPGRADING-6.0.md](UPGRADING-6.0.md).
 
 ## v5.17.3
 
