@@ -31,9 +31,14 @@ names in the first.
 ## Portal Administration: converted
 
 It is a page of links to the other tools, for Portal Administrators. The quickstart has it in no tab.
-`tenant-portal-administration` is another portlet, a page of JspInvoker, and is unchanged. The link
-to the skin's settings came from a script of the skin's portlet and opened a window over the page.
-The page now makes the link itself, for a user who may configure `dynamic-respondr-skin`.
+`tenant-portal-administration` is another portlet, a page of JspInvoker, and is unchanged. The page
+has only the links that its user may open.
+
+"Manage This Skin" opens the settings in a window over the page, as before. The first version of the
+page led to `/p/dynamic-respondr-skin/max/render.uP?pCm=config`, and the review found that this breaks
+the page. The skin's portlet is in a region of every page and writes the skin's CSS. In the `CONFIG`
+mode it wrote its form there instead, and once more in the main area: four forms and no CSS. The
+portlet is the same without this branch, and I haven't tried the address there. The portal's own Configure link in the Options menu uses the window.
 
 ## Import/Export: not on this branch yet
 
