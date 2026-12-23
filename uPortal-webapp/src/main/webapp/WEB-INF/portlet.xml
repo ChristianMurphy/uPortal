@@ -349,10 +349,10 @@
         </portlet-info>
         <portlet-preferences>
             <!--
-             | The name of the cache in ehcache.xml to cache the sql results set.  A preconfigured cache named
-             | org.apereo.portal.portlets.sqlquery.SqlQueryPortletController.queryResults exists in ehcache.xml,
-             | but you can define other cache names in ehcache.xml with whatever retention characteristics are
-             | needed and configure different SqlQuery Portlet instances to use the different caches.
+             | The name of the cache for the sql results set.  A preconfigured cache named
+             | org.apereo.portal.portlets.sqlquery.SqlQueryPortletController.queryResults exists,
+             | but you can add other caches with whatever retention characteristics are needed
+             | (org.apereo.portal.cache.region.<name> in portal.properties) and configure different SqlQuery Portlet instances to use the different caches.
              |
              | The cache key includes the query string so multiple SqlQuery Portlet instances could share the
              | same cache if desired.
