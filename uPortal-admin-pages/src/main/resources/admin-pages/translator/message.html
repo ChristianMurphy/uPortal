@@ -22,7 +22,7 @@
 <body>
 <div th:fragment="content">
     <h3 th:text="${added} ? #{add.message} : |#{translating.message}: ${code.value}|">Translating message: sign.in</h3>
-    <p th:text="#{admin.translator.into(${language.displayLanguage})}">Translations into French</p>
+    <p th:text="#{admin.translator.into(${language.displayName})}">Translations into French</p>
     <form th:action="@{|${adminPage.path}/message/{language}|(language=${language.code})}" method="post">
         <input type="hidden" name="added" th:value="${added}">
         <input th:unless="${added}" type="hidden" name="code" th:value="${code.value}">
@@ -38,7 +38,7 @@
         </div>
         <div class="form-field">
             <label class="form-label" for="value" th:text="#{value}">Title</label>
-            <textarea id="value" name="value" class="form-control"
+            <textarea id="value" name="value" class="form-control" th:lang="${language.locale.toLanguageTag()}" dir="auto"
                    th:maxlength="${value.length}" th:aria-invalid="${value.invalid}"
                    th:autofocus="${value.invalid}" th:aria-describedby="${value.invalid} ? 'value-error'" rows="4"
                       th:text="${value.value}"></textarea>

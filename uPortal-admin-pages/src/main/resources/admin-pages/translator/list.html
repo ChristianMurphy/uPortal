@@ -34,12 +34,12 @@
             <label class="form-label" for="language" th:text="#{translator.language}">Language</label>
             <select id="language" name="language" class="form-control">
                 <option th:each="one : ${languages}" th:value="${one.code}"
-                        th:selected="${one.code == language.code}" th:text="${one.displayLanguage}">French</option>
+                        th:selected="${one.code == language.code}" th:text="${one.displayName}">French</option>
             </select>
         </div>
         <button type="submit" class="btn-solid theme-primary" th:text="#{admin.translator.show}">Show</button>
     </form>
-    <h3 th:text="#{admin.translator.into(${language.displayLanguage})}">Translations into French</h3>
+    <h3 th:text="#{admin.translator.into(${language.displayName})}">Translations into French</h3>
     <p th:if="${codes != null}">
         <a class="btn-outline theme-primary" th:href="@{|${adminPage.path}/message/{language}|(language=${language.code})}"
            th:text="#{add.message}">Add Message</a></p>

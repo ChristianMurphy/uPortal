@@ -22,7 +22,7 @@
 <body>
 <div th:fragment="content">
     <h3 th:text="|#{translating.portlet.definition}: ${portlet.title}|">Translating portlet definition: Calendar</h3>
-    <p th:text="#{admin.translator.portlet-help(${language.displayLanguage})}">Enter the texts in French.</p>
+    <p th:text="#{admin.translator.portlet-help(${language.displayName})}">Enter the texts in French.</p>
     <form th:action="@{|${adminPage.path}/portlet/{language}/{fname}|(language=${language.code},fname=${portlet.fName})}"
           method="post">
         <!--/* What the form shows now, to save only what the user changes */-->
@@ -33,7 +33,7 @@
             <label class="form-label" for="title" th:text="#{title}">Title</label>
             <p id="title-original"><strong th:text="|#{translator.original.message}:|">Original Message:</strong>
                 <span th:text="${portlet.title}">Calendar</span></p>
-            <input type="text" id="title" name="title" class="form-control"
+            <input type="text" id="title" name="title" class="form-control" th:lang="${language.locale.toLanguageTag()}" dir="auto"
                    th:maxlength="${title.length}" th:aria-invalid="${title.invalid}"
                    th:autofocus="${title.invalid}" th:aria-describedby="'title-original' + (${title.invalid} ? ' title-error' : '')"
                    th:value="${title.value}">
@@ -44,7 +44,7 @@
             <label class="form-label" for="name" th:text="#{name}">Title</label>
             <p id="name-original"><strong th:text="|#{translator.original.message}:|">Original Message:</strong>
                 <span th:text="${portlet.name}">Calendar</span></p>
-            <input type="text" id="name" name="name" class="form-control"
+            <input type="text" id="name" name="name" class="form-control" th:lang="${language.locale.toLanguageTag()}" dir="auto"
                    th:maxlength="${name.length}" th:aria-invalid="${name.invalid}"
                    th:autofocus="${name.invalid}" th:aria-describedby="'name-original' + (${name.invalid} ? ' name-error' : '')"
                    th:value="${name.value}">
@@ -55,7 +55,7 @@
             <label class="form-label" for="description" th:text="#{description}">Title</label>
             <p id="description-original"><strong th:text="|#{translator.original.message}:|">Original Message:</strong>
                 <span th:text="${portlet.description}">Calendar</span></p>
-            <textarea id="description" name="description" class="form-control"
+            <textarea id="description" name="description" class="form-control" th:lang="${language.locale.toLanguageTag()}" dir="auto"
                    th:maxlength="${description.length}" th:aria-invalid="${description.invalid}"
                    th:autofocus="${description.invalid}" th:aria-describedby="'description-original' + (${description.invalid} ? ' description-error' : '')" rows="4"
                       th:text="${description.value}"></textarea>
