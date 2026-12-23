@@ -123,6 +123,8 @@ from this branch.
 * `createAccount` checks and creates one name at a time on each server. When servers of a cluster get
   the same name at the same moment, the database's key refuses all but the first. The key tells upper from
   lower case, so names that differ in case only can both get an account then.
+* Of the group memberships of a new name, only those in the portal's local groups count. A group from
+  Grouper or LDAP that lists the name isn't noticed.
 * `existsIgnoringCase` compares lowercase forms, in Java and in the database. It doesn't match `İ` with
   `i`, or `ß` with `SS`. For other letters outside ASCII the result depends on the database's collation.
 * A source that answers for every name is found with a random name of 36 characters. A source
