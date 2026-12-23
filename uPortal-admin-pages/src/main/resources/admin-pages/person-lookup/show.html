@@ -21,8 +21,9 @@
 <html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::content})}">
 <body>
 <div th:fragment="content">
-    <h3 th:text="#{search.for.users}">Search for Users</h3>
-    <form th:action="@{|${adminPage.path}/person|}" method="get" role="search">
+    <h3 id="search-title" th:text="#{search.for.users}">Search for Users</h3>
+    <form th:action="@{|${adminPage.path}/person|}" method="get" role="search"
+          aria-labelledby="search-title">
         <div class="form-field">
             <label class="form-label" for="attribute" th:text="#{type}">Type</label>
             <select id="attribute" name="attribute" class="form-control">

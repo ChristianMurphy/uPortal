@@ -191,6 +191,9 @@ public class AttributeSwapperControllerTest {
     public void findsAPerson() throws Exception {
         final Document search = show(get(URL + "/person"));
         assertEquals(URL + "/person", search.select("form").attr("action"));
+        // The portal page has a search as well, so this one needs a name
+        assertEquals("search-title", search.select("form").attr("aria-labelledby"));
+        assertEquals("Search for Users", search.select("#search-title").text());
         assertEquals(
                 List.of("Default (directory attributes)", "Department", "Net ID"),
                 search.select("option").eachText());
