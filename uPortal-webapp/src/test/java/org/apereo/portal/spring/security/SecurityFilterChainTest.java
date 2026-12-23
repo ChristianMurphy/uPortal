@@ -99,20 +99,19 @@ public class SecurityFilterChainTest {
     public void createChain() {
         when(personManager.getPerson(any())).thenAnswer(call -> personOf(call.getArgument(0)));
         context = new GenericXmlApplicationContext();
-        context.registerBean(IPersonManager.class, () -> personManager);
-        context.registerBean(IdTokenFactory.class, () -> idTokenFactory);
-        context.registerBean(PersonService.class, () -> personService);
+        // As singletons, because Spring would inject the real dependencies into a mock it creates
+        singleton(personManager);
+        singleton(idTokenFactory);
+        singleton(personService);
         context.registerBean(IdentitySwapperManager.class, () -> swapper);
         final IAuthorizationPrincipal allowed = mock(IAuthorizationPrincipal.class);
         when(allowed.hasPermission(any(), any(), any())).thenReturn(true);
         final IAuthorizationService authorization = mock(IAuthorizationService.class);
         when(authorization.newPrincipal(any(), any())).thenReturn(allowed);
-        context.registerBean(IAuthorizationService.class, () -> authorization);
+        singleton(authorization);
         context.registerBean(ReplacedSessionIds.class, () -> new ReplacedSessionIds());
-        context.registerBean(
-                org.apereo.portal.services.Authentication.class, SignInByParameter::new);
-        context.registerBean(
-                ISecurityContextFactory.class, () -> mock(ISecurityContextFactory.class));
+        singleton(new SignInByParameter());
+        singleton(mock(ISecurityContextFactory.class));
         context.registerBean(
                 "portalCsrfSecurityRequestMatcher", PortalCsrfSecurityRequestMatcher.class);
         context.registerBean(
@@ -143,6 +142,10 @@ public class SecurityFilterChainTest {
         chain = context.getBean("springSecurityFilterChain", Filter.class);
     }
 
+    private void singleton(Object mock) {
+        context.getBeanFactory().registerSingleton(mock.getClass().getName(), mock);
+    }
+
     @After
     public void closeContext() {
         SecurityContextHolder.clearContext();
@@ -166,7 +169,7 @@ public class SecurityFilterChainTest {
         final HttpSession session = signIn(new MockHttpSession(), null);
         final String id = session.getId();
         final MockHttpServletRequest call = get("/api/v5-1/userinfo", session);
-        bearerTokenOf(call, STUDENT);
+        signInByBearerToken(STUDENT);
 
         send(call);
 
@@ -344,14 +347,14 @@ public class SecurityFilterChainTest {
         return seen.get();
     }
 
-    private void bearerTokenOf(HttpServletRequest request, String username) {
+    private void signInByBearerToken(String username) {
         final Claims claims = mock(Claims.class);
         when(claims.getSubject()).thenReturn(username);
         @SuppressWarnings("unchecked")
         final Jws<Claims> token = mock(Jws.class);
         when(token.getPayload()).thenReturn(claims);
-        when(idTokenFactory.getBearerToken(request)).thenReturn(TOKEN);
-        when(idTokenFactory.getUserInfo(request)).thenReturn(token);
+        when(idTokenFactory.getBearerToken(any())).thenReturn(TOKEN);
+        when(idTokenFactory.getUserInfo(any())).thenReturn(token);
         final IPerson person = person(username);
         when(personService.getPerson(username)).thenReturn(person);
     }
