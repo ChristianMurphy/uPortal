@@ -51,6 +51,9 @@ public class EntitySelector {
     private static final Comparator<JsonEntityBean> BY_NAME =
             Comparator.comparing(EntitySelector::nameOf, String.CASE_INSENSITIVE_ORDER);
 
+    /** The group stores that PagsService can add a group to. */
+    private static final List<String> CUSTOM_GROUP_PARENTS = List.of("local.", "pags.");
+
     private final IGroupListHelper groupListHelper;
     private final IAuthorizationService authorizationService;
     private final IPersonAttributeDao personAttributeDao;
@@ -164,7 +167,7 @@ public class EntitySelector {
                 selection.hasCustomGroups()
                         && entity != null
                         && entity.getEntityType() == EntityEnum.GROUP
-                        && canCreateGroupIn(person, entity));
+                        && canCreateCustomGroupIn(person, entity.getId()));
     }
 
     /**
@@ -176,12 +179,20 @@ public class EntitySelector {
                 || personAttributeDao.getPerson(entity.getId(), null) != null;
     }
 
-    private boolean canCreateGroupIn(IPerson person, JsonEntityBean group) {
-        return getPrincipal(person)
-                .hasPermission(
+    /**
+     * Whether the user can create a custom group in the group with this key. The group is made
+     * first and gets its rules in a second step, which needs EDIT_GROUP on it. Nobody can have that
+     * on a group that doesn't exist yet, except for all groups.
+     */
+    public boolean canCreateCustomGroupIn(IPerson person, String parentKey) {
+        final IAuthorizationPrincipal principal = getPrincipal(person);
+        return CUSTOM_GROUP_PARENTS.stream().anyMatch(parentKey::startsWith)
+                && principal.hasPermission(
+                        IPermission.PORTAL_GROUPS, IPermission.CREATE_GROUP_ACTIVITY, parentKey)
+                && principal.hasPermission(
                         IPermission.PORTAL_GROUPS,
-                        IPermission.CREATE_GROUP_ACTIVITY,
-                        group.getTargetString());
+                        IPermission.EDIT_GROUP_ACTIVITY,
+                        IPermission.ALL_GROUPS_TARGET);
     }
 
     private IAuthorizationPrincipal getPrincipal(IPerson person) {

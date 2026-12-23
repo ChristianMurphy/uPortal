@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apereo.portal.adminpages.AdminPage;
@@ -44,6 +45,7 @@ import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.portlets.groupadmin.GroupAdministrationHelper;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
+import org.apereo.portal.security.IPermission;
 import org.apereo.portal.services.GroupService;
 import org.jsoup.nodes.Document;
 import org.junit.Before;
@@ -76,7 +78,7 @@ public class CustomGroupControllerTest {
         final JsonEntityBean everyone = group(EVERYONE, "Everyone");
         everyone.addChild(group(STAFF, "Staff <b>"));
         when(groups.getRootEntity("group")).thenReturn(everyone);
-        when(helper.canCreateMemberGroup(any(), eq(EVERYONE))).thenReturn(true);
+        when(helper.isGroupOfPeople(EVERYONE)).thenReturn(true);
         mvc =
                 new AdminPagesMvc("demo-page")
                         .withController(DemoController.class)
@@ -179,13 +181,18 @@ public class CustomGroupControllerTest {
 
     @Test
     public void needsThePermissionToCreateInTheParentAtEachStep() throws Exception {
-        mvc.perform(ADMIN, get(URL).param("parent", STAFF).param("from", "/step"))
-                .andExpect(status().isForbidden());
+        // A category, and a group of a store that can't get members
+        for (final Map.Entry<String, Integer> parent :
+                Map.of("local.1", 404, "smartldap.1", 403).entrySet()) {
+            mvc.perform(ADMIN, get(URL).param("parent", parent.getKey()).param("from", "/step"))
+                    .andExpect(status().is(parent.getValue()));
+        }
         final String include = submit(name("Staff only"));
         submit(post(include).param("add", "group:" + STAFF));
         final String review =
                 submit(post(submit(post(include).param("next", ""))).param("next", ""));
-        when(helper.canCreateMemberGroup(any(), eq(EVERYONE))).thenReturn(false);
+        show(review);
+        mvc.denying(IPermission.ALL_GROUPS_TARGET);
 
         mvc.performWithCsrf(ADMIN, name("Staff only")).andExpect(status().isForbidden());
         mvc.performWithCsrf(ADMIN, post(review).param("name", "Staff only"))
