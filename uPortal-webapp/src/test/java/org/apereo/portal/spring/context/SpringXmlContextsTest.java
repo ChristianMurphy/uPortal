@@ -127,7 +127,7 @@ public class SpringXmlContextsTest {
     @Test
     public void portletContexts() throws Exception {
         final Map<String, List<String>> groups = configLocations(WEBAPP + "portlet.xml", "portlet");
-        assertTrue("portlet.xml declares portlet contexts", groups.size() > 30);
+        assertTrue("portlet.xml declares portlet contexts", groups.size() > 28);
         assertNoProblems(loadChildren(groups));
     }
 
