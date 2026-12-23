@@ -88,8 +88,9 @@ public abstract class GroupMemberImpl implements IGroupMember {
         final Cache.ValueWrapper cached = parentGroupsCache.get(cacheKey);
 
         if (cached == null) {
+            final long changes = ParentGroupsCacheGuard.changes();
             final Set<IEntityGroup> groups = buildParentGroupsSet();
-            parentGroupsCache.put(cacheKey, groups);
+            ParentGroupsCacheGuard.putIfUnchanged(parentGroupsCache, cacheKey, groups, changes);
             return groups;
         }
 
@@ -221,10 +222,14 @@ public abstract class GroupMemberImpl implements IGroupMember {
     }
 
     protected void invalidateInParentGroupsCache(Set<IGroupMember> members) {
-        for (IGroupMember member : members) {
-            // The key that getParentGroups() uses. An entity's own identifier is another one
-            parentGroupsCache.evict(member.getUnderlyingEntityIdentifier());
-        }
+        ParentGroupsCacheGuard.changed(
+                () -> {
+                    for (IGroupMember member : members) {
+                        // The key that getParentGroups() uses. An entity's own identifier is
+                        // another one
+                        parentGroupsCache.evict(member.getUnderlyingEntityIdentifier());
+                    }
+                });
     }
 
     protected CacheKey getCacheKey(EntityIdentifier entityIdentifier) {
