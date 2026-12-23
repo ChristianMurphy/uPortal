@@ -20,13 +20,16 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.ObjectStreamConstants;
 import java.io.Serializable;
 import java.net.URI;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -235,6 +238,53 @@ public class InvalidationChannelTest {
 
         assertEquals(0, Tripwire.reads.get());
         assertEquals(Arrays.asList("clear r", "remove r allowed"), target.calls);
+    }
+
+    @Test
+    public void aClassInAKeyIsReadWhenNoStreamCanCreateOne() throws Exception {
+        receive(1, remove("r", new Object[] {Comparator.class, Thread.class, "k"}));
+        receive(2, remove("r", new Object[] {Tripwire.class, "k"}));
+
+        assertEquals(2, target.calls.size());
+        assertTrue(target.calls.get(0), target.calls.get(0).startsWith("remove r "));
+        assertEquals("a serializable class needs a pattern", "clear r", target.calls.get(1));
+    }
+
+    @Test
+    public void aClassInAKeyDoesNotLiftTheLimits() throws Exception {
+        receive(1, remove("r", nested(20, "k")));
+        receive(2, remove("r", nested(20, Comparator.class)));
+
+        assertEquals(2, target.calls.size());
+        assertTrue(target.calls.get(0), target.calls.get(0).startsWith("remove r "));
+        assertEquals("the class is at depth 21", "clear r", target.calls.get(1));
+    }
+
+    private static Object nested(int arrays, Object value) {
+        Object key = value;
+        for (int i = 0; i < arrays; i++) {
+            key = new Object[] {key};
+        }
+        return key;
+    }
+
+    /** Written by hand, without the superclass that the filter would refuse. */
+    @Test
+    public void aProxyInAKeyIsRefused() throws Exception {
+        final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        final DataOutputStream out = new DataOutputStream(bytes);
+        out.writeShort(ObjectStreamConstants.STREAM_MAGIC);
+        out.writeShort(ObjectStreamConstants.STREAM_VERSION);
+        out.writeByte(ObjectStreamConstants.TC_OBJECT);
+        out.writeByte(ObjectStreamConstants.TC_PROXYCLASSDESC);
+        out.writeInt(1);
+        out.writeUTF(Comparator.class.getName());
+        out.writeByte(ObjectStreamConstants.TC_ENDBLOCKDATA);
+        out.writeByte(ObjectStreamConstants.TC_NULL);
+
+        receive(1, Invalidation.remove("r", bytes.toByteArray()));
+
+        assertEquals(Arrays.asList("clear r"), target.calls);
     }
 
     /** Counts how often a stream reads one. */

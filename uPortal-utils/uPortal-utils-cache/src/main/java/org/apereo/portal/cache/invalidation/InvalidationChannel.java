@@ -21,8 +21,10 @@ import java.io.IOException;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.Serializable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,12 +60,18 @@ public final class InvalidationChannel implements AutoCloseable {
      * ending with {@code !*}. They are the JDK's value types, the keys and tags of the portal's
      * replicated caches, and what Hibernate builds its keys from. A key of another class empties
      * its region.
+     *
+     * <p>A {@link Class} in a key, such as the type of an {@code EntityIdentifier}, needs no
+     * pattern when it is an interface or isn't serializable: no stream can create an instance of
+     * those.
      */
     public static final String DEFAULT_KEY_FILTER =
             "maxdepth=20;maxbytes=1048576;maxarray=10000;maxrefs=10000;"
                     + "java.lang.*;java.util.*;java.time.*;java.math.*;"
                     + "java.io.Serializable;"
                     + "org.apereo.portal.EntityIdentifier;"
+                    + "org.apereo.portal.groups.CompositeEntityIdentifier;"
+                    + "org.apereo.portal.groups.CompositeEntityIdentifier$NameImpl;"
                     + "org.apereo.portal.events.aggr.IEventAggregatorStatus$ProcessingType;"
                     + "org.apereo.portal.layout.dlm.FragmentActivator$UserViewKey;"
                     + "org.apereo.portal.utils.cache.CacheKey;"
@@ -154,7 +163,7 @@ public final class InvalidationChannel implements AutoCloseable {
         }
         this.transport = transport;
         this.queueCapacity = queueCapacity;
-        this.keyFilter = ObjectInputFilter.Config.createFilter(keyFilter);
+        this.keyFilter = allowingClassValues(keyFilter);
         this.clearOnMerge = clearOnMerge;
     }
 
@@ -264,6 +273,33 @@ public final class InvalidationChannel implements AutoCloseable {
         return !pattern.startsWith("!")
                 && !name.isEmpty()
                 && name.chars().allMatch(character -> character == '*');
+    }
+
+    /**
+     * The filter of the patterns, which also accepts a class that a stream can't create an instance
+     * of. A stream checks the class that a {@link Class} value stands for as if it were an object's
+     * own, and only the first of the two is possible for such a class. The limits still apply.
+     */
+    private static ObjectInputFilter allowingClassValues(String patterns) {
+        final ObjectInputFilter filter = ObjectInputFilter.Config.createFilter(patterns);
+        final ObjectInputFilter limits =
+                ObjectInputFilter.Config.createFilter(
+                        Arrays.stream(patterns.split(";"))
+                                .filter(pattern -> pattern.contains("="))
+                                .collect(Collectors.joining(";")));
+        return info -> {
+            final Class<?> read = info.serialClass();
+            if (read == null || read.isArray() || !isOnlyAClassValue(read)) {
+                return filter.checkInput(info);
+            }
+            return limits != null && limits.checkInput(info) == ObjectInputFilter.Status.REJECTED
+                    ? ObjectInputFilter.Status.REJECTED
+                    : ObjectInputFilter.Status.ALLOWED;
+        };
+    }
+
+    private static boolean isOnlyAClassValue(Class<?> read) {
+        return read.isInterface() || !Serializable.class.isAssignableFrom(read);
     }
 
     private void enqueue(Invalidation invalidation) {
