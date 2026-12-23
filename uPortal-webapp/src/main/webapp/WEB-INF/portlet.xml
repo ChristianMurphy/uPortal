@@ -304,10 +304,10 @@
     <portlet>
         <portlet-name>PortletAdministration</portlet-name>
         <display-name xml:lang="en">Portlet Administration Portlet</display-name>
-        <portlet-class>org.apereo.portal.spring.web.portlet.DispatcherPortlet</portlet-class>
+        <portlet-class>org.apereo.portal.adminpages.AdminPagePortlet</portlet-class>
         <init-param>
-            <name>contextConfigLocation</name>
-            <value>classpath:/properties/contexts/portlet/PortletAdministration-portlet.xml</value>
+            <name>adminPage</name>
+            <value>portlet-administration</value>
         </init-param>
         <expiration-cache>0</expiration-cache>
         <supports>

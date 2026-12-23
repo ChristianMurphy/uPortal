@@ -13,6 +13,7 @@ dependencies {
     api "org.thymeleaf:thymeleaf-spring5:${thymeleafVersion}"
 
     compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
+    compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
     compileOnly "${servletApiDependency}"
 
