@@ -23,6 +23,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import javax.annotation.Resource;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
@@ -37,6 +38,8 @@ import org.apereo.portal.character.stream.PortletTitlePlaceholderEventSource;
 import org.apereo.portal.character.stream.events.ChunkPointPlaceholderEventSource;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.rendering.*;
+import org.apereo.portal.rendering.CsrfTokenIncorporationComponent;
+import org.apereo.portal.rendering.CsrfTokenPlaceholderEventSource;
 import org.apereo.portal.rendering.cache.CachingCharacterPipelineComponent;
 import org.apereo.portal.rendering.cache.CachingStAXPipelineComponent;
 import org.apereo.portal.rendering.xslt.LocaleTransformerConfigurationSource;
@@ -107,6 +110,8 @@ public class RenderingPipelineConfiguration {
     private static final String POST_THEME_TRANSFORM_LOGGER_STEP_IDENTIFIER =
             "postThemeTransformLogger";
 
+    private static final String CSRF_TOKEN_PATTERN =
+            Pattern.quote(CsrfTokenPlaceholderEventSource.PLACEHOLDER);
     private static final String PORTLET_TITLE_PATTERN = "\\{up-portlet-title\\(([^\\)]+)\\)\\}";
     private static final String PORTLET_HELP_PATTERN = "\\{up-portlet-help\\(([^\\)]+)\\)\\}";
     private static final String PORTLET_NEW_ITEM_COUNT_PATTERN =
@@ -456,9 +461,15 @@ public class RenderingPipelineConfiguration {
         parameterExpressions.put(
                 "STATS_SESSION_ID",
                 "@portalEventFactory.getPortalEventSessionId(request.nativeRequest, person)");
-        // The session's CSRF token for the page's meta tags. It is part of the cache key, so a
-        // cached page never carries another session's token.
-        parameterExpressions.put("CSRF_TOKEN", CSRF_TOKEN_EXPRESSION + "?.token");
+        // A placeholder for the CSRF token in the page's meta tags, or nothing when the request has
+        // no token. CsrfTokenIncorporationComponent writes the token into the page after the theme
+        // cache.
+        parameterExpressions.put(
+                "CSRF_TOKEN",
+                CSRF_TOKEN_EXPRESSION
+                        + " != null ? '"
+                        + CsrfTokenPlaceholderEventSource.PLACEHOLDER
+                        + "' : null");
         parameterExpressions.put("CSRF_HEADER", CSRF_TOKEN_EXPRESSION + "?.headerName");
 
         final Set<String> cacheKeyExcludedParameters = new HashSet<>();
@@ -545,6 +556,11 @@ public class RenderingPipelineConfiguration {
     }
 
     @Bean
+    public CharacterEventSource getCsrfTokenPlaceholderEventSource() {
+        return new CsrfTokenPlaceholderEventSource();
+    }
+
+    @Bean
     public CharacterEventSource getPortletTitlePlaceholderEventSource() {
         return new PortletTitlePlaceholderEventSource();
     }
@@ -590,6 +606,7 @@ public class RenderingPipelineConfiguration {
         chunkingPatterns.put(
                 PORTLET_NEW_ITEM_COUNT_PATTERN, getPortletNewItemCountPlaceholderEventSource());
         chunkingPatterns.put(PORTLET_LINK_PATTERN, getPortletLinkPlaceholderEventSource());
+        chunkingPatterns.put(CSRF_TOKEN_PATTERN, getCsrfTokenPlaceholderEventSource());
         result.setChunkingPatterns(chunkingPatterns);
 
         return result;
@@ -614,11 +631,19 @@ public class RenderingPipelineConfiguration {
         return result;
     }
 
+    /** Adds the session's CSRF token to the cached page. */
+    @Bean(name = "csrfTokenIncorporationComponent")
+    public CharacterPipelineComponent getCsrfTokenIncorporationComponent() {
+        final CsrfTokenIncorporationComponent result = new CsrfTokenIncorporationComponent();
+        result.setWrappedComponent(getThemeCachingComponent());
+        return result;
+    }
+
     @Bean(name = "portletRenderingInitiationCharacterComponent")
     public CharacterPipelineComponent getPortletRenderingInitiationCharacterComponent() {
         final PortletRenderingInitiationCharacterComponent result =
                 new PortletRenderingInitiationCharacterComponent();
-        result.setWrappedComponent(getThemeCachingComponent());
+        result.setWrappedComponent(getCsrfTokenIncorporationComponent());
         return result;
     }
 
