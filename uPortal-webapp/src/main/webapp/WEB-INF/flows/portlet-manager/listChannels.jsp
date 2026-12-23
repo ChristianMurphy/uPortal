@@ -153,7 +153,7 @@ PORTLET DEVELOPMENT STANDARDS AND GUIDELINES
 <!-- Portlet -->
 <div id="${n}portletBrowser" class="card portlet ptl-mgr view-home">
   <c:if test="${not empty statusMsgCode}">
-    <div class="alert alert-success alert-dismissable">
+    <div class="alert alert-success alert-dismissible">
       <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
       <spring:message code="${statusMsgCode}" arguments="${portlet.name}" htmlEscape="true"/>
       <c:if test="${not empty layoutURL}">
