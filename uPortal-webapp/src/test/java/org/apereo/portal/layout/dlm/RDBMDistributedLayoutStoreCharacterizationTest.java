@@ -472,6 +472,195 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
+     * The import of a profile gives it the layout id 1, although the user may have no layout. The
+     * user signs in and saves a layout as a user without a profile does.
+     */
+    @Test
+    public void importedProfileOfAUserWithoutALayoutIsAFirstSignIn() {
+        importAll();
+        final List<String> page = outline(firstSignIn().getLayout());
+        final List<String> rows = rows(NEWBIE);
+        final IPerson newbie = person("newbie", NEWBIE);
+        final IUserProfile profile = profile(newbie);
+        layout(newbie, profile);
+        store.setUserLayout(newbie, profile, RDBMDistributedLayoutStore.getPLF(newbie), false);
+        final List<String> saved = rows(NEWBIE);
+        deleteLayout(NEWBIE);
+        jdbc.update("UPDATE UP_USER SET NEXT_STRUCT_ID = NULL WHERE USER_ID = ?", NEWBIE);
+        assertEquals("the imported profile", 1, profile(newbie).getLayoutId());
+
+        final IPerson again = person("newbie", NEWBIE);
+        final IUserProfile imported = profile(again);
+        assertEquals("page", page, outline(layout(again, imported).getLayout()));
+        assertEquals("next node id", rows.get(0), rows(NEWBIE).get(0));
+        store.setUserLayout(again, imported, RDBMDistributedLayoutStore.getPLF(again), false);
+        assertEquals("rows after the first save", saved, rows(NEWBIE));
+    }
+
+    /**
+     * The profiles are imported before the layout, which the import stores for "default". The other
+     * profile shows it too, because its layout id is 1 already.
+     */
+    @Test
+    public void layoutImportedAfterAnotherProfileIsShownThere() {
+        importAll();
+        final List<String> own =
+                outline(
+                        store.getFragmentLayout(
+                                person("fixture-zoe", ZOE), profile(ZOE, "default")));
+        deleteLayout(ZOE);
+        jdbc.update("UPDATE UP_USER_PROFILE SET PROFILE_FNAME = 'other' WHERE USER_ID = ?", ZOE);
+
+        importFixture("fixture-zoe.layout.xml");
+
+        assertEquals(
+                own,
+                outline(
+                        store.getFragmentLayout(
+                                person("fixture-zoe", ZOE), profile(ZOE, "other"))));
+    }
+
+    private DistributedUserLayout firstSignIn() {
+        final IPerson newbie = person("newbie", NEWBIE);
+        return layout(newbie, profile(newbie));
+    }
+
+    private IUserProfile profile(int userId, String fname) {
+        return store.getUserProfileByFname(person(userName(userId), userId), fname);
+    }
+
+    private String userName(int userId) {
+        return jdbc.queryForObject(
+                "SELECT USER_NAME FROM UP_USER WHERE USER_ID = ?", String.class, userId);
+    }
+
+    /**
+     * The owner of a fragment has an imported profile, and no layout yet. A sign-in of a subscriber
+     * fails and keeps the user's changes to the fragment's nodes. They are back once the owner's
+     * layout is imported.
+     */
+    @Test
+    public void subscriberKeepsChangesWhileTheFragmentOwnerHasNoLayout() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> rows = rows(ZOE);
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+
+        try {
+            signInAsZoe();
+            fail("a sign-in without the fragment");
+        } catch (RuntimeException e) {
+            assertEquals("rows after the sign-in", rows, rows(ZOE));
+        }
+
+        importFixture("fixture-lo.fragment-layout.xml");
+        clearFragments();
+        assertEquals("page after the owner's import", page, outline(signInAsZoe().getLayout()));
+    }
+
+    /** The owner signs in and saves a first layout, as any user with an imported profile does */
+    @Test
+    public void fragmentOwnerWithAnImportedProfileSavesAFirstLayout() {
+        importAll();
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+        final IPerson owner = person("fixture-lo", FIXTURE_LO);
+        final IUserProfile profile = profile(owner);
+        transaction.execute(
+                status -> {
+                    // A user without a layout has no style preferences for its nodes
+                    stylesheetUserPreferencesDao.deleteStylesheetUserPreferences(
+                            stylesheetUserPreferencesDao.getStylesheetUserPreferences(
+                                    stylesheetDescriptorDao.getStylesheetDescriptorByName(
+                                            STRUCTURE),
+                                    owner,
+                                    profile));
+                    return null;
+                });
+
+        layout(owner, profile);
+        store.setUserLayout(owner, profile, RDBMDistributedLayoutStore.getPLF(owner), false);
+
+        clearFragments();
+        assertNotNull(signInAsZoe());
+    }
+
+    /** A subscriber's layout is imported before the owner's: the error names the owner */
+    @Test
+    public void importOfASubscriberBeforeTheFragmentOwnersLayoutFails() {
+        importAll();
+        final List<String> rows = rows(ZOE);
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+
+        try {
+            importFixture("fixture-zoe.layout.xml");
+            fail("an import that loses the changes to the fragment");
+        } catch (RuntimeException e) {
+            assertTrue(
+                    e.toString(),
+                    String.valueOf(rootCause(e).getMessage()).contains("'fixture-lo'"));
+        }
+        assertEquals(rows, rows(ZOE));
+    }
+
+    /** The export would have the ids of the fragment's nodes in place of their paths */
+    @Test
+    public void exportOfASubscriberWhileTheFragmentOwnerHasNoLayoutFails() {
+        importAll();
+        deleteLayout(FIXTURE_LO);
+
+        try {
+            export("fixture-zoe");
+            fail("an export with ids of nodes");
+        } catch (RuntimeException e) {
+            assertTrue(
+                    e.toString(),
+                    String.valueOf(rootCause(e).getMessage()).contains("'fixture-lo'"));
+        }
+    }
+
+    /** A layout whose UP_USER_LAYOUT row is missing isn't replaced */
+    @Test
+    public void nodesWithoutALayoutRowAreKept() {
+        importAll();
+        jdbc.update("DELETE FROM UP_USER_LAYOUT WHERE USER_ID = ?", ZOE);
+        final List<String> rows = rows(ZOE);
+
+        try {
+            signInAsZoe();
+            fail("a sign-in with the system's layout");
+        } catch (RuntimeException e) {
+            assertEquals(rows, rows(ZOE));
+        }
+    }
+
+    private DistributedUserLayout signInAsZoe() {
+        final IPerson zoe = person("fixture-zoe", ZOE);
+        return layout(zoe, profile(zoe));
+    }
+
+    /** As after a restart, or once the caches have expired */
+    private void clearFragments() {
+        for (final Ehcache cache :
+                new Ehcache[] {userViews, userViewErrors, fragmentNodeInfoCache}) {
+            cache.removeAll();
+        }
+    }
+
+    private static Throwable rootCause(Throwable e) {
+        return e.getCause() == null ? e : rootCause(e.getCause());
+    }
+
+    private void deleteLayout(int userId) {
+        for (final String table :
+                new String[] {"UP_LAYOUT_PARAM", "UP_LAYOUT_STRUCT", "UP_USER_LAYOUT"}) {
+            jdbc.update("DELETE FROM " + table + " WHERE USER_ID = ?", userId);
+        }
+    }
+
+    /**
      * The export of an imported layout gives back the file the portal ships, apart from the
      * differences pinned in the golden (comments and the order of attributes are not compared).
      */
