@@ -55,7 +55,8 @@ public class ConcurrentUsersStatisticsController
     private static final String REPORT_NAME = "concurrent.users";
 
     @Autowired
-    private ConcurrentUserAggregationDao<ConcurrentUserAggregation> concurrentUserAggregationDao;
+    private ConcurrentUserAggregationDao<? extends ConcurrentUserAggregation>
+            concurrentUserAggregationDao;
 
     @Autowired private AggregatedGroupLookupDao aggregatedGroupDao;
 
@@ -80,7 +81,7 @@ public class ConcurrentUsersStatisticsController
     }
 
     @Override
-    protected BaseAggregationDao<ConcurrentUserAggregation, ConcurrentUserAggregationKey>
+    protected BaseAggregationDao<? extends ConcurrentUserAggregation, ConcurrentUserAggregationKey>
             getBaseAggregationDao() {
         return this.concurrentUserAggregationDao;
     }

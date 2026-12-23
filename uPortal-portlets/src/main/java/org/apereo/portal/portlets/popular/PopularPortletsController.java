@@ -66,7 +66,7 @@ public class PopularPortletsController {
 
     private IPersonManager personManager;
     private IPortalRequestUtils portalRequestUtils;
-    private PortletLayoutAggregationDao<PortletLayoutAggregation> portletLayoutDao;
+    private PortletLayoutAggregationDao<? extends PortletLayoutAggregation> portletLayoutDao;
     private AggregatedGroupLookupDao aggregatedGroupLookupDao;
     private IPortletDefinitionDao portletDefinitionDao;
 
@@ -92,7 +92,7 @@ public class PopularPortletsController {
 
     @Autowired
     public void setPortletLayoutDao(
-            PortletLayoutAggregationDao<PortletLayoutAggregation> portletLayoutDao) {
+            PortletLayoutAggregationDao<? extends PortletLayoutAggregation> portletLayoutDao) {
         this.portletLayoutDao = portletLayoutDao;
     }
 
@@ -126,7 +126,7 @@ public class PopularPortletsController {
         final IEntityGroup everyone = GroupService.getRootGroup(IPerson.class);
         final AggregatedGroupMapping group =
                 aggregatedGroupLookupDao.getGroupMapping(everyone.getKey());
-        final List<PortletLayoutAggregation> aggregations =
+        final List<? extends PortletLayoutAggregation> aggregations =
                 portletLayoutDao.getAggregationsForAllPortlets(
                         begin, end, AGGREGATION_INTERVAL, group);
 

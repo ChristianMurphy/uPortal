@@ -67,7 +67,8 @@ public class PortletExecutionStatisticsController
 
     @Autowired
     @Qualifier(value = "jpaPortletExecutionAggregationDao")
-    private PortletExecutionAggregationDao<PortletExecutionAggregation> portletExecutionDao;
+    private PortletExecutionAggregationDao<? extends PortletExecutionAggregation>
+            portletExecutionDao;
 
     @Autowired private AggregatedGroupLookupDao aggregatedGroupLookupDao;
 
@@ -148,7 +149,8 @@ public class PortletExecutionStatisticsController
     }
 
     @Override
-    protected BaseAggregationDao<PortletExecutionAggregation, PortletExecutionAggregationKey>
+    protected BaseAggregationDao<
+                    ? extends PortletExecutionAggregation, PortletExecutionAggregationKey>
             getBaseAggregationDao() {
         return this.portletExecutionDao;
     }

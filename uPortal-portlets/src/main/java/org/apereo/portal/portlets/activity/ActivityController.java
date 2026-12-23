@@ -69,9 +69,11 @@ public class ActivityController {
     private static final int YESTERDAY = 3;
 
     private AggregatedGroupLookupDao aggregatedGroupLookupDao;
-    private SearchRequestAggregationDao<SearchRequestAggregation> searchRequestAggregationDao;
-    private ConcurrentUserAggregationDao<ConcurrentUserAggregation> concurrentUserAggregationDao;
-    private LoginAggregationDao<LoginAggregation> loginAggregationDao;
+    private SearchRequestAggregationDao<? extends SearchRequestAggregation>
+            searchRequestAggregationDao;
+    private ConcurrentUserAggregationDao<? extends ConcurrentUserAggregation>
+            concurrentUserAggregationDao;
+    private LoginAggregationDao<? extends LoginAggregation> loginAggregationDao;
 
     @Autowired
     public void setAggregatedGroupLookupDao(AggregatedGroupLookupDao aggregatedGroupLookupDao) {
@@ -80,18 +82,21 @@ public class ActivityController {
 
     @Autowired
     public void setSearchRequestAggregationDao(
-            SearchRequestAggregationDao<SearchRequestAggregation> searchRequestAggregationDao) {
+            SearchRequestAggregationDao<? extends SearchRequestAggregation>
+                    searchRequestAggregationDao) {
         this.searchRequestAggregationDao = searchRequestAggregationDao;
     }
 
     @Autowired
     public void setConcurrentUserAggregationDao(
-            ConcurrentUserAggregationDao<ConcurrentUserAggregation> concurrentUserAggregationDao) {
+            ConcurrentUserAggregationDao<? extends ConcurrentUserAggregation>
+                    concurrentUserAggregationDao) {
         this.concurrentUserAggregationDao = concurrentUserAggregationDao;
     }
 
     @Autowired
-    public void setLoginAggregationDao(LoginAggregationDao<LoginAggregation> loginAggregationDao) {
+    public void setLoginAggregationDao(
+            LoginAggregationDao<? extends LoginAggregation> loginAggregationDao) {
         this.loginAggregationDao = loginAggregationDao;
     }
 
@@ -177,7 +182,7 @@ public class ActivityController {
 
                     ConcurrentUserAggregationKey key =
                             new ConcurrentUserAggregationKeyImpl(interval, group);
-                    final List<ConcurrentUserAggregation> aggregations =
+                    final List<? extends ConcurrentUserAggregation> aggregations =
                             concurrentUserAggregationDao.getAggregations(begin, end, key);
 
                     // NB:  We only care about the most recent entry (??)
@@ -211,7 +216,7 @@ public class ActivityController {
                         loginAggregationDao.getAggregatedGroupMappings()) {
 
                     final LoginAggregationKey key = new LoginAggregationKeyImpl(interval, group);
-                    final List<LoginAggregation> aggregations =
+                    final List<? extends LoginAggregation> aggregations =
                             loginAggregationDao.getAggregations(begin, end, key);
 
                     // NB:  We only care about the most recent entry (??)

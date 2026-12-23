@@ -48,14 +48,14 @@ public class PopularPortletsService {
 
     private static final AggregationInterval INTERVAL = AggregationInterval.DAY;
 
-    private final PortletLayoutAggregationDao<PortletLayoutAggregation> portletLayoutDao;
+    private final PortletLayoutAggregationDao<? extends PortletLayoutAggregation> portletLayoutDao;
     private final AggregatedGroupLookupDao aggregatedGroupLookupDao;
     private final IPortletDefinitionDao portletDefinitionDao;
     private final IAuthorizationService authorizationService;
 
     @Autowired
     public PopularPortletsService(
-            PortletLayoutAggregationDao<PortletLayoutAggregation> portletLayoutDao,
+            PortletLayoutAggregationDao<? extends PortletLayoutAggregation> portletLayoutDao,
             AggregatedGroupLookupDao aggregatedGroupLookupDao,
             IPortletDefinitionDao portletDefinitionDao,
             IAuthorizationService authorizationService) {
@@ -76,7 +76,7 @@ public class PopularPortletsService {
         final ZonedDateTime begin = end.minusDays(days);
         final AggregatedGroupMapping everyone =
                 aggregatedGroupLookupDao.getGroupMapping(everyoneGroupKey());
-        final List<PortletLayoutAggregation> aggregations =
+        final List<? extends PortletLayoutAggregation> aggregations =
                 portletLayoutDao.getAggregationsForAllPortlets(begin, end, INTERVAL, everyone);
 
         final IAuthorizationPrincipal principal =

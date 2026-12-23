@@ -51,7 +51,8 @@ public abstract class BasePortletLayoutStatisticsController<F extends BasePortle
                 PortletLayoutAggregationDiscriminator,
                 F> {
 
-    @Autowired protected PortletLayoutAggregationDao<PortletLayoutAggregation> portletLayoutDao;
+    @Autowired
+    protected PortletLayoutAggregationDao<? extends PortletLayoutAggregation> portletLayoutDao;
 
     @Autowired protected AggregatedGroupLookupDao aggregatedGroupLookupDao;
 
@@ -104,7 +105,7 @@ public abstract class BasePortletLayoutStatisticsController<F extends BasePortle
     // public abstract Set<AggregatedPortletMapping> getPortlets();
 
     @Override
-    protected BaseAggregationDao<PortletLayoutAggregation, PortletLayoutAggregationKey>
+    protected BaseAggregationDao<? extends PortletLayoutAggregation, PortletLayoutAggregationKey>
             getBaseAggregationDao() {
         return this.portletLayoutDao;
     }
