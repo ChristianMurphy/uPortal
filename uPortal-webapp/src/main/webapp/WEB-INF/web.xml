@@ -304,15 +304,15 @@
         <url-pattern>/Login</url-pattern>
     </filter-mapping>
 
-    <!-- Before Spring Security, so that it checks the same address that the servlet answers -->
-    <filter-mapping>
-        <filter-name>apiTrailingSlashFilter</filter-name>
-        <url-pattern>/api/*</url-pattern>
-    </filter-mapping>
-
     <filter-mapping>
       <filter-name>springSecurityFilterChain</filter-name>
       <url-pattern>*</url-pattern>
+    </filter-mapping>
+
+    <!-- After Spring Security, which refuses a malformed address that this filter would fail on -->
+    <filter-mapping>
+        <filter-name>apiTrailingSlashFilter</filter-name>
+        <url-pattern>/api/*</url-pattern>
     </filter-mapping>
 
     <filter-mapping>
