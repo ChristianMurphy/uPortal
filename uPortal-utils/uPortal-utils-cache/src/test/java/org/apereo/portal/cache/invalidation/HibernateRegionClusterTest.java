@@ -24,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import org.apereo.portal.cache.hibernate.Counter;
 import org.apereo.portal.cache.hibernate.InvalidatingRegionFactory;
 import org.apereo.portal.cache.hibernate.Thing;
@@ -33,6 +34,7 @@ import org.hibernate.Transaction;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
+import org.hibernate.cache.spi.support.SimpleTimestamper;
 import org.hibernate.cfg.AvailableSettings;
 import org.junit.After;
 import org.junit.Test;
@@ -76,6 +78,15 @@ public class HibernateRegionClusterTest {
     }
 
     private SessionFactory sessionFactory(TestNode node, boolean createSchema, boolean queryCache) {
+        return sessionFactory(
+                node, createSchema, queryCache, new InvalidatingRegionFactory(node.caches));
+    }
+
+    private SessionFactory sessionFactory(
+            TestNode node,
+            boolean createSchema,
+            boolean queryCache,
+            InvalidatingRegionFactory regionFactory) {
         final StandardServiceRegistry registry =
                 new StandardServiceRegistryBuilder()
                         .applySetting(AvailableSettings.URL, database)
@@ -85,9 +96,7 @@ public class HibernateRegionClusterTest {
                                 AvailableSettings.HBM2DDL_AUTO, createSchema ? "create" : "none")
                         .applySetting(AvailableSettings.USE_SECOND_LEVEL_CACHE, true)
                         .applySetting(AvailableSettings.USE_QUERY_CACHE, queryCache)
-                        .applySetting(
-                                AvailableSettings.CACHE_REGION_FACTORY,
-                                new InvalidatingRegionFactory(node.caches))
+                        .applySetting(AvailableSettings.CACHE_REGION_FACTORY, regionFactory)
                         .build();
         try {
             final SessionFactory factory =
@@ -180,6 +189,52 @@ public class HibernateRegionClusterTest {
         insert(onA, new Thing(2L, "two", "second"));
 
         await("B's cached query has A's new row", () -> count(onB) == 2);
+    }
+
+    /**
+     * The clocks of the servers don't agree. By node A's clock, the change came long before node B
+     * cached its result, or long after.
+     */
+    @Test
+    public void aCachedQuerySeesTheChangeOfANodeWithAnotherClock() throws Exception {
+        final List<CacheRegion> regions = regions(ENTITY, NATURAL_ID);
+        regions.add(CacheRegion.named("default-query-results-region").build());
+        regions.add(
+                CacheRegion.named("default-update-timestamps-region")
+                        .replication(ReplicationMode.COPY)
+                        .forwardOnly()
+                        .build());
+        final TestNode a = node("A", regions);
+        final TestNode b = node("B", new ArrayList<>(regions));
+        awaitView(a, b);
+        final SessionFactory onA = sessionFactory(a, true, true);
+        final SessionFactory onB = sessionFactory(b, false, true, anHourAhead(b));
+        insert(onA, new Thing(1L, "one", "first"));
+        await("B has A's row", () -> count(onB) == 1);
+        insert(onA, new Thing(2L, "two", "second"));
+        await("B, ahead, has A's second row", () -> count(onB) == 2);
+
+        assertEquals(2, count(onA));
+        insert(onB, new Thing(3L, "three", "third"));
+        await("A, behind, has B's row", () -> count(onA) == 3);
+        final long hits = a.caches.getStatistics("default-query-results-region").getHits();
+        assertEquals(3, count(onA));
+        assertEquals(
+                "A uses its cache again",
+                hits + 1,
+                a.caches.getStatistics("default-query-results-region").getHits());
+    }
+
+    private static InvalidatingRegionFactory anHourAhead(TestNode node) {
+        return new InvalidatingRegionFactory(node.caches) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public long nextTimestamp() {
+                return super.nextTimestamp()
+                        + TimeUnit.HOURS.toMillis(1) * SimpleTimestamper.ONE_MS;
+            }
+        };
     }
 
     private static void insert(SessionFactory factory, Thing thing) {

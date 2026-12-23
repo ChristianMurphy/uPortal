@@ -82,12 +82,13 @@ public class InvalidatingRegionFactory extends RegionFactoryTemplate {
     @Override
     protected StorageAccess createTimestampsRegionStorageAccess(
             String regionName, SessionFactoryImplementor sessionFactory) {
-        return new InvalidatingStorageAccess(
+        final InvalidatingCache times =
                 defaulted(
                         regionName,
                         sessionFactory,
                         RegionFactory.DEFAULT_UPDATE_TIMESTAMPS_REGION_UNQUALIFIED_NAME,
-                        AbstractRegionFactory.LEGACY_UPDATE_TIMESTAMPS_REGION_UNQUALIFIED_NAMES));
+                        AbstractRegionFactory.LEGACY_UPDATE_TIMESTAMPS_REGION_UNQUALIFIED_NAMES);
+        return new TimestampsStorageAccess(times, this::nextTimestamp);
     }
 
     private InvalidatingCache defaulted(
