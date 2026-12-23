@@ -668,6 +668,9 @@ body {
     color: inherit;
     background-image: none;
 
+    /* Bootstrap inverts its black image in the dark theme */
+    filter: none;
+
     &::before {
       display: block;
       width: 1em;
