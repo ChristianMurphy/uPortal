@@ -293,6 +293,8 @@ receives. The selector shows and accepts only what the user has permission to vi
 * `getSelected(selection, page.getPerson())` gives the entities to store. It leaves out what was deleted,
   and what the user chose and may not view any more. Use it for everything that you store, and not the
   names of the selection.
+* `getAdded` and `getRemoved` give only what the user changed in what was stored before. A page that
+  changes something stored uses these, so that it keeps what others have changed in the meantime.
 * When `next` was used and nothing is chosen, redirect to the same step with `change.addTo`. The
   selector then asks for a choice.
 

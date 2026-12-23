@@ -133,6 +133,21 @@ public class PickersTest {
             return "redirect:" + page.getPath() + "/groups/" + draft;
         }
 
+        /** What a page would change in what is stored. */
+        @GetMapping("/groups/{draft}/changes")
+        public ResponseEntity<String> changes(
+                @PathVariable String draft, AdminPageFrame page, HttpSession session) {
+            final EntitySelection selection = drafts.get(session, draft, EntitySelection.class);
+            return ResponseEntity.ok(
+                    ids(entitySelector.getAdded(selection, page.getPerson()))
+                            + " / "
+                            + ids(entitySelector.getRemoved(selection)));
+        }
+
+        private static List<String> ids(List<JsonEntityBean> entities) {
+            return entities.stream().map(JsonEntityBean::getId).collect(Collectors.toList());
+        }
+
         /** What a page would store. */
         @GetMapping("/groups/{draft}/selected")
         public ResponseEntity<String> selected(
@@ -264,6 +279,22 @@ public class PickersTest {
                 basket(show(url)));
         mvc.performWithCsrf(ADMIN, post(url).param("remove", "group:local.3"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    public void tellsWhatTheUserChanged() throws Exception {
+        final String url = start();
+        final String changes = url + "/changes";
+        mvc.perform(ADMIN, get(changes)).andExpect(content().string("[] / []"));
+
+        mvc.performWithCsrf(ADMIN, post(url).param("add", STAFF));
+        mvc.performWithCsrf(ADMIN, post(url).param("remove", "group:local.3"));
+        mvc.perform(ADMIN, get(changes)).andExpect(content().string("[local.2] / [local.3]"));
+
+        // Back as it was
+        mvc.performWithCsrf(ADMIN, post(url).param("add", "group:local.3"));
+        mvc.performWithCsrf(ADMIN, post(url).param("remove", STAFF));
+        mvc.perform(ADMIN, get(changes)).andExpect(content().string("[] / []"));
     }
 
     @Test

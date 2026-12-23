@@ -42,6 +42,9 @@ public class EntitySelection implements Serializable {
     /** What the page put in, because it was chosen and stored before. */
     private final Set<String> stored = new HashSet<>();
 
+    /** Everything that was stored before, also what the user has taken out since. */
+    private final Set<String> before = new LinkedHashSet<>();
+
     private boolean customGroups;
 
     /**
@@ -79,10 +82,22 @@ public class EntitySelection implements Serializable {
     public void addStored(JsonEntityBean entity) {
         put(entity);
         stored.add(keyOf(entity));
+        before.add(keyOf(entity));
     }
 
     boolean isStored(String key) {
         return stored.contains(key);
+    }
+
+    boolean wasStored(String key) {
+        return before.contains(key);
+    }
+
+    /** What was stored before and the user has taken out. */
+    List<String> getRemovedKeys() {
+        final List<String> result = new ArrayList<>(before);
+        result.removeAll(namesByKey.keySet());
+        return result;
     }
 
     /** Puts in what the user chose. The {@link EntitySelector} checks that they may. */
