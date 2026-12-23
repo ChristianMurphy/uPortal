@@ -46,6 +46,8 @@ import org.apereo.portal.jdbc.RDBMServices;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.PortletCategory;
+import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
+import org.apereo.portal.portlet.registry.PortletCategoryRegistryImpl;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
@@ -57,6 +59,7 @@ import org.mockito.MockedStatic;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * The groups that a portlet belongs to (its categories), read through the group store, the group
@@ -243,5 +246,20 @@ public class ParentGroupsCacheTest {
         assertEquals(Collections.singleton("Development"), shown());
         assertEquals(new TreeSet<>(Arrays.asList("Development", "Library")), stored());
         assertEquals(new TreeSet<>(Arrays.asList("Development", "Library")), shown());
+    }
+
+    /** An import commits the category before the portlet, so a reader can miss the portlet. */
+    @Test
+    public void aReaderDoesntRemoveTheCategoryOfAPortletThatItCantFind() throws SQLException {
+        publishIn("Development");
+        final IPortletDefinitionRegistry definitions = mock(IPortletDefinitionRegistry.class);
+        final PortletCategoryRegistryImpl categories = new PortletCategoryRegistryImpl();
+        ReflectionTestUtils.setField(categories, "portletDefinitionRegistry", definitions);
+
+        assertEquals(
+                Collections.emptySet(),
+                categories.getChildPortlets(new PortletCategory("Development")));
+
+        assertEquals(Collections.singleton("Development"), stored());
     }
 }
