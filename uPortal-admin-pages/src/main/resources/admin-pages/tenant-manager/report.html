@@ -37,7 +37,7 @@
             </th:block>
         </div>
     </section>
-    <p th:if="${report.added}">
+    <p th:if="${report.imported}">
         <span th:text="#{admin.tenant-manager.wait}">Wait five minutes before you use the tenant.</span>
         <a th:href="@{/p/cache-manager}" th:text="#{admin.tenant-manager.caches}">Open Cache Manager</a>
     </p>

@@ -131,7 +131,23 @@ public class TenantManagerController {
         return showDetails(tenant, tenant.getAttributesMap(), Map.of(), model);
     }
 
+    /** Asks before the update, with the entered values in the form of the question. */
     @PostMapping("/tenant/{tenant}")
+    public String askToUpdate(
+            @PathVariable("tenant") String fname,
+            @RequestParam Map<String, String> parameters,
+            Model model) {
+        final ITenant tenant = getTenant(fname);
+        final Map<String, String> errors = findInvalidAttributes(parameters);
+        if (!errors.isEmpty()) {
+            return showDetails(tenant, parameters, errors, model);
+        }
+        model.addAttribute("tenant", tenant);
+        model.addAttribute("attributes", getAttributes(parameters));
+        return "tenant-manager/update";
+    }
+
+    @PostMapping("/tenant/{tenant}/update")
     public String update(
             @PathVariable("tenant") String fname,
             @RequestParam Map<String, String> parameters,
@@ -146,7 +162,7 @@ public class TenantManagerController {
         final List<TenantOperationResponse> responses = new ArrayList<>();
         tenantService.updateTenant(tenant, getAttributes(parameters), responses);
         return report(
-                new TenantReport("tenant.manager.update.attributes", false, responses),
+                new TenantReport("tenant.manager.update.attributes", true, responses),
                 page,
                 redirectAttributes);
     }

@@ -29,20 +29,20 @@ public final class TenantReport implements Serializable {
     private static final long serialVersionUID = 1L;
 
     private final String operation;
-    private final boolean added;
+    private final boolean imported;
     private final ArrayList<Step> steps = new ArrayList<>();
 
     /**
      * @param operation the message key of what was done
-     * @param added whether a tenant was added, which the portal's groups take some time to notice
+     * @param importing whether groups were imported, which the portal takes some time to notice
      */
-    TenantReport(String operation, boolean added, List<TenantOperationResponse> responses) {
+    TenantReport(String operation, boolean importing, List<TenantOperationResponse> responses) {
         this.operation = operation;
         for (final TenantOperationResponse response : responses) {
             steps.add(new Step(response));
         }
-        this.added =
-                added
+        this.imported =
+                importing
                         && responses.stream()
                                 .allMatch(
                                         response ->
@@ -54,9 +54,9 @@ public final class TenantReport implements Serializable {
         return operation;
     }
 
-    /** Whether a tenant was added and every step succeeded. */
-    public boolean isAdded() {
-        return added;
+    /** Whether groups were imported and every step succeeded. */
+    public boolean isImported() {
+        return imported;
     }
 
     public List<Step> getSteps() {
