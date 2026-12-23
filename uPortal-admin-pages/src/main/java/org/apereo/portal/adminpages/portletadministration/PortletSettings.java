@@ -190,6 +190,10 @@ class PortletSettings {
             kind = display == MultiChoiceDisplay.HIDDEN ? Kind.HIDDEN : Kind.CHECKBOXES;
             options = ((MultiChoicePreferenceInput) input).getOptions();
         }
+        // One field can't show several values, and would store the first one only
+        if (valuesOf(preference.getName()).size() > 1) {
+            kind = severalOf(kind);
+        }
         return SettingField.preference(
                 preference.getName(),
                 preference.getLabel(),
@@ -202,6 +206,19 @@ class PortletSettings {
 
     private static @Nullable Object valueOf(@Nullable JAXBElement<?> input) {
         return input != null ? input.getValue() : null;
+    }
+
+    private static Kind severalOf(Kind kind) {
+        switch (kind) {
+            case TEXT:
+            case TEXTAREA:
+                return Kind.TEXTS;
+            case SELECT:
+            case RADIOS:
+                return Kind.CHECKBOXES;
+            default:
+                return kind;
+        }
     }
 
     private static Kind kindOf(@Nullable TextDisplay display) {
