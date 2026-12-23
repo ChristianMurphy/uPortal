@@ -140,16 +140,17 @@ public class TargetCodePageChecksTest {
                         .get(1)
                         .endsWith(
                                 "has U+7814. To copy this data, replace those characters in the"
-                                        + " source and copy again, or copy to a database that"
-                                        + " stores every character"));
+                                        + " source and copy again, or copy to a database with"
+                                        + " a Unicode character set"));
     }
 
     @Test
     public void theAdviceForSqlServerNamesTheOtherDatabasesAndNvarchar() {
         assertEquals(
                 "To copy this data, replace those characters in the source and copy again, or copy"
-                        + " to a database that stores every character (PostgreSQL, MySQL, MariaDB or"
-                        + " Oracle), or wait until uPortal creates nvarchar columns on SQL Server",
+                        + " to a database with a Unicode character set, such as PostgreSQL, MySQL,"
+                        + " MariaDB or Oracle with UTF-8, or wait until uPortal creates nvarchar"
+                        + " columns on SQL Server",
                 TargetCodePageChecks.advice(Vendor.SQLSERVER));
     }
 
