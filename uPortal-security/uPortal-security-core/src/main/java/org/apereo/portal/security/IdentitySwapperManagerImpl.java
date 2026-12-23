@@ -35,6 +35,8 @@ public class IdentitySwapperManagerImpl implements IdentitySwapperManager {
     private static final String SWAP_ORIGINAL_AUTH =
             IdentitySwapperManagerImpl.class.getName() + ".SWAP_ORIGINAL_AUTH";
 
+    private static final String DEFAULT_PROFILE = "default";
+
     private IAuthorizationService authorizationService;
 
     @Autowired
@@ -72,7 +74,7 @@ public class IdentitySwapperManagerImpl implements IdentitySwapperManager {
     @Override
     public void impersonateUser(
             PortletRequest portletRequest, String currentUserName, String targetUsername) {
-        impersonateUser(portletRequest, currentUserName, targetUsername, "default");
+        impersonateUser(portletRequest, currentUserName, targetUsername, DEFAULT_PROFILE);
     }
 
     @Override
@@ -90,6 +92,17 @@ public class IdentitySwapperManagerImpl implements IdentitySwapperManager {
         portletSession.setAttribute(
                 SWAP_TARGET_UID, targetUsername, PortletSession.APPLICATION_SCOPE);
         portletSession.setAttribute(SWAP_TARGET_PROFILE, profile, PortletSession.APPLICATION_SCOPE);
+    }
+
+    @Override
+    public void impersonateUser(
+            HttpSession session, String currentUserName, String targetUsername) {
+        if (!canImpersonateUser(currentUserName, targetUsername)) {
+            throw new RuntimeAuthorizationException(
+                    currentUserName, IPermission.IMPERSONATE_USER_ACTIVITY, targetUsername);
+        }
+        session.setAttribute(SWAP_TARGET_UID, targetUsername);
+        session.setAttribute(SWAP_TARGET_PROFILE, DEFAULT_PROFILE);
     }
 
     @Override
