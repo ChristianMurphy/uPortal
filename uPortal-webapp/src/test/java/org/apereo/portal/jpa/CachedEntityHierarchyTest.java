@@ -17,10 +17,10 @@ package org.apereo.portal.jpa;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-import java.util.Map;
 import java.util.TreeSet;
 import org.apereo.portal.test.BasePortalJpaDaoTest;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.metamodel.MappingMetamodel;
 import org.hibernate.persister.entity.EntityPersister;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -45,13 +45,13 @@ public class CachedEntityHierarchyTest extends BasePortalJpaDaoTest {
                 getEntityManager()
                         .getEntityManagerFactory()
                         .unwrap(SessionFactoryImplementor.class);
-        final Map<String, EntityPersister> persisters =
-                sessionFactory.getMetamodel().entityPersisters();
+        final MappingMetamodel persisters = sessionFactory.getMappingMetamodel();
 
         final TreeSet<String> uncached = new TreeSet<>();
         int cachedSubclasses = 0;
-        for (final EntityPersister persister : persisters.values()) {
-            final EntityPersister root = persisters.get(persister.getRootEntityName());
+        for (final EntityPersister persister : persisters.streamEntityDescriptors().toList()) {
+            final EntityPersister root =
+                    persisters.getEntityDescriptor(persister.getRootEntityName());
             if (root == persister || !root.canReadFromCache()) {
                 continue;
             }

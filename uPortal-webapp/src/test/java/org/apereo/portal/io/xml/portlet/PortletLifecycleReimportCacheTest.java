@@ -216,8 +216,9 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
 
     private CollectionPersister lifecyclePersister() {
         return sessionFactory
-                .getMetamodel()
-                .collectionPersister(PortletDefinitionImpl.class.getName() + ".lifecycleEntries");
+                .getMappingMetamodel()
+                .getCollectionDescriptor(
+                        PortletDefinitionImpl.class.getName() + ".lifecycleEntries");
     }
 
     private Object cachedLifecycle(long definitionId) {
@@ -395,8 +396,8 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
                         });
         final CollectionPersister properties =
                 sessionFactory
-                        .getMetamodel()
-                        .collectionPersister(
+                        .getMappingMetamodel()
+                        .getCollectionDescriptor(
                                 StylesheetDescriptorImpl.class.getName() + ".outputProperties");
         sessionFactory.getCache().evictAllRegions();
         assertNotNull(findDescriptor(id));

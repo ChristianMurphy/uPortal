@@ -70,11 +70,11 @@ public class EffectiveMappingGoldenTest extends BasePortalJpaDaoTest {
                         .unwrap(SessionFactoryImplementor.class);
         final List<String> lines = new ArrayList<>();
         for (EntityPersister persister :
-                sessionFactory.getMetamodel().entityPersisters().values()) {
+                sessionFactory.getMappingMetamodel().streamEntityDescriptors().toList()) {
             lines.add(entity(persister));
         }
         for (CollectionPersister persister :
-                sessionFactory.getMetamodel().collectionPersisters().values()) {
+                sessionFactory.getMappingMetamodel().streamCollectionDescriptors().toList()) {
             lines.add(
                     "collection "
                             + persister.getRole()

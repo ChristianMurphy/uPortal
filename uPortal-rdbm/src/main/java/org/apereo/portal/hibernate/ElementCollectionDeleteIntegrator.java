@@ -77,8 +77,8 @@ public class ElementCollectionDeleteIntegrator implements Integrator {
                 final CollectionPersister collectionPersister =
                         persister
                                 .getFactory()
-                                .getMetamodel()
-                                .collectionPersister(((CollectionType) types[i]).getRole());
+                                .getMappingMetamodel()
+                                .getCollectionDescriptor(((CollectionType) types[i]).getRole());
                 if (collectionPersister.isOneToMany()
                         || collectionPersister.getElementType().isEntityType()) {
                     continue;
