@@ -2361,6 +2361,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 * **Landing 36 (coordinator, 2026-12-24):** staged on `staging/landing-36`, in both repositories. It
   prepares the switch to `jakarta`, and the portal stays on `javax`:
   * Tests that fail on Spring 6.2 or Spring Security 6 now pass on both.
+  * Spring keeps reading the error codes of the database after the switch (MOD-I691).
   * uPortal-start can deploy the transformed WARs, checks the Tomcat download against its SHA-512, and
     scans `jakarta` names (MOD-I68, MOD-I482, MOD-I688 to MOD-I690, `notes/before-jakarta.md`).
 
@@ -3133,6 +3134,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I688 | Build | uPortal-start's scan for removed APIs knew only `javax` names. After the switch to `jakarta` it would have passed uPortal's WAR without checking it. | **Fixed** in landing 36. It reads `jakarta` names with the same rules. |
 | MOD-I689 | Build | uPortal-start's build could run out of heap. Gradle's default is 512 MB, and the scan for removed APIs runs in parallel with the WARs. | **Fixed** in landing 36. `gradle.properties.example` sets 1 GB. |
 | MOD-I690 | Docker | Every task failed in uPortal-start's image for the import and export tools, because the image lacked `gradle.properties.example`. | **Fixed** in landing 36. No CI job builds the images. |
+| MOD-I691 | Database | On Spring 6, uPortal wouldn't start on an empty SQL Server database. Spring no longer reads that database's error codes unless `sql-error-codes.xml` is on the class path. | **Fixed** in landing 36, before the switch. |
 
 ## Open questions
 
