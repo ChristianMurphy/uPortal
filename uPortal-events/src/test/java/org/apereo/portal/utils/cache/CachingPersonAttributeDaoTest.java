@@ -18,19 +18,29 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
@@ -45,6 +55,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.cache.Cache;
 
 /**
  * Behaviour of the user attribute cache: hits and misses, key equality, cached null results,
@@ -58,6 +69,7 @@ public class CachingPersonAttributeDaoTest {
     @Mock private IPersonAttributeDao delegate;
     @Mock private IPersonAttributeDaoFilter filter;
 
+    private final ExecutorService threads = Executors.newCachedThreadPool();
     private InvalidatingCacheManager cacheManager;
     private InvalidatingCache cache;
     private final RegionTaggedCacheEntryPurger purger = new RegionTaggedCacheEntryPurger();
@@ -113,6 +125,7 @@ public class CachingPersonAttributeDaoTest {
 
     @After
     public void tearDown() {
+        threads.shutdownNow();
         cacheManager.close();
     }
 
@@ -160,6 +173,163 @@ public class CachingPersonAttributeDaoTest {
                         UsernameTaggedCacheEntryPurger.createCacheEntryTag("student")));
     }
 
+    /** The portlets of a page ask at the same time. */
+    @Test(timeout = 30_000)
+    public void callersOfTheSameTimeGetTheAnswerOfTheFirst() throws Exception {
+        doAnswer(
+                        i -> {
+                            awaitOtherCallers(3);
+                            SourceFailures.add("ldap", new IllegalStateException("refused"));
+                            return Collections.singleton(
+                                    new NamedPersonImpl("student", Collections.emptyMap()));
+                        })
+                .when(delegate)
+                .getPeopleWithMultivaluedAttributes(any(), any());
+
+        final Set<Object> answers = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (final Future<Object> call : callAtOnce(4)) {
+            answers.add(call.get());
+        }
+
+        assertEquals("the same object for all", 1, answers.size());
+        verify(delegate, times(1)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    @Test(timeout = 30_000)
+    public void callersOfTheSameTimeGetTheFailureOfTheFirstAndLaterOnesDoNot() throws Exception {
+        final RuntimeException failure = new IllegalStateException("broken");
+        doAnswer(
+                        i -> {
+                            awaitOtherCallers(3);
+                            SourceFailures.add("ldap", failure);
+                            throw failure;
+                        })
+                .doReturn(Collections.emptySet())
+                .when(delegate)
+                .getPeopleWithMultivaluedAttributes(any(), any());
+
+        final List<Future<Set<String>>> calls = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            calls.add(
+                    threads.submit(
+                            () -> {
+                                try (SourceFailures.Recorder notes = SourceFailures.record()) {
+                                    assertSame(
+                                            failure,
+                                            assertThrows(
+                                                    IllegalStateException.class,
+                                                    () ->
+                                                            dao.getPeopleWithMultivaluedAttributes(
+                                                                    seed("student"), filter)));
+                                    return notes.getSources();
+                                }
+                            }));
+        }
+        for (final Future<Set<String>> call : calls) {
+            assertEquals(Collections.singleton("ldap"), call.get());
+        }
+
+        verify(delegate, times(1)).getPeopleWithMultivaluedAttributes(any(), any());
+        assertEquals(
+                Collections.emptySet(),
+                dao.getPeopleWithMultivaluedAttributes(seed("student"), filter));
+    }
+
+    @Test(timeout = 30_000)
+    public void anAnswerFromBeforeARemovalIsNotGivenToLaterCallers() throws Exception {
+        final Set<IPersonAttributes> old =
+                Collections.singleton(new NamedPersonImpl("old", Collections.emptyMap()));
+        final Set<IPersonAttributes> current =
+                Collections.singleton(new NamedPersonImpl("new", Collections.emptyMap()));
+        final CountDownLatch reading = new CountDownLatch(1);
+        final CountDownLatch goOn = new CountDownLatch(1);
+        doAnswer(
+                        i -> {
+                            reading.countDown();
+                            goOn.await();
+                            return old;
+                        })
+                .doReturn(current)
+                .when(delegate)
+                .getPeopleWithMultivaluedAttributes(any(), any());
+
+        final Future<Object> before = callAtOnce(1).get(0);
+        reading.await();
+        dao.removeUserAttributes("student");
+        assertSame(current, dao.getPeopleWithMultivaluedAttributes(seed("student"), filter));
+        goOn.countDown();
+
+        assertSame(old, before.get());
+        assertSame(current, dao.getPeopleWithMultivaluedAttributes(seed("student"), filter));
+        verify(delegate, times(2)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    /** A source that asks for the same person would wait for itself. */
+    @Test(timeout = 30_000)
+    public void aSourceCanAskForTheSamePersonAgain() {
+        final Set<IPersonAttributes> inner = Collections.emptySet();
+        doAnswer(i -> dao.getPeopleWithMultivaluedAttributes(seed("student"), filter))
+                .doReturn(inner)
+                .when(delegate)
+                .getPeopleWithMultivaluedAttributes(any(), any());
+
+        assertSame(inner, dao.getPeopleWithMultivaluedAttributes(seed("student"), filter));
+        verify(delegate, times(2)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    /** As when two sources ask for each other's person. */
+    @Test(timeout = 30_000)
+    public void aCallerThatWaitedTooLongAsksByItself() throws Exception {
+        dao.setMaxWaitMillis(1);
+        final CountDownLatch secondHasAsked = new CountDownLatch(1);
+        doAnswer(
+                        i -> {
+                            secondHasAsked.await();
+                            return Collections.emptySet();
+                        })
+                .doAnswer(
+                        i -> {
+                            secondHasAsked.countDown();
+                            return Collections.emptySet();
+                        })
+                .when(delegate)
+                .getPeopleWithMultivaluedAttributes(any(), any());
+
+        for (final Future<Object> call : callAtOnce(2)) {
+            assertEquals(Collections.emptySet(), call.get());
+        }
+        verify(delegate, times(2)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    private List<Future<Object>> callAtOnce(int callers) {
+        final List<Future<Object>> calls = new ArrayList<>();
+        for (int i = 0; i < callers; i++) {
+            calls.add(
+                    threads.submit(
+                            () -> dao.getPeopleWithMultivaluedAttributes(seed("student"), filter)));
+        }
+        return calls;
+    }
+
+    /** The first caller is inside the source, and the others wait for it. */
+    private void awaitOtherCallers(int callers) throws InterruptedException {
+        while (Thread.getAllStackTraces().entrySet().stream()
+                        .filter(e -> e.getKey().getState() == Thread.State.TIMED_WAITING)
+                        .filter(
+                                e ->
+                                        Arrays.stream(e.getValue())
+                                                .anyMatch(
+                                                        f ->
+                                                                f.getMethodName().equals("await")
+                                                                        && f.getClassName()
+                                                                                .contains(
+                                                                                        "$Reading")))
+                        .count()
+                < callers) {
+            Thread.sleep(5);
+        }
+    }
+
     @Test
     public void differentUsersAreCachedSeparately() {
         dao.getPeopleWithMultivaluedAttributes(seed("student"), filter);
@@ -196,6 +366,18 @@ public class CachingPersonAttributeDaoTest {
 
         verify(delegate, times(2)).getPeopleWithMultivaluedAttributes(any(), any());
         assertEquals(0, cache.getNativeCache().asMap().size());
+    }
+
+    /** uPortal's cache ignores a null key, but another one can refuse it. */
+    @Test
+    public void anAnswerWithoutAKeyNeverGetsToTheCache() {
+        final Cache strict = mock(Cache.class);
+        dao.setUserInfoCache(new SourceAwareCache(strict, strict));
+        final Set<IPersonAttributes> people = Collections.emptySet();
+        doReturn(people).when(delegate).getPeopleWithMultivaluedAttributes(any(), any());
+
+        assertSame(people, dao.getPeopleWithMultivaluedAttributes(new HashMap<>(), filter));
+        verifyNoInteractions(strict);
     }
 
     @Test
