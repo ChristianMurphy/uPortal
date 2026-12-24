@@ -101,7 +101,7 @@ public class JpaAggregatedTabLookupDao extends BaseMappingLookupDao
     @OpenEntityManager(unitName = BaseAggrEventsJpaDao.PERSISTENCE_UNIT_NAME)
     @Override
     public AggregatedTabMapping getTabMapping(final String fragmentName, final String tabName) {
-        final CacheKey key = CacheKey.build(this.getClass().getName(), tabName);
+        final CacheKey key = CacheKey.build(this.getClass().getName(), fragmentName, tabName);
 
         AggregatedTabMapping tabMapping =
                 this.entityManagerCache.get(BaseAggrEventsJpaDao.PERSISTENCE_UNIT_NAME, key);
