@@ -19,11 +19,13 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -32,6 +34,7 @@ import java.util.Set;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributeDaoFilter;
 import org.apereo.services.persondir.IPersonAttributes;
@@ -66,11 +69,7 @@ public class CachingPersonAttributeDaoTest {
         MockitoAnnotations.initMocks(this);
         cacheManager =
                 new InvalidatingCacheManager(
-                        Collections.singletonList(
-                                CacheRegion.named(CACHE_NAME)
-                                        .maximumSize(100)
-                                        .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
-                                        .build()),
+                        Arrays.asList(region(CACHE_NAME), region(CACHE_NAME + ".incomplete")),
                         null);
         cache = cacheManager.getCache(CACHE_NAME);
         purger.setCacheManager(cacheManager);
@@ -85,7 +84,7 @@ public class CachingPersonAttributeDaoTest {
         dao.setUsernameAttributeProvider(usernameAttributeProvider);
         dao.setCacheNullResults(true);
         dao.setCacheKeyGenerator(keyGenerator);
-        dao.setUserInfoCache(cache);
+        dao.setUserInfoCache(SourceAwareCache.require(cacheManager, CACHE_NAME));
         dao.setCachedPersonAttributesDao(delegate);
 
         when(delegate.getPeopleWithMultivaluedAttributes(any(), any()))
@@ -103,6 +102,13 @@ public class CachingPersonAttributeDaoTest {
                             return Collections.singleton(
                                     new NamedPersonImpl(name, Collections.emptyMap()));
                         });
+    }
+
+    private static CacheRegion region(String name) {
+        return CacheRegion.named(name)
+                .maximumSize(100)
+                .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
+                .build();
     }
 
     @After
@@ -127,6 +133,31 @@ public class CachingPersonAttributeDaoTest {
         assertSame(first, second);
         verify(delegate, times(1)).getPeopleWithMultivaluedAttributes(any(), any());
         assertEquals(1, cache.getNativeCache().asMap().size());
+    }
+
+    /** In a cache with a shorter time to live, and each hit says that a source is missing. */
+    @Test
+    public void resultWithoutAFailedSourceIsCachedApart() {
+        doAnswer(
+                        i -> {
+                            SourceFailures.add("ldap", new IllegalStateException("refused"));
+                            return null;
+                        })
+                .when(delegate)
+                .getPeopleWithMultivaluedAttributes(any(), any());
+        for (int i = 0; i < 2; i++) {
+            try (SourceFailures.Recorder failures = SourceFailures.record()) {
+                assertNull(dao.getPeopleWithMultivaluedAttributes(seed("student"), filter));
+                assertEquals(Collections.singleton("ldap"), failures.getSources());
+            }
+        }
+
+        verify(delegate, times(1)).getPeopleWithMultivaluedAttributes(any(), any());
+        assertEquals(0, cache.getNativeCache().asMap().size());
+        assertEquals(
+                1,
+                purger.purgeCacheEntries(
+                        UsernameTaggedCacheEntryPurger.createCacheEntryTag("student")));
     }
 
     @Test

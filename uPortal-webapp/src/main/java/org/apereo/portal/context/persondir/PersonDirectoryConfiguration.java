@@ -33,13 +33,14 @@ import org.apereo.portal.persondir.LocalAccountPersonAttributeDao;
 import org.apereo.portal.persondir.PortalRootPersonAttributeDao;
 import org.apereo.portal.persondir.support.AdditionalDescriptors;
 import org.apereo.portal.persondir.support.AdditionalDescriptorsPersonAttributeDao;
+import org.apereo.portal.persondir.support.FailureNotingMergingPersonAttributeDao;
 import org.apereo.portal.persondir.support.IAdditionalDescriptors;
 import org.apereo.portal.persondir.support.MediatingAdditionalDescriptors;
 import org.apereo.portal.persondir.support.PersonManagerCurrentUserProvider;
 import org.apereo.portal.persondir.support.RequestAttributeSourceFilter;
-import org.apereo.portal.utils.cache.CacheLookup;
 import org.apereo.portal.utils.cache.CachingPersonAttributeDao;
 import org.apereo.portal.utils.cache.PersonDirectoryCacheKeyGenerator;
+import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.support.ICurrentUserProvider;
 import org.apereo.services.persondir.support.IUsernameAttributeProvider;
@@ -227,7 +228,7 @@ public class PersonDirectoryConfiguration {
         result.setUsernameAttributeProvider(getUsernameAttributeProvider());
         result.setCacheNullResults(true);
         result.setCacheKeyGenerator(getUserAttributeCacheKeyGenerator());
-        result.setUserInfoCache(CacheLookup.requireCache(cacheManager, USER_INFO_CACHE_NAME));
+        result.setUserInfoCache(SourceAwareCache.require(cacheManager, USER_INFO_CACHE_NAME));
         result.setCachedPersonAttributesDao(getMergingPersonAttributeDao());
         return result;
     }
@@ -235,7 +236,8 @@ public class PersonDirectoryConfiguration {
     @Bean(name = "mergingPersonAttributeDao")
     @Qualifier("uPortalInternal")
     public IPersonAttributeDao getMergingPersonAttributeDao() {
-        final MergingPersonAttributeDaoImpl result = new MergingPersonAttributeDaoImpl();
+        final FailureNotingMergingPersonAttributeDao result =
+                new FailureNotingMergingPersonAttributeDao();
         result.setUsernameAttributeProvider(getUsernameAttributeProvider());
 
         /*

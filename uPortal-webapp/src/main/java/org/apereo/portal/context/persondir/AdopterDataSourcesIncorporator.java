@@ -18,11 +18,12 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.apereo.portal.persondir.support.FailureNotingMergingPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributeDao;
-import org.apereo.services.persondir.support.MergingPersonAttributeDaoImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,7 +47,7 @@ public class AdopterDataSourcesIncorporator {
 
     /** This is the bean within the Person Directory stack whose childrden we must manipulate. */
     @Resource(name = "mergingPersonAttributeDao")
-    private MergingPersonAttributeDaoImpl mergingPersonAttributeDao;
+    private FailureNotingMergingPersonAttributeDao mergingPersonAttributeDao;
 
     /**
      * These are the children of <code>mergingPersonAttributeDao</code> defined by uPortal itself.
@@ -80,7 +81,9 @@ public class AdopterDataSourcesIncorporator {
         final Set<IPersonAttributeDao> adopterDaos = new HashSet<>();
         final Map<String, IPersonAttributeDao> allDaos =
                 applicationContext.getBeansOfType(IPersonAttributeDao.class);
+        final Map<IPersonAttributeDao, String> names = new IdentityHashMap<>();
         for (Map.Entry<String, IPersonAttributeDao> y : allDaos.entrySet()) {
+            names.put(y.getValue(), y.getKey());
             logger.debug(
                     "Evaluating IPersonAttributeDao bean with id='{}' to see if it's uPortal "
                             + "internal or adopter-defined",
@@ -102,5 +105,6 @@ public class AdopterDataSourcesIncorporator {
                 new ArrayList<>(innerMergedPersonAttributeDaoList);
         finalList.addAll(adopterDaos);
         mergingPersonAttributeDao.setPersonAttributeDaos(finalList);
+        mergingPersonAttributeDao.setSourceNames(names);
     }
 }

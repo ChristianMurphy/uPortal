@@ -36,10 +36,7 @@ import org.apereo.portal.security.provider.ChainingSecurityContext;
 import org.apereo.portal.utils.MovingAverage;
 import org.apereo.portal.utils.MovingAverageSample;
 import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
-import org.apereo.services.persondir.IPersonAttributeDao;
-import org.apereo.services.persondir.IPersonAttributes;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
 /**
@@ -63,7 +60,7 @@ public class Authentication {
     private ThreadNamingRequestFilter threadNamingRequestFilter;
     private IUserIdentityStore userIdentityStore;
     private IPortalAuthEventFactory portalEventFactory;
-    private IPersonAttributeDao personAttributeDao;
+    private SignInAttributes signInAttributes;
     private UsernameTaggedCacheEntryPurger usernameTaggedCacheEntryPurger;
 
     @Autowired private Set<IAuthenticationListener> authenticationListeners;
@@ -83,9 +80,8 @@ public class Authentication {
     }
 
     @Autowired
-    public void setPersonAttributeDao(
-            @Qualifier("personAttributeDao") IPersonAttributeDao personAttributeDao) {
-        this.personAttributeDao = personAttributeDao;
+    public void setSignInAttributes(SignInAttributes signInAttributes) {
+        this.signInAttributes = signInAttributes;
     }
 
     @Autowired
@@ -213,8 +209,6 @@ public class Authentication {
             if (PropertiesManager.getPropertyAsBoolean(
                     "org.apereo.portal.services.Authentication.usePersonDirectory")) {
                 // Retrieve all of the attributes associated with the person logging in
-                final String username = person.getUserName();
-
                 final long timestamp = System.currentTimeMillis();
                 if (log.isDebugEnabled()) {
                     log.debug(
@@ -223,8 +217,7 @@ public class Authentication {
                                     + "' #milestone");
                 }
 
-                final IPersonAttributes personAttributes =
-                        this.personAttributeDao.getPerson(username, null);
+                this.signInAttributes.set(person);
 
                 if (log.isDebugEnabled()) {
                     log.debug(
@@ -233,16 +226,6 @@ public class Authentication {
                                     + "' in "
                                     + Long.toString(System.currentTimeMillis() - timestamp)
                                     + "ms #milestone");
-                }
-
-                if (personAttributes != null) {
-                    // attribs may be null.  IPersonAttributeDao returns null when it does not
-                    // recognize a user at all, as
-                    // distinguished from returning an empty Map of attributes when it recognizes a
-                    // user has having no
-                    // attributes.
-
-                    person.setAttributes(personAttributes.getAttributes());
                 }
             }
 
