@@ -1435,11 +1435,6 @@ public class UpdatePreferencesServlet {
             } catch (PortalException e) {
                 return handlePersistError(request, response, e);
             }
-
-            // TODO why do we have to do this, shouldn't modifying the layout be enough to trigger a
-            // full re-render (layout's cache key changes)
-            this.stylesheetUserPreferencesService.setLayoutAttribute(
-                    request, PreferencesScope.STRUCTURE, tabId, "name", tabName);
         }
 
         Map<String, String> model = Collections.singletonMap("message", "saved new tab name");
