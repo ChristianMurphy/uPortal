@@ -18,7 +18,6 @@ package org.apache.pluto.container.driver;
 
 import javax.portlet.PortalContext;
 
-import org.apache.pluto.container.CCPPProfileService;
 import org.apache.pluto.container.EventCoordinationService;
 import org.apache.pluto.container.FilterManagerService;
 import org.apache.pluto.container.NamespaceMapper;
@@ -48,11 +47,6 @@ public class PlutoServices implements PortalDriverServices
         this.driverServices = driverServices;
     }
     
-    public CCPPProfileService getCCPPProfileService()
-    {
-        return driverServices.getCCPPProfileService();
-    }
-
     public PortalContext getPortalContext()
     {
         return driverServices.getPortalContext();

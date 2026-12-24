@@ -16,7 +16,6 @@
  */
 package org.apache.pluto.container.driver;
 
-import org.apache.pluto.container.CCPPProfileService;
 import org.apache.pluto.container.NamespaceMapper;
 import org.apache.pluto.container.PortletEnvironmentService;
 import org.apache.pluto.container.PortletInvokerService;
@@ -75,12 +74,6 @@ public interface OptionalContainerServices {
      * of PortletWindow parameters in a PortalURL
      */
     NamespaceMapper getNamespaceMapper();
-
-    /**
-     * Returns the CC/PP profile service implementation
-     * @return a CCPPProfileServiceImplementation
-     */
-    CCPPProfileService getCCPPProfileService();
 
     /**
      * Returns the RequestDispatcherService

@@ -57,13 +57,14 @@ and lists uPortal's changes once there are some.
 * **Dependencies:** each module declares the dependencies, scopes and
   exclusions of its upstream POM (`provided` → `compileOnly`, `compile` →
   `api`), with uPortal's version where uPortal has one (Spring, SLF4J,
-  Commons IO, CC/PP, JSP API, JAXB) and a version of its own otherwise
+  Commons IO, JSP API, JAXB) and a version of its own otherwise
   (`plutoJstlApiVersion`, `plutoJstlVersion` and `plutoStaxVersion` in
   `gradle.properties`).
 * **Jakarta:** upstream uses `javax.servlet`, `javax.xml.bind` and JSTL 1.1.
-  This copy uses the Jakarta releases of these APIs. `javax.portlet` and
-  `javax.ccpp` keep their names. Methods that Servlet 6 removed are gone from
-  the request and response wrappers.
+  This copy uses the Jakarta releases of these APIs. `javax.portlet` keeps
+  its name. CC/PP support is gone, because its API has no Jakarta release:
+  the request attribute `javax.portlet.ccpp` is always null. Methods that
+  Servlet 6 removed are gone from the request and response wrappers.
 * **Servlet 6.0:** the code compiles against the Servlet API that the rest of
   uPortal uses (`servletApiDependency`). Upstream used 2.4. The three
   `ServletOutputStream` subclasses implement `isReady` (always true) and

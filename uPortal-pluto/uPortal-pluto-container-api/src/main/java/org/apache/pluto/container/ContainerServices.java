@@ -88,12 +88,6 @@ public interface ContainerServices {
     NamespaceMapper getNamespaceMapper();
 
     /**
-     * Returns the CC/PP profile service implementation
-     * @return a CCPPProfileServiceImplementation
-     */
-    CCPPProfileService getCCPPProfileService();
-    
-    /**
      * Returns the RequestDispatcher service implementation
      * @return a RequestDispatcherService implementation
      */

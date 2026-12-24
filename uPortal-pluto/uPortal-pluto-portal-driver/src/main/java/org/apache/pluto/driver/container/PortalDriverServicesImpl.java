@@ -18,7 +18,6 @@ package org.apache.pluto.driver.container;
 
 import javax.portlet.PortalContext;
 
-import org.apache.pluto.container.CCPPProfileService;
 import org.apache.pluto.container.EventCoordinationService;
 import org.apache.pluto.container.FilterManagerService;
 import org.apache.pluto.container.NamespaceMapper;
@@ -48,7 +47,6 @@ public class PortalDriverServicesImpl implements RequiredContainerServices, Opti
     private PortalContext context;
     private EventCoordinationService eventCoordinationService;
     private PortletRequestContextService portletRequestContextService;
-    private CCPPProfileService ccppProfileService;
     private FilterManagerService filterManagerService;
     private PortletURLListenerService portletURLListenerService;
     
@@ -135,7 +133,6 @@ public class PortalDriverServicesImpl implements RequiredContainerServices, Opti
 
         // now optional
         if ( optionalServices != null ) {
-            ccppProfileService = optionalServices.getCCPPProfileService();
             portletPreferencesService = optionalServices.getPortletPreferencesService();
             portletInvokerService = optionalServices.getPortletInvokerService();
             portletEnvironmentService = optionalServices.getPortletEnvironmentService();
@@ -169,7 +166,6 @@ public class PortalDriverServicesImpl implements RequiredContainerServices, Opti
         portletRegistryService = portletRegistryService == null ? new PortletContextManager(rdService, new PortletAppDescriptorServiceImpl()) : portletRegistryService;
         portletContextService = portletContextService == null ? (PortletContextManager)portletRegistryService : portletContextService;
         portalAdministrationService = portalAdministrationService == null ? new DefaultPortalAdministrationService() : portalAdministrationService;
-        ccppProfileService = ccppProfileService == null ? new DummyCCPPProfileServiceImpl() : ccppProfileService;
         portletPreferencesService = portletPreferencesService == null ? new DefaultPortletPreferencesService() : portletPreferencesService;
         portletInvokerService = portletInvokerService == null ? new DefaultPortletInvokerService(portletContextService) : portletInvokerService;
         portletEnvironmentService = portletEnvironmentService == null ? new PortletEnvironmentServiceImpl() : portletEnvironmentService;
@@ -223,11 +219,6 @@ public class PortalDriverServicesImpl implements RequiredContainerServices, Opti
         return this.portletInvokerService;
     }
 
-    public CCPPProfileService getCCPPProfileService() 
-    {
-        return ccppProfileService;
-    }
-
     public PortalAdministrationService getPortalAdministrationService() 
     {
         return this.portalAdministrationService;
@@ -241,11 +232,6 @@ public class PortalDriverServicesImpl implements RequiredContainerServices, Opti
     public NamespaceMapper getNamespaceMapper() 
     {
         return this.namespaceMapper;
-    }
-
-    public CCPPProfileService getCcppProfileService()
-    {
-        return ccppProfileService;
     }
 
     public EventCoordinationService getEventCoordinationService()

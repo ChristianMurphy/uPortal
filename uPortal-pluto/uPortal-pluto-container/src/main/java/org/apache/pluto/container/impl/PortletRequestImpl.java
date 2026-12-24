@@ -29,7 +29,6 @@ import java.util.Map;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
-import javax.ccpp.Profile;
 import javax.portlet.CacheControl;
 import javax.portlet.MimeResponse;
 import javax.portlet.PortalContext;
@@ -97,8 +96,6 @@ public abstract class PortletRequestImpl implements PortletRequest
     private Cookie[] requestCookies;
 
     private Map<String, String> userInfo;
-
-    private Profile ccppProfile;
 
     private String contextPath;
 
@@ -256,11 +253,8 @@ public abstract class PortletRequestImpl implements PortletRequest
         }
         else if (name.equals(PortletRequest.CCPP_PROFILE))
         {
-            if (ccppProfile == null)
-            {
-                ccppProfile = getPortletContainer().getContainerServices().getCCPPProfileService().getCCPPProfile(getServletRequest());
-            }
-            return ccppProfile;
+            // uPortal has no CC/PP support: the API has no Jakarta release
+            return null;
         }
         return requestContext.getAttribute(name);
     }

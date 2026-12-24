@@ -16,7 +16,6 @@
  */
 package org.apache.pluto.driver.container;
 
-import org.apache.pluto.container.CCPPProfileService;
 import org.apache.pluto.container.NamespaceMapper;
 import org.apache.pluto.container.PortletAppDescriptorService;
 import org.apache.pluto.container.PortletEnvironmentService;
@@ -50,7 +49,6 @@ public class DefaultOptionalContainerServices implements OptionalContainerServic
     private UserInfoService userInfoService;
     private NamespaceMapper namespaceMapper;
     private PortletAppDescriptorService descriptorService;
-    private CCPPProfileService ccppProfileService;
     private RequestDispatcherService rdService;
 
     /**
@@ -68,7 +66,6 @@ public class DefaultOptionalContainerServices implements OptionalContainerServic
         userInfoService = new DefaultUserInfoService();
         namespaceMapper = new DefaultNamespaceMapper();
         descriptorService = new PortletAppDescriptorServiceImpl();                        
-        ccppProfileService = new DummyCCPPProfileServiceImpl();
     }
 
     /**
@@ -119,11 +116,6 @@ public class DefaultOptionalContainerServices implements OptionalContainerServic
         {
             descriptorService = new PortletAppDescriptorServiceImpl();
         }
-        
-        if (root.getCCPPProfileService() != null)
-        {
-            ccppProfileService = root.getCCPPProfileService();
-        }
     }
 
 
@@ -165,11 +157,6 @@ public class DefaultOptionalContainerServices implements OptionalContainerServic
     public PortletAppDescriptorService getDescriptorService()
     {
         return this.descriptorService;
-    }
-
-    public CCPPProfileService getCCPPProfileService()
-    {
-        return ccppProfileService;
     }
 
     public RequestDispatcherService getRequestDispatcherService()

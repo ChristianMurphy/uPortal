@@ -4,5 +4,4 @@ description = "Apereo uPortal Pluto: Apache Pluto Container API 2.1.0-M3"
 dependencies {
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
     compileOnly "${servletApiDependency}"
-    compileOnly "javax.ccpp:ccpp:${ccppVersion}"
 }
