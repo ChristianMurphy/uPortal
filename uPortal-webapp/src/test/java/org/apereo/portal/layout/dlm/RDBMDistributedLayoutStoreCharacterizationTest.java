@@ -944,7 +944,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         } finally {
             log.detachAppender(appender);
             for (final ILoggingEvent event : appender.list) {
-                if (event.getMessage().startsWith("The exported layout")) {
+                if (event.getMessage().startsWith("The export")) {
                     warnings.add(event.getFormattedMessage());
                 }
             }
@@ -1787,11 +1787,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                                         + "l1s5 width=55%"));
     }
 
-    /**
-     * Questionable: the export of a layout with a deleted portlet writes the placeholder channel
-     * ({@code fname="DLMStaticMissingChannel"}), which the import then refuses. The export's step
-     * that drops channels without an fname never matches, since the placeholder has one.
-     */
+    /** The export leaves out a deleted portlet. It used to write a placeholder channel for it. */
     @Test
     public void exportOfAPortletThatNoLongerExists() {
         importAll();
@@ -1805,6 +1801,171 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
             }
         }
         verify("dlm/export-missing-portlet.txt", lines);
+    }
+
+    /**
+     * The export of a layout with a deleted portlet can be imported again. Its position goes with
+     * it. The portlets after it keep their places and preferences.
+     */
+    @Test
+    public void exportWithoutADeletedPortletCanBeImported() {
+        importAll();
+        importZoeWithBookmarks("bookmarks");
+        entity(
+                "n" + structIdOf(ZOE, "CHAN_ID = 107"),
+                new PortletPreferenceImpl("color", false, "red"));
+        portlets.remove("bookmarks");
+
+        final List<String> warnings = new ArrayList<>();
+        final org.dom4j.Element exported = exportWithWarnings("fixture-zoe", warnings);
+
+        final String deleted = "n" + structIdOf(ZOE, "CHAN_ID = 104");
+        assertEquals(
+                List.of(
+                        "The export of the layout of user 'fixture-zoe' leaves out the node "
+                                + deleted
+                                + ". Its portlet was deleted or isn't approved."),
+                warnings);
+        assertFalse(exported.asXML(), exported.asXML().contains(MissingPortletDefinition.FNAME));
+        assertFalse(exported.asXML(), exported.asXML().contains("\"" + deleted + "\""));
+
+        entities.clear();
+        store.importLayout(exported);
+        assertZoeHasRichContentWithItsPreference();
+    }
+
+    /**
+     * An export of uPortal 5 has a placeholder for a deleted portlet, and its paths count it. The
+     * import leaves it out with its position, and imports the rest.
+     */
+    @Test
+    public void importOfAPlaceholderLeavesItOut() {
+        importAll();
+
+        importZoeWithBookmarks(MissingPortletDefinition.FNAME);
+
+        assertZoeHasRichContentWithItsPreference();
+    }
+
+    /** As above, for a portal that is set to leave out every portlet that it doesn't have */
+    @Test
+    public void importThatIgnoresMissingPortletsLeavesThemOut() {
+        importAll();
+        portlets.remove("bookmarks");
+        final RDBMDistributedLayoutStore target = AopTestUtils.getTargetObject(store);
+        target.setErrorOnMissingPortlet(false);
+        try {
+            importZoeWithBookmarks("bookmarks");
+        } finally {
+            target.setErrorOnMissingPortlet(true);
+        }
+
+        assertZoeHasRichContentWithItsPreference();
+    }
+
+    /** zoe's layout with a portlet before fixture-rich-content, and a preference of each */
+    private void importZoeWithBookmarks(String fname) {
+        final String second = "fixture-zoe:/layout/folder/folder[2]/folder[2]/channel";
+        final org.dom4j.Element layout = read(fixture("fixture-zoe.layout.xml"));
+        final org.dom4j.Element richContent =
+                (org.dom4j.Element)
+                        layout.selectSingleNode("//channel[@fname='fixture-rich-content']");
+        final org.dom4j.Element before = richContent.createCopy();
+        before.addAttribute("fname", fname);
+        final List<org.dom4j.Node> column = richContent.getParent().content();
+        column.add(column.indexOf(richContent), before);
+
+        final org.dom4j.Element position =
+                (org.dom4j.Element)
+                        layout.selectSingleNode("//dlm:position[@fname='fixture-rich-content']");
+        final org.dom4j.Element positionBefore = position.createCopy();
+        positionBefore.addAttribute("fname", fname);
+        positionBefore.addAttribute("name", second + "[1]");
+        position.addAttribute("name", second + "[2]");
+        final List<org.dom4j.Node> positions = position.getParent().content();
+        positions.add(positions.indexOf(position), positionBefore);
+
+        final org.dom4j.Element preferences = layout.addElement("preferences");
+        addPreference(preferences, second + "[1]", fname, "blue");
+        addPreference(preferences, second + "[2]", "fixture-rich-content", "red");
+        store.importLayout(layout);
+    }
+
+    private static void addPreference(
+            org.dom4j.Element preferences, String entity, String fname, String value) {
+        final org.dom4j.Element entry = preferences.addElement("entry");
+        entry.addAttribute("entity", entity);
+        entry.addAttribute("channel", fname);
+        entry.addAttribute("name", "color");
+        entry.addElement("value").setText(value);
+    }
+
+    /** zoe's own column has fixture-rich-content and then xkcd, and nothing of another portlet */
+    private void assertZoeHasRichContentWithItsPreference() {
+        final Document layout = signInAsZoe().getLayout();
+        final String nodeId = "n" + structIdOf(ZOE, "CHAN_ID = 107");
+        assertEquals(
+                List.of("fixture-rich-content", "xkcd"),
+                fnamesOf((Element) layout.getElementById(nodeId).getParentNode()));
+        assertEquals(List.of("entity " + nodeId + " color=[red]"), entityLines());
+        assertEquals(
+                List.of(nodeId, "u" + FIXTURE_LO + "l1n10"),
+                jdbc.queryForList(
+                        "SELECT NAME FROM UP_LAYOUT_STRUCT WHERE USER_ID = ?"
+                                + " AND TYPE = 'dlm:position' AND NAME LIKE '%n%' ORDER BY STRUCT_ID",
+                        String.class, ZOE));
+    }
+
+    private static List<String> fnamesOf(Element column) {
+        final List<String> fnames = new ArrayList<>();
+        for (final Element portlet : elementsIn(column)) {
+            fnames.add(portlet.getAttribute("fname"));
+        }
+        return fnames;
+    }
+
+    /**
+     * Two portlets in a row of a fragment's column were deleted. After an export and import of the
+     * owner and the subscriber, the subscriber's change to the portlet after them is still there.
+     */
+    @Test
+    public void subscriberKeepsAChangeAfterDeletedPortletsOfAFragment() {
+        importAll();
+        final org.dom4j.Element fragment = read(fixture("fixture-lo.fragment-layout.xml"));
+        final org.dom4j.Element first = fragmentNode(fragment, "u" + FIXTURE_LO + "l1n9");
+        final List<org.dom4j.Node> column = first.getParent().content();
+        for (int i = 1; i <= 2; i++) {
+            final String fname = "deleted-" + i;
+            portlets.put(fname, portlet(fname, 200 + i));
+            final org.dom4j.Element deleted = first.createCopy();
+            deleted.addAttribute("ID", "n" + (20 + i));
+            deleted.addAttribute("fname", fname);
+            column.add(column.indexOf(first) + i, deleted);
+        }
+        importFragment(fragment);
+        portlets.remove("deleted-1");
+        portlets.remove("deleted-2");
+        clearFragments();
+        final List<String> page = allFnames(signInAsZoe().getLayout());
+        assertEquals(2, Collections.frequency(page, MissingPortletDefinition.FNAME));
+        page.removeAll(List.of(MissingPortletDefinition.FNAME));
+
+        final org.dom4j.Element owner = export("fixture-lo");
+        final org.dom4j.Element subscriber = export("fixture-zoe");
+        store.importLayout(owner);
+        clearFragments();
+        store.importLayout(subscriber);
+
+        assertEquals(page, allFnames(signInAsZoe().getLayout()));
+    }
+
+    private static List<String> allFnames(Document layout) {
+        final List<String> fnames = new ArrayList<>();
+        final NodeList channels = layout.getElementsByTagName("channel");
+        for (int i = 0; i < channels.getLength(); i++) {
+            fnames.add(((Element) channels.item(i)).getAttribute("fname"));
+        }
+        return fnames;
     }
 
     /**
