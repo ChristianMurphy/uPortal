@@ -84,7 +84,8 @@ public class PrecompressedSkinFilesTest {
                                             || p.endsWith(".aggr.min.css")
                                             || p.matches("media/skins/respondr/[^/]+\\.css")
                                             // loaded from uPortal itself (resource="true")
-                                            || p.equals("webjars/jstree/dist/jstree.min.js"))
+                                            || p.equals("webjars/jstree/dist/jstree.min.js")
+                                            || p.equals("webjars/underscore/underscore-umd-min.js"))
                     .sorted()
                     .collect(Collectors.toList());
         }
@@ -109,6 +110,7 @@ public class PrecompressedSkinFilesTest {
         assertTrue(files.toString(), files.contains(SKINS + "defaultSkin.css"));
         assertTrue(files.toString(), files.contains(SKINS + "defaultSkin-rtl.css"));
         assertTrue(files.toString(), files.contains("webjars/jstree/dist/jstree.min.js"));
+        assertTrue(files.toString(), files.contains("webjars/underscore/underscore-umd-min.js"));
         assertTrue(files.toString(), files.stream().anyMatch(p -> p.endsWith(".aggr.min.js")));
         assertTrue(files.toString(), files.stream().anyMatch(p -> p.endsWith(".aggr.min.css")));
         for (String path : files) {

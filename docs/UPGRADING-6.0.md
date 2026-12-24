@@ -1830,6 +1830,13 @@ uses it declares it in its own build.
 Spring Boot's Maven parent or dependency management plugin, keeps that version. A Gradle build
 without them takes the higher version, so set yours with `strictly` if you need an older one.
 
+## Underscore 1.13.8
+
+The Respondr skin loads Underscore 1.13.8 from uPortal (`/webjars/underscore/underscore-umd-min.js`)
+instead of 1.8.3 from the resource server. Pages use it as `up._`, as before. The `variable` setting
+of `_.template` now has to be a plain name, or Underscore throws an error. A skin or portlet of your
+own that names `/resource-server/rs/underscore/1.8.3/underscore.min.js` still gets 1.8.3.
+
 ## Timestamps are stored in UTC
 
 uPortal 5.17 stored some timestamp columns as the clock time of the portal server's JVM. The value
