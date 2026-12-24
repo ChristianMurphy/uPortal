@@ -67,8 +67,6 @@ JSPs. It didn't find anything on `javax` either.
 Remove the directory and its block in `build.gradle`, seed the faults of the table, and run
 `:uPortal-web:spotbugsMain`. If all of them are found, the files can go.
 
-## Proposed LOG rows
+## In the log
 
-| ID | Row |
-| --- | --- |
-| MOD-I? | FindSecBugs 1.14.0 lists the sinks and sources of Servlet, JPA, mail and EL under their `javax` names only. `config/spotbugs/jakarta` has them under the `jakarta` names, and 15 of 16 seeded faults are found again, as on `javax`. Closes the open row of `notes/jakarta-switch.md`. |
+MOD-I697 and MOD-I715.

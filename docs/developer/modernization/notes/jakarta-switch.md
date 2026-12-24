@@ -183,6 +183,18 @@ purpose and a request that was still running at sign-out.
 * A session that the repository without events stored can be read, changed and deleted by the other one,
   and a user could sign in with it.
 
+## An upgrade from 5.17.9 on PostgreSQL 16
+
+A database of 5.17.9 with four users went to the build before the switch (`6013b41`) and to the
+switch (`375e47a`), each on a copy.
+
+* Every row of every table was compared. Both builds changed `up_person_dir` (new password hashes),
+  `up_portal_cookies` and `up_raw_events`. All other tables stayed the same. The schema stayed the same.
+* The build before the switch also runs on a database that the switch has written to. The export was
+  the same in 334 files.
+* The run used UTC only, and the tables of aggregated events were empty. The
+  comparison ran on PostgreSQL only.
+
 ## Not tested here
 
 * Two servers, CAS, the HTTP replay, the query budgets and the migration equivalence. uPortal-start's

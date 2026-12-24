@@ -2375,6 +2375,17 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   at once. uPortal runs on Tomcat 10.1, Spring 6.2 and Hibernate 5.6 for Jakarta. uPortal-start
   transforms the portlet WARs. Both repositories have a `notes/jakarta-switch.md` (MOD-D67, MOD-D68,
   MOD-I481, MOD-I696 to MOD-I701).
+* **Landing 39 (coordinator, 2026-12-24):** staged on `staging/landing-39`, in both repositories. It
+  has the fixes that waited for the switch:
+  * Exports and imports keep more of the users' layouts, and an export goes on after a failure
+    (MOD-I698, MOD-I703 to MOD-I705, `notes/export-without-request.md`).
+  * Sessions in Redis keep what a portlet sets while they are saved, and a session without a timeout
+    stays (MOD-I706, MOD-I707).
+  * Users without person attributes can sign in (MOD-I708).
+  * Ratings answer 404 for a portlet that the user may not see (MOD-I709).
+  * uPortal-start builds its Docker images again, and a workflow checks them (MOD-I717).
+  * uPortal-start runs the portal on JDK 25 as well, and FindSecBugs knows the `jakarta` names
+    (MOD-I697, MOD-I713, `notes/findsecbugs-jakarta.md`, `notes/guava-jre.md`).
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -3166,11 +3177,27 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I694 | Theme | A user who may not use the Portlet Marketplace got error 500 on every page after the sign-in. The theme's rating dialog belongs to that portlet. 5.17.9 has the fault too. | **Fixed** in landing 37. The theme leaves out the dialog for such a user. Any other link to a portlet that the user may not use becomes `#`. |
 | MOD-I695 | CI | The job "Commit messages" failed on every topic that merged the integration branch. | **Fixed** in landing 37, in both repositories. The check leaves out commits that the integration branch has. |
 | MOD-I696 | Caching | It was open whether the Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. | **Closed** in landing 38. It does. Six sign-ins gave hits in 79 of the 181 caches. |
-| MOD-I697 | Build | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`. It finds less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. | Open, to do before 6.0 is released. `build/findsecbugs-jakarta` gives it `jakarta` copies of its files, with a seeded fault for each rule. |
-| MOD-I698 | Import and export | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). 5.17.9 has the fault too. | Open. Not related to the switch. |
+| MOD-I697 | Build | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`. It finds less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. | **Fixed** in landing 39. `config/spotbugs/jakarta` has `jakarta` copies of its files. 15 of 16 seeded faults are found again, as on `javax`. |
+| MOD-I698 | Import and export | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). 5.17.9 has the fault too. | **Fixed** in landing 39. |
 | MOD-I699 | Caching | With sessions in Redis, the portal never heard that a session ended, so the cached private output of its portlets stayed until it expired. Older than the switch. | **Fixed** in landing 38, with `HttpSessionEventPublisher` as a bean in `RedisSessionConfig`. |
 | MOD-I700 | uPortal-start | Tomcat 10.1's own `web.xml` sets UTF-8 as the default charset. On Tomcat 9, a JSP or servlet without a charset of its own said ISO-8859-1. | Kept in landing 38. UPGRADING-6.0 describes it, and the HTTP replay expects it. |
 | MOD-I701 | Web | A HEAD of `/api/session.json` said gzip on 5.17 although the GET didn't. With Servlet 6, HEAD answers with the headers of the GET. | Kept in landing 38. The HTTP replay expects it. |
+| MOD-I702 | uPortal-start | Some browser tests waited for pictures from other hosts, and failed when such a host didn't answer (Integration 51500136383 and 51500641860). | **Fixed** in landings 38 and 39. The tests replace these pictures. A few tests, such as those of the web proxy, need a page or script of another host and still wait for it. |
+| MOD-I703 | Import and export | An export wrote a placeholder for a deleted portlet, and the import then refused the user's whole layout. After two deleted portlets in a row, a user's change could go to the wrong portlet. | **Fixed** in landing 39. UPGRADING-6.0 says which changes an import drops. |
+| MOD-I704 | Import and export | `dataExport` stopped at a user with preferences in a portlet outside the layout. An import in the browser deleted those preferences, and an export in the browser could write them to another portlet of the user. | **Fixed** in landing 39, in `RDBMDistributedLayoutStore`. |
+| MOD-I705 | Import and export | When one item failed, `JaxbPortalDataHandlerService.exportAllDataOfType` finished its type and didn't export the types after it. | **Fixed** in landing 39. It exports all types and throws at the end. |
+| MOD-I706 | Sessions | With sessions in Redis, an attribute that a portlet set while the session was being saved could be lost. | **Fixed** in landing 39. |
+| MOD-I707 | Sessions | With sessions in Redis, a user whose session never times out (`MAX_INACTIVE` -1) was signed out after five minutes without a request. The portal got "session ended" at each request (Spring Session 3.5.7). | **Fixed** in landing 39. Such a session is stored for a year from its last request. |
+| MOD-I708 | Sign-in | A user without person attributes couldn't sign in, because the event of the sign-in failed. | **Fixed** in landing 39. |
+| MOD-I709 | REST API | The ratings of a portlet, in the REST API and in the marketplace portlet, could be read and stored for a portlet that the user may not see. The REST API answered 500 for one that doesn't exist. 5.17 does the same. | **Fixed** in landing 39. The REST API answers 404, and 400 for a rating that isn't a number. |
+| MOD-I710 | Groups | The number of SQL statements of a sign-in changed with each start of the portal, from 61 to 71 for admin. `EntityIdentifier.hashCode` used the hash of a `Class`, so a search went through a group's members in another order. | **Fixed** in landing 39. It uses the name of the type. |
+| MOD-I711 | REST API | `/api/v6-0/popular-portlets` listed portlets that nobody added in the period, with the count 0. | **Fixed** in landing 39. |
+| MOD-I712 | Login page | With a wide system font, the two text fields of the login form were 13 pixels wider than their column on a small screen. | **Fixed** in landing 39. |
+| MOD-I713 | Build | Guava 32.0.0-android uses `sun.misc.Unsafe`, which JDK 24 and later warn about. | **Fixed** in landing 39, with 33.8.0-jre. |
+| MOD-I714 | uPortal-start | classgraph 4.8.173 in resource-server 1.0.48 uses `Unsafe::invokeCleaner`, so Tomcat's start prints a warning on JDK 24 and later. Version 4.8.180 doesn't use it. | Open until a resource-server with it is released. |
+| MOD-I715 | Build | FindSecBugs 1.14.0 knows `HttpGet` of HttpClient 3 and 4 only, so `HTTP_PARAMETER_POLLUTION` finds nothing in code that uses HttpClient 5. The baseline entry for `SoffitConnectorController.invokeService` no longer matches. | Open. A file with the HttpClient 5 name, as in `config/spotbugs/jakarta`, should fix it, but nobody has tried that. |
+| MOD-I716 | Permissions | If two groups contain each other, `AnyUnblockedGrantPermissionPolicy` can refuse a permission that the user has, until its cache is emptied. It skips a group that is already on the way, and stores a "no" for the groups in between. The portal refuses to save such a ring, so only a change in the database makes one. It never allows too much. The code is the same in uPortal 5. | Open, low. Possible fix: don't store a "no" if a group was skipped on the way. |
+| MOD-I717 | uPortal-start | `./gradlew dockerBuildImages` failed since Gradle 9, because the image tasks used each other's output without an order. | **Fixed** in landing 39. A new workflow builds the three images and starts them. |
 
 ## Open questions
 

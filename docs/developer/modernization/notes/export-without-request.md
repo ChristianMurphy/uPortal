@@ -37,9 +37,6 @@ On `javax`, JDK 21 and HSQLDB: `portlet-modes.spec.ts` for `about-college-life` 
 14 types, the import passes and the preferences are still stored. A second export differs only in the 3
 stylesheet descriptors, which is another fault.
 
-## Proposed LOG rows
+## In the log
 
-| Id | Finding |
-| --- | --- |
-| MOD-I? | `dataExport` stopped at a user with preferences in a portlet outside the layout, an import in the browser deleted those preferences, and an export in the browser could write them to another portlet of the user. **Fixed** in `RDBMDistributedLayoutStore`. |
-| MOD-I? | When one entity fails, `JaxbPortalDataHandlerService.exportAllDataOfType` finished its type and didn't export the types after it. **Fixed:** it exports all types and throws at the end. |
+MOD-I704 and MOD-I705.

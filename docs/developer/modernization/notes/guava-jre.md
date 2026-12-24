@@ -39,9 +39,6 @@ Other libraries of the web application have `Unsafe` in their classes: AspectJ, 
 Spring. I searched the class files for the name and didn't run those classes. With `Unsafe` denied, the portal starts on JDK 25 and
 users can sign in.
 
-## Proposed LOG rows
+## In the log
 
-| ID | Row |
-| --- | --- |
-| MOD-I? | Guava 32.0.0-android uses `sun.misc.Unsafe`, which JDK 24 and later warn about. **Fixed** with 33.8.0-jre. |
-| MOD-I? | classgraph 4.8.173 in resource-server 1.0.48 uses `Unsafe::invokeCleaner`, so JDK 24 and later print a warning at Tomcat's start. Version 4.8.180 doesn't use it. **Open** until a resource-server with it is released. |
+MOD-I713 and MOD-I714.
