@@ -13,9 +13,9 @@ didn't check for null. They now answer 4xx. `UPGRADING-6.0.md` has the table.
 * `PortalPermissionEvaluator` refuses `VIEW` for an entity that doesn't exist. Its answer is the same as for
   an entity that the user may not see.
 * The addresses for the ratings of a portlet answer 404 for a portlet that doesn't exist or that the
-  user may not see. For the second, they used to answer 200, and `POST` stored the rating. A user sees a
-  portlet when they may browse to it, use it or manage it. The link to the rating is on every portlet of a
-  page, also on one that isn't in the user's marketplace.
+  user may not see. For the second, they used to answer 200, and `POST` stored the rating. A user may
+  rate a portlet that they may use, also when they may not browse to it. Whoever manages a portlet sees its
+  ratings too. A rating that isn't a number answers 400.
 
 ## `/api/preferences` (MOD-I326)
 
