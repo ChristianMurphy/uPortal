@@ -15,12 +15,15 @@
 package org.apereo.portal.ldap;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -32,6 +35,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import org.apereo.portal.persondir.support.FailureNotingMergingPersonAttributeDao;
+import org.apereo.portal.utils.SourceFailures;
+import org.apereo.services.persondir.support.ldap.LdapPersonAttributeDao;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -137,6 +143,44 @@ public class LdapContextTimeoutsTest {
         }
     }
 
+    /**
+     * Java sends nothing for an anonymous login, so the first wait is the pool's test of the new
+     * connection
+     */
+    @Test(timeout = 60_000)
+    public void aSilentDirectoryIsLeftOutAfterAnAnonymousLogin() throws Exception {
+        final Map<String, Object> settings = new HashMap<>();
+        settings.put(TIMEOUTS + "readTimeout", "300");
+        settings.put(TIMEOUTS + "user", "");
+        settings.put(TIMEOUTS + "password", "");
+        try (GenericXmlApplicationContext context = ldapContext(settings)) {
+            final LdapPersonAttributeDao ldap = new LdapPersonAttributeDao();
+            ldap.setContextSource(context.getBean("defaultLdapContext", ContextSource.class));
+            ldap.setQueryAttributeMapping(Collections.singletonMap("username", "uid"));
+            ldap.afterPropertiesSet();
+            final FailureNotingMergingPersonAttributeDao attributes =
+                    new FailureNotingMergingPersonAttributeDao();
+            attributes.setPersonAttributeDaos(Collections.singletonList(ldap));
+
+            for (final String person : new String[] {"zoe", "amy", "zoe"}) {
+                try (SourceFailures.Recorder failures = SourceFailures.record()) {
+                    assertNull(attributes.getPerson(person, null));
+                    assertFalse(failures.isEmpty());
+                }
+            }
+        }
+
+        int connections = 0;
+        silentDirectory.setSoTimeout(200);
+        try {
+            for (; ; connections++) {
+                silentDirectory.accept().close();
+            }
+        } catch (SocketTimeoutException e) {
+            assertEquals(1, connections);
+        }
+    }
+
     @Test
     public void thereIsALimitWithoutAnySetting() {
         try (GenericXmlApplicationContext context = ldapContext(Collections.emptyMap())) {
@@ -158,8 +202,8 @@ public class LdapContextTimeoutsTest {
 
     private GenericXmlApplicationContext ldapContext(Map<String, Object> settings) {
         final Map<String, Object> properties = new HashMap<>(settings);
-        properties.put(TIMEOUTS + "user", "cn=portal");
-        properties.put(TIMEOUTS + "password", "portal");
+        properties.putIfAbsent(TIMEOUTS + "user", "cn=portal");
+        properties.putIfAbsent(TIMEOUTS + "password", "portal");
         properties.put(
                 TIMEOUTS + "url",
                 "ldap://"

@@ -110,6 +110,16 @@ public class SourceGateTest {
         }
     }
 
+    /** With an anonymous login, this is how commons-pool reports a silent directory */
+    @Test
+    public void aNewConnectionThatFailsItsTestTakesTheSourceAway() {
+        assertTrue(
+                fail(
+                        new IllegalStateException(
+                                new NoSuchElementException("Unable to validate object"))));
+        assertNull(gate.ask());
+    }
+
     /** One query times out, and the source answered others meanwhile */
     @Test
     public void aSlowQueryDoesNotTakeTheSourceAway() {
