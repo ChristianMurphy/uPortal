@@ -484,8 +484,8 @@ subprojects {
         jvmArgumentProviders.add(new JavaAgentArgumentProvider(configurations.mockitoAgent))
         // Since JDK 24 the default conf/jaxp.properties sets jdk.xml.enableExtensionFunctions=false,
         // but uPortal's XSLT (rendering pipeline, Xalan helpers, import upgrades) calls Java
-        // extension functions. A portal running on JDK 24+ needs this flag too; on JDK 21 it is
-        // already the default.
+        // extension functions. TemplatesBuilder turns them on in the portal, and this flag is for the
+        // tests that build a TransformerFactory of their own. On JDK 21 it is already the default.
         systemProperty 'jdk.xml.enableExtensionFunctions', 'true'
         // The JVM takes its default time zone from TZ, so a run with another TZ must not reuse
         // results from the last one. Adding this input changes each test task's cache key once.

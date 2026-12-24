@@ -19,7 +19,7 @@ These override any instinct to "be helpful by doing more."
 - **Portlet API 2.1** (JSR-286); **Soffit** REST alternative
 - **JUnit 4.13.2 + Mockito 5.24.0** (NOT JUnit 5); **Groovy 4.0** + Spock 2.4 for the Groovy tests in uPortal-webapp (the runtime Groovy shipped in the war stays 3.0)
 - **JavaScript ES2021 + jQuery** (no React/Vue), **SCSS** + **Bootstrap 5.3.8** (webjar; one deprecated `common.less` remains), **Node 20.15.1** for linting only
-- **XSLT** rendering pipeline (calls Java extension functions, so JDK 24+ needs `-Djdk.xml.enableExtensionFunctions=true`); **CAS 3.6.2** SSO, **LDAP/Grouper** groups; **HSQLDB** dev / RDBMS prod
+- **XSLT** rendering pipeline (calls Java extension functions, which JDK 24+ turns off; `TemplatesBuilder` turns them on, and `build.gradle` does for the tests); **CAS 3.6.2** SSO, **LDAP/Grouper** groups; **HSQLDB** dev / RDBMS prod
 - **AOSP Java style** via google-java-format 1.36.1 (driven by Spotless 8.10.4); Error Prone 2.50 at compile time
 
 Java versions are managed with [SDKMAN](https://sdkman.io/); each repo's `.sdkmanrc` pins the version — run `sdk env` to activate. uPortal builds with `25.0.4-tem` (any JDK 21+ works); uPortal-start pins its own JDK.
