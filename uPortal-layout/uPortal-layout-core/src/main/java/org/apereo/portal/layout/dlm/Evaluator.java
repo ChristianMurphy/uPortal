@@ -45,6 +45,13 @@ import org.hibernate.annotations.CacheConcurrencyStrategy;
 @DiscriminatorColumn(name = "EVALUATOR_TYPE")
 public abstract class Evaluator {
 
+    /**
+     * The id of an evaluator that isn't stored. It has to be the default of a long: this class is
+     * abstract, so Hibernate can't create one to see which id a new object has, and takes one with
+     * another id for a detached object.
+     */
+    private static final long UNSAVED_ID = 0L;
+
     @Id
     @GeneratedValue(generator = "UP_DLM_EVALUATOR_GEN")
     @Column(name = "EVALUATOR_ID")
@@ -55,12 +62,15 @@ public abstract class Evaluator {
     private final long entityVersion;
 
     public Evaluator() {
-        evaluatorId = -1L;
+        evaluatorId = UNSAVED_ID;
         entityVersion = -1;
     }
 
+    /**
+     * @return the id, or -1 if the evaluator isn't stored
+     */
     public long getId() {
-        return evaluatorId;
+        return evaluatorId == UNSAVED_ID ? -1L : evaluatorId;
     }
 
     public abstract boolean isApplicable(IPerson person);
