@@ -1,8 +1,8 @@
 # FindSecBugs rules for the Jakarta names
 
 FindSecBugs 1.14.0 lists some sinks and sources of Jakarta EE by class name, under their `javax`
-names only. The files here are the entries of its own files with the `jakarta` names. Methods that Servlet 6 removed are left out. The root `build.gradle` gives
-the files to every SpotBugs task.
+names only. The files here are the entries of its own files with the `jakarta` names. Methods that
+Servlet 6 removed are left out. The root `build.gradle` gives the files to every SpotBugs task.
 
 | File | Used for |
 | --- | --- |
