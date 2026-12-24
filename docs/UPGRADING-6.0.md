@@ -297,6 +297,16 @@ the soffit closes them, as before. One limit is new: a render that waits for a f
 after 3 minutes, HttpClient 5's default. HttpClient 4 waited without a limit. The requests to the
 soffit carry HttpClient 5's `User-Agent` and `Accept-Encoding` headers.
 
+## A soffit starts with `@SoffitApplication` alone
+
+`@SoffitApplication` and `SoffitRendererConfiguration` now bring `JwtEncryptor` and
+`JwtSignatureAlgorithmFactory`. If your soffit declares these as `@Bean` methods of its own, remove
+them, or it stops with "expected single matching bean but found 2". A soffit that finds them with
+`@ComponentScan` or `@Import` can stay as it is.
+
+A soffit no longer needs `spring.main.allow-circular-references=true` on Spring Boot 2.6 or later.
+`ModelAttributeService` now looks for `@SoffitModelAttribute` when all beans exist.
+
 ## Spring Framework 6.2
 
 uPortal now runs on these versions:
