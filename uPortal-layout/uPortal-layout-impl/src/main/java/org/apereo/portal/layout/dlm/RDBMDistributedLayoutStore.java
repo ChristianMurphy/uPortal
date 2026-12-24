@@ -111,10 +111,10 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
     private org.springframework.cache.Cache fragmentNodeInfoCache;
 
     /**
-     * By owner and folder, the position from which an export of uPortal 5 counts a deleted portlet
-     * that the import leaves out. Known for the layouts imported since the start of the portal.
+     * By owner and folder, where an export of uPortal 5 counts a deleted portlet that the import
+     * leaves out. Known for the layouts imported since the start of the portal.
      */
-    private final Map<String, Map<String, Integer>> shiftedPaths = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, ShiftedFolder>> shiftedPaths = new ConcurrentHashMap<>();
 
     private boolean errorOnMissingPortlet = true;
     private boolean errorOnMissingUser = true;
@@ -580,6 +580,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
         // (4) Convert internal DLM noderefs to external form (pathrefs)...
         final Set<String> ownersOfMissingNodes = new LinkedHashSet<>();
+        final Set<String> ownersOfChangesLeftOut = new LinkedHashSet<>();
         for (final Iterator<org.dom4j.Attribute> origins =
                         (Iterator<org.dom4j.Attribute>)
                                 (Iterator<?>) layoutDoc.selectNodes("//@dlm:origin").iterator();
@@ -625,7 +626,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             person.getAttribute(IPerson.USERNAME),
                             target.getValue());
                 }
-                this.addOwnerOf(target.getValue(), ownersOfMissingNodes);
+                this.addOwnerOf(target.getValue(), ownersOfChangesLeftOut);
                 target.getParent().detach();
             }
         }
@@ -660,9 +661,11 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             person.getAttribute(IPerson.USERNAME),
                             n.getValue());
                 }
-                this.addOwnerOf(n.getValue(), ownersOfMissingNodes);
                 if (namesANode(n.getParent())) {
+                    this.addOwnerOf(n.getValue(), ownersOfChangesLeftOut);
                     n.getParent().detach();
+                } else {
+                    this.addOwnerOf(n.getValue(), ownersOfMissingNodes);
                 }
             }
         }
@@ -673,6 +676,14 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             + " now: {}",
                     person.getUserName(),
                     ownersOfMissingNodes);
+        }
+        ownersOfChangesLeftOut.removeAll(ownersOfMissingNodes);
+        if (!ownersOfChangesLeftOut.isEmpty()) {
+            logger.warn(
+                    "The export of the layout of user '{}' leaves out changes to nodes that the"
+                            + " layouts of these users don't have any more: {}",
+                    person.getUserName(),
+                    ownersOfChangesLeftOut);
         }
 
         return layoutDoc.getRootElement();
@@ -705,37 +716,71 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
      * it.
      */
     private void rememberShiftedPaths(final String owner, final org.dom4j.Element layout) {
-        final Map<String, Integer> folders = new HashMap<>();
-        final Map<org.dom4j.Element, Integer> counts = new HashMap<>();
+        final Map<org.dom4j.Element, ShiftedFolder> folders = new LinkedHashMap<>();
         boolean previousLeftOut = false;
         for (final org.dom4j.Node channel : layout.selectNodes("//channel")) {
-            final boolean deleted =
-                    MissingPortletDefinition.FNAME.equals(channel.valueOf("@fname"));
+            final String fname = channel.valueOf("@fname");
+            final boolean deleted = MissingPortletDefinition.FNAME.equals(fname);
             if (deleted && !previousLeftOut) {
                 previousLeftOut = true;
                 continue;
             }
             previousLeftOut = false;
-            final int position = counts.merge(channel.getParent(), 1, Integer::sum);
-            if (deleted) {
-                folders.putIfAbsent(
-                        withoutFirstPositions(channel.getParent().getUniquePath()), position);
+            final ShiftedFolder folder =
+                    folders.computeIfAbsent(channel.getParent(), key -> new ShiftedFolder());
+            folder.fnames.add(fname);
+            if (deleted && folder.from == null) {
+                folder.from = folder.fnames.size();
             }
         }
-        this.shiftedPaths.put(owner, folders);
+        final Map<String, ShiftedFolder> shifted = new HashMap<>();
+        folders.forEach(
+                (element, folder) -> {
+                    if (folder.from != null) {
+                        shifted.put(withoutFirstPositions(element.getUniquePath()), folder);
+                    }
+                });
+        if (shifted.isEmpty()) {
+            this.shiftedPaths.remove(owner);
+        } else {
+            this.shiftedPaths.put(owner, shifted);
+        }
     }
 
-    private boolean isShiftedPortletPath(final String pathref) {
+    /** A folder with a deleted portlet that the paths of the subscribers count */
+    private static final class ShiftedFolder {
+        private final List<String> fnames = new ArrayList<>();
+        private Integer from;
+    }
+
+    /**
+     * Whether the path can mean one portlet in an export of uPortal 5 and another in one of this
+     * version. The fname decides if the folder has it once. Logs a warning, because the import
+     * drops the change.
+     */
+    private boolean isAmbiguous(
+            final String user, final String pathref, final String fname, final String change) {
         final Matcher matcher = PORTLET_PATHREF_PATTERN.matcher(pathref);
-        if (!matcher.matches()) {
+        if (!matcher.matches() || matcher.group(1).equals(user)) {
             return false;
         }
-        final Integer shiftedFrom =
+        final ShiftedFolder folder =
                 this.shiftedPaths
                         .getOrDefault(matcher.group(1), Collections.emptyMap())
                         .get(withoutFirstPositions(matcher.group(2)));
         final int position = matcher.group(3) == null ? 1 : Integer.parseInt(matcher.group(3));
-        return shiftedFrom != null && position >= shiftedFrom;
+        if (folder == null
+                || position < folder.from
+                || (fname != null && Collections.frequency(folder.fnames, fname) == 1)) {
+            return false;
+        }
+        logger.warn(
+                "The import of the layout of user '{}' drops a change to the portlet {}, because"
+                        + " the file can mean another portlet: {}",
+                user,
+                pathref,
+                change);
+        return true;
     }
 
     private static String withoutFirstPositions(final String path) {
@@ -955,14 +1000,13 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                                 (Iterator<?>) layout.selectNodes("//@dlm:origin").iterator();
                 itr.hasNext(); ) {
             final org.dom4j.Attribute a = itr.next();
+            // Only a portlet has one
+            final String fname = a.getParent().attributeValue("fname");
             final Noderef dlmNoderef =
-                    nodeReferenceFactory.getNoderefFromPathref(
-                            ownerUsername,
-                            a.getValue(),
-                            // Only a portlet has one
-                            a.getParent().attributeValue("fname"),
-                            true,
-                            layout);
+                    isAmbiguous(ownerUsername, a.getValue(), fname, "dlm:origin")
+                            ? null
+                            : nodeReferenceFactory.getNoderefFromPathref(
+                                    ownerUsername, a.getValue(), fname, true, layout);
             if (dlmNoderef != null) {
                 // Change the value only if we have a valid pathref...
                 a.setValue(dlmNoderef.toString());
@@ -978,19 +1022,15 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                                 (Iterator<?>) layout.selectNodes("//@dlm:target").iterator();
                 itr.hasNext(); ) {
             final org.dom4j.Attribute a = itr.next();
-            if (isShiftedPortletPath(a.getValue())) {
-                logger.warn(
-                        "The import of the layout of user '{}' drops a change to the portlet {},"
-                                + " because the file can mean another portlet: {}",
-                        ownerUsername,
-                        a.getValue(),
-                        a.getParent().attributeValue("name"));
-                a.setValue(BAD_PATHREF_MESSAGE);
-                continue;
-            }
             final Noderef dlmNoderef =
-                    nodeReferenceFactory.getNoderefFromPathref(
-                            ownerUsername, a.getValue(), null, true, layout);
+                    isAmbiguous(
+                                    ownerUsername,
+                                    a.getValue(),
+                                    null,
+                                    a.getParent().attributeValue("name"))
+                            ? null
+                            : nodeReferenceFactory.getNoderefFromPathref(
+                                    ownerUsername, a.getValue(), null, true, layout);
             // Put in the correct value, or at least insure the value is between 1 and 35 characters
             a.setValue(dlmNoderef != null ? dlmNoderef.toString() : BAD_PATHREF_MESSAGE);
         }
@@ -1021,9 +1061,12 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final org.dom4j.Attribute fname = a.getParent().attribute("fname");
             Noderef dlmNoderef = null;
             if (fname != null) {
-                dlmNoderef =
-                        nodeReferenceFactory.getNoderefFromPathref(
-                                ownerUsername, value, fname.getValue(), false, layout);
+                if (!isAmbiguous(
+                        ownerUsername, value, fname.getValue(), a.getParent().getQualifiedName())) {
+                    dlmNoderef =
+                            nodeReferenceFactory.getNoderefFromPathref(
+                                    ownerUsername, value, fname.getValue(), false, layout);
+                }
                 // Remove the fname attribute now that we're done w/ it...
                 fname.getParent().remove(fname);
             } else {
@@ -1040,14 +1083,18 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         if (preferencesElement != null) {
             for (final org.dom4j.Node node : preferencesElement.selectNodes("entry")) {
                 final org.dom4j.Element entry = (org.dom4j.Element) node;
+                final String path = entry.attributeValue("entity");
+                final String fname = entry.attributeValue("channel");
                 preferenceNodes.put(
                         entry,
-                        nodeReferenceFactory.getNoderefFromPathref(
-                                ownerUsername,
-                                entry.attributeValue("entity"),
-                                entry.attributeValue("channel"),
-                                false,
-                                layout));
+                        isAmbiguous(
+                                        ownerUsername,
+                                        path,
+                                        fname,
+                                        "preference " + entry.attributeValue("name"))
+                                ? null
+                                : nodeReferenceFactory.getNoderefFromPathref(
+                                        ownerUsername, path, fname, false, layout));
             }
         }
 

@@ -2356,13 +2356,14 @@ fname=DLMStaticMissingChannel exists", so the user got nothing of the layout.
 
 The exception is a fragment with a deleted portlet right after another one. uPortal 5 dropped only the
 first of them from the fragment, so the files of its users count the second one, and the paths of the
-portlets after it are one too high. The import compares the fname that most changes have. If the path means a portlet
-with another fname, the import takes the portlet with the right fname from the same column. If the
-column has none or more than one, it drops the user's change with a warning such as "fname 'salon' on
+portlets after it are one too high. The import compares the fname that most changes have. If the path
+means a portlet with another fname, the import takes the portlet with the right fname from the same
+column. If the column has none, it drops the user's change with a warning such as "fname 'salon' on
 layout node not match specified fname 'xkcd' for pathref".
 
-A user's change to a portlet parameter has no fname in the file. The import drops it with this warning,
-and you have to set the parameter again for the user:
+The import also drops a user's change if the file can mean another portlet, with the warning below. That
+is so if the column has the portlet more than once, and for a user's change to a portlet parameter,
+because it has no fname in the file. Make such a change again for the user.
 
 ```text
 The import of the layout of user 'jdoe' drops a change to the portlet
@@ -2371,13 +2372,13 @@ staff-lo:/layout/folder/folder[3]/folder/channel[4], because the file can mean a
 
 The import knows about the deleted portlets only from the fragment's file, and only until the portal or
 the import process ends. Import the files of the fragments and of the users in one run, as an import of
-the whole directory does. If you import them one by one, check the `dlm:target` paths in the files of
-the users yourself. Check the changes too if the column has the same portlet more than once, because
-both have the same fname.
+the whole directory does. If you import them one by one, compare these two kinds of changes with the
+fragment yourself.
 
 An export also leaves out a user's change to a fragment's node that no longer exists. It used to write
-the change with an internal id such as `u10l1n12`. An import drops a position or a deletion with such
-an id and logs a warning, because the id can be another node in the portal that imports the file.
+the change with an internal id such as `u10l1n12`. A warning in the log has the owners of these
+fragments. An import drops a position or a deletion with such an id and logs a warning, because the id can be
+another node in the portal that imports the file.
 
 The export also leaves out a portlet that isn't approved yet. Approve such portlets before the export
 if you want them to stay on the layouts.
