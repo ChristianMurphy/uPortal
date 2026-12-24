@@ -57,6 +57,9 @@ import org.springframework.ldap.support.LdapUtils;
                         + " store encodes what else goes into a filter")
 final class SmartLdapSearch {
 
+    /** Active Directory has the DN of an entry in this attribute, and other directories don't. */
+    private static final String DN_ATTRIBUTE = "distinguishedName";
+
     private static final Pattern RANGE =
             Pattern.compile("(.+);range=(\\d+)-(\\d+|\\*)", Pattern.CASE_INSENSITIVE);
 
@@ -172,6 +175,9 @@ final class SmartLdapSearch {
                     dn.startsWith(base) ? (LdapName) dn.getSuffix(base.size()) : dn;
             final Attributes attributes = entry.getAttributes();
             readRanges(context, relativeDn, attributes);
+            if (attributes.get(DN_ATTRIBUTE) == null) {
+                attributes.put(DN_ATTRIBUTE, entry.getNameInNamespace());
+            }
             result.add(mapper.map(new DirContextAdapter(attributes, relativeDn, base)));
         }
         return result;

@@ -268,6 +268,16 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void theDnOfTheEntryIsTheKeyWithoutAnAttributeForIt() throws Exception {
+        final SmartLdapGroupStore store = store(group("everyone", key("staff")), group("staff"));
+        store.setAttributesMapper(mapper("distinguishedName"));
+
+        build(store);
+
+        assertEquals(Collections.singleton(key("staff")), memberKeys(store, "everyone"));
+    }
+
+    @Test
     public void moreGroupsThanOnePageAreAllRead() throws Exception {
         final Entry[] groups = new Entry[25];
         for (int i = 0; i < groups.length; i++) {
@@ -533,6 +543,14 @@ public class SmartLdapGroupStoreTest {
                 new Attribute("groupKey", oddKey));
     }
 
+    private static SimpleAttributesMapper mapper(String keyAttributeName) {
+        final SimpleAttributesMapper mapper = new SimpleAttributesMapper();
+        mapper.setKeyAttributeName(keyAttributeName);
+        mapper.setGroupNameAttributeName("cn");
+        mapper.setMembershipAttributeName("member");
+        return mapper;
+    }
+
     private SmartLdapGroupStore store(Entry... groups) throws Exception {
         final InMemoryDirectoryServerConfig config =
                 new InMemoryDirectoryServerConfig("dc=example,dc=edu");
@@ -553,16 +571,11 @@ public class SmartLdapGroupStoreTest {
         source.setPassword("portal");
         source.afterPropertiesSet();
 
-        final SimpleAttributesMapper mapper = new SimpleAttributesMapper();
-        mapper.setKeyAttributeName("groupKey");
-        mapper.setGroupNameAttributeName("cn");
-        mapper.setMembershipAttributeName("member");
-
         final SmartLdapGroupStore store = new SmartLdapGroupStore();
         store.setLdapContext(source);
         store.setBaseGroupDn(BASE);
         store.setFilter("(objectClass=uportalGroup)");
-        store.setAttributesMapper(mapper);
+        store.setAttributesMapper(mapper("groupKey"));
         store.setMemberOfAttributeName("memberOf");
         store.setGroupsTreeRefreshIntervalSeconds(900);
         ReflectionTestUtils.setField(store, "personAttributeDao", personAttributeDao);
