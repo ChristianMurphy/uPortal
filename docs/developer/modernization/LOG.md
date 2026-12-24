@@ -2373,8 +2373,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   * The check of commit messages accepts a merge of the integration branch (MOD-I695).
 * **Landing 38 (coordinator, 2026-12-24):** the switch from `javax` to `jakarta`, in both repositories
   at once. uPortal runs on Tomcat 10.1, Spring 6.2 and Hibernate 5.6 for Jakarta. uPortal-start
-  transforms the portlet WARs. Both repositories have a `notes/jakarta-switch.md` (MOD-D67, MOD-I696 to
-  MOD-I699).
+  transforms the portlet WARs. Both repositories have a `notes/jakarta-switch.md` (MOD-D67, MOD-D68,
+  MOD-I481, MOD-I696 to MOD-I701).
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -2557,6 +2557,14 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   CC/PP profile gets null, as it did without a CC/PP library.
 * **Why:** the CC/PP API has no Jakarta release.
 * **Work:** landing 38, `notes/jakarta-switch.md`.
+
+### MOD-D68: uPortal 5 gets Tomcat 9 and uPortal 6 gets Tomcat 10.1
+
+* **Decision (coordinator, 2026-12-24):** in uPortal-start, `uPortalVersion` chooses the platform. A
+  released 5.x, or a site's own build of one up to 5.17.9, gets Tomcat 9 and its WARs stay as they are. Any
+  other version gets Tomcat 10.1 and transformed WARs. `jakartaTransform` overrides the choice.
+* **Why:** the jobs that compare 6.0 with 5.17.9 use both in one checkout.
+* **Work:** landing 38, uPortal-start's `notes/jakarta-switch.md`.
 
 ## Issues
 
@@ -2959,7 +2967,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I478 | Portlets | WebProxyPortlet 2.4.1's and esup-filemanager 4.0.0's `web.xml` declare Servlet 2.5 and 3.0 in the J2EE 1.4 namespace, so they fail schema validation (`xmlValidation`) on any Tomcat. Off by default. Unchanged by the transform. Fix upstream. (uPortal-start `notes/war-transform.md`) | Recorded in landing 16 |
 | MOD-I479 | Portlets | cas-proxy-test-portlet 1.0.2 packages `servlet-api-2.3.jar`. Tomcat never loads it. It should go from the WAR. (uPortal-start `notes/war-transform.md`) | Recorded in landing 16 |
 | MOD-I480 | Build | P5-m: the opt-in WAR transform (`-PjakartaTransform`, `jakartaWar`, `jakartaTransformWar`) transforms all 14 bundled overlays (8 cleanly, 6 with listed excludes). On a standalone Tomcat 10.1.62 with a transformed `shared/lib` and 5.17.9's `portal.home` and HSQLDB, all 14 start, all 26 `PortletServlet`s initialize, 1,163 classes load with their members, and 116 of 120 JSPs compile (the other 4 fail the same way on Tomcat 9 and `javax`). Rendering needs uPortal on `jakarta` (P6-1). (uPortal-start `notes/war-transform.md`) | Recorded in landing 16 |
-| MOD-I481 | Portlets | Tomcat 10.1 and 11 don't provide `javax.annotation`, which Tomcat 9's `annotations-api.jar` did. FeedbackPortlet, ResourceServingWebapp, basiclti-portlet, cas-proxy-test-portlet, esup-filemanager and pluto-testsuite package no such API. Spring then doesn't register `CommonAnnotationBeanPostProcessor`, and esup-filemanager's `@Resource` field is never injected, without an error. `javax.annotation-api` 1.3.2 goes in `shared/lib` (P6-2). Found by the review of `build/war-transform`. (uPortal-start `notes/war-transform.md`) | Recorded in landing 16 |
+| MOD-I481 | Portlets | Tomcat 10.1 and 11 don't provide `javax.annotation`, which Tomcat 9's `annotations-api.jar` did. FeedbackPortlet, ResourceServingWebapp, basiclti-portlet, cas-proxy-test-portlet, esup-filemanager and pluto-testsuite package no such API. Spring then doesn't register `CommonAnnotationBeanPostProcessor`, and esup-filemanager's `@Resource` field is never injected, without an error. `javax.annotation-api` 1.3.2 goes in `shared/lib` (P6-2). Found by the review of `build/war-transform`. (uPortal-start `notes/war-transform.md`) | **Fixed** in landing 38. `tomcatConfig` puts the jar in `shared/lib` for every build of uPortal 6. |
 | MOD-I482 | Portlets | FeedbackPortlet 1.3.2's `META-INF/context.xml` sets `disableURLRewriting`, which Tomcat 10 removed ("failed to set property"). Its `web.xml` declares Servlet 2.3, which has no `<tracking-mode>`. P6-2 needs an overlay descriptor with `<tracking-mode>COOKIE</tracking-mode>`. (uPortal-start `notes/war-transform.md`) | **Fixed** in landing 36. The overlay's `web.xml` sets the tracking mode. |
 | MOD-I483 | CI | `land-push.sh` rebases the landing onto the integration branch with a plain `git rebase`. A landing with a merge of upstream in it is then replayed commit by commit, without the merge, and stops on a conflict, though the branch's tip is already its ancestor. Seen at landing 15. | Landing 15 went in with `rebase.rebaseMerges` set in the coordinator's clone, which leaves such a landing as it is. Open: the script skips the rebase when the landing already contains the tip |
 | MOD-I484 | Cache | **Bug.** Portlet resource responses with an expiration time sent their scope and max-age under the header name `CacheControl`, which clients don't read, with a future `Expires` and no `Cache-Control`. A private resource wasn't marked private for shared caches. In every 5.x release, including v5.17.9. Found when `HeaderSettingCacheControlTest`, which asserted the wrong name, was revived. | **Fixed** on `fix/resource-cache-control-header`. Replay entries in uPortal-start still to add |
@@ -3161,6 +3169,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I697 | Build | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`. It finds less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. | Open, to do before 6.0 is released. `build/findsecbugs-jakarta` gives it `jakarta` copies of its files, with a seeded fault for each rule. |
 | MOD-I698 | Import and export | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). 5.17.9 has the fault too. | Open. Not related to the switch. |
 | MOD-I699 | Caching | With sessions in Redis, the portal never heard that a session ended, so the cached private output of its portlets stayed until it expired. Older than the switch. | **Fixed** in landing 38, with `HttpSessionEventPublisher` as a bean in `RedisSessionConfig`. |
+| MOD-I700 | uPortal-start | Tomcat 10.1's own `web.xml` sets UTF-8 as the default charset. On Tomcat 9, a JSP or servlet without a charset of its own said ISO-8859-1. | Kept in landing 38. UPGRADING-6.0 describes it, and the HTTP replay expects it. |
+| MOD-I701 | Web | A HEAD of `/api/session.json` said gzip on 5.17 although the GET didn't. With Servlet 6, HEAD answers with the headers of the GET. | Kept in landing 38. The HTTP replay expects it. |
 
 ## Open questions
 
