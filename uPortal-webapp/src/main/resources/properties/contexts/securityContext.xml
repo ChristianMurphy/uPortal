@@ -65,8 +65,8 @@
     <bean id="requestCache" class="org.springframework.security.web.savedrequest.HttpSessionRequestCache">
         <property name="matchingRequestParameterName" value="continue" />
         <property name="requestMatcher">
-            <bean class="org.springframework.security.web.util.matcher.AntPathRequestMatcher">
-                <constructor-arg value="/**" />
+            <bean class="org.springframework.security.web.util.matcher.RegexRequestMatcher">
+                <constructor-arg value=".*" />
                 <constructor-arg value="GET" />
             </bean>
         </property>
