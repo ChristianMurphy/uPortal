@@ -2364,6 +2364,13 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   * Spring keeps reading the error codes of the database after the switch (MOD-I691).
   * uPortal-start can deploy the transformed WARs, checks the Tomcat download against its SHA-512, and
     scans `jakarta` names (MOD-I68, MOD-I482, MOD-I688 to MOD-I690, `notes/before-jakarta.md`).
+* **Landing 37 (coordinator, 2026-12-24):** staged on `staging/landing-37`, in both repositories. It
+  fixes two old faults and makes two checks better:
+  * Forgot Password works with sessions in Redis (MOD-I693).
+  * A user who may not use the Portlet Marketplace gets pages again (MOD-I694).
+  * In uPortal-start, the scan for removed APIs needs less memory (MOD-I692), and a test checks that
+    each Tomcat version has its checksum.
+  * The check of commit messages accepts a merge of the integration branch (MOD-I695).
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -3135,6 +3142,10 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I689 | Build | uPortal-start's build could run out of heap. Gradle's default is 512 MB, and the scan for removed APIs runs in parallel with the WARs. | **Fixed** in landing 36. `gradle.properties.example` sets 1 GB. |
 | MOD-I690 | Docker | Every task failed in uPortal-start's image for the import and export tools, because the image lacked `gradle.properties.example`. | **Fixed** in landing 36. No CI job builds the images. |
 | MOD-I691 | Database | On Spring 6, uPortal wouldn't start on an empty SQL Server database. Spring no longer reads that database's error codes unless `sql-error-codes.xml` is on the class path. | **Fixed** in landing 36, before the switch. |
+| MOD-I692 | Build | uPortal-start's scan for removed APIs kept the name of every member of a WAR, more than 120 MB for uPortal's. | **Fixed** in landing 37. It keeps only the names that its rules have, and needs 32 MB. The build still needs its heap of 1 GB: with G1 it has up to 459 MB in use after a collection. |
+| MOD-I693 | Portlets | With sessions in Redis, Forgot Password failed when the form was submitted (`NotSerializableException`). The flow put the request into the flash scope, which stays in the session. Local login, update password and Snooper did the same. 5.17.9 has the fault too. | **Fixed** in landing 37. The flows use the request scope. |
+| MOD-I694 | Theme | A user who may not use the Portlet Marketplace got error 500 on every page after the sign-in. The theme's rating dialog belongs to that portlet. 5.17.9 has the fault too. | **Fixed** in landing 37. The theme leaves out the dialog for such a user. Any other link to a portlet that the user may not use becomes `#`. |
+| MOD-I695 | CI | The job "Commit messages" failed on every topic that merged the integration branch. | **Fixed** in landing 37, in both repositories. The check leaves out commits that the integration branch has. |
 
 ## Open questions
 

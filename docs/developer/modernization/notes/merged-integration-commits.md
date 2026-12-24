@@ -28,8 +28,6 @@ checkout has the ref, because the job fetches the whole history (`fetch-depth: 0
 to the integration branch fails when its rule is taken out. On `c777558..375e47a` the new script checks one
 commit and passes.
 
-## Proposed LOG rows
+## Row in `LOG.md`
 
-| ID | Row |
-| --- | --- |
-| MOD-I? | The job "Commit messages" failed on every topic that merged the integration branch. **Done**: it leaves out commits that this branch has. |
+MOD-I695.
