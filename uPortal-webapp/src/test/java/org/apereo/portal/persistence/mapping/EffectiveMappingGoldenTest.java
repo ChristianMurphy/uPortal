@@ -26,7 +26,7 @@ import org.apereo.portal.test.golden.DatabaseVendor;
 import org.apereo.portal.test.golden.GoldenFiles;
 import org.hibernate.cache.spi.access.CachedDomainDataAccess;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
-import org.hibernate.id.IdentifierGenerator;
+import org.hibernate.generator.Generator;
 import org.hibernate.id.enhanced.SequenceStyleGenerator;
 import org.hibernate.id.enhanced.TableGenerator;
 import org.hibernate.persister.collection.CollectionPersister;
@@ -112,7 +112,7 @@ public class EffectiveMappingGoldenTest extends BasePortalJpaDaoTest {
                 + " mutable="
                 + persister.isMutable()
                 + " id="
-                + generator(persister.getIdentifierGenerator());
+                + generator(persister.getGenerator());
     }
 
     /**
@@ -123,7 +123,7 @@ public class EffectiveMappingGoldenTest extends BasePortalJpaDaoTest {
         return access.getRegion().getName() + "/" + access.getClass().getSimpleName();
     }
 
-    private static String generator(IdentifierGenerator generator) {
+    private static String generator(Generator generator) {
         if (generator instanceof SequenceStyleGenerator) {
             final SequenceStyleGenerator sequence = (SequenceStyleGenerator) generator;
             return "sequence-style("
