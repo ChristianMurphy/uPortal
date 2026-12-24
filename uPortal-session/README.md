@@ -85,6 +85,10 @@ With sessions in Redis, some things differ from sessions in Tomcat:
   replication needs this, too.
 - Each attribute has to be serializable.  One that isn't loses all changes
   that a request made to the session.
+- Only the portal's own session is in Redis.  A portlet from another web
+  application has its session in the memory of that Tomcat, under the same id.
+  It is gone after a restart and on another node.  Use sticky sessions when you
+  have more than one node.
 - A web application of a portlet can have servlets of its own.  When the
   browser calls such a servlet, it doesn't see the portlet's session.
   Uploading an attachment in Simple Content fails for this reason.

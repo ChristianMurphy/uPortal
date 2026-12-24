@@ -413,8 +413,13 @@ If your overlay replaces `mvcServletContext.xml`, take over the bean `permission
 * The mode, window state and render parameters of a portlet now last from one page to the next. In
   5.17 they were lost with sessions in Redis, so forms such as "Add a calendar" never opened.
   Attributes from CAS or from request headers now last after the sign-in, too.
+* As in 5.17, only the portal's own session is in Redis. What a portlet from another web application
+  keeps in its session, such as Calendar, stays in the memory of that Tomcat. It is gone after a
+  restart and on another node, while the user is still signed in. So send a user's requests to the
+  same node.
 * As in 5.17, a servlet that a portlet's web application has of its own doesn't see the portlet's
-  session. The upload of attachments in Simple Content is such a servlet, and answers 500.
+  session. The browser sends the cookie `SESSION` only to `/uPortal`, so Tomcat starts another session
+  for the servlet. The upload of attachments in Simple Content is such a servlet, and answers 500.
 * A guest's choice of language now lasts for the session. In 5.17 it lasted for one page only.
 * The portal's session cookie is `SESSION`. Code that looks for `JSESSIONID` doesn't find it.
 * When one browser sends another layout change within about 50 ms, such as a second tab, only one of
