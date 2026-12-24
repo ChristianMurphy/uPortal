@@ -16,7 +16,6 @@ package org.apereo.portal.io;
 
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
-import org.apereo.portal.groups.IGroupConstants;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
@@ -91,9 +90,7 @@ public class GetMemberKeyPhrase implements Phrase {
             // Must be a group...
             Class[] leafTypes = new Class[] {IPerson.class, IPortletDefinition.class};
             for (int i = 0; i < leafTypes.length && result == null; i++) {
-                EntityIdentifier[] eis =
-                        GroupService.searchForGroups(
-                                memberValue, IGroupConstants.SearchMethod.DISCRETE, leafTypes[i]);
+                EntityIdentifier[] eis = ExactGroupName.search(memberValue, leafTypes[i]);
                 if (eis.length == 1) {
                     // Match!
                     IEntityGroup g = GroupService.findGroup(eis[0].getKey());

@@ -19,6 +19,7 @@
 
 -->
 <with-attribute key="Attributes.NODE" value="${newDoc(group)}">
+<with-attribute key="EXPORTED_NAME" value="${GROUP_NAME}">
     <sql-query>
         <sql>
             SELECT UPG.*, UPET.ENTITY_TYPE_NAME
@@ -28,6 +29,8 @@
         </sql>
         <parameter value="${GROUP_NAME}"/>
         <subtasks>
+    <!-- Some databases also find a group whose name differs in case.  It gets a file of its own -->
+    <if test="${groovy(GROUP_NAME.equals(EXPORTED_NAME))}">
     <append-node node="${attributeNode(script=classpath://org/apereo/portal/io/import-group_membership_v5-0.crn)}"/>
 
     <append-node>
@@ -91,6 +94,8 @@
     </sql-query>
     
     <return value="${Attributes.NODE}"/>
+    </if>
         </subtasks>
     </sql-query>
+</with-attribute>
 </with-attribute>

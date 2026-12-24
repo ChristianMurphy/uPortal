@@ -1,5 +1,11 @@
 ## Next Release
 
+- the import of a local group changes only the group with exactly the name in the file. MariaDB, MySQL
+  and SQL Server ignore case by default. There, a file for `students` replaced the members of
+  `Students`, and the import reported success. It is refused now, with both names in the message. If
+  the database has both groups, a file changes its own one, and the export writes a file for each. A
+  member group (`<group>`) needs its exact name too, so correct files that name it in other case.
+
 ## v5.17.3
 
 - substantial frontend modernization landed in [#2915](https://github.com/uPortal-Project/uPortal/pull/2915):
