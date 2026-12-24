@@ -116,7 +116,8 @@ parts and accessibility fixes as the web components. A page needs to know these 
 shadow root:
 
 * A link such as `href="#name"` doesn't find an element in it. To take the user to a field with an
-  error, put `autofocus` on the field.
+  error, put `autofocus` on the field. Firefox and Safari ignore the attribute in a shadow root, so
+  `modern-admin-page-focus.js` moves the focus there.
 * A label, `aria-describedby` and other references work inside the page. They can't refer to an
   element of the portal page.
 * A script finds the page's elements through the shadow root, such as
