@@ -974,7 +974,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final List<String> stored = stored(ZOE);
         answerAudience(() -> false);
         importWithout("welcome-lo.fragment-layout.xml", CALENDAR);
-        addFragmentThatCannotBeLoaded();
+        addFragmentThatCannotBeLoaded("Others");
 
         final List<String> warnings = new ArrayList<>();
         logging(
@@ -1041,19 +1041,41 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertNull(layout.getElementById(CALENDAR));
     }
 
+    /** A fragment for other users can't be loaded, and the user renames a tab of another one */
+    @Test
+    public void aTabCanBeRenamedWhileAFragmentForOthersCannotBeLoaded() throws Exception {
+        importAll();
+        addFragmentThatCannotBeLoaded("Others of the rename");
+        change(m -> rename(m, FIXTURE_TAB, "Mine now"));
+        assertTrue(tabNames(signInAsZoe().getLayout()).contains("Mine now"));
+
+        // Without the tab's own fragment nobody knows whether the user may rename it
+        final DistributedLayoutManager manager = zoesSession();
+        jdbc.update("DELETE FROM UP_USER WHERE USER_ID = ?", FIXTURE_LO);
+        clearFragments();
+        assertThrows(RuntimeException.class, () -> rename(manager, FIXTURE_TAB, "Not allowed"));
+    }
+
     private void withoutAudience(String fragment) {
         ReflectionTestUtils.setField(fragments.get(fragment), "evaluators", new ArrayList<>());
         clearFragments();
     }
 
     /** The first fragment has an owner that isn't a user, so its load fails */
-    private void addFragmentThatCannotBeLoaded() throws Exception {
+    private void addFragmentThatCannotBeLoaded(String name) throws Exception {
         final Map<String, FragmentDefinition> others = new LinkedHashMap<>(fragments);
         fragments.clear();
-        addFragment("Others", "others-lo", 90);
+        addFragment(name, "others-lo", 90);
         fragments.putAll(others);
-        answerAudience("Others", () -> false);
+        answerAudience(name, () -> false);
         clearFragments();
+    }
+
+    private static boolean rename(DistributedLayoutManager manager, String tab, String name) {
+        final IUserLayoutFolderDescription folder =
+                (IUserLayoutFolderDescription) manager.getNode(tab);
+        folder.setName(name);
+        return manager.updateNode(folder);
     }
 
     /** The file has the changes to a fragment that the user doesn't see, and the import too */

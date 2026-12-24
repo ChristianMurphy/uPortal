@@ -3259,6 +3259,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I759 | Marketplace | The job that averages the ratings only updates portlets that have a rating. When the last rating of a portlet is deleted with its user, the portlet keeps the old average and count. | Open, low. |
 | MOD-I760 | Layout | After a tab was renamed, `layout.json` had the old name until the next sign-in, although the page showed the new one. By the code, a rename back to the old name in the same session wasn't stored either, because the portal compared it with the old name in the session's layout. | **Fixed** in landing 40. |
 | MOD-I761 | Groups | If SmartLDAP's first tree of groups couldn't be built, each look-up of a group built it again. While the directory didn't answer, each sign-in waited for several timeouts. | **Fixed** in landing 40: after a failure the store waits 10 seconds before the next try (`groupsTreeFailurePauseSeconds`), and a request doesn't wait for it. |
+| MOD-I762 | Layout | The owner of a fragment without an audience got an error for each saved change, although it was stored. An import of the owner's layout failed. 5.17.9 has the same code. | **Fixed** in landing 41. |
+| MOD-I763 | Layout | One fragment that couldn't be loaded kept all users from renaming tabs of the fragments after it. 5.17.9 has the same code. | **Fixed** in landing 41. (`notes/fragment-switched-off-or-broken.md`) |
 
 ## Open questions
 

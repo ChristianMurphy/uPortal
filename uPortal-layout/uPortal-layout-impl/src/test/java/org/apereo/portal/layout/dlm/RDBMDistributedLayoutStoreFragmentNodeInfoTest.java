@@ -59,6 +59,7 @@ public class RDBMDistributedLayoutStoreFragmentNodeInfoTest {
         userView.setLayout(layout);
 
         fragment = mock(FragmentDefinition.class);
+        when(fragment.getName()).thenReturn("Welcome");
         fragmentUtils = mock(IFragmentDefinitionUtils.class);
         when(fragmentUtils.getFragmentDefinitions())
                 .thenReturn(Collections.singletonList(fragment));

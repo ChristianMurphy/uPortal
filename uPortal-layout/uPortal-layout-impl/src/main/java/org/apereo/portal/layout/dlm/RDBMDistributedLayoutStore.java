@@ -1660,6 +1660,17 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
     /** The fragment's view, or null if it can't be loaded. That may not fail other users' pages. */
     private UserView getUserViewToCheck(final FragmentDefinition definition, final Locale locale) {
         try {
+            return this.getUserViewOrWarn(definition, locale);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The fragment's view. The log gets one warning if it can't be loaded, not one for each try.
+     */
+    private UserView getUserViewOrWarn(final FragmentDefinition definition, final Locale locale) {
+        try {
             final UserView userView = this.fragmentUtils.getUserView(definition, locale);
             this.fragmentsNotLoaded.remove(definition.getName());
             return userView;
@@ -1671,7 +1682,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                         definition.getName(),
                         e);
             }
-            return null;
+            throw e;
         }
     }
 
@@ -1910,9 +1921,15 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         FragmentNodeInfo info = this.fragmentNodeInfoCache.get(sId, FragmentNodeInfo.class);
 
         if (info == null) {
+            RuntimeException notLoaded = null;
             for (final FragmentDefinition fragmentDefinition : fragments) {
-                final UserView userView =
-                        this.fragmentUtils.getUserView(fragmentDefinition, defaultLocale);
+                final UserView userView;
+                try {
+                    userView = this.getUserViewOrWarn(fragmentDefinition, defaultLocale);
+                } catch (RuntimeException e) {
+                    notLoaded = e;
+                    continue;
+                }
                 if (userView == null) {
                     logger.warn(
                             "No UserView is present for fragment {} it will be skipped when fragment node information",
@@ -1934,6 +1951,10 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     this.fragmentNodeInfoCache.put(sId, info);
                     break;
                 }
+            }
+            if (info == null && notLoaded != null) {
+                // It may be a node of that fragment. Callers take null for one without restrictions
+                throw notLoaded;
             }
         }
         return info;
