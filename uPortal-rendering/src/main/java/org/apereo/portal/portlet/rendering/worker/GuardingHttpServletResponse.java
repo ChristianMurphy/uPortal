@@ -80,12 +80,6 @@ public class GuardingHttpServletResponse extends HttpServletResponseWrapper {
     }
 
     /* (non-Javadoc)
-     * @see jakarta.servlet.http.HttpServletResponseWrapper#encodeUrl(java.lang.String)
-     */
-    /* (non-Javadoc)
-     * @see jakarta.servlet.http.HttpServletResponseWrapper#encodeRedirectUrl(java.lang.String)
-     */
-    /* (non-Javadoc)
      * @see jakarta.servlet.http.HttpServletResponseWrapper#sendError(int, java.lang.String)
      */
     @Override
@@ -175,9 +169,6 @@ public class GuardingHttpServletResponse extends HttpServletResponseWrapper {
         super.setStatus(sc);
     }
 
-    /* (non-Javadoc)
-     * @see jakarta.servlet.http.HttpServletResponseWrapper#setStatus(int, java.lang.String)
-     */
     /* (non-Javadoc)
      * @see jakarta.servlet.ServletResponseWrapper#getResponse()
      */
