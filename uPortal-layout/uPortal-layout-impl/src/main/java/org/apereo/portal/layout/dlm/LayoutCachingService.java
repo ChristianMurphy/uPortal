@@ -30,36 +30,56 @@ import org.springframework.stereotype.Service;
 @Service("layoutCachingService")
 public class LayoutCachingService implements ILayoutCachingService {
     static final String LAYOUT_CACHE_NAME = "org.apereo.portal.layout.dlm.LAYOUT_CACHE";
+    static final String INCOMPLETE_LAYOUT_CACHE_NAME =
+            "org.apereo.portal.layout.dlm.LAYOUT_CACHE.incomplete";
 
     protected final Log logger = LogFactory.getLog(this.getClass());
 
     private Cache layoutCache;
+    private Cache incompleteLayoutCache;
 
     @Autowired
     public void setCacheManager(CacheManager cacheManager) {
         this.setLayoutCache(CacheLookup.requireCache(cacheManager, LAYOUT_CACHE_NAME));
+        this.setIncompleteLayoutCache(
+                CacheLookup.requireCache(cacheManager, INCOMPLETE_LAYOUT_CACHE_NAME));
     }
 
     public void setLayoutCache(Cache layoutCache) {
         this.layoutCache = layoutCache;
     }
 
+    /** For layouts that are read again soon. */
+    public void setIncompleteLayoutCache(Cache incompleteLayoutCache) {
+        this.incompleteLayoutCache = incompleteLayoutCache;
+    }
+
     @Override
     public void cacheLayout(IPerson owner, IUserProfile profile, DistributedUserLayout layout) {
         final CacheKey cacheKey = this.getCacheKey(owner, profile);
-        this.layoutCache.put(cacheKey, layout);
+        if (layout.isIncomplete()) {
+            this.incompleteLayoutCache.put(cacheKey, layout);
+            this.layoutCache.evict(cacheKey);
+        } else {
+            this.layoutCache.put(cacheKey, layout);
+        }
     }
 
     @Override
     public DistributedUserLayout getCachedLayout(IPerson owner, IUserProfile profile) {
         final CacheKey cacheKey = this.getCacheKey(owner, profile);
-        return this.layoutCache.get(cacheKey, DistributedUserLayout.class);
+        final DistributedUserLayout layout =
+                this.layoutCache.get(cacheKey, DistributedUserLayout.class);
+        return layout != null
+                ? layout
+                : this.incompleteLayoutCache.get(cacheKey, DistributedUserLayout.class);
     }
 
     @Override
     public void removeCachedLayout(IPerson owner, IUserProfile profile) {
         final CacheKey cacheKey = this.getCacheKey(owner, profile);
         this.layoutCache.evict(cacheKey);
+        this.incompleteLayoutCache.evict(cacheKey);
     }
 
     protected CacheKey getCacheKey(IPerson owner, IUserProfile profile) {

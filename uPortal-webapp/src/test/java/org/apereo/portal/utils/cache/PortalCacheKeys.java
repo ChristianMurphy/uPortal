@@ -86,6 +86,7 @@ final class PortalCacheKeys {
         final String marker = "org.apereo.portal.security.provider.DecisionCacheMarker";
         keys.put(marker, keysOf(cacheManager, marker));
         keys.put("org.apereo.portal.layout.dlm.LAYOUT_CACHE", layouts(cacheManager));
+        keys.put("org.apereo.portal.layout.dlm.LAYOUT_CACHE.incomplete", layouts(cacheManager));
         keys.put(
                 "org.apereo.portal.layout.dlm.FragmentActivator.userViews",
                 Arrays.asList(userView("admin-lo", Locale.US), userView("guest-lo", null)));

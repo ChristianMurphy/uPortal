@@ -26,7 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -78,8 +78,11 @@ public class DistributedLayoutManagerReloadTest {
     public void setUp() {
         cacheManager =
                 new InvalidatingCacheManager(
-                        Collections.singletonList(
+                        Arrays.asList(
                                 CacheRegion.named(LayoutCachingService.LAYOUT_CACHE_NAME)
+                                        .maximumSize(100)
+                                        .build(),
+                                CacheRegion.named(LayoutCachingService.INCOMPLETE_LAYOUT_CACHE_NAME)
                                         .maximumSize(100)
                                         .build()),
                         null);
