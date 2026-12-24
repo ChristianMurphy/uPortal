@@ -72,7 +72,7 @@ public class ClassicMaxInactiveStrategy implements IMaxInactiveStrategy {
                         log.warn("Ignoring a MAX_INACTIVE GRANT entry with a target of 0");
                     } else if (rulingGrant == null
                             || grantEntry < 0 /* Any negative number trumps all */
-                            || rulingGrant < grantEntry) {
+                            || (rulingGrant > 0 && rulingGrant < grantEntry)) {
                         rulingGrant = grantEntry;
                     }
                 } catch (NumberFormatException nfe) {
