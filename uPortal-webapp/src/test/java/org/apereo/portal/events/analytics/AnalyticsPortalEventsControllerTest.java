@@ -16,17 +16,25 @@ package org.apereo.portal.events.analytics;
 
 import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Map;
 import java.util.TimeZone;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * The requested dates become the same range the Joda-Time code computed: UTC midnight seen in the
@@ -60,6 +68,24 @@ public class AnalyticsPortalEventsControllerTest {
                             : "2026-03-08T23:59:59Z");
             assertRange("2026-01-01", "2026-01-31", "2026-01-01T00:00:00Z", "2026-01-31T23:59:59Z");
         }
+    }
+
+    /** Browsers send the type with a charset. */
+    @Test
+    public void acceptsAnEventWithAndWithoutACharset() throws Exception {
+        final IAnalyticsPortalEventService service = mock(IAnalyticsPortalEventService.class);
+        final MockMvc mvc =
+                MockMvcBuilders.standaloneSetup(new AnalyticsPortalEventsController(service))
+                        .build();
+        for (final String type :
+                List.of("application/json", "application/json;charset=UTF-8", "text/plain")) {
+            mvc.perform(post("/api/analytics").contentType(type).content("{\"type\": \"link\"}"))
+                    .andExpect(status().isCreated());
+        }
+        mvc.perform(post("/api/analytics").contentType("application/xml").content("<a/>"))
+                .andExpect(status().isUnsupportedMediaType());
+
+        verify(service, times(3)).publishEvent(any(), eq(Map.of("type", "link")));
     }
 
     private void assertRange(String start, String end, String expectedStart, String expectedEnd) {

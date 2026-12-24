@@ -65,11 +65,7 @@ public class AnalyticsPortalEventsController {
 
     @RequestMapping(
             method = RequestMethod.POST,
-            consumes = {
-                MediaType.APPLICATION_JSON_VALUE,
-                MediaType.APPLICATION_JSON_UTF8_VALUE,
-                MediaType.TEXT_PLAIN_VALUE
-            })
+            consumes = {MediaType.APPLICATION_JSON_VALUE, MediaType.TEXT_PLAIN_VALUE})
     public ResponseEntity postAnalytics(
             @RequestBody String analyticsData, HttpServletRequest request) {
         try {
