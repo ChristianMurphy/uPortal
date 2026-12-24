@@ -597,7 +597,6 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                     childKey,
                     referenceDn,
                     baseGroupDn);
-            log.debug("Real base DN: {}", this.ldapContext.getReadWriteContext());
             if (childKey.contains(referenceDn)) {
                 // Make sure the one we found isn't already in the groupsSet;
                 // NOTE!... this test takes advantage of the implementation of

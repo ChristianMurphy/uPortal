@@ -52,6 +52,8 @@ import org.mockito.MockedStatic;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.ldap.core.support.LdapContextSource;
+import org.springframework.ldap.pool2.factory.PoolConfig;
+import org.springframework.ldap.pool2.factory.PooledContextSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -73,6 +75,7 @@ public class SmartLdapGroupStoreTest {
     private static final String BASE = "ou=groups,dc=example,dc=edu";
 
     private InMemoryDirectoryServer directory;
+    private LdapContextSource source;
     private GenericApplicationContext context;
     private MockedStatic<ApplicationContextLocator> applicationContext;
     private MockedStatic<EntityTypesLocator> entityTypes;
@@ -186,6 +189,28 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void resolvingMemberGroupsReturnsItsConnectionsToThePool() throws Exception {
+        final String[] members = new String[10];
+        for (int i = 0; i < members.length; i++) {
+            members[i] = "uid=person" + i + ",ou=people,dc=example,dc=edu";
+        }
+        final SmartLdapGroupStore store = store(group("staff", members));
+        final PoolConfig poolConfig = new PoolConfig();
+        poolConfig.setMaxTotal(2);
+        poolConfig.setMaxWaitMillis(100);
+        final PooledContextSource pool = new PooledContextSource(poolConfig);
+        pool.setContextSource(source);
+        store.setLdapContext(pool);
+        store.setResolveMemberGroups(true);
+        store.setResolveDn("dc=example,dc=edu");
+
+        ReflectionTestUtils.invokeMethod(store, "buildGroupsTree");
+
+        assertEquals(0, pool.getNumActive());
+        pool.destroy();
+    }
+
+    @Test
     public void aRefreshThatFailsKeepsTheGroupsFromBefore() throws Exception {
         final SmartLdapGroupStore store = store(group("staff"));
         assertNotNull(store.find(key("staff")));
@@ -254,7 +279,7 @@ public class SmartLdapGroupStoreTest {
         }
         directory.startListening();
 
-        final LdapContextSource source = new LdapContextSource();
+        source = new LdapContextSource();
         source.setUrl("ldap://localhost:" + directory.getListenPort());
         source.setUserDn("cn=portal");
         source.setPassword("portal");
