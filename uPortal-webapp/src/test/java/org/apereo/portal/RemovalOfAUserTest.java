@@ -109,6 +109,21 @@ public class RemovalOfAUserTest {
         assertNoMembershipStaysIn("14", "library-staff", "007", "7");
     }
 
+    /** MEMBER_KEY holds the names of users and the IDs of groups. */
+    @Test
+    public void leavesTheMembershipOfAGroupWithTheUsersNameAsId() {
+        jdbc.update("INSERT INTO UP_USER VALUES (9, '14')");
+        jdbc.update("INSERT INTO UP_GROUP VALUES ('20', 2)");
+        jdbc.update("INSERT INTO UP_GROUP_MEMBERSHIP VALUES ('20', '14', 'F')");
+        jdbc.update("INSERT INTO UP_GROUP_MEMBERSHIP VALUES ('20', '14', 'T')");
+
+        identityStore.removePortalUID("14");
+
+        assertEquals(
+                List.of("T"),
+                jdbc.queryForList("SELECT MEMBER_IS_GROUP FROM UP_GROUP_MEMBERSHIP", String.class));
+    }
+
     private void assertNoMembershipStaysIn(String... groupIds) {
         for (final String groupId : groupIds) {
             jdbc.update("INSERT INTO UP_GROUP VALUES (?, 2)", groupId);

@@ -203,7 +203,8 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                         // must be made before delete user in UP_USER
                         for (final String groupId : groupIds) {
                             jdbcOperations.update(
-                                    "DELETE FROM UP_GROUP_MEMBERSHIP WHERE MEMBER_KEY=? AND GROUP_ID=?",
+                                    "DELETE FROM UP_GROUP_MEMBERSHIP WHERE MEMBER_KEY=? AND GROUP_ID=?"
+                                            + " AND MEMBER_IS_GROUP='F'",
                                     userName,
                                     groupId);
                         }
