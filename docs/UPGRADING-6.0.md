@@ -2013,6 +2013,10 @@ A sign-in can wait for several answers, because the pool tests each idle connect
 new one. With the values above, that took at most 27 seconds in our measurements. When the time is up,
 the user signs in without the attributes from the directory.
 
+After such a failure the portal doesn't ask the directory for attributes for 10 seconds, and other users
+don't wait for it. Then one request tries again. To change the time, set
+`org.apereo.portal.persondir.pauseAfterFailureSeconds`. With `0`, every request asks.
+
 A site whose directory takes longer than 5 seconds for an answer needs a higher `readTimeout` in
 `uPortal.properties`, where `0` turns a limit off. SmartLDAP needs this too, if it uses
 `defaultLdapContext` and lists many groups.
@@ -2657,15 +2661,16 @@ users with changes can't change their layout meanwhile, and get the answer 409. 
 a new sign-in shows everything again. An open page does so after about a minute, in rare cases after a
 few.
 
-The log has one warning a minute for each source: "The source 'uPortalLdapAttributeSource' didn't
-answer". For user attributes that is the id of your bean. It replaces the stack trace "Recovering From
-Exception" that Person Directory logged for each person. For each user whose layout is held back, there is
+The log has the warning "The source 'uPortalLdapAttributeSource' didn't answer". For user attributes that
+is the id of your bean. If a source of attributes can't be contacted, the warning comes once, and "The
+source 'uPortalLdapAttributeSource' answers again" when it is back. For other errors and for groups it
+comes at most once a minute for each source. It replaces the stack trace "Recovering From Exception" that
+Person Directory logged for each person. For each user whose layout is held back, there is
 the line "The layout of 'zoe' stays as it is stored".
 
 **If one user can never change the layout,** search the log for that second line with the user's name. The
-warning just before it has the reason. A source can fail for one person only, such as when LDAP has two
-entries and Person Directory expects one. Repair the entry. A person who isn't in the source at all is
-no failure.
+warning just before it has the reason. A source can fail for one person only, such as when that
+person's entry is faulty. Repair the entry. A person who isn't in the source at all is no failure.
 
 Check your own configuration:
 

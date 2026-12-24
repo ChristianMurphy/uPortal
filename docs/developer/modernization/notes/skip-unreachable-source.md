@@ -1,0 +1,72 @@
+# Leave out a source of attributes that can't be reached
+
+Branch `fix/skip-unreachable-source`, on a merge of `fix/ldap-timeouts` (3cd4bdb77e) and
+`fix/keep-layout-while-source-fails` (2718c150db). It belongs to MOD-I685.
+
+## The fault
+
+With the timeouts, a request gives up on a silent directory after some seconds. But every request asked it
+again, and the portlets of a page each asked for the same user. With 200 users the requests used up the web
+threads and the 100 database connections. Then pages failed that need nothing from the directory.
+
+## The change
+
+* **One question for each person at a time.** In `CachingPersonAttributeDao`, one caller reads, and the
+  others with the same question wait for its answer or its failure, at most 10 seconds. After that they read
+  by themselves. Only those who waited for a failure get it. If a source looks up the same person on the
+  reading thread, that thread doesn't wait for itself. After `removeUserAttributes`, nobody new gets an
+  answer from before it.
+* **A pause for a source that can't be reached.** `SourceGate` leaves it out for everybody for 10 seconds.
+  Then one caller asks, and the others go on without it until that one has an answer. A request without the
+  source gets the same result and the same note in `SourceFailures` as after a failure, so the stored
+  layouts are safe in the same way.
+* **What counts.** Only a timeout, a refused connection and the like, for a question about one person. A
+  silent directory, a refused and a closed connection are all a `javax.naming.CommunicationException`, on
+  JDK 21 and 25. Any other error is an answer. A full connection pool says nothing either way. If the source
+  answered somebody else meanwhile, a timeout doesn't count, because then only that query was slow.
+* **The LDAP pool.** With `maxTotalPerKey`, commons-pool 2.13.1 ignores the wait limit of 1 second as long
+  as another caller is opening a connection. With `maxTotal` it keeps to it, so `pool.maxActive` sets that
+  now.
+
+## Evidence
+
+A 6.0 portal on HSQLDB, 4 cores, 2 GB heap, LDAP behind a proxy that can go silent or refuse connections.
+200 users open a page about every 8 seconds. The caches of attributes and parent groups were cut from 900
+and 300 seconds to 90, so that every user needs the directory during the outage.
+
+| | Pages | p50 | p95 | Longest | Over 2 s | Errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| Healthy | 1450 | 0.22 s | 0.28 s | 0.6 s | 0% | 0 |
+| Silent for 170 s, before | 3007 | 0.30 s | 16.3 s | 55 s | 36% | 301 |
+| Silent, without the pause | 3924 | 0.22 s | 3.0 s | 8.0 s | 15.2% | 0 |
+| Silent, now | 4110 | 0.22 s | 0.26 s | 8.1 s | 1.3% | 0 |
+| Refusing, now | 4133 | 0.22 s | 0.27 s | 1.7 s | 0% | 0 |
+
+The slow pages are those of the one request that asks, and of its user's other portlets.
+
+* The log has one line when the source is left out and one when it answers again.
+* A person with two entries in the directory signed in again and again while 60 others did. All had their
+  attributes within 1.2 seconds.
+* A new person's first sign-in during the outage stored the same rows as another's while the directory answered.
+  That person gets the page without the fragment for the group from LDAP, and an open page has it about a
+  minute after the directory is back. A tab that they added meanwhile stays.
+* Groups and permitted portlets of three users were the same as with the pause turned off.
+
+## Limits
+
+* The first request after each pause still waits for the timeout.
+* If only one person's question is slow, and nobody else asks the source in that time, it is left out for 10
+  seconds.
+* The pause is for sources of attributes. SmartLDAP and Grouper don't have it.
+* Each server of a cluster finds out by itself. A portal with several servers wasn't tested.
+* A request keeps its database connection while its portlets wait for the source.
+  `OpenEntityManagerInViewFilter` holds the `EntityManager`, and Spring's `HibernateJpaVendorAdapter` tells
+  Hibernate to keep the connection from the first query to the end, which stays as it was.
+
+## Proposed LOG rows
+
+| ID | Area | Finding | State |
+| --- | --- | --- | --- |
+| MOD-I? | Attributes | With a silent directory, requests used up the web threads and database connections, and pages failed for everybody. | **Fixed** |
+| MOD-I? | LDAP | `pool.maxWait` wasn't kept while other callers were opening connections. | **Fixed** |
+| MOD-I? | Database | A request keeps its database connection while it waits for its portlets. | Open |
