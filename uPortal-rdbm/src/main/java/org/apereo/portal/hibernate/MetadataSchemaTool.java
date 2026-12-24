@@ -106,7 +106,7 @@ public class MetadataSchemaTool implements SchemaTool {
     public MetadataSchemaTool(MetadataImplementor metadata, ServiceRegistry serviceRegistry) {
         this.metadata = metadata;
         this.serviceRegistry = serviceRegistry;
-        final JdbcServices jdbcServices = serviceRegistry.getService(JdbcServices.class);
+        final JdbcServices jdbcServices = serviceRegistry.requireService(JdbcServices.class);
         this.dialect = jdbcServices.getDialect();
         this.columnTypes = TableColumnTypes.of(dialect);
         // The context Hibernate's own schema creator builds, so that tables.xml and the entity
@@ -115,7 +115,7 @@ public class MetadataSchemaTool implements SchemaTool {
                 SqlStringGenerationContextImpl.fromConfigurationMap(
                         jdbcServices.getJdbcEnvironment(),
                         metadata.getDatabase(),
-                        serviceRegistry.getService(ConfigurationService.class).getSettings());
+                        serviceRegistry.requireService(ConfigurationService.class).getSettings());
     }
 
     @Override
@@ -123,7 +123,7 @@ public class MetadataSchemaTool implements SchemaTool {
         final CollectingTarget target = new CollectingTarget();
         final Map<String, Object> settings = settings();
         serviceRegistry
-                .getService(SchemaManagementTool.class)
+                .requireService(SchemaManagementTool.class)
                 .getSchemaDropper(settings)
                 .doDrop(
                         metadata,
@@ -139,7 +139,7 @@ public class MetadataSchemaTool implements SchemaTool {
         final CollectingTarget target = new CollectingTarget();
         final Map<String, Object> settings = settings();
         serviceRegistry
-                .getService(SchemaManagementTool.class)
+                .requireService(SchemaManagementTool.class)
                 .getSchemaCreator(settings)
                 .doCreation(
                         metadata,
@@ -158,7 +158,7 @@ public class MetadataSchemaTool implements SchemaTool {
         settings.put(AvailableSettings.HBM2DDL_CONNECTION, connection);
         final CollectingTarget target = new CollectingTarget();
         serviceRegistry
-                .getService(SchemaManagementTool.class)
+                .requireService(SchemaManagementTool.class)
                 .getSchemaMigrator(settings)
                 .doMigration(metadata, options(settings), ContributableMatcher.ALL, target);
         return target.statements;
@@ -166,7 +166,8 @@ public class MetadataSchemaTool implements SchemaTool {
 
     private Map<String, Object> settings() {
         final Map<String, Object> settings =
-                new HashMap<>(serviceRegistry.getService(ConfigurationService.class).getSettings());
+                new HashMap<>(
+                        serviceRegistry.requireService(ConfigurationService.class).getSettings());
         settings.put(AvailableSettings.FORMAT_SQL, false);
         settings.put(AvailableSettings.HBM2DDL_DELIMITER, NO_DELIMITER);
         return settings;

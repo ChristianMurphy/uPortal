@@ -74,7 +74,7 @@ public class DelegatingHibernateIntegrator implements Integrator {
 
         final Object persistenceUnitName =
                 serviceRegistry
-                        .getService(ConfigurationService.class)
+                        .requireService(ConfigurationService.class)
                         .getSettings()
                         .get("persistenceUnitName");
         if (persistenceUnitName == null) {
@@ -121,7 +121,7 @@ public class DelegatingHibernateIntegrator implements Integrator {
                 SessionFactoryServiceRegistry serviceRegistry) {
             this.schemaTool = schemaTool;
             // Resolved now: the registry no longer answers once the session factory is closed
-            this.dialect = serviceRegistry.getService(JdbcServices.class).getDialect();
+            this.dialect = serviceRegistry.requireService(JdbcServices.class).getDialect();
             this.sessionFactory = sessionFactory;
             this.serviceRegistry = serviceRegistry;
         }
