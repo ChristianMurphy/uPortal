@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.apache.commons.lang3.Validate;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributeDaoFilter;
 import org.apereo.services.persondir.IPersonAttributes;
@@ -41,6 +42,8 @@ import org.springframework.cache.interceptor.KeyGenerator;
  * {@link #getPeopleWithMultivaluedAttributes(Map, IPersonAttributeDaoFilter)}, keys come from the
  * {@link KeyGenerator} for that method with the seed as the only argument, a {@code null} key skips
  * the cache, and {@code null} results are cached as a marker when {@code cacheNullResults} is set.
+ *
+ * <p>A result that lacks a source, because the source didn't answer, is cached for a shorter time.
  *
  * @since 6.0
  */
@@ -66,7 +69,7 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
 
     private IPersonAttributeDao cachedPersonAttributesDao;
     private KeyGenerator cacheKeyGenerator;
-    private Cache userInfoCache;
+    private SourceAwareCache userInfoCache;
     private boolean cacheNullResults = false;
 
     public void setCachedPersonAttributesDao(IPersonAttributeDao cachedPersonAttributesDao) {
@@ -79,7 +82,7 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
         this.cacheKeyGenerator = cacheKeyGenerator;
     }
 
-    public void setUserInfoCache(Cache userInfoCache) {
+    public void setUserInfoCache(SourceAwareCache userInfoCache) {
         Validate.notNull(userInfoCache, "userInfoCache may not be null");
         this.userInfoCache = userInfoCache;
     }
@@ -111,17 +114,19 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
             return cacheResults;
         }
 
-        final Set<IPersonAttributes> queryResults =
-                this.cachedPersonAttributesDao.getPeopleWithMultivaluedAttributes(seed, filter);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final Set<IPersonAttributes> queryResults =
+                    this.cachedPersonAttributesDao.getPeopleWithMultivaluedAttributes(seed, filter);
 
-        if (queryResults != null) {
-            this.userInfoCache.put(cacheKey, queryResults);
-        } else if (this.cacheNullResults) {
-            this.userInfoCache.put(cacheKey, NULL_RESULTS_OBJECT);
+            if (queryResults != null) {
+                this.userInfoCache.put(cacheKey, queryResults, failures);
+            } else if (this.cacheNullResults) {
+                this.userInfoCache.put(cacheKey, NULL_RESULTS_OBJECT, failures);
+            }
+            logger.debug("Stored query results in cache. key='{}'", cacheKey);
+
+            return queryResults;
         }
-        logger.debug("Stored query results in cache. key='{}'", cacheKey);
-
-        return queryResults;
     }
 
     /** Evicts the cached attributes of the user with the given uid. */

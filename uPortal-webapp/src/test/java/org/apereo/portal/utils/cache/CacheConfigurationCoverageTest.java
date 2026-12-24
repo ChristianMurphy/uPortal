@@ -63,6 +63,9 @@ public class CacheConfigurationCoverageTest {
 
     private static final Pattern REQUIRE_CACHE =
             Pattern.compile("requireCache\\(\\s*[\\w.()]+\\s*,\\s*(\"([^\"]+)\"|([\\w.]+))\\s*\\)");
+    private static final Pattern SOURCE_AWARE_CACHE =
+            Pattern.compile(
+                    "SourceAwareCache\\.require\\(\\s*\\w+\\s*,\\s*(\"([^\"]+)\"|(\\w+))\\s*\\)");
     private static final Pattern QUALIFIED_CACHE =
             Pattern.compile(
                     "@(?:Qualifier|Resource)\\(\\s*(?:value\\s*=\\s*|name\\s*=\\s*)?\"([^\"]+)\"\\s*\\)\\s*"
@@ -123,12 +126,20 @@ public class CacheConfigurationCoverageTest {
 
             Matcher m = REQUIRE_CACHE.matcher(source);
             while (m.find()) {
-                if ("String".equals(m.group(3))) {
-                    continue; // the {@link requireCache(CacheManager, String)} Javadoc
+                if ("String".equals(m.group(3)) || "cacheName".equals(m.group(3))) {
+                    // the {@link requireCache(CacheManager, String)} Javadoc, or SourceAwareCache
+                    continue;
                 }
                 final String name =
                         m.group(2) != null ? m.group(2) : resolveConstant(source, m.group(3));
                 add(used, name, file);
+            }
+            m = SOURCE_AWARE_CACHE.matcher(source);
+            while (m.find()) {
+                final String name =
+                        m.group(2) != null ? m.group(2) : resolveConstant(source, m.group(3));
+                add(used, name, file);
+                add(used, name + ".incomplete", file);
             }
             m = QUALIFIED_CACHE.matcher(source);
             while (m.find()) {
