@@ -53,7 +53,7 @@ import org.w3c.dom.NodeList;
  *   <li>The root context: {@code properties/contexts/*.xml}, as {@code PortalWebAppInitializer}
  *       loads it.
  *   <li>One child context per {@code DispatcherServlet} in {@code web.xml}, plus the view
- *       definitions that {@code XmlViewResolver} loads.
+ *       definitions that {@code XmlFileViewResolver} loads.
  *   <li>One child context per portlet in {@code portlet.xml}.
  *   <li>Every Spring XML file under {@code src/test/resources}, on its own.
  *   <li>Every flow definition under {@code WEB-INF/flows}.
@@ -100,7 +100,7 @@ public class SpringXmlContextsTest {
     @Test
     public void servletContexts() throws Exception {
         final Map<String, List<String>> groups = configLocations(WEBAPP + "web.xml", "servlet");
-        // XmlViewResolver in mvcContext.xml loads these as a child of the root context
+        // XmlFileViewResolver in mvcContext.xml loads these as a child of the root context
         groups.put("mvcViews", List.of("classpath:properties/contexts/views/mvcViews.xml"));
         assertTrue("web.xml declares DispatcherServlet contexts", groups.size() > 5);
         assertNoProblems(loadChildren(groups));
