@@ -65,7 +65,7 @@ class ProfileSelection implements Serializable, IProfileSelection {
 
     /** Default constructor used by Hibernate. */
     @SuppressWarnings("unused")
-    private ProfileSelection() {
+    protected ProfileSelection() {
         this.internalId = -1;
         this.entityVersion = -1;
         this.userName = null;

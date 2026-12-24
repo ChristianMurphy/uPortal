@@ -72,7 +72,7 @@ public class FragmentDefinition extends EvaluatorGroup {
 
     /** No-arg constructor required by JPA/Hibernate. */
     @SuppressWarnings("unused")
-    private FragmentDefinition() {
+    protected FragmentDefinition() {
         this.name = null;
     }
 

@@ -95,7 +95,7 @@ public final class PortletExecutionAggregationImpl
     @Transient private PortletExecutionAggregationDiscriminator aggregationDiscriminator;
 
     @SuppressWarnings("unused")
-    private PortletExecutionAggregationImpl() {
+    protected PortletExecutionAggregationImpl() {
         super();
         this.id = -1;
         this.aggregatedPortlet = null;

@@ -48,7 +48,7 @@ public class OutputPropertyDescriptorImpl extends AbstractStylesheetDataImpl
 
     // Required by hibernate for reflective creation
     @SuppressWarnings("unused")
-    private OutputPropertyDescriptorImpl() {
+    protected OutputPropertyDescriptorImpl() {
         this.id = -1;
         this.entityVersion = -1;
     }

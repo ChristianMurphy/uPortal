@@ -87,7 +87,7 @@ public class AggregatedIntervalConfigImpl
     private final Set<AggregationInterval> excludedIntervals;
 
     @SuppressWarnings("unused")
-    private AggregatedIntervalConfigImpl() {
+    protected AggregatedIntervalConfigImpl() {
         this.id = -1;
         this.aggregatorType = null;
         this.includedIntervals = null;

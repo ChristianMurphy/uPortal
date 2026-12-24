@@ -84,7 +84,7 @@ class PortalCookieImpl implements IPortalCookie {
 
     /** For ORM internal use only */
     @SuppressWarnings("unused")
-    private PortalCookieImpl() {
+    protected PortalCookieImpl() {
         this.internalPortalCookieId = -1;
         this.entityVersion = -1;
         this.created = Instant.now().truncatedTo(ChronoUnit.MILLIS);

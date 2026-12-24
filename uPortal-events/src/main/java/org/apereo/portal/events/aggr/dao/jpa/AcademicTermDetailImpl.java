@@ -72,7 +72,7 @@ public class AcademicTermDetailImpl implements AcademicTermDetail, Serializable 
     @Transient private LocalDate endDate;
 
     @SuppressWarnings("unused")
-    private AcademicTermDetailImpl() {
+    protected AcademicTermDetailImpl() {
         this.id = -1;
         this.start = null;
         this.end = null;

@@ -87,7 +87,7 @@ class LocalAccountPersonImpl implements Serializable, ILocalAccountPerson {
             new ArrayList<LocalAccountPersonAttributeImpl>(0);
 
     @SuppressWarnings("unused")
-    private LocalAccountPersonImpl() {
+    protected LocalAccountPersonImpl() {
         this.id = -1;
         this.entityVersion = -1;
         this.name = null;

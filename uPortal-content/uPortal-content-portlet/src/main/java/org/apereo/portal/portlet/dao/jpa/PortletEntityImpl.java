@@ -126,7 +126,7 @@ class PortletEntityImpl implements IPortletEntity {
 
     /** Used by the ORM layer to create instances of the object. */
     @SuppressWarnings("unused")
-    private PortletEntityImpl() {
+    protected PortletEntityImpl() {
         this.internalPortletEntityId = -1;
         this.entityVersion = -1;
         this.portletDefinition = null;

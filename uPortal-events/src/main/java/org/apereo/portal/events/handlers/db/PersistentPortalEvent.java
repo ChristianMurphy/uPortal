@@ -87,7 +87,7 @@ public class PersistentPortalEvent implements Serializable {
 
     /** no-arg needed by hibernate */
     @SuppressWarnings("unused")
-    private PersistentPortalEvent() {
+    protected PersistentPortalEvent() {
         this.id = -1;
         this.eventData = null;
         this.timestamp = null;

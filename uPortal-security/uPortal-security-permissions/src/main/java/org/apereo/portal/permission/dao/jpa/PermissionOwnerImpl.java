@@ -90,7 +90,7 @@ class PermissionOwnerImpl implements IPermissionOwner, Serializable {
 
     // For use by hibernate reflection
     @SuppressWarnings("unused")
-    private PermissionOwnerImpl() {
+    protected PermissionOwnerImpl() {
         this.id = -1l;
         this.entityVersion = -1;
     }

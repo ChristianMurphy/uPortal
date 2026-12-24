@@ -79,7 +79,7 @@ class LayoutNodeAttributesImpl {
     private Map<String, String> attributes = new LinkedHashMap<String, String>(0);
 
     @SuppressWarnings("unused")
-    private LayoutNodeAttributesImpl() {
+    protected LayoutNodeAttributesImpl() {
         this.id = -1;
         this.entityVersion = -1;
         this.nodeId = null;

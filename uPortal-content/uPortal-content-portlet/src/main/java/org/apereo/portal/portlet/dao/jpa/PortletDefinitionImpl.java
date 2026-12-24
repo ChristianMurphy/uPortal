@@ -224,7 +224,7 @@ public class PortletDefinitionImpl implements IPortletDefinition {
 
     /** Used by the ORM layer to create instances of the object. */
     @SuppressWarnings("unused")
-    private PortletDefinitionImpl() {
+    protected PortletDefinitionImpl() {
         this.internalPortletDefinitionId = -1;
         this.entityVersion = -1;
         this.portletPreferences = null;

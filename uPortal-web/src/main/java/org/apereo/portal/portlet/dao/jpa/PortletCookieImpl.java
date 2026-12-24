@@ -96,7 +96,7 @@ class PortletCookieImpl implements IPortletCookie {
 
     /** For ORM internal use only */
     @SuppressWarnings("unused")
-    private PortletCookieImpl() {
+    protected PortletCookieImpl() {
         this.internalPortletCookieId = -1;
         this.entityVersion = -1;
         this.name = null;

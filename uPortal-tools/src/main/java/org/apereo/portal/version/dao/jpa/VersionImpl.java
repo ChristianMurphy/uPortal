@@ -61,7 +61,7 @@ class VersionImpl extends AbstractVersion {
     private Integer local;
 
     @SuppressWarnings("unused")
-    private VersionImpl() {
+    protected VersionImpl() {
         this.id = -1;
         this.entityVersion = -1;
         this.product = null;

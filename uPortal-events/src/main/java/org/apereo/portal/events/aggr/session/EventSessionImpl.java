@@ -82,7 +82,7 @@ public class EventSessionImpl implements EventSession, Serializable {
     @Transient private Set<AggregatedGroupMapping> unmodifiableGroupMappings;
 
     @SuppressWarnings("unused")
-    private EventSessionImpl() {
+    protected EventSessionImpl() {
         this.id = -1;
         this.eventSessionId = null;
         this.groupMappings = null;

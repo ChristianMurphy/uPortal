@@ -72,7 +72,7 @@ public class ClusterMutex implements Serializable {
     private Instant lockEnd = Instant.EPOCH;
 
     @SuppressWarnings("unused")
-    private ClusterMutex() {
+    protected ClusterMutex() {
         this.id = -1;
         this.entityVersion = -1;
         this.name = null;

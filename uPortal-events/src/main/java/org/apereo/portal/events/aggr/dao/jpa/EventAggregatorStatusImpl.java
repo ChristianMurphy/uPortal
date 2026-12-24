@@ -66,7 +66,7 @@ class EventAggregatorStatusImpl implements IEventAggregatorStatus {
     private Instant lastEventDateTime;
 
     @SuppressWarnings("unused")
-    private EventAggregatorStatusImpl() {
+    protected EventAggregatorStatusImpl() {
         this.id = -1;
         this.entityVersion = -1;
         this.processingType = null;

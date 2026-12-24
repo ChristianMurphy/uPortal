@@ -61,7 +61,7 @@ public final class AggregatedPortletMappingImpl implements AggregatedPortletMapp
     @Transient private int hashCode = 0;
 
     @SuppressWarnings("unused")
-    private AggregatedPortletMappingImpl() {
+    protected AggregatedPortletMappingImpl() {
         this.id = -1;
         this.name = null;
         this.fname = null;

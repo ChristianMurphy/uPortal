@@ -74,7 +74,7 @@ class PermissionActivityImpl implements IPermissionActivity, Serializable {
      * Internal, for hibernate
      */
     @SuppressWarnings("unused")
-    private PermissionActivityImpl() {
+    protected PermissionActivityImpl() {
         this.id = -1;
         this.entityVersion = -1;
     }

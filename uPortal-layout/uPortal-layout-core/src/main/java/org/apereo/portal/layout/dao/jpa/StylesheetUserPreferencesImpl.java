@@ -126,7 +126,7 @@ class StylesheetUserPreferencesImpl implements IStylesheetUserPreferences {
             new LinkedHashMap<String, LayoutNodeAttributesImpl>(0);
 
     @SuppressWarnings("unused")
-    private StylesheetUserPreferencesImpl() {
+    protected StylesheetUserPreferencesImpl() {
         this.id = -1;
         this.entityVersion = -1;
         this.stylesheetDescriptor = null;
