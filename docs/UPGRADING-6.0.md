@@ -1996,6 +1996,31 @@ exclude it from scheduled maintenance.
 A later release will migrate these columns to a large-object type. After that, `vacuumlo` is safe
 to use again.
 
+## A directory that doesn't answer is given up
+
+`ldapContext.xml` had no time limit. When the LDAP server accepted a connection and never answered, a
+sign-in waited as long as the server did. The connection pool also tested its connections one after the
+other, for all users. With limits alone, the last of 20 users who signed in at once would still have
+waited 147 seconds. The new pool tests them side by side, and the last one waited 13 seconds.
+
+| Property | Before | Now |
+| --- | --- | --- |
+| `ldap.defaultLdapContext.connectTimeout` | no limit | 3000 ms |
+| `ldap.defaultLdapContext.readTimeout`, for each answer | no limit | 5000 ms |
+| `ldap.defaultLdapContext.pool.maxIdle` | 32 | 4 |
+
+A sign-in can wait for several answers, because the pool tests each idle connection before it opens a
+new one. With the values above, that took at most 27 seconds in our measurements. When the time is up,
+the user signs in without the attributes from the directory.
+
+A site whose directory takes longer than 5 seconds for an answer needs a higher `readTimeout` in
+`uPortal.properties`, where `0` turns a limit off. SmartLDAP needs this too, if it uses
+`defaultLdapContext` and lists many groups.
+
+`defaultLdapContext` is now a `PooledContextSource` from `org.springframework.ldap.pool2`. The other
+`ldap.defaultLdapContext.pool` properties keep their names and defaults. If your overlay has its own
+`ldapContext.xml`, it keeps the old pool and no limits until you copy these beans.
+
 ## uPortal-start signs users in locally; CAS is opt-in
 
 uPortal-start no longer deploys a CAS 3.6 server (`overlays/cas`) into the portal's Tomcat.

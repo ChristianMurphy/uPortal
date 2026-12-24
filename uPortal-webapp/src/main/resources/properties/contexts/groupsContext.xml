@@ -39,6 +39,8 @@
         <!--
          | This property is the ContextSource instance that will be used to connect to LDAP.  Uncomment the
          | following to use the LDAP settings in ldapContext.xml for user attributes, or supply your own.
+         | Those settings wait 5 seconds for an answer. If your directory needs longer to list its
+         | groups, raise ldap.defaultLdapContext.readTimeout, or supply a ContextSource of its own.
          +-->
         <!--
         <property name="ldapContext" ref="defaultLdapContext"/>

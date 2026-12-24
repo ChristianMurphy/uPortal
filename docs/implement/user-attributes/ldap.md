@@ -13,6 +13,9 @@ ldap.defaultLdapContext.url=
 ldap.defaultLdapContext.baseDn=
 ldap.defaultLdapContext.user=
 ldap.defaultLdapContext.password=
+# How long to wait for a connection, and for each answer, in milliseconds (0 is no limit)
+#ldap.defaultLdapContext.connectTimeout=3000
+#ldap.defaultLdapContext.readTimeout=5000
 ```
 
 ## Step 2:  Add an LDAP Attribute source
