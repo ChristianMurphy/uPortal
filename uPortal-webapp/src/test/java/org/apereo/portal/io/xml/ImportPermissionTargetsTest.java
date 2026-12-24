@@ -18,6 +18,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -83,19 +84,37 @@ public class ImportPermissionTargetsTest {
 
     @BeforeClass
     public static void setUp() throws Exception {
-        final String url = "jdbc:hsqldb:mem:ImportPermissionTargetsTest";
-        database = DriverManager.getConnection(url, "sa", "");
-        createTables();
+        // Default to an in-memory HSQLDB, as a local run and the normal CI job use. The DB
+        // integration workflow gives this test a database of its own, never the JPA/DAO tests'
+        // shared one, through the uportal.test.rootdb.* properties, with the schema export named
+        // by uportal.test.rootdb.ddl.
+        final String driver =
+                System.getProperty("uportal.test.rootdb.driver", "org.hsqldb.jdbc.JDBCDriver");
+        final String url =
+                System.getProperty(
+                        "uportal.test.rootdb.url", "jdbc:hsqldb:mem:ImportPermissionTargetsTest");
+        final String username = System.getProperty("uportal.test.rootdb.username", "sa");
+        final String password = System.getProperty("uportal.test.rootdb.password", "");
+        final String validationQuery =
+                System.getProperty(
+                        "uportal.test.rootdb.validationQuery",
+                        "select 1 from INFORMATION_SCHEMA.SYSTEM_USERS");
+        final String dialect =
+                System.getProperty(
+                        "uportal.test.rootdb.dialect", "org.hibernate.dialect.HSQLDialect");
+        final String ddl = System.getProperty("uportal.test.rootdb.ddl", "hsqldb");
+        Class.forName(driver);
+        database = DriverManager.getConnection(url, username, password);
+        createTables(ddl);
         Files.write(
                 PORTAL_HOME.newFile("uPortal.properties").toPath(),
                 Arrays.asList(
-                        "hibernate.connection.driver_class=org.hsqldb.jdbc.JDBCDriver",
+                        "hibernate.connection.driver_class=" + driver,
                         "hibernate.connection.url=" + url,
-                        "hibernate.connection.username=sa",
-                        "hibernate.connection.password=",
-                        "hibernate.connection.validationQuery=select 1 from"
-                                + " INFORMATION_SCHEMA.SYSTEM_USERS",
-                        "hibernate.dialect=org.hibernate.dialect.HSQLDialect",
+                        "hibernate.connection.username=" + username,
+                        "hibernate.connection.password=" + password,
+                        "hibernate.connection.validationQuery=" + validationQuery,
+                        "hibernate.dialect=" + dialect,
                         "org.apereo.portal.cache.cluster.enabled=false"),
                 StandardCharsets.ISO_8859_1);
         portalHomeBefore = System.setProperty("portal.home", PORTAL_HOME.getRoot().getPath());
@@ -147,12 +166,12 @@ public class ImportPermissionTargetsTest {
     }
 
     /** The tables and sequences of uPortal's schema export, without indexes and constraints. */
-    private static void createTables() throws Exception {
+    private static void createTables(String ddl) throws Exception {
         try (BufferedReader schema =
                         new BufferedReader(
                                 new InputStreamReader(
                                         ImportPermissionTargetsTest.class.getResourceAsStream(
-                                                "/org/apereo/portal/hibernate/ddl/hsqldb.sql"),
+                                                "/org/apereo/portal/hibernate/ddl/" + ddl + ".sql"),
                                         StandardCharsets.UTF_8));
                 Statement statement = database.createStatement()) {
             for (String line = schema.readLine(); line != null; line = schema.readLine()) {
@@ -292,7 +311,15 @@ public class ImportPermissionTargetsTest {
      */
     @Test
     public void aGroupFileChangesOnlyTheGroupWithExactlyItsName() throws Exception {
-        ignoreCase(true);
+        // This is the case where the database treats names that differ only in case as the same.
+        // MariaDB, MySQL and SQL Server do that by themselves; HSQLDB needs its VARCHAR_IGNORECASE
+        // type, which only it has. Where the column cannot ignore case (PostgreSQL, Oracle) the
+        // names stay distinct, so this case does not arise and groupsWhoseNamesDiffer... applies.
+        boolean simulated = false;
+        if (!databaseIgnoresCase()) {
+            simulated = tryIgnoreCase(true);
+            assumeTrue("needs a case-insensitive GROUP_NAME column", simulated);
+        }
         try {
             importData(group("Ring", "first", "<literal>amy</literal>"));
 
@@ -331,17 +358,28 @@ public class ImportPermissionTargetsTest {
             assertTrue(exported("ring").contains("<literal>eve</literal>"));
             assertFalse(exported("ring").contains("<literal>amy</literal>"));
         } finally {
-            ignoreCase(false);
+            if (simulated) {
+                ignoreCase(false);
+            }
         }
     }
 
-    /** As HSQLDB, PostgreSQL and Oracle have it. */
+    /** Two groups where the database keeps the case apart, one and a refusal where it does not. */
     @Test
     public void groupsWhoseNamesDifferInCaseAreTwoWhereTheDatabaseSaysSo() throws Exception {
         importData(group("Hall", "first", "<literal>amy</literal>"));
-        importData(group("hall", "second", "<literal>bob</literal>"));
-
-        assertEquals(Arrays.asList("Hall first [amy]", "hall second [bob]"), groups("hall"));
+        if (databaseIgnoresCase()) {
+            // MariaDB, MySQL and SQL Server: "hall" is the same name as "Hall" to the database, so
+            // the second import is refused and one group is left.
+            assertThrows(
+                    RuntimeException.class,
+                    () -> importData(group("hall", "second", "<literal>bob</literal>")));
+            assertEquals(Collections.singletonList("Hall first [amy]"), groups("hall"));
+        } else {
+            // HSQLDB, PostgreSQL and Oracle: the names are two separate groups.
+            importData(group("hall", "second", "<literal>bob</literal>"));
+            assertEquals(Arrays.asList("Hall first [amy]", "hall second [bob]"), groups("hall"));
+        }
     }
 
     private static String group(String name, String description, String members) {
@@ -403,6 +441,27 @@ public class ImportPermissionTargetsTest {
         execute(
                 "ALTER TABLE UP_GROUP ALTER COLUMN GROUP_NAME SET DATA TYPE "
                         + (ignore ? "VARCHAR_IGNORECASE(255)" : "VARCHAR(255)"));
+    }
+
+    /** Whether the database treats names that differ only in case as equal, asked directly. */
+    private static boolean databaseIgnoresCase() throws SQLException {
+        try (Statement statement = database.createStatement();
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT COUNT(*) FROM UP_ENTITY_TYPE WHERE 'a' = 'A'")) {
+            rows.next();
+            return rows.getInt(1) > 0;
+        }
+    }
+
+    /** Makes GROUP_NAME ignore case where the database can (HSQLDB); false and no change if not. */
+    private static boolean tryIgnoreCase(boolean ignore) {
+        try {
+            ignoreCase(ignore);
+            return true;
+        } catch (SQLException unsupported) {
+            return false;
+        }
     }
 
     private static void execute(String sql) throws SQLException {
