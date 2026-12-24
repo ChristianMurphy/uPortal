@@ -169,12 +169,19 @@ purpose and a request that was still running at sign-out.
 * An encoded letter in the servlet's part of an address, such as `/%61pi/groups`, answered 500. Spring
   can't tell the servlet's part of such an address. `PortalHttpFirewall` refuses it with 400.
   Before the switch the address worked.
+* An encoded letter in the name of an admin page, such as `/admin/%70ortlet-admin`, answered 404.
+  `AdminPageCondition` decodes the name now.
+* I sent 336 addresses with encoded characters to a portal on `javax` and to this one, as a guest and as an
+  administrator. Apart from the servlet's part, only an address with `%FF`, which isn't UTF-8, gets another
+  answer. Tomcat 10.1 refuses it with 400.
 * `@EnableRedisHttpSession` means a repository without session events since Spring Session 3.
-  `RedisSessionConfig` uses `@EnableRedisIndexedHttpSession`, which is the old one. With Redis on the same
-  machine, a sign-in and a sign-out worked, and the portal subscribed to the `del` and `expired` events.
-* uPortal's own listeners for `HttpSessionDestroyedEvent` don't hear Spring Session's events, before the
-  switch or after it. The event comes from `HttpSessionEventPublisher`, which is a listener in `web.xml`.
-  Spring Session only calls listeners that are Spring beans.
+  `RedisSessionConfig` uses `@EnableRedisIndexedHttpSession`, which is the old one.
+* With sessions in Redis, `HttpSessionDestroyedEvent` never arrived before the switch, because Spring Session
+  only calls listeners that are Spring beans, and `HttpSessionEventPublisher` was only in `web.xml`.
+  `RedisSessionConfig` declares it as a bean now. On a portal with a real Redis, a sign-out and an
+  expired session each removed the portlet output that was cached for the session.
+* A session that the repository without events stored can be read, changed and deleted by the other one,
+  and a user could sign in with it.
 
 ## Not tested here
 
@@ -194,4 +201,4 @@ CI run 51475083863 at `dcf428e` passed on JDK 21 and 25, with SpotBugs in the JD
 | MOD-I? | The Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. |
 | MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
 | MOD-I? | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). Not related to Jakarta. Open. |
-| MOD-I? | With sessions in Redis, `SessionIdTaggedCacheEntryPurger` and `PortletSessionExpirationManager` never hear that a session ended, because `HttpSessionEventPublisher` is only in `web.xml` and not a Spring bean. Older than the switch. By reading. Open. |
+| MOD-I? | With sessions in Redis, the portal never heard that a session ended, so the cached private output of its portlets stayed until it expired. Older than the switch. **Fixed** with `HttpSessionEventPublisher` as a bean in `RedisSessionConfig`. |
