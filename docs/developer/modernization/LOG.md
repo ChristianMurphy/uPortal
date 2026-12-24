@@ -2371,6 +2371,10 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   * In uPortal-start, the scan for removed APIs needs less memory (MOD-I692), and a test checks that
     each Tomcat version has its checksum.
   * The check of commit messages accepts a merge of the integration branch (MOD-I695).
+* **Landing 38 (coordinator, 2026-12-24):** the switch from `javax` to `jakarta`, in both repositories
+  at once. uPortal runs on Tomcat 10.1, Spring 6.2 and Hibernate 5.6 for Jakarta. uPortal-start
+  transforms the portlet WARs. Both repositories have a `notes/jakarta-switch.md` (MOD-D67, MOD-I696 to
+  MOD-I699).
 
 ### MOD-D54: servers clear their replicated caches after a healed network split
 
@@ -2546,6 +2550,13 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
   wouldn't see that. After a reset, a new node can get the change to an old one with the same id
   (MOD-I677).
 * **Work:** landing 33, `notes/sign-in-without-a-fragment.md`.
+
+### MOD-D67: uPortal 6.0 has no CC/PP support
+
+* **Decision (project owner, 2026-12-24):** CC/PP support is dropped in 6.0. A portlet that reads the
+  CC/PP profile gets null, as it did without a CC/PP library.
+* **Why:** the CC/PP API has no Jakarta release.
+* **Work:** landing 38, `notes/jakarta-switch.md`.
 
 ## Issues
 
@@ -3146,6 +3157,10 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I693 | Portlets | With sessions in Redis, Forgot Password failed when the form was submitted (`NotSerializableException`). The flow put the request into the flash scope, which stays in the session. Local login, update password and Snooper did the same. 5.17.9 has the fault too. | **Fixed** in landing 37. The flows use the request scope. |
 | MOD-I694 | Theme | A user who may not use the Portlet Marketplace got error 500 on every page after the sign-in. The theme's rating dialog belongs to that portlet. 5.17.9 has the fault too. | **Fixed** in landing 37. The theme leaves out the dialog for such a user. Any other link to a portlet that the user may not use becomes `#`. |
 | MOD-I695 | CI | The job "Commit messages" failed on every topic that merged the integration branch. | **Fixed** in landing 37, in both repositories. The check leaves out commits that the integration branch has. |
+| MOD-I696 | Caching | It was open whether the Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. | **Closed** in landing 38. It does. Six sign-ins gave hits in 79 of the 181 caches. |
+| MOD-I697 | Build | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`. It finds less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. | Open, to do before 6.0 is released. `build/findsecbugs-jakarta` gives it `jakarta` copies of its files, with a seeded fault for each rule. |
+| MOD-I698 | Import and export | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). 5.17.9 has the fault too. | Open. Not related to the switch. |
+| MOD-I699 | Caching | With sessions in Redis, the portal never heard that a session ended, so the cached private output of its portlets stayed until it expired. Older than the switch. | **Fixed** in landing 38, with `HttpSessionEventPublisher` as a bean in `RedisSessionConfig`. |
 
 ## Open questions
 

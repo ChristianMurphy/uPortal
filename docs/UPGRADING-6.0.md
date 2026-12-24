@@ -316,6 +316,19 @@ and 6. See also [The portal uses Jakarta EE](#the-portal-uses-jakarta-ee). Sprin
 among others, Spring Portlet MVC (uPortal's own copy is described above), the
 `orm.hibernate3` package, `DefaultAnnotationHandlerMapping` and `AnnotationMethodHandlerAdapter`.
 
+### Names of method parameters
+
+Spring 6.1 and later need the compiler option `-parameters` to know the name of a method parameter.
+Without it, code such as `@PathVariable String id` or `@RequestParam String name` compiles and
+fails at the first request. uPortal's own build sets the option. If your overlay has such code, add
+the option to the overlay's build, or put the name in the annotation, as in `@PathVariable("id")`.
+
+```groovy
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs.add('-parameters')
+}
+```
+
 ### Transaction interceptor and aggregation DAOs
 
 * `org.apereo.portal.spring.tx.TransactionManagerCachingTransactionInterceptor` is removed,
@@ -433,7 +446,11 @@ the `javax.persistence` annotations.
 * uPortal stays on Hibernate 5.6. Its artifacts are now `hibernate-core-jakarta` and
   `hibernate-jpamodelgen-jakarta`. A dependency of your overlay that asks for `hibernate-core`
   puts the classes in the web application twice, so exclude it.
-* `org.eclipse.angus:angus-mail` replaces `javax.mail:mail`.
+* `org.eclipse.angus:angus-mail` replaces `javax.mail:mail`. With
+  `org.apereo.portal.email.protocol=smtps` it checks that the certificate of the mail server is for
+  the name in `org.apereo.portal.email.host`, which the old library didn't. If the two differ, the
+  mail for Forgot Password isn't sent. The user sees the same page as always, and the portal writes the
+  error to its log. Set the host to a name in the certificate. The default protocol, `smtp`, isn't affected.
 * The Jakarta Tags replace JSTL 1.1. JSPs keep their `http://java.sun.com/jsp/jstl/...` addresses.
 * The Servlet, JSP and EL APIs come from Tomcat. Don't put them in the web application.
 
@@ -491,14 +508,16 @@ If you have portlets or other Java code of your own, check these changes between
 
 ## uPortal-start runs Tomcat 10.1
 
-uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. A `gradle.properties` of your own that
-sets `tomcatVersion` to 9 stops the build with a message. Take the value from
-`gradle.properties.example`. For a released uPortal 5, uPortal-start installs Tomcat 9
-(`javaxTomcatVersion`). These answers look different:
+uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
 
-* Tomcat's own error pages, such as the 404 page for a missing file, show the Tomcat version,
-  now 10.1. They showed 8.5 before. To hide the version, set
-  `showServerInfo="false"` on the `ErrorReportValve` in `server.xml`.
+* Copy `gradle.properties.example` to `gradle.properties` again and put your own values back. A copy
+  with `tomcatVersion=9` or older stops the build with a message.
+* If you have your own `conf/server.xml` or a `META-INF/context.xml`, take out `disableURLRewriting`,
+  which Tomcat 10 doesn't know. To keep session ids out of URLs, set
+  `<tracking-mode>COOKIE</tracking-mode>` in the web application's `web.xml`.
+* A JSP or servlet that doesn't set a charset now answers in UTF-8. Before, it was ISO-8859-1.
+  Tomcat's own `conf/web.xml` sets this for requests and responses. If you replace that file, keep
+  `request-character-encoding` and `response-character-encoding`.
 * JSON error responses from the `/api` controllers (401, 403 and 404) say
   `Content-Type: application/json;charset=UTF-8`. On Tomcat 8.5 the same responses said
   `charset=ISO-8859-1`, although their bodies were UTF-8. A client that decodes by the declared
@@ -512,6 +531,15 @@ If you keep your own `gradle.properties`, copy two lines from `gradle.properties
   download doesn't match, and only warns if the line is missing. If you choose another Tomcat, add a
   line with its version and the SHA-512 that Apache publishes.
 
+A site that fills Tomcat's `shared/lib` itself (in its own container image, say) needs these jars in it:
+
+* `uPortal-pluto-portlet-api`, `uPortal-pluto-container-api`, `uPortal-pluto-container-driver-api` and
+  `uPortal-pluto-taglib`, with uPortal's version
+* `person-directory-api`
+* `javax.annotation:javax.annotation-api` 1.3.2
+
+Take out Apache's `portlet-api_2.1.0_spec` and `pluto-*` jars, which use `javax.servlet`, and `ccpp`.
+
 ## Pluto's shared jars come from uPortal
 
 uPortal now builds Apache Pluto 2.1.0-M3 from its own copy of the sources (`uPortal-pluto`) and
@@ -519,7 +547,8 @@ fixes it there. uPortal-start's `tomcatConfig` (which `tomcatInstall` runs) puts
 three Pluto jars in Tomcat's `shared/lib`: `uPortal-pluto-container-api`,
 `uPortal-pluto-container-driver-api` and `uPortal-pluto-taglib`, with uPortal's version. They
 replace Apache's `pluto-container-api`, `pluto-container-driver-api` and `pluto-taglib` 2.1.0-M3.
-The portlet API jar is unchanged.
+The portlet API comes from uPortal too (`uPortal-pluto-portlet-api`), because Apache's jar uses
+`javax.servlet`.
 
 The first fix is in the driver API's `PortletServlet` (MOD-I350). Each portlet registers with the
 portal from a timer once the portal has started. A request for a portlet that hadn't registered
@@ -532,8 +561,8 @@ A site that fills `shared/lib` itself, such as in its own container image, repla
 Apache jars with uPortal's (`org.jasig.portal:uPortal-pluto-*` in Maven Central, the same version
 as uPortal) to get the fix. Keep only one of each pair, because Apache's and uPortal's jars hold the
 same classes. `tomcatConfig` removes the Pluto jars an earlier run put in `shared/lib` before it
-copies the new ones. `-PsharedPluto=apache` keeps Apache's jars, and uPortal-start uses them by
-default with a released uPortal 5.17, which doesn't publish uPortal's.
+copies the new ones. uPortal-start still uses Apache's jars for a released uPortal 5.17, which
+doesn't publish uPortal's. uPortal 6 needs uPortal's jars, so don't set `-PsharedPluto=apache` with it.
 
 ## Portlet WARs are transformed from javax to jakarta
 
@@ -543,9 +572,9 @@ built for uPortal 5 is built the same way for uPortal 6. uPortal-start transform
 to the `jakarta` names when it builds it (ADR 0011), and the portal provides a `javax.portlet` API
 in Tomcat's `shared/lib` that is compiled against `jakarta.servlet`.
 
-The build does this for every overlay but uPortal's own. `tomcatDeploy` deploys the transformed WARs,
-and `./gradlew assemble` writes them to `overlays/<name>/build/jakarta`. For a portlet WAR you build
-or deploy yourself, run the same step:
+`tomcatDeploy` transforms the WARs of all overlays but uPortal's own and deploys the result. A portlet of
+yours in `overlays/` is one of them, and you don't have to do anything for it. For a portlet WAR that you
+build or deploy in another way, run the same step and deploy its output in place of the original:
 
 ```sh
 ./gradlew jakartaTransformWar -PjakartaWar=/path/to/MyPortlet.war
@@ -2953,6 +2982,7 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
 | `/s/{service}` for a portlet that doesn't exist or that the user may not see | 404 |
 | Any address that Spring Security's firewall refuses, such as one with `%3B` | 400 |
+| An address with an encoded letter in its first part, such as `/%61pi/groups` | 400 |
 
 `/api/assignments/target/{target}.json` answered 200 with an empty list for a well-formed target that
 doesn't exist. It now answers 404.
