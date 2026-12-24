@@ -2335,6 +2335,25 @@ and the portlets on the user's own tabs had no match. Importing such a file then
 preferences. Exports now list both, and their import restores both. Files exported from 5.17
 still lack the preferences of the user's own portlets.
 
+## Layouts with a deleted portlet can be imported again
+
+When a portlet was deleted from the portal, the exported layouts that still placed it had a channel
+with the fname `DLMStaticMissingChannel`. The import refused such a file with "No portlet with
+fname=DLMStaticMissingChannel exists", so the user got nothing of the layout.
+
+* An export leaves the deleted portlet out, with its position. A warning in the log has the user and
+  the node.
+* An import leaves out a channel with this fname and logs a warning. The rest of the layout is
+  imported, so you don't need to edit your files from 5.17.
+
+The export also leaves out a portlet that isn't approved yet. Approve such portlets before the export
+if you want them to stay on the layouts.
+
+The import still refuses a layout with any other portlet that the portal doesn't have, unless
+`org.apereo.portal.io.layout.errorOnMissingPortlet` is `false`. With that setting, the import now also
+drops the portlet's preferences and position. The preferences of the portlets after it go to the right
+portlet.
+
 ## A data export no longer adds default profiles
 
 An export of the layouts used to store a `default` profile for every user without one, as a copy of

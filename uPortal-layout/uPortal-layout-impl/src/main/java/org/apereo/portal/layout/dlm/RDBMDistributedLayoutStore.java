@@ -23,7 +23,9 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -519,16 +521,20 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
 
         // (3) Scrub unnecessary channel information...
-        for (final Iterator<org.dom4j.Element> orphanedChannels =
+        for (final Iterator<org.dom4j.Element> channels =
                         (Iterator<org.dom4j.Element>)
-                                (Iterator<?>)
-                                        layoutDoc.selectNodes("//channel[@fname = '']").iterator();
-                orphanedChannels.hasNext(); ) {
-            // These elements represent UP_LAYOUT_STRUCT rows where the
-            // CHAN_ID field was not recognized by ChannelRegistryStore;
-            // best thing to do is remove the elements...
-            final org.dom4j.Element ch = orphanedChannels.next();
-            ch.getParent().remove(ch);
+                                (Iterator<?>) layoutDoc.selectNodes("//channel").iterator();
+                channels.hasNext(); ) {
+            // The placeholder of a portlet that getStructure didn't find
+            final org.dom4j.Element ch = channels.next();
+            if (MissingPortletDefinition.FNAME.equals(ch.valueOf("@fname"))) {
+                logger.warn(
+                        "The export of the layout of user '{}' leaves out the node {}. Its portlet"
+                                + " was deleted or isn't approved.",
+                        person.getUserName(),
+                        ch.valueOf("@ID"));
+                removeWithReferences(ch, layoutDoc.getRootElement());
+            }
         }
         final List<String> channelAttributeWhitelist =
                 Arrays.asList(
@@ -654,6 +660,18 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         }
 
         return layoutDoc.getRootElement();
+    }
+
+    /** Removes a channel, and the elements that refer to it, such as its position. */
+    private static void removeWithReferences(
+            final org.dom4j.Element channel, final org.dom4j.Element layout) {
+        final String nodeId = channel.valueOf("@ID");
+        for (final org.dom4j.Node node : layout.selectNodes("//dlm:*")) {
+            if (nodeId.equals(node.valueOf("@name"))) {
+                node.detach();
+            }
+        }
+        channel.detach();
     }
 
     private void addOwnerOf(final String nodeId, final Set<String> owners) {
@@ -925,7 +943,24 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             a.setValue(dlmNoderef != null ? dlmNoderef.toString() : BAD_PATHREF_MESSAGE);
         }
 
+        // The paths of the preferences count the channels that the next step removes
+        final Map<org.dom4j.Element, Noderef> preferenceNodes = new LinkedHashMap<>();
+        if (preferencesElement != null) {
+            for (final org.dom4j.Node node : preferencesElement.selectNodes("entry")) {
+                final org.dom4j.Element entry = (org.dom4j.Element) node;
+                preferenceNodes.put(
+                        entry,
+                        nodeReferenceFactory.getNoderefFromPathref(
+                                ownerUsername,
+                                entry.attributeValue("entity"),
+                                entry.attributeValue("channel"),
+                                false,
+                                layout));
+            }
+        }
+
         // (3) Restore chanID attributes on <channel> elements...
+        final Set<String> removedNodes = new HashSet<>();
         for (final Iterator<org.dom4j.Element> it =
                         (Iterator<org.dom4j.Element>)
                                 (Iterator<?>) layout.selectNodes("//channel").iterator();
@@ -942,12 +977,14 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                                 + c.valueOf("@ID")
                                 + " from layout for "
                                 + ownerUsername;
-                if (errorOnMissingPortlet) {
+                // Exports of uPortal 5 have a placeholder for a deleted portlet
+                if (errorOnMissingPortlet && !MissingPortletDefinition.FNAME.equals(fname)) {
                     throw new IllegalArgumentException(msg);
                 } else {
-                    logger.warn(msg);
+                    logger.warn("{}. The import leaves it out.", msg);
                     // Remove the bad channel node
-                    c.getParent().remove(c);
+                    removedNodes.add(c.valueOf("@ID"));
+                    removeWithReferences(c, layout);
                 }
             } else {
                 c.addAttribute("chanID", String.valueOf(cd.getPortletDefinitionId().getStringId()));
@@ -1012,18 +1049,16 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     new LinkedHashSet<>(
                             this.portletEntityDao.getPortletEntitiesForUser(ownerUserId));
 
-            final List<org.dom4j.Element> entries =
-                    (List<org.dom4j.Element>) (List<?>) preferencesElement.selectNodes("entry");
-            for (final org.dom4j.Element entry : entries) {
-                final String dlmPathRef = entry.attributeValue("entity");
+            for (final Map.Entry<org.dom4j.Element, Noderef> preference :
+                    preferenceNodes.entrySet()) {
+                final org.dom4j.Element entry = preference.getKey();
+                final Noderef dlmNoderef = preference.getValue();
                 final String fname = entry.attributeValue("channel");
                 final String prefName = entry.attributeValue("name");
 
-                final Noderef dlmNoderef =
-                        nodeReferenceFactory.getNoderefFromPathref(
-                                person.getUserName(), dlmPathRef, fname, false, layout);
-
-                if (dlmNoderef != null && fname != null) {
+                if (dlmNoderef != null
+                        && fname != null
+                        && !removedNodes.contains(dlmNoderef.toString())) {
                     final IPortletEntity portletEntity =
                             this.getPortletEntity(fname, dlmNoderef.toString(), ownerUserId);
                     oldPortletEntities.remove(portletEntity);
@@ -1322,7 +1357,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
             final Element ownerDocument = layoutNode.getOwnerDocument().getDocumentElement();
             final NodeList channelNodes = ownerDocument.getElementsByTagName("channel");
-            for (int i = 0; i < channelNodes.getLength(); i++) {
+            // Backwards, because the list gets shorter with each channel that is removed
+            for (int i = channelNodes.getLength() - 1; i >= 0; i--) {
                 Element channelNode = (Element) channelNodes.item(i);
                 final Node chanIdNode = channelNode.getAttributeNode("chanID");
                 if (chanIdNode == null
