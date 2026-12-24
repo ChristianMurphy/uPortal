@@ -14,7 +14,10 @@
  */
 package org.apereo.portal.layout.dlm.providers;
 
+import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import jakarta.persistence.Converter;
 import jakarta.persistence.Entity;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -38,11 +41,29 @@ public class Paren extends EvaluatorGroup {
         NOT;
     }
 
+    /**
+     * Keeps {@code PAREN_TYPE} an integer column with the position of the type. Hibernate 6 gives
+     * an enum without a converter a smaller column type.
+     */
+    @Converter
+    public static class TypeColumnConverter implements AttributeConverter<Type, Integer> {
+        @Override
+        public Integer convertToDatabaseColumn(Type type) {
+            return type == null ? null : type.ordinal();
+        }
+
+        @Override
+        public Type convertToEntityAttribute(Integer position) {
+            return position == null ? null : Type.values()[position];
+        }
+    }
+
     // Static Members.
     private static Log LOG = LogFactory.getLog(Paren.class);
 
     // Instance Members.
     @Column(name = "PAREN_TYPE")
+    @Convert(converter = TypeColumnConverter.class)
     private Type type = null;
 
     public Paren() {}
