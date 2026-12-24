@@ -334,7 +334,7 @@ public class StringColumnTypesTest extends BasePortalJpaDaoTest {
                                     persister
                                             .getNaturalIdCacheAccessStrategy()
                                             .generateCacheKey(
-                                                    new Object[] {"UP_OWNER-1"},
+                                                    "UP_OWNER-1",
                                                     persister,
                                                     getEntityManager()
                                                             .unwrap(
