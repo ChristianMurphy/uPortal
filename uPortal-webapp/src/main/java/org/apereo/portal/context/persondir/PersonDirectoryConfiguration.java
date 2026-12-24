@@ -16,6 +16,7 @@ package org.apereo.portal.context.persondir;
 
 import jakarta.annotation.Resource;
 import jakarta.servlet.Filter;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -51,6 +52,7 @@ import org.apereo.services.persondir.support.merger.NoncollidingAttributeAdder;
 import org.apereo.services.persondir.support.merger.ReplacingAttributeAdder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.interceptor.KeyGenerator;
 import org.springframework.context.annotation.Bean;
@@ -81,6 +83,9 @@ public class PersonDirectoryConfiguration {
     private static final String USERNAME_COLUMN_NAME = "USER_NAME";
 
     @Autowired private CacheManager cacheManager;
+
+    @Value("${org.apereo.portal.persondir.pauseAfterFailureSeconds:10}")
+    private int pauseAfterFailureSeconds;
 
     @Resource(name = "localAccountDao")
     private ILocalAccountDao localAccountDao;
@@ -238,6 +243,7 @@ public class PersonDirectoryConfiguration {
     public IPersonAttributeDao getMergingPersonAttributeDao() {
         final FailureNotingMergingPersonAttributeDao result =
                 new FailureNotingMergingPersonAttributeDao();
+        result.setPauseAfterFailure(Duration.ofSeconds(pauseAfterFailureSeconds));
         result.setUsernameAttributeProvider(getUsernameAttributeProvider());
 
         /*
