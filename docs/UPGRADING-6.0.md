@@ -2859,6 +2859,10 @@ counts.
 The portal now ignores a `GRANT` or `DENY` of `0`, with a warning in its log. Such a value also stopped
 users from signing in. If no other `MAX_INACTIVE` permission applies to them, they get the default timeout.
 
+A negative `GRANT` means that the session never times out. If a user has several grants, it now wins over the
+others in any order. Before, it counted only if the portal read it last. A `DENY` with a limit still
+counts.
+
 ## Layout actions on a node the layout no longer has answer 400
 
 A user who is signed in twice can change the layout from both sessions. Each session saves its
