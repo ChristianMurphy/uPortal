@@ -44,6 +44,12 @@ import org.hibernate.boot.model.naming.ImplicitUniqueKeyNameSource;
 public class PortalImplicitNamingStrategy extends ImplicitNamingStrategyLegacyJpaImpl {
     private static final long serialVersionUID = 1L;
 
+    /**
+     * What Hibernate 6 passes as the only column of a natural id's unique key. Up to Hibernate 5
+     * the name of that key was the hash of the table name and this text, and no strategy was asked.
+     */
+    private static final String NATURAL_ID = "_NaturalID";
+
     @Override
     public Identifier determineForeignKeyName(ImplicitForeignKeyNameSource source) {
         final Identifier userProvidedIdentifier = source.getUserProvidedIdentifier();
@@ -68,6 +74,9 @@ public class PortalImplicitNamingStrategy extends ImplicitNamingStrategyLegacyJp
 
     /** {@code org.hibernate.mapping.Constraint#generateName} as of Hibernate 4.3. */
     static String constraintName(String prefix, Identifier table, List<Identifier> columns) {
+        if (columns.size() == 1 && NATURAL_ID.equals(columns.get(0).getText())) {
+            return prefix + hashedName(table.getText() + NATURAL_ID);
+        }
         final List<String> columnNames = new ArrayList<>(columns.size());
         for (final Identifier column : columns) {
             columnNames.add(column == null ? "" : column.getText());
