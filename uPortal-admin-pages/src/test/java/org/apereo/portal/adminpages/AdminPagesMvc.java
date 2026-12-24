@@ -63,6 +63,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.servlet.support.csrf.CsrfRequestDataValueProcessor;
 import org.springframework.test.web.servlet.MockMvc;
@@ -358,6 +359,9 @@ public final class AdminPagesMvc {
             matcher.init();
             final CsrfFilter csrfFilter = new CsrfFilter(csrfTokens);
             csrfFilter.setRequireCsrfProtectionMatcher(matcher);
+            // The tests send the token as the session has it. Spring Security 6 masks it by
+            // default.
+            csrfFilter.setRequestHandler(new CsrfTokenRequestAttributeHandler());
             mockMvc = MockMvcBuilders.webAppContextSetup(context).addFilters(csrfFilter).build();
         }
         return mockMvc;
