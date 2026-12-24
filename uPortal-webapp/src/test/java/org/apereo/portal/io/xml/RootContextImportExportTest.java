@@ -16,6 +16,7 @@ package org.apereo.portal.io.xml;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
@@ -45,6 +46,7 @@ import org.apereo.portal.groups.RDBMEntityGroupStore;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
+import org.apereo.portal.portlet.registry.IPortletTypeRegistry;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
@@ -382,6 +384,65 @@ public class RootContextImportExportTest {
             importData(group("hall", "second", "<literal>bob</literal>"));
             assertEquals(Arrays.asList("Hall first [amy]", "hall second [bob]"), groups("hall"));
         }
+    }
+
+    /**
+     * A portlet type goes in and is exported, a second import changes its URI, and the first file
+     * imported again puts the first URI back. The URI is a value a real type carries.
+     */
+    @Test
+    public void aPortletTypeExportedFileReimports() throws Exception {
+        importData(portletType("RoundTripType", "https://example.org/round-trip-a"));
+        exportedFileReimports(
+                "portlet-type",
+                portletTypeId("RoundTripType"),
+                portletType("RoundTripType", "https://example.org/round-trip-b"),
+                "https://example.org/round-trip-a",
+                "https://example.org/round-trip-b");
+    }
+
+    /** A portlet type is exported by its numeric id, which the import generates. */
+    private static String portletTypeId(String name) {
+        return Integer.toString(
+                context.getBean(IPortletTypeRegistry.class).getPortletType(name).getId());
+    }
+
+    private static String portletType(String name, String uri) {
+        return "<portlet-type xmlns=\"https://source.jasig.org/schemas/uportal/io/portlet-type\""
+                + " version=\"4.0\"><name>"
+                + name
+                + "</name><description>a type for the round-trip test</description><uri>"
+                + uri
+                + "</uri></portlet-type>";
+    }
+
+    private static String exportToFile(String typeId, String dataId) throws Exception {
+        final File directory = PORTAL_HOME.newFolder();
+        context.getBean(IPortalDataHandlerService.class).exportData(typeId, dataId, directory);
+        try (Stream<Path> files = Files.walk(directory.toPath())) {
+            final Path only = files.filter(Files::isRegularFile).findFirst().get();
+            return new String(Files.readAllBytes(only), StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * Checks that the exported file imports, not only that two exports match: the caller has
+     * imported A, this exports it (first), imports a different file B, exports again and checks the
+     * export changed to B and no longer has A, then imports first and checks the export is first
+     * again. An import that did nothing would leave B in place and fail the last check.
+     */
+    private void exportedFileReimports(
+            String typeId, String dataId, String fileB, String valueA, String valueB)
+            throws Exception {
+        final String first = exportToFile(typeId, dataId);
+        assertTrue(first, first.contains(valueA));
+        importData(fileB);
+        final String afterB = exportToFile(typeId, dataId);
+        assertNotEquals(first, afterB);
+        assertTrue(afterB, afterB.contains(valueB));
+        assertFalse(afterB, afterB.contains(valueA));
+        importData(first);
+        assertEquals(first, exportToFile(typeId, dataId));
     }
 
     private static String group(String name, String description, String members) {
