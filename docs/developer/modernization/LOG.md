@@ -3261,6 +3261,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I761 | Groups | If SmartLDAP's first tree of groups couldn't be built, each look-up of a group built it again. While the directory didn't answer, each sign-in waited for several timeouts. | **Fixed** in landing 40: after a failure the store waits 10 seconds before the next try (`groupsTreeFailurePauseSeconds`), and a request doesn't wait for it. |
 | MOD-I762 | Layout | The owner of a fragment without an audience got an error for each saved change, although it was stored. An import of the owner's layout failed. 5.17.9 has the same code. | **Fixed** in landing 41. |
 | MOD-I763 | Layout | One fragment that couldn't be loaded kept all users from renaming tabs of the fragments after it. 5.17.9 has the same code. | **Fixed** in landing 41. (`notes/fragment-switched-off-or-broken.md`) |
+| MOD-I764 | Sign-in | A browser without a session cookie that signs in through the address `/Login?userName=…` has its password checked twice, before and after the cookie check. With PBKDF2 each check takes about 0.2 s. 5.17 has the same order of filters. CAS isn't affected. | Open, low. |
+| MOD-I765 | Emergency alert | The portlet (NotificationPortlet, `jquery.notice.js`) sends a synchronous request while a page loads. Firefox drops a key that is pressed meanwhile. The Firefox run of landing 40 lost an Enter key in the search box that way. | Open, low. The fix belongs in NotificationPortlet. The browser test waits. |
 
 ## Open questions
 
