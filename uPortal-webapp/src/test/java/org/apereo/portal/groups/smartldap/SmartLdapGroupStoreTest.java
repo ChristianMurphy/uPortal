@@ -1,0 +1,285 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.groups.smartldap;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
+
+import com.unboundid.ldap.listener.InMemoryDirectoryServer;
+import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
+import com.unboundid.ldap.sdk.Attribute;
+import com.unboundid.ldap.sdk.Entry;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+import org.apereo.portal.EntityTypes;
+import org.apereo.portal.groups.EntityImpl;
+import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IGroupMember;
+import org.apereo.portal.security.IPerson;
+import org.apereo.portal.spring.locator.ApplicationContextLocator;
+import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.services.persondir.IPersonAttributeDao;
+import org.apereo.services.persondir.IPersonAttributes;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.Timeout;
+import org.mockito.MockedStatic;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.ldap.core.support.LdapContextSource;
+import org.springframework.test.util.ReflectionTestUtils;
+
+/**
+ * SmartLdap reads a tree of groups from an LDAP directory and lets the portal use them. The test
+ * builds the tree from an in-memory directory with the real search and attributes mapper.
+ *
+ * <p>A group's key is the value of its {@code groupKey} attribute, and a group names its children
+ * by their keys in the {@code member} attribute. A person's groups come from a {@code memberOf}
+ * attribute, which the person-directory provides.
+ *
+ * <p>Building a group needs the portal's application context for a cache and the entity types, so
+ * the test stands in for both.
+ */
+public class SmartLdapGroupStoreTest {
+
+    /** No test may hang the build if a directory never answers. */
+    @Rule public final Timeout perTest = Timeout.seconds(30);
+
+    private static final String BASE = "ou=groups,dc=example,dc=edu";
+
+    private InMemoryDirectoryServer directory;
+    private GenericApplicationContext context;
+    private MockedStatic<ApplicationContextLocator> applicationContext;
+    private MockedStatic<EntityTypesLocator> entityTypes;
+    private IPersonAttributeDao personAttributeDao;
+
+    @Before
+    public void setUp() {
+        context = new GenericApplicationContext();
+        context.getBeanFactory().registerSingleton("cacheManager", new ConcurrentMapCacheManager());
+        context.refresh();
+        applicationContext = mockStatic(ApplicationContextLocator.class);
+        applicationContext
+                .when(ApplicationContextLocator::getApplicationContext)
+                .thenReturn(context);
+
+        final EntityTypes types = mock(EntityTypes.class);
+        when(types.getEntityIDFromType(IPerson.class)).thenReturn(Integer.valueOf(1));
+        entityTypes = mockStatic(EntityTypesLocator.class);
+        entityTypes.when(EntityTypesLocator::getEntityTypes).thenReturn(types);
+
+        personAttributeDao = mock(IPersonAttributeDao.class);
+    }
+
+    @After
+    public void tearDown() {
+        if (entityTypes != null) {
+            entityTypes.close();
+        }
+        if (applicationContext != null) {
+            applicationContext.close();
+        }
+        if (context != null) {
+            context.close();
+        }
+        if (directory != null) {
+            directory.shutDown(true);
+        }
+    }
+
+    @Test
+    public void aGroupListsItsMemberGroups() throws Exception {
+        final SmartLdapGroupStore store =
+                store(
+                        group("everyone", key("staff"), key("teachers")),
+                        group("staff"),
+                        group("teachers"));
+
+        assertEquals(
+                new HashSet<>(Arrays.asList(key("staff"), key("teachers"))),
+                memberKeys(store, "everyone"));
+        assertTrue(memberKeys(store, "staff").isEmpty());
+    }
+
+    @Test
+    public void aGroupInAGroupReachesTheTopThroughItsParents() throws Exception {
+        final SmartLdapGroupStore store =
+                store(
+                        group("everyone", key("teachers")),
+                        group("teachers", key("math")),
+                        group("math"));
+
+        final Set<String> parents = parentKeys(store, store.find(key("math")));
+        assertTrue(parents.contains(key("teachers")));
+        assertTrue(parents.contains(key("everyone")));
+    }
+
+    @Test
+    public void aCircularReferenceDoesNotLoop() throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("loopA", key("loopB")), group("loopB", key("loopA")));
+
+        assertNotNull(store.find(key("loopA")));
+        assertNotNull(store.find(key("loopB")));
+        // Walking the parents of either one ends rather than looping forever
+        parentKeys(store, store.find(key("loopA")));
+        parentKeys(store, store.find(key("loopB")));
+    }
+
+    @Test
+    public void aMemberThatIsNotInTheDirectoryIsLeftOut() throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("team", key("ghost"), key("real")), group("real"));
+
+        assertEquals(Collections.singleton(key("real")), memberKeys(store, "team"));
+    }
+
+    @Test
+    public void aKeyWithACommaOrBackslashIsKept() throws Exception {
+        final String odd = "cn=Smith\\, John \\\\ Co," + BASE;
+        final SmartLdapGroupStore store = store(group("parent", odd), oddGroup(odd));
+
+        assertNotNull(store.find(odd));
+        assertEquals(Collections.singleton(odd), memberKeys(store, "parent"));
+    }
+
+    @Test
+    public void aPersonsGroupsComeFromTheMemberOfAttribute() throws Exception {
+        final java.util.Map<String, java.util.List<Object>> personAttributes =
+                new java.util.HashMap<>();
+        personAttributes.put("username", Collections.singletonList((Object) "alice"));
+        personAttributes.put("memberOf", Collections.singletonList((Object) key("staff")));
+        final IPersonAttributes attributes = mock(IPersonAttributes.class);
+        when(attributes.getAttributes()).thenReturn(personAttributes);
+        when(personAttributeDao.getPerson(eq("alice"), any())).thenReturn(attributes);
+
+        final SmartLdapGroupStore store = store(group("everyone", key("staff")), group("staff"));
+
+        final Set<String> groups = parentKeys(store, new EntityImpl("alice", IPerson.class));
+        assertTrue(groups.contains(key("staff")));
+        assertTrue(groups.contains(key("everyone")));
+    }
+
+    @Test
+    public void aRefreshThatFailsKeepsTheGroupsFromBefore() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff"));
+        assertNotNull(store.find(key("staff")));
+
+        // The directory is gone, and the next refresh is due
+        directory.shutDown(true);
+        ReflectionTestUtils.setField(store, "lastTreeRefreshTime", Long.valueOf(0L));
+
+        // The failed rebuild runs in the background, so the old tree still answers
+        assertNotNull(store.find(key("staff")));
+    }
+
+    /*
+     * Helpers.
+     */
+
+    private Set<String> memberKeys(SmartLdapGroupStore store, String cn) {
+        return new HashSet<>(Arrays.asList(store.findMemberGroupKeys(store.find(key(cn)))));
+    }
+
+    private Set<String> parentKeys(SmartLdapGroupStore store, IGroupMember member) {
+        final Set<String> keys = new HashSet<>();
+        for (Iterator<?> it = store.findParentGroups(member); it.hasNext(); ) {
+            final IEntityGroup group = (IEntityGroup) it.next();
+            if (group != null) {
+                keys.add(group.getLocalKey());
+            }
+        }
+        return keys;
+    }
+
+    private String key(String cn) {
+        return "cn=" + cn + "," + BASE;
+    }
+
+    private Entry group(String cn, String... memberKeys) {
+        final List<Attribute> attributes = new ArrayList<>();
+        attributes.add(new Attribute("objectClass", "uportalGroup"));
+        attributes.add(new Attribute("cn", cn));
+        attributes.add(new Attribute("groupKey", key(cn)));
+        if (memberKeys.length > 0) {
+            attributes.add(new Attribute("member", memberKeys));
+        }
+        return new Entry(key(cn), attributes);
+    }
+
+    /** A group whose key holds the odd characters; its directory entry keeps a plain name. */
+    private Entry oddGroup(String oddKey) {
+        return new Entry(
+                "cn=odd," + BASE,
+                new Attribute("objectClass", "uportalGroup"),
+                new Attribute("cn", "odd"),
+                new Attribute("groupKey", oddKey));
+    }
+
+    private SmartLdapGroupStore store(Entry... groups) throws Exception {
+        final InMemoryDirectoryServerConfig config =
+                new InMemoryDirectoryServerConfig("dc=example,dc=edu");
+        config.setSchema(null);
+        config.addAdditionalBindCredentials("cn=portal", "portal");
+        directory = new InMemoryDirectoryServer(config);
+        directory.add("dn: dc=example,dc=edu", "objectClass: domain", "dc: example");
+        directory.add("dn: " + BASE, "objectClass: organizationalUnit", "ou: groups");
+        for (Entry group : groups) {
+            directory.add(group);
+        }
+        directory.startListening();
+
+        final LdapContextSource source = new LdapContextSource();
+        source.setUrl("ldap://localhost:" + directory.getListenPort());
+        source.setUserDn("cn=portal");
+        source.setPassword("portal");
+        source.afterPropertiesSet();
+
+        final SimpleAttributesMapper mapper = new SimpleAttributesMapper();
+        mapper.setKeyAttributeName("groupKey");
+        mapper.setGroupNameAttributeName("cn");
+        mapper.setMembershipAttributeName("member");
+
+        final SmartLdapGroupStore store = new SmartLdapGroupStore();
+        store.setLdapContext(source);
+        store.setBaseGroupDn(BASE);
+        store.setFilter("(objectClass=uportalGroup)");
+        store.setAttributesMapper(mapper);
+        store.setMemberOfAttributeName("memberOf");
+        store.setGroupsTreeRefreshIntervalSeconds(900);
+        ReflectionTestUtils.setField(store, "personAttributeDao", personAttributeDao);
+
+        // Build the tree on this thread, where the application-context stand-in applies. The store
+        // builds it in a worker thread, which the thread-local stand-in would not reach.
+        final Object tree = ReflectionTestUtils.invokeMethod(store, "buildGroupsTree");
+        ReflectionTestUtils.setField(store, "groupsTree", tree);
+        ReflectionTestUtils.setField(
+                store, "lastTreeRefreshTime", Long.valueOf(System.currentTimeMillis()));
+        return store;
+    }
+}
