@@ -2343,6 +2343,16 @@ and the portlets on the user's own tabs had no match. Importing such a file then
 preferences. Exports now list both, and their import restores both. Files exported from 5.17
 still lack the preferences of the user's own portlets.
 
+A portlet that isn't on the layout, such as one the user opened by its address, can have preferences
+too. An export leaves them out with a warning, and an import no longer deletes them. In 5.17
+`dataExport` stopped at such a user, and an import in the browser deleted them.
+
+## A data export goes on after a failure
+
+When `dataExport` can't export an item, it logs the failure and goes on with the other items and types. At
+the end it still fails, with the number of failures for each type. It used to stop after the
+type with the failure.
+
 ## A data export no longer adds default profiles
 
 An export of the layouts used to store a `default` profile for every user without one, as a copy of
