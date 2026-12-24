@@ -33,6 +33,7 @@ import org.springframework.data.redis.connection.RedisSentinelConfiguration;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.session.data.redis.config.annotation.web.http.EnableRedisIndexedHttpSession;
 
 @Configuration
@@ -89,6 +90,12 @@ public class RedisSessionConfig {
             clientConfiguration.commandTimeout(Duration.ofMillis(this.redisTimeout));
         }
         return new LettuceConnectionFactory(configuration, clientConfiguration.build());
+    }
+
+    /** Spring Session calls the session listeners that are beans, but not those of web.xml. */
+    @Bean
+    public HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     private RedisClusterConfiguration createClusterConfiguration() {
