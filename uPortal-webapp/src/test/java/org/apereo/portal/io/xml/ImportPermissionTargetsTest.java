@@ -175,7 +175,9 @@ public class ImportPermissionTargetsTest {
                                         StandardCharsets.UTF_8));
                 Statement statement = database.createStatement()) {
             for (String line = schema.readLine(); line != null; line = schema.readLine()) {
-                if (line.matches("create (table|sequence) .*")) {
+                // MariaDB, MySQL and SQL Server keep the sequences in tables that the export seeds
+                // with an insert; run those too so the generators have a value to read.
+                if (line.matches("create (table|sequence) .*") || line.matches("insert into .*")) {
                     statement.execute(line);
                 }
             }
