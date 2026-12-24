@@ -65,7 +65,8 @@ public class JpaPortalEventStoreTest extends BaseRawEventsJpaDaoTest {
     @Test
     public void readsStoredEventsOnce() throws Exception {
         final List<PortalEvent> stored = generateEvents();
-        final Instant start = Instant.ofEpochMilli(stored.get(0).getTimestamp() - 1);
+        // MariaDB and MySQL store the time of an event in whole seconds
+        final Instant start = Instant.ofEpochMilli(stored.get(0).getTimestamp()).minusSeconds(1);
         final Instant end = Instant.now().plus(1, ChronoUnit.DAYS);
         final List<Long> times =
                 stored.stream().map(PortalEvent::getTimestamp).collect(Collectors.toList());
