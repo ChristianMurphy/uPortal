@@ -32,6 +32,7 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -612,10 +613,17 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
 
             // Import the data files
             for (final PortalDataKey portalDataKey : this.dataKeyImportOrder) {
-                final Queue<Resource> files = dataToImport.remove(portalDataKey);
-                if (files == null) {
+                final Queue<Resource> scannedFiles = dataToImport.remove(portalDataKey);
+                if (scannedFiles == null) {
                     continue;
                 }
+
+                // The scan returns the files in the order of the file system. Sorted by path, the
+                // same data gets the same ids on every server. Ids can still vary with more files
+                // of one type than the queue of the thread pool holds (500 by default), because
+                // the pool then starts more threads.
+                final List<Resource> files = new ArrayList<>(scannedFiles);
+                files.sort(Comparator.comparing(ResourceUtils::getResourceUri));
 
                 final Queue<ImportFuture<?>> importFutures = new LinkedList<>();
                 final List<FutureHolder<?>> failedFutures = new LinkedList<>();
@@ -624,9 +632,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
                 logger.info("Importing {} files of type {}", fileCount, portalDataKey);
                 reportWriter.println(portalDataKey + "," + fileCount);
 
-                while (!files.isEmpty()) {
-                    final Resource file = files.poll();
-
+                for (final Resource file : files) {
                     // Check for completed futures on every iteration, needed to fail as fast as
                     // possible on an import exception
                     final List<FutureHolder<?>> newFailed =
