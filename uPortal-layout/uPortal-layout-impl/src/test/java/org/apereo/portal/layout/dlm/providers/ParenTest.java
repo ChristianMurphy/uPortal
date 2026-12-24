@@ -53,6 +53,17 @@ public class ParenTest extends TestCase {
         assertTrue("false should make true", notParen.isApplicable(p));
     }
 
+    /** Databases of uPortal 5 store the type as its position. */
+    public void testTypeIsStoredAsItsPosition() {
+        final Paren.TypeColumnConverter converter = new Paren.TypeColumnConverter();
+        assertEquals(Integer.valueOf(0), converter.convertToDatabaseColumn(Paren.Type.OR));
+        assertEquals(Integer.valueOf(1), converter.convertToDatabaseColumn(Paren.Type.AND));
+        assertEquals(Integer.valueOf(2), converter.convertToDatabaseColumn(Paren.Type.NOT));
+        assertNull(converter.convertToDatabaseColumn(null));
+        assertEquals(Paren.Type.NOT, converter.convertToEntityAttribute(2));
+        assertNull(converter.convertToEntityAttribute(null));
+    }
+
     private static class NoUsersEvaluatorFactory extends Evaluator {
 
         @Override
