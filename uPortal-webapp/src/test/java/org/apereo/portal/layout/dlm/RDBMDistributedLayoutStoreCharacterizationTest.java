@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -81,9 +82,11 @@ import org.apereo.portal.i18n.ILocaleStore;
 import org.apereo.portal.io.xml.layout.LayoutExporter;
 import org.apereo.portal.jdbc.IDatabaseMetadata;
 import org.apereo.portal.layout.IStylesheetUserPreferencesService;
+import org.apereo.portal.layout.IUserLayoutHelper;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.layout.PortletSubscribeIdResolver;
 import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
+import org.apereo.portal.layout.UserLayoutHelperImpl;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.dlm.providers.AttributeEvaluator;
@@ -121,6 +124,7 @@ import org.apereo.portal.user.IUserInstanceManager;
 import org.apereo.portal.utils.MapPopulator;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.Tuple;
+import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
 import org.apereo.portal.xml.XmlUtilities;
 import org.apereo.portal.xml.xpath.XPathOperations;
 import org.apereo.services.persondir.IPersonAttributeDao;
@@ -131,6 +135,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.function.ThrowingRunnable;
 import org.junit.runner.RunWith;
+import org.mockito.Mockito;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -3829,6 +3834,87 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertFalse(name + " holds the session's monitor while it waits", holdsTheSession);
     }
 
+    /**
+     * A layout without its root folder can't be shown, so the sign-in resets it. The user signs in
+     * with the default layout, and loses nothing else.
+     */
+    @Test
+    public void aLayoutWithoutARootFolderIsResetAtTheSignIn() throws Exception {
+        importAll();
+        final IPerson newbie = person("newbie", NEWBIE);
+        final List<String> defaultTabs =
+                tabNames(signIn(newbie, profile(newbie)).getUserLayoutDOM());
+        breakRootFolder(ZOE);
+
+        final DistributedLayoutManager manager = zoesSession();
+
+        assertEquals(defaultTabs, tabNames(manager.getUserLayoutDOM()));
+        assertEquals(
+                "root",
+                manager.getUserLayoutDOM()
+                        .getElementById(manager.getRootFolderId())
+                        .getAttribute("type"));
+        assertEquals(List.of(0), layoutIds(ZOE));
+        Mockito.verify(userIdentityStore, never()).removePortalUID(anyInt());
+        Mockito.verify(userIdentityStore, never()).removePortalUID(anyString());
+
+        assertEquals("the next sign-in", defaultTabs, tabNames(zoesSession().getUserLayoutDOM()));
+    }
+
+    /** The profiles of a user share one layout, and it is read by the id in any of them. */
+    @Test
+    public void aBrokenLayoutIsResetInAllProfilesOfTheUser() throws Exception {
+        importAll();
+        zoesSession();
+        saveTheLayoutUnderAnotherProfile(ZOE);
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE USER_ID = ?", ZOE);
+        breakRootFolder(ZOE);
+
+        zoesSession().getRootFolderId();
+
+        assertEquals(List.of(0, 0), layoutIds(ZOE));
+    }
+
+    /** What the user changes after the reset is saved, and the broken layout is gone. */
+    @Test
+    public void theLayoutAfterAResetCanBeChanged() throws Exception {
+        importAll();
+        breakRootFolder(ZOE);
+        final DistributedLayoutManager manager = zoesSession();
+
+        addTab(manager, "After the reset");
+        manager.saveUserLayout();
+
+        final List<String> tabs = tabNames(zoesSession().getUserLayoutDOM());
+        assertTrue(tabs.toString(), tabs.contains("After the reset"));
+    }
+
+    private void breakRootFolder(int userId) {
+        assertEquals(
+                1,
+                jdbc.update(
+                        "UPDATE UP_LAYOUT_STRUCT SET TYPE = 'regular'"
+                                + " WHERE USER_ID = ? AND TYPE = 'root'",
+                        userId));
+    }
+
+    private List<Integer> layoutIds(int userId) {
+        return jdbc.queryForList(
+                "SELECT LAYOUT_ID FROM UP_USER_PROFILE WHERE USER_ID = ?", Integer.class, userId);
+    }
+
+    /** The portal's own, but for the cache, which is this test's. */
+    private IUserLayoutHelper userLayoutHelper() {
+        final UserLayoutHelperImpl helper = new UserLayoutHelperImpl();
+        helper.setDataSource(dataSource);
+        helper.setUserIdentityStore(userIdentityStore);
+        helper.setUserLayoutStore(store);
+        helper.setStylesheetDescriptorDao(stylesheetDescriptorDao);
+        helper.setStylesheetUserPreferencesDao(stylesheetUserPreferencesDao);
+        helper.setUsernameTaggedCacheEntryPurger(mock(UsernameTaggedCacheEntryPurger.class));
+        return helper;
+    }
+
     /** A new session of zoe: a layout manager wired as the portal's prototype bean, signed in */
     private DistributedLayoutManager signIn(IUserProfile profile) throws Exception {
         return signIn(person("fixture-zoe", ZOE), profile);
@@ -3838,6 +3924,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final DistributedLayoutManager manager = new DistributedLayoutManager(person, profile);
         manager.setAuthorizationService(authorizationService);
         manager.setUserIdentityStore(userIdentityStore);
+        manager.setUserLayoutHelper(userLayoutHelper());
         manager.setXpathOperations(xPathOperations);
         manager.setXmlUtilities(xmlUtilities);
         manager.setLayoutCachingService(layoutCachingService);
