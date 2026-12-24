@@ -2038,6 +2038,13 @@ from each other, and their times add up: 300 s and 300 s for the groups, 300 s a
 answers. The old answer can stay for up to 1080 s (18 minutes) on that node, and up to 300 s longer
 for each group between the person and the group with the permission.
 
+**A group file changes only the group with exactly its name.** MariaDB, MySQL and SQL Server ignore case
+by default. There, a file for `students` replaced the members of `Students`, and the import reported
+success. It is refused now, with both names in the message. If the database has both groups, a file
+changes its own one, and the export writes a file for each. A member group (`<group>`) needs its exact
+name too, so correct files that name it in other case. Where the database tells the names apart, nothing
+changes.
+
 **A search for a group shows a change at once.** A search kept its result for 300 s, also when a
 group in it was deleted. After an import that made a new group of the same name, the search in the
 REST API answered 500 until then. The results are now removed whenever a group is saved, imported

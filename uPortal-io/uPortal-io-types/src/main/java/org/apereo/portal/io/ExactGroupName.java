@@ -1,0 +1,82 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.io;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.Function;
+import javax.sql.DataSource;
+import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IGroupConstants;
+import org.apereo.portal.services.GroupService;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+/**
+ * Finds the groups of an import file by exactly their name. MariaDB, MySQL and SQL Server take
+ * "staff" and "Staff" for the same, so a file for one group would replace the other.
+ */
+public final class ExactGroupName {
+
+    /** No group has this ID. */
+    private static final int NONE = -1;
+
+    private ExactGroupName() {}
+
+    /**
+     * @return the ID of the local group, or -1 if the import may create it
+     * @throws IllegalArgumentException if the database takes the name for that of another group
+     */
+    public static int findId(DataSource portalDb, Object entityTypeId, String name) {
+        final List<Object[]> found =
+                new JdbcTemplate(portalDb)
+                        .query(
+                                "SELECT GROUP_ID, GROUP_NAME FROM UP_GROUP WHERE ENTITY_TYPE_ID = ?"
+                                        + " AND GROUP_NAME = ? ORDER BY GROUP_ID",
+                                (row, i) -> new Object[] {row.getInt(1), row.getString(2)},
+                                Integer.valueOf(entityTypeId.toString()),
+                                name);
+        final List<Object[]> exact = exact(found, group -> (String) group[1], name);
+        if (exact.isEmpty() && !found.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "The database can't tell the group '"
+                            + name
+                            + "' from '"
+                            + found.get(0)[1]
+                            + "', which exists. Rename one of them.");
+        }
+        return exact.isEmpty() ? NONE : (Integer) exact.get(0)[0];
+    }
+
+    /** The groups of every store that have this name */
+    public static EntityIdentifier[] search(String name, Class<?> leafType) {
+        final EntityIdentifier[] found =
+                GroupService.searchForGroups(name, IGroupConstants.SearchMethod.DISCRETE, leafType);
+        return exact(Arrays.asList(found), ExactGroupName::nameOf, name)
+                .toArray(new EntityIdentifier[0]);
+    }
+
+    private static String nameOf(EntityIdentifier found) {
+        final IEntityGroup group = GroupService.findGroup(found.getKey());
+        return group == null ? null : group.getName();
+    }
+
+    private static <T> List<T> exact(List<T> found, Function<T, String> nameOf, String name) {
+        final List<T> exact = new ArrayList<>(found);
+        exact.removeIf(group -> !name.equals(nameOf.apply(group)));
+        return exact;
+    }
+}

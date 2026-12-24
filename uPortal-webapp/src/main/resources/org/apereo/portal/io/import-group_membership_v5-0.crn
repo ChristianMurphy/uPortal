@@ -50,12 +50,14 @@
             <attribute key="GROUP_NAME">${valueOf(name)}</attribute>
             <subtasks>
                 <with-attribute key="ENTITY_TYPE_ID" value="${crn(lookup-entity_type_id.crn)}">
+                <!-- Before any change:  this stops the import if the database takes the name for another group's -->
+                <with-attribute key="GROUP_ID" value="${groovy(org.apereo.portal.io.ExactGroupName.findId(SqlAttributes.DATA_SOURCE, ENTITY_TYPE_ID, GROUP_NAME))}">
                     <sql-transaction>
                         <sql-upsert>
                             <update-statement>
                                 UPDATE up_group
                                 SET creator_id = ?, description = ?
-                                WHERE entity_type_id = ? AND group_name = ?
+                                WHERE group_id = ?
                             </update-statement>
                             <insert-statement>
                                 INSERT INTO up_group(creator_id, description, entity_type_id, group_name, group_id)
@@ -64,8 +66,7 @@
 
                             <update-parameter value="${CREATOR}"/>
                             <update-parameter value="${DESCRIPTION}"/>
-                            <update-parameter value="${ENTITY_TYPE_ID}"/>
-                            <update-parameter value="${GROUP_NAME}"/>
+                            <update-parameter value="${GROUP_ID}"/>
 
                             <insert-parameter value="${CREATOR}"/>
                             <insert-parameter value="${DESCRIPTION}"/>
@@ -78,6 +79,7 @@
                     <groovy>
                         <script>org.apereo.portal.groups.RDBMEntityGroupStore.forgetSearches()</script>
                     </groovy>
+                </with-attribute>
                 </with-attribute>
             </subtasks>
         </with>
@@ -109,7 +111,7 @@
                              so caches get cleared and replicated to other nodes. 
                              Import/Export function, thus the group search is case sensitive. -->
                         <with>
-                            <attribute key="group">${groovy(org.apereo.portal.services.GroupService.findGroup(org.apereo.portal.services.GroupService.searchForGroups(GROUP_NAME, org.apereo.portal.groups.IGroupConstants.SearchMethod.DISCRETE, Class.forName(ENTITY_TYPE_NAME))[0].key))}</attribute>
+                            <attribute key="group">${groovy(org.apereo.portal.services.GroupService.findGroup(org.apereo.portal.io.ExactGroupName.search(GROUP_NAME, Class.forName(ENTITY_TYPE_NAME))[0].key))}</attribute>
                             <subtasks>
                                 <groovy>
                                     <script>
