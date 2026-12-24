@@ -27,6 +27,9 @@ threads and the 100 database connections. Then pages failed that need nothing fr
 * **The LDAP pool.** With `maxTotalPerKey`, commons-pool 2.13.1 ignores the wait limit of 1 second as long
   as another caller is opening a connection. With `maxTotal` it keeps to it, so `pool.maxActive` sets that
   now.
+* **Idle connections.** The pool tests them one after the other before it opens a new one, and each test
+  waited for the read timeout. `SilentDirectoryValidator` waits for one of them. After that it gives up the
+  others without a test for 10 seconds. A new connection is always tested.
 
 ## Evidence
 
@@ -44,6 +47,10 @@ and 300 seconds to 90, so that every user needs the directory during the outage.
 
 The slow pages are those of the one request that asks, and of its user's other portlets.
 
+* With users one after the other, the first sign-in after the directory stopped answering took 24.1 seconds with
+  four idle connections: 5 seconds for each, and 3 for the bind on a new one. Now it takes 9.1 seconds. The
+  8.1 seconds in the load test fit one idle connection. Later sign-ins, each after the
+  pause, took about 4 seconds.
 * The log has one line when the source is left out and one when it answers again.
 * A person with two entries in the directory signed in again and again while 60 others did. All had their
   attributes within 1.2 seconds.
@@ -57,7 +64,9 @@ The slow pages are those of the one request that asks, and of its user's other p
 
 ## Limits
 
-* The first request after each pause still waits for the timeout.
+* The first request after each pause still waits for the timeout. If the pool has an idle connection, it
+  waits twice, up to 8 seconds. The second wait is for a new connection. It stays, because a firewall can
+  drop an idle connection without a word while the directory is fine.
 * If only one person's question is slow, and nobody else asks the source in that time, it is left out for 10
   seconds.
 * The pause is for sources of attributes. SmartLDAP and Grouper don't have it.

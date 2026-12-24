@@ -89,15 +89,20 @@
         </constructor-arg>
         <property name="contextSource" ref="defaultLdapContext_target"/>
         <property name="dirContextValidator">
-            <bean class="org.springframework.ldap.pool2.validation.DefaultDirContextValidator">
-                <property name="searchControls">
-                    <bean class="javax.naming.directory.SearchControls">
-                        <property name="searchScope"><util:constant static-field="javax.naming.directory.SearchControls.OBJECT_SCOPE" /></property>
-                        <property name="countLimit" value="1" />
-                        <property name="returningAttributes"><list><value>objectclass</value></list></property>
-                        <property name="timeLimit" value="500" />
+            <!-- Without it, a silent directory costs one read timeout for each idle connection -->
+            <bean class="org.apereo.portal.ldap.SilentDirectoryValidator">
+                <constructor-arg>
+                    <bean class="org.springframework.ldap.pool2.validation.DefaultDirContextValidator">
+                        <property name="searchControls">
+                            <bean class="javax.naming.directory.SearchControls">
+                                <property name="searchScope"><util:constant static-field="javax.naming.directory.SearchControls.OBJECT_SCOPE" /></property>
+                                <property name="countLimit" value="1" />
+                                <property name="returningAttributes"><list><value>objectclass</value></list></property>
+                                <property name="timeLimit" value="500" />
+                            </bean>
+                        </property>
                     </bean>
-                </property>
+                </constructor-arg>
             </bean>
         </property>
     </bean>

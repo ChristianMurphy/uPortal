@@ -2009,9 +2009,9 @@ waited 147 seconds. The new pool tests them side by side, and the last one waite
 | `ldap.defaultLdapContext.readTimeout`, for each answer | no limit | 5000 ms |
 | `ldap.defaultLdapContext.pool.maxIdle` | 32 | 4 |
 
-A sign-in can wait for several answers, because the pool tests each idle connection before it opens a
-new one. With the values above, that took at most 27 seconds in our measurements. When the time is up,
-the user signs in without the attributes from the directory.
+The first sign-in after the directory stops answering can wait twice, because the pool tests an idle
+connection before it opens a new one. With the values above, that takes 8 to 10 seconds. When the time is
+up, the user signs in without the attributes from the directory.
 
 After such a failure the portal doesn't ask the directory for attributes for 10 seconds, and other users
 don't wait for it. Then one request tries again. To change the time, set
@@ -2019,7 +2019,9 @@ don't wait for it. Then one request tries again. To change the time, set
 
 A site whose directory takes longer than 5 seconds for an answer needs a higher `readTimeout` in
 `uPortal.properties`, where `0` turns a limit off. SmartLDAP needs this too, if it uses
-`defaultLdapContext` and lists many groups.
+`defaultLdapContext` and lists many groups. Don't set `connectTimeout` to `0`, because Java also uses it
+for the answer to the portal's own login (bind). Without it, a silent directory isn't given up. An `LdapContextSource`
+of your own needs both timeouts in its `baseEnvironmentProperties`.
 
 `defaultLdapContext` is now a `PooledContextSource` from `org.springframework.ldap.pool2`. The other
 `ldap.defaultLdapContext.pool` properties keep their names and defaults. If your overlay has its own
