@@ -19,6 +19,7 @@ import java.io.Serializable;
 import java.util.Collection;
 import org.hibernate.ObjectNotFoundException;
 import org.hibernate.boot.Metadata;
+import org.hibernate.boot.spi.BootstrapContext;
 import org.hibernate.cache.spi.CacheImplementor;
 import org.hibernate.cache.spi.access.CollectionDataAccess;
 import org.hibernate.cache.spi.entry.CollectionCacheEntry;
@@ -53,9 +54,10 @@ public class StaleCollectionReloadIntegrator implements Integrator {
     @Override
     public void integrate(
             Metadata metadata,
-            SessionFactoryImplementor sessionFactory,
-            SessionFactoryServiceRegistry serviceRegistry) {
-        serviceRegistry
+            BootstrapContext bootstrapContext,
+            SessionFactoryImplementor sessionFactory) {
+        sessionFactory
+                .getServiceRegistry()
                 .getService(EventListenerRegistry.class)
                 .setListeners(EventType.INIT_COLLECTION, new StaleCollectionReloader());
     }

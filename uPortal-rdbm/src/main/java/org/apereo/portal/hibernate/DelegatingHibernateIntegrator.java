@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
 import org.hibernate.boot.Metadata;
+import org.hibernate.boot.spi.BootstrapContext;
 import org.hibernate.boot.spi.MetadataImplementor;
 import org.hibernate.dialect.Dialect;
 import org.hibernate.engine.config.spi.ConfigurationService;
@@ -66,8 +67,10 @@ public class DelegatingHibernateIntegrator implements Integrator {
     @Override
     public void integrate(
             Metadata metadata,
-            SessionFactoryImplementor sessionFactory,
-            SessionFactoryServiceRegistry serviceRegistry) {
+            BootstrapContext bootstrapContext,
+            SessionFactoryImplementor sessionFactory) {
+        final SessionFactoryServiceRegistry serviceRegistry =
+                (SessionFactoryServiceRegistry) sessionFactory.getServiceRegistry();
 
         final Object persistenceUnitName =
                 serviceRegistry
