@@ -291,28 +291,29 @@ the soffit closes them, as before. One limit is new: a render that waits for a f
 after 3 minutes, HttpClient 5's default. HttpClient 4 waited without a limit. The requests to the
 soffit carry HttpClient 5's `User-Agent` and `Accept-Encoding` headers.
 
-## Spring Framework 5.3
+## Spring Framework 6.2
 
 uPortal now runs on these versions:
 
 | Library | uPortal 5.17 | uPortal 6.0 |
 | --- | --- | --- |
-| Spring Framework | 4.3.30 | 5.3.39 |
-| Spring Security | 4.2.20 | 5.8.16 |
-| Spring Web Flow | 2.4.8 | 2.5.1 |
-| Spring Session | 1.3.5 | 2.7.4 |
-| Spring LDAP | 2.3.4 | 2.4.4 |
+| Spring Framework | 4.3.30 | 6.2.19 |
+| Spring Security | 4.2.20 | 6.5.11 |
+| Spring Web Flow | 2.4.8 | 3.0.2 |
+| Spring Session | 1.3.5 | 3.5.7 |
+| Spring LDAP | 2.3.4 | 3.3.8 |
 | Spring-WS | 2.1.2 | removed |
 
 Nothing in the portal used Spring-WS, so it is no longer in the web application. A portlet that
 needs it brings it in its own WAR.
 
-Spring Security 5.8 runs with the defaults of Spring Security 6. See
+The defaults of Spring Security 6 are on. See
 [Spring Security uses the defaults of version 6](#spring-security-uses-the-defaults-of-version-6).
 
 If your overlay or a portlet deployed inside the portal web application has its own Java code or
-Spring XML, check it against the Spring Framework 5 and Spring Security 5 migration notes. Spring 5
-removed, among others, Spring Portlet MVC (uPortal's own copy is described above), the
+Spring XML, check it against the migration notes of Spring Framework 5 and 6 and of Spring Security 5
+and 6. See also [The portal uses Jakarta EE](#the-portal-uses-jakarta-ee). Spring 5 removed,
+among others, Spring Portlet MVC (uPortal's own copy is described above), the
 `orm.hibernate3` package, `DefaultAnnotationHandlerMapping` and `AnnotationMethodHandlerAdapter`.
 
 ### Transaction interceptor and aggregation DAOs
@@ -324,12 +325,11 @@ removed, among others, Spring Portlet MVC (uPortal's own copy is described above
   `BaseAggregationDao<? extends T, K>`. A subclass that returns `BaseAggregationDao<T, K>` still
   compiles.
 * If your code injects an aggregation DAO, such as `LoginAggregationDao<LoginAggregation>`, change it
-  to `LoginAggregationDao<? extends LoginAggregation>`. Spring 5.3 accepts both, and a later Spring
-  finds a bean only for the second.
+  to `LoginAggregationDao<? extends LoginAggregation>`. Spring 6.2 finds a bean only for the second.
 
 ### URL suffixes under `/api`
 
-Spring 5.3 no longer adds a file extension to the paths it maps. A request for `/api/groups.json`
+Spring no longer adds a file extension to the paths it maps. A request for `/api/groups.json`
 or `/api/groups.xml` used to reach the controller mapped to `/api/groups`, and now answers 404 Not
 Found. Use the paths the controllers declare:
 
@@ -348,7 +348,7 @@ looks up the user `john.smith`. uPortal 5.17 cut the name at the dot and looked 
 ### Sessions stored in Redis
 
 * Sessions that Spring Session stored in Redis are lost at the upgrade, so everyone is signed out
-  once. They hold serialized Spring Security 4 objects, which Spring Security 5 can't read. Delete
+  once. They hold serialized Spring Security 4 objects, which Spring Security 6 can't read. Delete
   the `spring:session:*` keys when you upgrade. Sessions Tomcat saved to disk hold the same
   objects and are dropped too.
 * uPortal connects to Redis with Lettuce instead of Jedis. The `org.apereo.portal.session.redis.*`
@@ -385,6 +385,74 @@ declares `RequiredAnnotationBeanPostProcessor`.
   call `super.afterPropertiesSet()`, and it can't declare `throws Exception`.
 * `PortalRootPersonAttributeDao` takes its delegate in the constructor.
   `setDelegatePersonAttributeDao` is gone.
+
+## The portal uses Jakarta EE
+
+uPortal's own classes, and the libraries in its web application, use the `jakarta` packages in place
+of `javax`. The portal needs Tomcat 10.1 and doesn't start on Tomcat 9. The Portlet API stays in
+`javax.portlet`.
+
+Your own portlets don't have to change. uPortal-start converts their WARs, as
+[Portlet WARs are transformed from javax to jakarta](#portlet-wars-are-transformed-from-javax-to-jakarta)
+describes. It doesn't convert the uPortal overlay, so code that runs inside the portal's web
+application has to move.
+
+### Change your overlay's code
+
+| Before | Now |
+| --- | --- |
+| `javax.servlet`, `javax.el` | `jakarta.servlet`, `jakarta.el` |
+| `javax.persistence`, `javax.transaction` (without `javax.transaction.xa`) | `jakarta.persistence`, `jakarta.transaction` |
+| `javax.xml.bind` | `jakarta.xml.bind` |
+| `javax.mail`, `javax.activation` | `jakarta.mail`, `jakarta.activation` |
+| `@Resource`, `@PostConstruct` and `@PreDestroy` from `javax.annotation` | the same names in `jakarta.annotation` |
+| `org.jasig.cas.client` | `org.apereo.cas.client` |
+| `org.jvnet.jaxb2_commons` | `org.jvnet.jaxb` |
+| `org.thymeleaf.spring5` | `org.thymeleaf.spring6` |
+
+These names stay: `javax.portlet`, `javax.ccpp`, `javax.sql`, `javax.naming`, `javax.cache` and the
+other packages of the JDK. Look for the old names in Java, in JSPs and tag files, in
+Spring XML and `persistence.xml`, and in properties that hold a class name. uPortal used the script `.claude/modernization/jakarta/rename.sh` for
+its own code. It works on any Git checkout, such as your overlay's. Commit first, run it, and read
+the diff.
+
+Some old names fail without a message. Spring ignores `@PostConstruct` and `@Resource` from
+`javax.annotation` when that API isn't in the web application, and Hibernate ignores a class with
+the `javax.persistence` annotations.
+
+### Your own `web.xml`, `securityContext.xml` and `persistence.xml`
+
+* Take over the new root elements of `web.xml`, `persistence.xml` and `orm.xml`, or run the script.
+* A `web.xml` of your own needs the filter `apiTrailingSlashFilter`. Its mapping comes after the one
+  of `springSecurityFilterChain`. Without the filter, API addresses that end in a slash, such as
+  `/api/groups/`, answer 404.
+* If you replace `securityContext.xml`, use the new class names of the CAS client.
+
+### Libraries
+
+* uPortal stays on Hibernate 5.6. Its artifacts are now `hibernate-core-jakarta` and
+  `hibernate-jpamodelgen-jakarta`. A dependency of your overlay that asks for `hibernate-core`
+  puts the classes in the web application twice, so exclude it.
+* `org.eclipse.angus:angus-mail` replaces `javax.mail:mail`.
+* The Jakarta Tags replace JSTL 1.1. JSPs keep their `http://java.sun.com/jsp/jstl/...` addresses.
+* The Servlet, JSP and EL APIs come from Tomcat. Don't put them in the web application.
+
+### What else changes
+
+* The request and response wrappers of uPortal and Pluto no longer have the methods that Servlet 6
+  removed: `encodeUrl`, `encodeRedirectUrl`, `setStatus` with a message, `getRealPath` on the
+  request and `isRequestedSessionIdFromUrl`. A portlet that calls one fails with
+  `NoSuchMethodError`. Use `encodeURL`, `encodeRedirectURL`, `setStatus(int)` or `sendError`,
+  `getServletContext().getRealPath` and `isRequestedSessionIdFromURL`.
+* A subclass of `DialectAwareTransactionInterceptor` overrides
+  `determineTransactionManager(TransactionAttribute, Class)`.
+* **CC/PP is gone.** The API (`javax.ccpp`) has no Jakarta release. If you added a CC/PP library, remove
+  it. The request attribute `PortletRequest.CCPP_PROFILE` is always null, as it was without a library.
+  `CCPPProfileService` is gone from Pluto's container API, and `cCPPProfileService` from the
+  portal's beans.
+* An address with a doubled slash or a `;` in its path answers 400 where 5.17 answered 500.
+* The message of a nested Spring exception no longer has the message of its cause. Code of yours that
+  logs `getMessage()` alone should log the exception itself.
 
 ## The portal needs Java 21
 
@@ -1562,9 +1630,9 @@ If you customized any of the following, adapt it before you upgrade:
   declares it.
 * **Javassist.** Hibernate builds its proxies with Byte Buddy now, and the portal no longer adds
   `org.javassist:javassist`. An overlay that uses Javassist itself needs to declare it.
-* **The JPA API.** The web application contains `javax.persistence:javax.persistence-api` 2.2
+* **The JPA API.** The web application contains `jakarta.persistence:jakarta.persistence-api` 3.0
   in place of `hibernate-jpa-2.1-api`.
-* **JAXB.** The web application keeps one JAXB runtime, `com.sun.xml.bind:jaxb-impl` 2.3.3.
+* **JAXB.** The web application keeps one JAXB runtime, `com.sun.xml.bind:jaxb-impl` 4.0.
   The build excludes the `org.glassfish.jaxb:jaxb-runtime` that Hibernate 5.6 asks for, because
   its classes are the same ones.
 * **`hibernate.ejb.cfgfile`.** uPortal's `persistence.xml` uses the newer name,
@@ -2033,7 +2101,7 @@ The check is the filter `replacedSessionFilter` in uPortal's `web.xml`, right af
 
 ## Spring Security uses the defaults of version 6
 
-Spring Security 5.8 can run with the defaults of version 6, and uPortal now does. Check these
+uPortal runs Spring Security 6 with its defaults. Check these
 points if you changed `securityContext.xml`, or if your overlay has filters or controllers of its
 own:
 
