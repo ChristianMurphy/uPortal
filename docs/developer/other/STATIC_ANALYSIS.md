@@ -35,6 +35,10 @@ Each module's reports are in `build/reports/spotbugs/`: `main.html` to
 browse, `main.txt` lists the findings that failed the build, and
 `main.xml` is the input for the baseline.
 
+FindSecBugs lists some sinks of the Servlet API under `javax.servlet` only.
+`config/spotbugs/jakarta` adds them under `jakarta.servlet`, and its README
+says when it can go.
+
 ### New findings in the build
 
 Fix the code. If the finding is a false positive, suppress that one

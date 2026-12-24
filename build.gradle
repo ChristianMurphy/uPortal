@@ -257,6 +257,23 @@ allprojects {
             }
         }
     }
+    // FindSecBugs 1.14.0 knows these sinks and sources of the Servlet API under javax.servlet only.
+    // The files are its own, with the Jakarta names (config/spotbugs/jakarta/README.md).
+    def findsecbugsJakarta = rootProject.file('config/spotbugs/jakarta')
+    def findsecbugsJakartaSinks = [
+            FileDisclosureDetector                 : 'requestdispatcher-file-disclosure.txt|REQUESTDISPATCHER_FILE_DISCLOSURE',
+            HttpResponseSplittingDetector          : 'response-splitting.txt|HTTP_RESPONSE_SPLITTING',
+            TrustBoundaryViolationAttributeDetector: 'trust-boundary-violation-attribute.txt|TRUST_BOUNDARY_VIOLATION',
+            TrustBoundaryViolationValueDetector    : 'trust-boundary-violation-value.txt|TRUST_BOUNDARY_VIOLATION',
+            XssServletDetector                     : 'xss-servlet.txt|XSS_SERVLET',
+    ]
+    tasks.withType(com.github.spotbugs.snom.SpotBugsTask).configureEach {
+        inputs.dir(findsecbugsJakarta).withPathSensitivity(PathSensitivity.RELATIVE)
+        jvmArgs.add("-Dfindsecbugs.taint.customconfigfile=${findsecbugsJakarta}/java-ee.txt".toString())
+        findsecbugsJakartaSinks.each { detector, sinks ->
+            jvmArgs.add("-Dfindsecbugs.injection.customconfigfile.${detector}=${findsecbugsJakarta}/${sinks}".toString())
+        }
+    }
     tasks.named('spotbugsMain', com.github.spotbugs.snom.SpotBugsTask) {
         if (rewritingSpotbugsBaseline) {
             // Record every current finding
