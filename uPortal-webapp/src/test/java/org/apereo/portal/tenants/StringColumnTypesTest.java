@@ -302,7 +302,7 @@ public class StringColumnTypesTest extends BasePortalJpaDaoTest {
         jdbc.update("UPDATE UP_TENANT_ATTRIBUTES SET ATTR_VALUE = '_changed'");
         statistics.clear();
         assertEquals(attributes, readAttributes(id));
-        assertEquals(1, statistics.getSecondLevelCacheStatistics(role("attributes")).getHitCount());
+        assertEquals(1, statistics.getDomainDataRegionStatistics(role("attributes")).getHitCount());
     }
 
     @Test
