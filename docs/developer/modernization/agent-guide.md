@@ -271,7 +271,7 @@ python3 .github/scripts/check-freeze-store.py "$(git merge-base origin/feat/upor
   and never chain it to the push with `&&`. A pipe hides the exit code, and two failing messages
   reached the integration branch that way (MOD-I171).
 * `vale.sh docs` without a path checks every doc in scope (in uPortal, `docs/UPGRADING-6.0.md`,
-  `docs/developer/adr`, `docs/developer/modernization` and `STATIC_ANALYSIS.md`). Both scripts
+  `docs/audit`, `docs/developer/adr`, `docs/developer/modernization` and `STATIC_ANALYSIS.md`). Both scripts
   skip merge commits.
 * The freeze store check exists in uPortal only. Its usage is `check-freeze-store.py <base>
   [<head>]`. It fails when a rule records more uses of a retired API in `<head>` than in `<base>`
