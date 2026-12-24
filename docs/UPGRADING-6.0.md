@@ -1881,6 +1881,7 @@ library in your own build.
 | `webjars-locator-core` 0.59 | `org.webjars.WebJarAssetLocator`. Spring's resource handlers use it to find a WebJar without its version |
 | `classgraph` 4.8.173 | Came with `webjars-locator-core` |
 | `xml-apis` 1.0.b2 | Came with dom4j 1.6.1. The JDK has these classes |
+| `xstream` 1.4.21, `mxparser` 1.2.2 and `xmlpull` 1.1.3.1 | Wrote the XML answers of `/api`. See [Views of your own controllers under `/api`](#views-of-your-own-controllers-under-api) |
 | `jsr305` 3.0.2 | `@Nullable` and other annotations in `javax.annotation`. Came with Guava |
 | `checker-qual` 3.33.0 | The annotations of the Checker Framework. Came with Guava |
 
