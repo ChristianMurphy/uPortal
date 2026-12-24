@@ -90,6 +90,19 @@ HSQLDB, six sign-ins gave hits in 79 of the 181 caches. Some of them:
 
 The 27 warnings HHH000207 at startup are the ones `notes/hibernate56.md` counted on `javax`.
 
+## Error codes on SQL Server
+
+DB integration run 51472941839 at `1a286da43` passed on PostgreSQL 18, MariaDB 12.3, MySQL 9.7 and Oracle 23. On
+SQL Server 2025 the layout store tests failed, because their context didn't start:
+`Invalid object name 'UP_USER'` came as an `UncategorizedSQLException`, and `DatabaseMetaDataImpl`
+catches `BadSqlGrammarException`. The portal does the same at its first start on an empty
+database.
+
+Spring 6 goes by the SQL state alone, unless a file `sql-error-codes.xml` is at the root of the class
+path. `uPortal-utils-core` now has an empty one. Spring then reads its own list of vendor codes, as Spring 5
+did. `SqlErrorCodesTest` fails without the file on Spring 6.2. On Spring 5.3 it passes either way. The
+trial ran on HSQLDB and PostgreSQL only, and there the SQL state is enough.
+
 ## Proposed LOG rows
 
 | ID | Row |
@@ -97,3 +110,4 @@ The 27 warnings HHH000207 at startup are the ones `notes/hibernate56.md` counted
 | MOD-D? | CC/PP support is dropped in 6.0, because its API has no Jakarta release. Portlets get null, as they did without a CC/PP library (owner, 2026-12-24). |
 | MOD-I? | The Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. |
 | MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_JSP_PRINT`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
+| MOD-I? | Since Spring 6, `JdbcTemplate` reads the vendors' error codes only if `sql-error-codes.xml` is at the root of the class path. Without it, uPortal doesn't start on an empty SQL Server database. **Done**: uPortal has an empty file. |
