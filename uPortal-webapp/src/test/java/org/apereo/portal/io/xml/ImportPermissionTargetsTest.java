@@ -341,7 +341,7 @@ public class ImportPermissionTargetsTest {
             // UP_GROUP can have both, for example from the group manager
             execute(
                     "INSERT INTO UP_GROUP (GROUP_ID, CREATOR_ID, ENTITY_TYPE_ID, GROUP_NAME,"
-                            + " DESCRIPTION) VALUES (99001, 'system', 2, 'ring', 'low')");
+                            + " DESCRIPTION) VALUES ('99001', 'system', 2, 'ring', 'low')");
             RDBMEntityGroupStore.forgetSearches();
             importData(group("ring", "low 2", "<literal>eve</literal>"));
             importData(group("Ring", "third", "<literal>amy</literal>"));
@@ -409,8 +409,9 @@ public class ImportPermissionTargetsTest {
                 final Set<String> members = new TreeSet<>();
                 try (ResultSet member =
                         inner.executeQuery(
-                                "SELECT MEMBER_KEY FROM UP_GROUP_MEMBERSHIP WHERE GROUP_ID = "
-                                        + rows.getInt("GROUP_ID"))) {
+                                "SELECT MEMBER_KEY FROM UP_GROUP_MEMBERSHIP WHERE GROUP_ID = '"
+                                        + rows.getString("GROUP_ID")
+                                        + "'")) {
                     while (member.next()) {
                         members.add(member.getString("MEMBER_KEY"));
                     }
