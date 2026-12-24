@@ -42,15 +42,18 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 import javax.xml.namespace.QName;
 import javax.xml.transform.stream.StreamSource;
+import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.RDBMEntityGroupStore;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
+import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.registry.IPortletTypeRegistry;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPerson;
+import org.apereo.portal.services.GroupService;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.ClassRule;
@@ -451,6 +454,98 @@ public class RootContextImportExportTest {
                 permissionSet("admin", "ROUND_TRIP_ACTIVITY", "round-trip-target", "DENY"),
                 "GRANT",
                 "DENY");
+    }
+
+    /**
+     * A portlet definition goes in with a category, two subscribe groups, two parameters and two
+     * preferences, and is exported. A second import moves it to another category and drops one
+     * group and one preference; the export follows. The first file imported again restores the
+     * category, the dropped group and the dropped preference, and the export matches the first
+     * file.
+     */
+    @Test
+    public void aPortletDefinitionExportedFileReimports() throws Exception {
+        importData(portletType("RoundTripPortletType", "https://example.org/rt-portlet-type"));
+        createCategory("RT Category One");
+        createCategory("RT Category Two");
+        importData(group("RT Group A", "a", "<literal>amy</literal>"));
+        importData(group("RT Group B", "b", "<literal>bob</literal>"));
+
+        importData(
+                portletDefinition(
+                        "round-trip-portlet",
+                        "RT Category One",
+                        Arrays.asList("RT Group A", "RT Group B"),
+                        Arrays.asList("keep-preference", "drop-preference")));
+        final String first = exportToFile("portlet-definition", "round-trip-portlet");
+        assertTrue(first, first.contains("RT Category One"));
+        assertTrue(first, first.contains("RT Group A"));
+        assertTrue(first, first.contains("RT Group B"));
+        assertTrue(first, first.contains("keep-preference"));
+        assertTrue(first, first.contains("drop-preference"));
+        assertTrue(first, first.contains("showTitle"));
+        assertTrue(first, first.contains("editable"));
+
+        // A second import moves the portlet to the other category and drops one group and one
+        // preference.
+        importData(
+                portletDefinition(
+                        "round-trip-portlet",
+                        "RT Category Two",
+                        Arrays.asList("RT Group A"),
+                        Arrays.asList("keep-preference")));
+        final String afterB = exportToFile("portlet-definition", "round-trip-portlet");
+        assertNotEquals(first, afterB);
+        assertTrue(afterB, afterB.contains("RT Category Two"));
+        assertFalse(afterB, afterB.contains("RT Category One"));
+        assertFalse(afterB, afterB.contains("RT Group B"));
+        assertFalse(afterB, afterB.contains("drop-preference"));
+
+        // The first file imported again restores the category, the group and the preference.
+        importData(first);
+        assertEquals(first, exportToFile("portlet-definition", "round-trip-portlet"));
+    }
+
+    /** A category is a group of portlet definitions; the import looks it up by name. */
+    private static void createCategory(String name) {
+        new TransactionTemplate(
+                        context.getBean("transactionManager", PlatformTransactionManager.class))
+                .executeWithoutResult(
+                        status -> {
+                            final IEntityGroup category =
+                                    GroupService.newGroup(IPortletDefinition.class);
+                            category.setCreatorID("system");
+                            category.setName(name);
+                            category.update();
+                        });
+    }
+
+    private static String portletDefinition(
+            String fname, String category, List<String> groups, List<String> preferences) {
+        final StringBuilder xml =
+                new StringBuilder(
+                        "<portlet-definition"
+                                + " xmlns=\"https://source.jasig.org/schemas/uportal/io/portlet-definition\""
+                                + " xmlns:up=\"https://source.jasig.org/schemas/uportal\""
+                                + " version=\"5.0\"><title>Round Trip Portlet</title><name>Round Trip"
+                                + " Portlet</name><fname>"
+                                + fname
+                                + "</fname><type>RoundTripPortletType</type><timeout>5000</timeout>"
+                                + "<portlet-descriptor><up:webAppName>/round-trip</up:webAppName>"
+                                + "<up:portletName>RoundTripPortlet</up:portletName></portlet-descriptor>");
+        xml.append("<category>").append(category).append("</category>");
+        for (String g : groups) {
+            xml.append("<group>").append(g).append("</group>");
+        }
+        xml.append("<parameter><name>showTitle</name><value>true</value></parameter>");
+        xml.append("<parameter><name>editable</name><value>false</value></parameter>");
+        for (String preference : preferences) {
+            xml.append("<portlet-preference><name>")
+                    .append(preference)
+                    .append(
+                            "</name><readOnly>false</readOnly><value>a value</value></portlet-preference>");
+        }
+        return xml.append("</portlet-definition>").toString();
     }
 
     private static String permissionSet(
