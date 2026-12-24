@@ -7,7 +7,11 @@ dependencies {
 
     implementation("org.apereo.cas.client:cas-client-core:${casClientVersion}") {
         exclude group: 'org.opensaml', module: 'opensaml'
+        // Replaced by its successor, below
+        exclude group: 'org.bouncycastle', module: 'bcpkix-jdk15on'
     }
+    // For cas-client-core, which reads private keys with it
+    runtimeOnly "org.bouncycastle:bcpkix-jdk18on:${bouncyVersion}"
     constraints {
         // cas-client-core asks for an older one
         implementation "com.nimbusds:nimbus-jose-jwt:${nimbusJoseJwtVersion}"
