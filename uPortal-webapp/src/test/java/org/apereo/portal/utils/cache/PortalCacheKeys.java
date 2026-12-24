@@ -122,8 +122,12 @@ final class PortalCacheKeys {
         members.add(group(false));
         members.add(group(true));
         keys.put("org.apereo.portal.groups.GroupMemberImpl.parentGroups", members);
+        keys.put("org.apereo.portal.groups.GroupMemberImpl.parentGroups.incomplete", members);
         keys.put(
                 "org.apereo.portal.groups.EntityGroupImpl.children",
+                Arrays.asList(group(false), group(true)));
+        keys.put(
+                "org.apereo.portal.groups.EntityGroupImpl.children.incomplete",
                 Arrays.asList(group(false), group(true)));
 
         // Hibernate's keys here are table names

@@ -18,7 +18,7 @@ import java.util.Set;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.IAuthenticationListener;
-import org.apereo.portal.utils.cache.CacheLookup;
+import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,27 +37,27 @@ import org.springframework.stereotype.Component;
 @Component
 public class LocalGroupsCacheAuthenticationListener implements IAuthenticationListener {
 
-    private Cache parentGroupsCache;
+    private SourceAwareCache parentGroupsCache;
 
-    private Cache childrenCache;
+    private SourceAwareCache childrenCache;
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Autowired
     public void setCacheManager(CacheManager cacheManager) {
         setParentGroupsCache(
-                CacheLookup.requireCache(
+                SourceAwareCache.require(
                         cacheManager, "org.apereo.portal.groups.GroupMemberImpl.parentGroups"));
         setChildrenCache(
-                CacheLookup.requireCache(
+                SourceAwareCache.require(
                         cacheManager, "org.apereo.portal.groups.EntityGroupImpl.children"));
     }
 
-    public void setParentGroupsCache(Cache parentGroupsCache) {
+    public void setParentGroupsCache(SourceAwareCache parentGroupsCache) {
         this.parentGroupsCache = parentGroupsCache;
     }
 
-    public void setChildrenCache(Cache childrenCache) {
+    public void setChildrenCache(SourceAwareCache childrenCache) {
         this.childrenCache = childrenCache;
     }
 
@@ -76,7 +76,10 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
          * parent-to-children.  We need to flush both.
          */
         final EntityIdentifier ei = user.getEntityIdentifier();
-        final Set<IEntityGroup> parentGroups = parentGroupsCache.get(ei, Set.class);
+        final Cache.ValueWrapper cached = parentGroupsCache.get(ei);
+        @SuppressWarnings("unchecked")
+        final Set<IEntityGroup> parentGroups =
+                cached == null ? null : (Set<IEntityGroup>) cached.get();
         if (parentGroups != null) {
             // We have some flushing work to do...
             for (IEntityGroup group : parentGroups) {

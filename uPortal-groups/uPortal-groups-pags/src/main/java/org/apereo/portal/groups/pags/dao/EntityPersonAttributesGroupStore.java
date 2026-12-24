@@ -43,6 +43,7 @@ import org.apereo.portal.security.provider.RestrictedPerson;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
 import org.apereo.portal.spring.locator.PersonAttributeDaoLocator;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.cache.CacheLookup;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
@@ -140,15 +141,11 @@ public class EntityPersonAttributesGroupStore
                 final String key = ((IEntityGroup) member).getLocalKey();
                 computed = groupDef.hasMember(key);
             } else {
-                try {
-                    final IPersonAttributeDao pa =
-                            PersonAttributeDaoLocator.getPersonAttributeDao();
-                    final IPersonAttributes personAttributes = pa.getPerson(member.getKey(), null);
-
-                    if (personAttributes != null) {
-                        final RestrictedPerson rp = PersonFactory.createRestrictedPerson();
-                        rp.setAttributes(personAttributes.getAttributes());
-                        computed = groupDef.contains(rp);
+                // Not cached if a source of attributes didn't answer
+                try (SourceFailures.Recorder failures = SourceFailures.record()) {
+                    computed = passesTests(groupDef, member);
+                    if (!failures.isEmpty()) {
+                        return computed;
                     }
                 } catch (Exception ex) {
                     logger.error(
@@ -173,6 +170,17 @@ public class EntityPersonAttributesGroupStore
                 member.getLeafType().getSimpleName(),
                 answer);
         return answer;
+    }
+
+    private static boolean passesTests(PagsGroup groupDef, IGroupMember member) {
+        final IPersonAttributeDao pa = PersonAttributeDaoLocator.getPersonAttributeDao();
+        final IPersonAttributes personAttributes = pa.getPerson(member.getKey(), null);
+        if (personAttributes == null) {
+            return false;
+        }
+        final RestrictedPerson rp = PersonFactory.createRestrictedPerson();
+        rp.setAttributes(personAttributes.getAttributes());
+        return groupDef.contains(rp);
     }
 
     private PagsGroup convertEntityToGroupDef(IEntityGroup group) {

@@ -43,6 +43,7 @@ import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.groups.ILockableEntityGroup;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.danann.cernunnos.Task;
@@ -180,7 +181,7 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
      *       case. Includes ROOT_GROUP.
      * </ul>
      */
-    private GroupsTree groupsTree;
+    private volatile GroupsTree groupsTree;
 
     /*
      * Public API.
@@ -226,8 +227,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     @Override
     public IEntityGroup find(String key) throws GroupsException {
 
-        if (isTreeRefreshRequired()) {
-            refreshTree();
+        if (isTreeMissing()) {
+            return null;
         }
 
         log.debug("Invoking find() for key:  {}", key);
@@ -246,8 +247,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
      */
     @Override
     public Iterator findParentGroups(IGroupMember gm) throws GroupsException {
-        if (isTreeRefreshRequired()) {
-            refreshTree();
+        if (isTreeMissing()) {
+            return Collections.emptyIterator();
         }
         log.debug("Invoking findParentGroups() for group member: {}", gm.getKey());
         Set<IEntityGroup> result = new HashSet<>();
@@ -328,8 +329,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     @Override
     public Iterator findEntitiesForGroup(IEntityGroup group) throws GroupsException {
 
-        if (isTreeRefreshRequired()) {
-            refreshTree();
+        if (isTreeMissing()) {
+            return Collections.emptyIterator();
         }
 
         log.debug("Invoking findEntitiesForGroup() for group:  {}", group.getLocalKey());
@@ -370,8 +371,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     @Override
     public String[] findMemberGroupKeys(IEntityGroup group) throws GroupsException {
 
-        if (isTreeRefreshRequired()) {
-            refreshTree();
+        if (isTreeMissing()) {
+            return new String[0];
         }
 
         log.debug("Invoking findMemberGroupKeys() for group:  {}", group.getLocalKey());
@@ -396,8 +397,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     @Override
     public Iterator findMemberGroups(IEntityGroup group) throws GroupsException {
 
-        if (isTreeRefreshRequired()) {
-            refreshTree();
+        if (isTreeMissing()) {
+            return Collections.emptyIterator();
         }
 
         log.debug("Invoking findMemberGroups() for group:  {}", group.getLocalKey());
@@ -433,8 +434,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     public EntityIdentifier[] searchForGroups(String query, SearchMethod method, Class leaftype)
             throws GroupsException {
 
-        if (isTreeRefreshRequired()) {
-            refreshTree();
+        if (isTreeMissing()) {
+            return new EntityIdentifier[0];
         }
 
         log.debug(
@@ -603,6 +604,18 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         } catch (ConcurrentException ce) {
             throw new RuntimeException("Failed to obtain the SmartLdap root group", ce);
         }
+    }
+
+    /** Refreshes the tree if it's time. It is missing if the first build failed. */
+    private boolean isTreeMissing() {
+        if (isTreeRefreshRequired()) {
+            refreshTree();
+        }
+        if (groupsTree != null) {
+            return false;
+        }
+        SourceFailures.add("SmartLdap", new IllegalStateException("The groups tree isn't built"));
+        return true;
     }
 
     private boolean isTreeRefreshRequired() {

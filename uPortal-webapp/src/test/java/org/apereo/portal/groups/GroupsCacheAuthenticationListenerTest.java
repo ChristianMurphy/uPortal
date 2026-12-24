@@ -20,6 +20,7 @@ import static org.junit.Assert.assertNull;
 import java.util.Collections;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
+import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.junit.Test;
 import org.springframework.cache.Cache;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
@@ -47,8 +48,10 @@ public class GroupsCacheAuthenticationListenerTest {
 
         final LocalGroupsCacheAuthenticationListener listener =
                 new LocalGroupsCacheAuthenticationListener();
-        listener.setParentGroupsCache(parentGroupsCache);
-        listener.setChildrenCache(childrenCache);
+        listener.setParentGroupsCache(
+                new SourceAwareCache(parentGroupsCache, new ConcurrentMapCache("incomplete")));
+        listener.setChildrenCache(
+                new SourceAwareCache(childrenCache, new ConcurrentMapCache("incomplete")));
         listener.userAuthenticated(person);
 
         // The user's parent groups and those groups' children are purged

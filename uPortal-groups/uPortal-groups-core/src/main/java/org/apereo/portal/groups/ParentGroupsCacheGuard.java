@@ -34,9 +34,13 @@ final class ParentGroupsCacheGuard {
         return changes;
     }
 
-    static synchronized void putIfUnchanged(Cache cache, Object key, Object value, long since) {
+    static void putIfUnchanged(Cache cache, Object key, Object value, long since) {
+        runIfUnchanged(() -> cache.put(key, value), since);
+    }
+
+    static synchronized void runIfUnchanged(Runnable put, long since) {
         if (changes == since) {
-            cache.put(key, value);
+            put.run();
         }
     }
 
