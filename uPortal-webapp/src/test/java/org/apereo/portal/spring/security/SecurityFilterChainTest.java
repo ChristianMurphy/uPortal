@@ -285,19 +285,34 @@ public class SecurityFilterChainTest {
     /** Tomcat finds the servlet of /%61pi/groups, but Spring can't tell the servlet's part. */
     @Test
     public void anAddressWithAnEncodedLetterInTheServletsPartIsABadRequest() throws Exception {
-        assertEquals(400, send(apiRequest("/uPortal/%61pi/groups")).getStatus());
-        assertEquals(200, send(apiRequest("/uPortal/api/%67roups")).getStatus());
-        assertEquals(200, send(apiRequest("/uPortal/api/groups")).getStatus());
+        for (final String servlet : List.of("/f", "/p", "/admin", "/s", "/api")) {
+            final String encoded = String.format("/%%%02X", (int) servlet.charAt(1));
+            final String rest = servlet.substring(2);
+
+            assertEquals(400, statusOf(servlet, encoded + rest + "/groups"));
+            assertEquals(200, statusOf(servlet, servlet + "/%67roups"));
+            assertEquals(200, statusOf(servlet, servlet + "/groups"));
+        }
     }
 
-    private static MockHttpServletRequest apiRequest(String address) {
-        final MockHttpServletRequest request = get("/api", null);
-        request.setRequestURI(address);
+    /** Spring doesn't look for the servlet's part when all of the address leads to the servlet. */
+    @Test
+    public void anEncodedLetterInAnAddressWithoutAServletsPartIsAccepted() throws Exception {
+        final MockHttpServletRequest request = get("/Login", null);
+        request.setRequestURI("/uPortal/%4Cogin");
+        request.setHttpServletMapping(
+                new MockHttpServletMapping("Login", "/Login", "Login", MappingMatch.EXACT));
+
+        assertEquals(200, send(request).getStatus());
+    }
+
+    private int statusOf(String servlet, String address) throws Exception {
+        final MockHttpServletRequest request = get(servlet, null);
+        request.setRequestURI("/uPortal" + address);
         request.setPathInfo("/groups");
         request.setHttpServletMapping(
-                new MockHttpServletMapping(
-                        "groups", "/api/*", "MVCDispatcherServlet", MappingMatch.PATH));
-        return request;
+                new MockHttpServletMapping("groups", servlet + "/*", "servlet", MappingMatch.PATH));
+        return send(request).getStatus();
     }
 
     /** As in Spring Security 6, in place of the deprecated FilterSecurityInterceptor. */
