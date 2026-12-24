@@ -81,7 +81,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     private static final Log LOG = LogFactory.getLog(DistributedLayoutManager.class);
 
     private XmlUtilities xmlUtilities;
-    private ILayoutCachingService layoutCachingService;
+    private volatile ILayoutCachingService layoutCachingService;
     // Volatile: set once by Spring, read by the synchronized reload and by unsynchronized methods
     private volatile IUserLayoutStore distributedLayoutStore;
     private XPathOperations xpathOperations;
@@ -99,6 +99,12 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
     private boolean channelsAdded = false;
     private boolean isFragmentOwner = false;
+
+    /** How many changes are under way that keep the layout they work on. */
+    private int keepers = 0;
+
+    /** The layout that those changes work on, once it is loaded. */
+    private DistributedUserLayout keptLayout;
 
     public DistributedLayoutManager(IPerson owner, IUserProfile profile) throws PortalException {
 
@@ -251,6 +257,9 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
      * it in place (MOD-I363).
      */
     protected synchronized DistributedUserLayout getDistributedUserLayout() {
+        if (this.keptLayout != null) {
+            return this.keptLayout;
+        }
         DistributedUserLayout userLayout =
                 this.layoutCachingService.getCachedLayout(owner, profile);
         // After a failed reload this session has no PLF, and another session can have cached the
@@ -321,7 +330,40 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
             setUserLayoutDOM(userLayout);
         }
+        if (this.keepers > 0) {
+            this.keptLayout = userLayout;
+        }
         return userLayout;
+    }
+
+    /**
+     * The cache is shared by all requests of the user, and each new layout manager empties it. That
+     * is once per sign-in, but once per request with sessions outside of the servlet container.
+     */
+    @Override
+    public synchronized KeptLayout keepLayout() {
+        this.keepers++;
+        return this::endKeepingLayout;
+    }
+
+    private synchronized void endKeepingLayout() {
+        this.keepers--;
+        if (this.keepers > 0) {
+            return;
+        }
+        final DistributedUserLayout changed = this.keptLayout;
+        this.keptLayout = null;
+        // Another request may have cached the layout as it was before the change was saved
+        if (changed != null
+                && this.layoutCachingService.getCachedLayout(owner, profile) != changed) {
+            this.layoutCachingService.removeCachedLayout(owner, profile);
+        }
+    }
+
+    /** The next read gets the layout from the database, also during a change. */
+    private synchronized void dropLayout() {
+        this.keptLayout = null;
+        this.layoutCachingService.removeCachedLayout(owner, profile);
     }
 
     @Override
@@ -363,7 +405,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         try {
             // Clear the loaded document first if this is a forced reload
             if (reload) {
-                this.layoutCachingService.removeCachedLayout(owner, profile);
+                dropLayout();
             }
 
             uli = getUserLayoutDOM();
@@ -1600,7 +1642,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
             // so we need to refresh our local copy of their layout
             if (person == owner) {
                 profile.setLayoutId(0);
-                this.layoutCachingService.removeCachedLayout(person, profile);
+                dropLayout();
                 updateCacheKey();
                 getUserLayoutDOM();
             }

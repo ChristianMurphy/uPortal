@@ -89,3 +89,6 @@ With sessions in Redis, some things differ from sessions in Tomcat:
   browser calls such a servlet, it doesn't see the portlet's session.
   Uploading an attachment in Simple Content fails for this reason.
 - A guest's choice of language lasts for one page only.
+- When one browser sends several layout changes at the same moment, they don't
+  wait for each other.  The later save replaces the earlier one, as with two
+  browsers.

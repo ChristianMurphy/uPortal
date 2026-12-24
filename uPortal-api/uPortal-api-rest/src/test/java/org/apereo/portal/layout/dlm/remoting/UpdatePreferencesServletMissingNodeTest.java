@@ -142,6 +142,7 @@ public class UpdatePreferencesServletMissingNodeTest {
         assertEquals("not now", answer.getModel().get("error"));
         assertEquals("not now", answer.getModel().get("response"));
         verifyNoInteractions(preferences);
+        verify(ulm).keepLayout();
         verify(ulm).isFragmentMissing();
         verifyNoMoreInteractions(ulm);
     }
@@ -296,6 +297,26 @@ public class UpdatePreferencesServletMissingNodeTest {
         assertGoneAfterTheCheck(
                 servlet.changeColumns(
                         request, response, VANISHING, new String[] {"100"}, null, null));
+    }
+
+    /** Also while it reads the layout again after a failure */
+    @Test
+    public void anActionKeepsTheLayoutItStartsWith() throws Exception {
+        final IUserLayoutManager.KeptLayout kept = mock(IUserLayoutManager.KeptLayout.class);
+        when(ulm.keepLayout()).thenReturn(kept);
+        when(ulm.getNode("s40")).thenReturn(folder);
+        when(ulm.deleteNode("s40")).thenReturn(true);
+        doThrow(new PortalException("the save failed")).when(ulm).saveUserLayout();
+        request.setParameter("elementID", "s40");
+
+        servlet.removeElement(request, response);
+
+        final InOrder order = inOrder(ulm, kept);
+        order.verify(ulm).keepLayout();
+        order.verify(ulm).deleteNode("s40");
+        order.verify(ulm).saveUserLayout();
+        order.verify(ulm).loadUserLayout(true);
+        order.verify(kept).close();
     }
 
     /** A node this request removed itself is not "gone": a failed save stays a 500 */

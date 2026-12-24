@@ -23,7 +23,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -60,6 +62,7 @@ import org.apereo.portal.utils.personalize.IPersonalizer;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.function.ThrowingRunnable;
+import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -194,6 +197,31 @@ public class FavoritesServiceTest {
             assertEquals(HttpStatus.CONFLICT, refused.getStatus());
         }
         verify(layoutManager, never()).saveUserLayout();
+    }
+
+    /**
+     * Without it, a page of the user that loads meanwhile replaces the layout between two steps.
+     */
+    @Test
+    public void changesKeepTheLayoutTheyStartWith() {
+        final IUserLayoutManager.KeptLayout kept = mock(IUserLayoutManager.KeptLayout.class);
+        when(layoutManager.keepLayout()).thenReturn(kept);
+        when(layoutManager.isFragmentMissing()).thenReturn(true);
+        definition("weather", "7");
+
+        final ThrowingRunnable[] changes = {
+            () -> service.addFavorite(request, "weather"),
+            () -> service.removeFavorite(request, "n1"),
+            () -> service.moveFavorite(request, "n1", "n2", null)
+        };
+        for (final ThrowingRunnable change : changes) {
+            clearInvocations(layoutManager, kept);
+            assertThrows(FavoritesException.class, change);
+            final InOrder order = inOrder(layoutManager, kept);
+            order.verify(layoutManager).keepLayout();
+            order.verify(layoutManager).isFragmentMissing();
+            order.verify(kept).close();
+        }
     }
 
     @Test

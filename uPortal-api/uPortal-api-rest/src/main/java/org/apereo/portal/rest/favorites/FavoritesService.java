@@ -165,6 +165,13 @@ public class FavoritesService {
     /** Adds the portlet to the user's favorites, unless it already is one. */
     public AddResult addFavorite(HttpServletRequest request, @Nullable String fname) {
         final IPerson person = requireUser(request);
+        try (IUserLayoutManager.KeptLayout kept = getLayoutManager(request).keepLayout()) {
+            return addToLayout(request, person, fname);
+        }
+    }
+
+    private AddResult addToLayout(
+            HttpServletRequest request, IPerson person, @Nullable String fname) {
         final IPortletDefinition portletDefinition =
                 StringUtils.isBlank(fname)
                         ? null
@@ -217,6 +224,12 @@ public class FavoritesService {
      */
     public void removeFavorite(HttpServletRequest request, String nodeId) {
         requireUser(request);
+        try (IUserLayoutManager.KeptLayout kept = getLayoutManager(request).keepLayout()) {
+            removeFromLayout(request, nodeId);
+        }
+    }
+
+    private void removeFromLayout(HttpServletRequest request, String nodeId) {
         final IUserLayoutManager layoutManager = getChangeableLayout(request);
         final IUserLayout layout = layoutManager.getUserLayout();
         final IUserLayoutNodeDescription node = findFavorite(layout, nodeId);
@@ -254,6 +267,16 @@ public class FavoritesService {
             @Nullable String before,
             @Nullable String after) {
         requireUser(request);
+        try (IUserLayoutManager.KeptLayout kept = getLayoutManager(request).keepLayout()) {
+            moveInLayout(request, nodeId, before, after);
+        }
+    }
+
+    private void moveInLayout(
+            HttpServletRequest request,
+            String nodeId,
+            @Nullable String before,
+            @Nullable String after) {
         final String targetId;
         if (before != null && after == null) {
             targetId = before;

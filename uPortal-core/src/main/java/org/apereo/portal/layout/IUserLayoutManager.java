@@ -83,6 +83,23 @@ public interface IUserLayoutManager {
     }
 
     /**
+     * Keeps the layout that this manager works on, until the answer is closed. Without it, a
+     * manager may read the layout again at any call, when another request of the user has replaced
+     * it. A change in more than one step then misses its first steps.
+     *
+     * <p>Only for a change. A page reads the layout once.
+     */
+    default KeptLayout keepLayout() {
+        return () -> {};
+    }
+
+    /** See {@link #keepLayout()}. */
+    interface KeptLayout extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    /**
      * @return The set of all channels the user is subscribed to
      */
     public Set<String> getAllSubscribedChannels();

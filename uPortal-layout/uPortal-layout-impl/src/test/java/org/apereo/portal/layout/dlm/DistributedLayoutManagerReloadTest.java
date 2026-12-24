@@ -16,6 +16,7 @@ package org.apereo.portal.layout.dlm;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -38,6 +39,7 @@ import javax.xml.parsers.ParserConfigurationException;
 import org.apereo.portal.IUserProfile;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
@@ -235,6 +237,46 @@ public class DistributedLayoutManagerReloadTest {
         session.saveUserLayout();
 
         assertEquals(List.of("Welcome", "Reset test"), tabNames(savedPlf));
+    }
+
+    /**
+     * With sessions in Redis, each request makes a layout manager, and so drops the cached layout.
+     * A page that loads between two steps of a change must not take the first step away.
+     */
+    @Test
+    public void testAChangeKeepsItsLayoutWhileAPageLoads() {
+        final DistributedLayoutManager change = signIn();
+        try (IUserLayoutManager.KeptLayout kept = change.keepLayout()) {
+            addTab(change.getUserLayoutDOM(), "New");
+            addTab((Document) change.owner.getAttribute(Constants.PLF), "New");
+            assertEquals(List.of("Welcome"), tabNames(signIn().getUserLayoutDOM()));
+
+            assertEquals(List.of("Welcome", "New"), tabNames(change.getUserLayoutDOM()));
+            change.saveUserLayout();
+        }
+
+        // The page cached the layout without the tab
+        assertEquals(List.of("Welcome", "New"), tabNames(change.getUserLayoutDOM()));
+    }
+
+    /** Nobody replaced the cached layout, so the change costs no other request a reload. */
+    @Test
+    public void testAChangeLeavesItsLayoutInTheCache() {
+        final DistributedLayoutManager change = signIn();
+        final Document layout = change.getUserLayoutDOM();
+        change.keepLayout().close();
+        assertSame(layout, change.getUserLayoutDOM());
+    }
+
+    /** After a failed step, the action reads the saved layout again. */
+    @Test
+    public void testAForcedReloadReplacesTheKeptLayout() {
+        final DistributedLayoutManager change = signIn();
+        try (IUserLayoutManager.KeptLayout kept = change.keepLayout()) {
+            addTab(change.getUserLayoutDOM(), "New");
+            change.loadUserLayout(true);
+            assertEquals(List.of("Welcome"), tabNames(change.getUserLayoutDOM()));
+        }
     }
 
     /**

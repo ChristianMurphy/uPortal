@@ -116,6 +116,11 @@ public class TransientUserLayoutManagerWrapper implements IUserLayoutManager {
     }
 
     @Override
+    public KeptLayout keepLayout() {
+        return man.keepLayout();
+    }
+
+    @Override
     public Set<String> getAllSubscribedChannels() {
         final Set<String> allSubscribedChannels =
                 new LinkedHashSet<String>(man.getAllSubscribedChannels());

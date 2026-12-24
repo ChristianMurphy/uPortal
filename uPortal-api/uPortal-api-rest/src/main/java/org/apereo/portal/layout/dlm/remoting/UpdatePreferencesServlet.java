@@ -1780,6 +1780,9 @@ public class UpdatePreferencesServlet {
      * which nothing else locks. It comes before the shared layout document, the layout manager and
      * the database rows (see DistributedLayoutManager.getUserLayoutDOM), so don't call an action
      * from code that holds one of those.
+     *
+     * <p>The action keeps the layout it starts with. Another request of the user can replace the
+     * cached one at any time, and the action's next step would then miss what it did before.
      */
     private <E extends Exception> ModelAndView changeLayout(
             HttpServletRequest request, HttpServletResponse response, LayoutAction<E> action)
@@ -1788,24 +1791,26 @@ public class UpdatePreferencesServlet {
                 userInstanceManager.getUserInstance(request).getPreferencesManager();
         synchronized (upm) {
             final IUserLayoutManager ulm = upm.getUserLayoutManager();
-            if (ulm.isFragmentMissing()) {
-                return fragmentMissing(request, response);
+            try (IUserLayoutManager.KeptLayout kept = ulm.keepLayout()) {
+                if (ulm.isFragmentMissing()) {
+                    return fragmentMissing(request, response);
+                }
+                // Every change gives the layout a new key
+                final String keyBefore = ulm.getCacheKey();
+                final ModelAndView answer;
+                try {
+                    answer = action.run();
+                } catch (RuntimeException e) {
+                    restoreLayout(ulm);
+                    throw e;
+                }
+                if (request.getAttribute(FAILED_ATTRIBUTE) != null
+                        || response.getStatus() >= HttpServletResponse.SC_BAD_REQUEST
+                                && !Objects.equals(keyBefore, ulm.getCacheKey())) {
+                    restoreLayout(ulm);
+                }
+                return answer;
             }
-            // Every change gives the layout a new key
-            final String keyBefore = ulm.getCacheKey();
-            final ModelAndView answer;
-            try {
-                answer = action.run();
-            } catch (RuntimeException e) {
-                restoreLayout(ulm);
-                throw e;
-            }
-            if (request.getAttribute(FAILED_ATTRIBUTE) != null
-                    || response.getStatus() >= HttpServletResponse.SC_BAD_REQUEST
-                            && !Objects.equals(keyBefore, ulm.getCacheKey())) {
-                restoreLayout(ulm);
-            }
-            return answer;
         }
     }
 
