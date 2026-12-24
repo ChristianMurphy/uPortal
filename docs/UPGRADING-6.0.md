@@ -1814,6 +1814,10 @@ library in your own build.
 | `webjars-locator-core` 0.59 | `org.webjars.WebJarAssetLocator`. Spring's resource handlers use it to find a WebJar without its version |
 | `classgraph` 4.8.173 | Came with `webjars-locator-core` |
 | `xml-apis` 1.0.b2 | Came with dom4j 1.6.1. The JDK has these classes |
+| `jsr305` 3.0.2 | `@Nullable` and other annotations in `javax.annotation`. Came with Guava |
+| `checker-qual` 3.33.0 | The annotations of the Checker Framework. Came with Guava |
+
+Guava goes from 32.0.0-android to 33.8.0-jre.
 
 ## Timestamps are stored in UTC
 
