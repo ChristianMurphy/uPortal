@@ -50,7 +50,6 @@ public class SignOutDuringRenderFilterTest {
         MockitoAnnotations.initMocks(this);
         filter = new SignOutDuringRenderFilter();
         when(request.getContextPath()).thenReturn("/uPortal");
-        when(response.encodeRedirectURL(anyString())).thenAnswer(i -> i.getArgument(0));
     }
 
     private RuntimeException chainThrows(RuntimeException boom) throws Exception {

@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.web;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,6 +53,9 @@ public class SignOutDuringRenderFilter extends OncePerRequestFilter {
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Override
+    @SuppressFBWarnings(
+            value = "UNVALIDATED_REDIRECT",
+            justification = "The target is the context path, which the deployment sets")
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -62,12 +66,9 @@ public class SignOutDuringRenderFilter extends OncePerRequestFilter {
         } catch (Exception e) {
             if (!response.isCommitted() && sessionEnded(session)) {
                 logger.info(
-                        "A sign-out ended the session of user '{}' while its page was being served; sending it to the portal home ({}: {})",
-                        request.getRemoteUser(),
-                        e.getClass().getName(),
-                        e.getMessage());
+                        "A sign-out ended the session while its page was being served; sending the user to the portal home. The failure is logged at DEBUG.");
                 logger.debug("The failure that followed the sign-out", e);
-                response.sendRedirect(response.encodeRedirectURL(request.getContextPath() + "/"));
+                response.sendRedirect(request.getContextPath() + "/");
                 return;
             }
             if (e instanceof RuntimeException) {
