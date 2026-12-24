@@ -209,6 +209,19 @@ public class PortletHttpServletResponseWrapper extends AbstractHttpServletRespon
                 portletWindow);
     }
 
+    /**
+     * The method that every other sendRedirect of Servlet 6.1 calls. It has no {@code @Override}
+     * while the portal compiles against Servlet 6.0.
+     */
+    public void sendRedirect(String location, int sc, boolean clearBuffer) {
+        this.logger.warn(
+                "Ignoring call to HttpServletResponse.sendRedirect({}, {}, {}) from {}",
+                location,
+                sc,
+                clearBuffer,
+                portletWindow);
+    }
+
     @Override
     public void setCharacterEncoding(String charset) {
         this.logger.warn(
