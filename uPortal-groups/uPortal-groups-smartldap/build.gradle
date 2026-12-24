@@ -22,4 +22,6 @@ dependencies {
         exclude group: 'javax.activation', module: 'activation'
     }
     implementation "org.springframework.ldap:spring-ldap-core:${springLdapVersion}"
+
+    compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
 }

@@ -299,10 +299,14 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             if ((groupsTree != null) && (groupsTree.getGroups() != null)) {
                 Object[] groupKeys = getPersonGroupMemberKeys(gm);
                 for (Object o : groupKeys) {
-                    String s = (String) o;
-                    IEntityGroup group = groupsTree.getGroups().get(s);
-                    result.add(group);
-                    result.addAll(getParentGroups(s, new HashSet<>()));
+                    final String key = groupsTree.getGroupKey((String) o);
+                    if (key == null) {
+                        // Usual: a directory has more groups than the portal reads
+                        log.debug("Group {} of member {} isn't in the tree", o, gm.getKey());
+                        continue;
+                    }
+                    result.add(groupsTree.getGroups().get(key));
+                    result.addAll(getParentGroups(key, new HashSet<>()));
                 }
             } else if (log.isDebugEnabled()) {
                 log.debug("Unable to find groups for member: [{}]", gm.getKey());
@@ -788,6 +792,12 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         }
     }
 
+    /** The key of the group in the tree, also for another spelling of its DN, or null. */
+    private static String findGroupKey(
+            String key, Map<String, IEntityGroup> groups, Map<String, String> keysByDn) {
+        return groups.containsKey(key) ? key : keysByDn.get(DnSpelling.normalize(key));
+    }
+
     private String getContainingFolder(final String groupName) {
         final int index = groupName.lastIndexOf(this.groupTreeSeparator);
         return (index > 0) ? groupName.substring(0, index) : "";
@@ -909,6 +919,11 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         // The new groups are added to the original ones.
         newGroups.putAll(newFolders);
 
+        final Map<String, String> newKeysByDn = new HashMap<>();
+        for (String key : newGroups.keySet()) {
+            newKeysByDn.put(DnSpelling.normalize(key), key);
+        }
+
         // Do a second loop to build local indices...
         for (LdapRecord r : set) {
 
@@ -926,7 +941,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 if (childKeyModifier != null) {
                     childKey = childKeyModifier.convertLdapKey(childKey);
                 }
-                if (newGroups.containsKey(childKey)) {
+                childKey = findGroupKey(childKey, newGroups, newKeysByDn);
+                if (childKey != null) {
                     log.debug("Found child {} in new groups", childKey);
 
                     List<String> parentsList = newParents.get(childKey);
@@ -952,9 +968,12 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 if (childKeyModifier != null) {
                     childKey = childKeyModifier.convertLdapKey(childKey);
                 }
-                if (newGroups.containsKey(childKey)) {
-                    log.debug("Found child {} in new groups ... adding to children list", childKey);
-                    childrenList.add(childKey);
+                final String childGroupKey = findGroupKey(childKey, newGroups, newKeysByDn);
+                if (childGroupKey != null) {
+                    log.debug(
+                            "Found child {} in new groups ... adding to children list",
+                            childGroupKey);
+                    childrenList.add(childGroupKey);
                 } else if (displayPersonMembers) {
                     childrenPersonList.add(childKey);
                     if (!persons.containsKey(childKey)) {
@@ -1073,7 +1092,12 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         }
 
         return new GroupsTree(
-                newGroups, newParents, newChildren, newChildrenPersons, newKeysByUpperCaseName);
+                newGroups,
+                newParents,
+                newChildren,
+                newChildrenPersons,
+                newKeysByUpperCaseName,
+                newKeysByDn);
     }
 
     /*
@@ -1111,6 +1135,7 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         private final Map<String, List<String>> children;
         private final Map<String, List<String>> personChildren;
         private final Map<String, List<String>> keysByUpperCaseName;
+        private final Map<String, String> keysByDn;
 
         /*
          * Public API.
@@ -1121,7 +1146,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 Map<String, List<String>> parents,
                 Map<String, List<String>> children,
                 Map<String, List<String>> personChildren,
-                Map<String, List<String>> keysByUpperCaseName) {
+                Map<String, List<String>> keysByUpperCaseName,
+                Map<String, String> keysByDn) {
 
             // Assertions.
             if (groups == null) {
@@ -1151,6 +1177,12 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             this.children = children;
             this.personChildren = personChildren;
             this.keysByUpperCaseName = keysByUpperCaseName;
+            this.keysByDn = keysByDn;
+        }
+
+        /** The key of the group in this tree, also for another spelling of its DN, or null. */
+        public String getGroupKey(String key) {
+            return findGroupKey(key, groups, keysByDn);
         }
 
         public Map<String, IEntityGroup> getGroups() {

@@ -30,9 +30,11 @@ import com.unboundid.ldap.sdk.Entry;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.groups.EntityImpl;
@@ -173,19 +175,54 @@ public class SmartLdapGroupStoreTest {
 
     @Test
     public void aPersonsGroupsComeFromTheMemberOfAttribute() throws Exception {
-        final java.util.Map<String, java.util.List<Object>> personAttributes =
-                new java.util.HashMap<>();
-        personAttributes.put("username", Collections.singletonList((Object) "alice"));
-        personAttributes.put("memberOf", Collections.singletonList((Object) key("staff")));
-        final IPersonAttributes attributes = mock(IPersonAttributes.class);
-        when(attributes.getAttributes()).thenReturn(personAttributes);
-        when(personAttributeDao.getPerson(eq("alice"), any())).thenReturn(attributes);
-
+        memberOf("alice", key("staff"));
         final SmartLdapGroupStore store = store(group("everyone", key("staff")), group("staff"));
 
         final Set<String> groups = parentKeys(store, new EntityImpl("alice", IPerson.class));
         assertTrue(groups.contains(key("staff")));
         assertTrue(groups.contains(key("everyone")));
+    }
+
+    @Test
+    public void aGroupOfThePersonThatIsNotInTheTreeIsLeftOut() throws Exception {
+        memberOf("alice", key("not-loaded"), key("staff"));
+        final SmartLdapGroupStore store = store(group("staff"));
+
+        final Set<Object> groups = new HashSet<>();
+        store.findParentGroups(new EntityImpl("alice", IPerson.class))
+                .forEachRemaining(groups::add);
+
+        assertEquals(
+                new HashSet<>(
+                        Arrays.asList(
+                                store.find(key("staff")),
+                                store.find(SmartLdapGroupStore.ROOT_KEY))),
+                groups);
+    }
+
+    @Test
+    public void aPersonsGroupIsFoundByAnotherSpellingOfItsDn() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff"));
+
+        for (final String spelling :
+                Arrays.asList(
+                        "CN=Staff,OU=Groups,DC=example,DC=edu",
+                        "cn=staff, ou=groups, dc=example, dc=edu")) {
+            memberOf("alice", spelling);
+            assertTrue(
+                    spelling,
+                    parentKeys(store, new EntityImpl("alice", IPerson.class))
+                            .contains(key("staff")));
+        }
+    }
+
+    @Test
+    public void aMemberGroupIsFoundByAnotherSpellingOfItsDn() throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("everyone", "CN=Staff, OU=Groups, DC=example, DC=edu"), group("staff"));
+
+        assertEquals(Collections.singleton(key("staff")), memberKeys(store, "everyone"));
+        assertTrue(parentKeys(store, store.find(key("staff"))).contains(key("everyone")));
     }
 
     @Test
@@ -226,6 +263,15 @@ public class SmartLdapGroupStoreTest {
     /*
      * Helpers.
      */
+
+    private void memberOf(String username, String... groups) {
+        final Map<String, List<Object>> personAttributes = new HashMap<>();
+        personAttributes.put("username", Collections.singletonList(username));
+        personAttributes.put("memberOf", Arrays.asList(groups));
+        final IPersonAttributes attributes = mock(IPersonAttributes.class);
+        when(attributes.getAttributes()).thenReturn(personAttributes);
+        when(personAttributeDao.getPerson(eq(username), any())).thenReturn(attributes);
+    }
 
     private Set<String> memberKeys(SmartLdapGroupStore store, String cn) {
         return new HashSet<>(Arrays.asList(store.findMemberGroupKeys(store.find(key(cn)))));
