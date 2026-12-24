@@ -100,16 +100,14 @@ class PortalGallery {
         }
 
         // Customize button click
-        setTimeout(() => {
-            const customizeButton = document.querySelector('#customizeButton');
-            if (customizeButton) {
-                customizeButton.addEventListener('click', (event_) => {
-                    event_.preventDefault();
-                    event_.stopPropagation();
-                    this.isOpen ? this.closeGallery() : this.openGallery();
-                });
-            }
-        }, 100);
+        const customizeButton = document.querySelector('#customizeButton');
+        if (customizeButton) {
+            customizeButton.addEventListener('click', (event_) => {
+                event_.preventDefault();
+                event_.stopPropagation();
+                this.isOpen ? this.closeGallery() : this.openGallery();
+            });
+        }
 
         // Close button
         const closeButton = this.container.querySelector('.close-button');
