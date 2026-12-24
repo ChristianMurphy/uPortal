@@ -16,8 +16,8 @@ package org.apereo.portal.spring.web.client.interceptors;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.core.Is.is;
+import static org.junit.Assert.assertNotNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -94,7 +94,7 @@ public class ZeroLeggedOAuthInterceptorTest {
         rest.postForLocation(url, data, Collections.emptyMap());
 
         // make sure auth header is correctly set...
-        assertThat(headers, hasKey(Headers.Authorization.name()));
+        assertNotNull(headers.get(Headers.Authorization.name()));
 
         String authHeader = headers.get(Headers.Authorization.name()).get(0);
         assertThat(authHeader, containsString("OAuth realm=\"" + realm + "\""));
