@@ -14,10 +14,9 @@
  */
 package org.apereo.portal.spring.tx;
 
+import static org.junit.Assert.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -87,12 +86,22 @@ public class DialectAwareTransactionInterceptorTest {
     private final PlatformTransactionManager aggrEventsManager =
             mock(PlatformTransactionManager.class);
 
+    /** How often the bean factory was asked for the beans of a type. */
+    private int searches;
+
     private DefaultListableBeanFactory beanFactory;
     private Dao dao;
 
     @Before
     public void setUp() {
-        beanFactory = spy(new DefaultListableBeanFactory());
+        beanFactory =
+                new DefaultListableBeanFactory() {
+                    @Override
+                    public String[] getBeanNamesForType(Class<?> type) {
+                        searches++;
+                        return super.getBeanNamesForType(type);
+                    }
+                };
         register("transactionManager", "PortalDb", portalManager);
         register("rawEventsTransactionManager", "RawEventsDb", rawEventsManager);
         register("aggrEventsTransactionManager", "AggrEventsDb", aggrEventsManager);
@@ -160,12 +169,12 @@ public class DialectAwareTransactionInterceptorTest {
     @Test
     public void searchesTheBeanFactoryOnceForEachQualifier() {
         dao.rawEvents();
-        clearInvocations(beanFactory);
+        assertEquals(1, searches);
 
         dao.rawEvents();
         dao.rawEvents();
 
-        verifyNoInteractions(beanFactory);
+        assertEquals(1, searches);
         verifyOnlyUsed(rawEventsManager, 3);
     }
 
