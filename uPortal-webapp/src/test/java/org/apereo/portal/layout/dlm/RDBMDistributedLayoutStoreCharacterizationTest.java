@@ -2026,6 +2026,60 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 warnings);
     }
 
+    /** The fname can't say which of the two xkcd the file means, so nothing is changed */
+    @Test
+    public void changesToAPortletThatIsTwiceAfterTheDeletedOnesAreDropped() {
+        importAll();
+        portlets.put("salon", portlet("salon", 201));
+        store.importLayout(
+                read(
+                        fixture("two-deleted-portlets.fragment-layout.xml")
+                                .replace("fname=\"salon\"", "fname=\"xkcd\"")));
+        clearFragments();
+
+        final List<String> warnings =
+                warningsOf(() -> importFixture("two-deleted-portlets.layout.xml"));
+
+        final String dropped =
+                "The import of the layout of user 'fixture-zoe' drops a change to the portlet"
+                        + " fixture-lo:/layout/folder/folder[3]/folder/channel[4], because the file"
+                        + " can mean another portlet: ";
+        assertEquals(
+                List.of(
+                        dropped + "fixtureParameter",
+                        dropped + "dlm:position",
+                        dropped + "preference size"),
+                warnings);
+        final Element column = signInAsZoe().getLayout().getElementById("u" + FIXTURE_LO + "l1s8");
+        assertEquals(List.of("fixture-rich-content", "xkcd", "xkcd"), fnamesOf(column));
+        assertEquals(List.of(), entityLines());
+    }
+
+    /** The paths of a user's own nodes are found in the file itself, also at a second import */
+    @Test
+    public void aSecondImportOfTheFileOfUPortal5IsTheSame() {
+        importAll();
+        portlets.put("salon", portlet("salon", 201));
+        importFixture("two-deleted-portlets.fragment-layout.xml");
+        final String placeholder = "<channel fname=\"" + MissingPortletDefinition.FNAME + "\"/>";
+        final String channel = "<channel fname=\"fixture-rich-content\" unremovable=\"false\"";
+        final String file =
+                fixture("two-deleted-portlets.layout.xml")
+                        .replace(channel, placeholder + placeholder + channel + "/>" + channel)
+                        .replace(
+                                "fixture-zoe:/layout/folder/folder[2]/folder[2]/channel\"",
+                                "fixture-zoe:/layout/folder/folder[2]/folder[2]/channel[3]\"");
+        clearFragments();
+        store.importLayout(read(file));
+        final List<String> first = outline(signInAsZoe().getLayout());
+
+        final List<String> warnings = warningsOf(() -> store.importLayout(read(file)));
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).endsWith("fixtureParameter"));
+        assertEquals(first, outline(signInAsZoe().getLayout()));
+    }
+
     /** A user's copy of a fragment's portlet, which holds changes to it, has the path as origin */
     @Test
     public void theOriginOfAPortletIsFoundByFname() {
@@ -2102,8 +2156,15 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         portlets.remove("calendar");
         clearFragments();
 
-        final String exported = export("fixture-zoe").asXML();
+        final List<String> warnings = new ArrayList<>();
+        final String exported = exportWithWarnings("fixture-zoe", warnings).asXML();
 
+        assertEquals(
+                List.of(
+                        "The export of the layout of user 'fixture-zoe' leaves out changes to nodes"
+                                + " that the layouts of these users don't have any more:"
+                                + " [fixture-lo, welcome-lo]"),
+                warnings);
         assertFalse(exported, exported.contains("u" + FIXTURE_LO + "l1n10"));
         assertFalse(exported, exported.contains("u" + WELCOME_LO + "l1n13"));
         assertTrue(exported, exported.contains("fname=\"fixture-rich-content\""));
