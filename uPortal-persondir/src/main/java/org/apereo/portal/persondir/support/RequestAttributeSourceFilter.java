@@ -53,8 +53,8 @@ import org.springframework.web.filter.GenericFilterBean;
  *
  * <p>Copied from person-directory 1.8.16 ({@code
  * org.apereo.services.persondir.support.web.RequestAttributeSourceFilter}): person-directory 3.x
- * dropped it, and 1.8.16's request attribute filter uses {@code jakarta.servlet}. Its {@code @since}
- * tags give person-directory versions.
+ * dropped it, and 1.8.16's request attribute filter uses {@code jakarta.servlet}. Its
+ * {@code @since} tags give person-directory versions.
  *
  * @author Eric Dalquist
  */

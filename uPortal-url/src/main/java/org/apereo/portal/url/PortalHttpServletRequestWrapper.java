@@ -44,15 +44,15 @@ import org.slf4j.LoggerFactory;
  */
 public class PortalHttpServletRequestWrapper extends AbstractHttpServletRequestWrapper {
     /**
-     * {@link jakarta.servlet.http.HttpServletRequest} attribute that this {@link HttpServletRequest}
-     * object will be available.
+     * {@link jakarta.servlet.http.HttpServletRequest} attribute that this {@link
+     * HttpServletRequest} object will be available.
      */
     public static final String ATTRIBUTE__HTTP_SERVLET_REQUEST =
             PortalHttpServletRequestWrapper.class.getName() + ".PORTAL_HTTP_SERVLET_REQUEST";
 
     /**
-     * {@link jakarta.servlet.http.HttpServletRequest} attribute that the {@link HttpServletResponse}
-     * object will be available.
+     * {@link jakarta.servlet.http.HttpServletRequest} attribute that the {@link
+     * HttpServletResponse} object will be available.
      */
     public static final String ATTRIBUTE__HTTP_SERVLET_RESPONSE =
             PortalHttpServletRequestWrapper.class.getName() + ".PORTAL_HTTP_SERVLET_RESPONSE";

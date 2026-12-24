@@ -25,8 +25,8 @@ import org.springframework.web.context.request.async.WebAsyncUtils;
 /** Scopes set request attributes to just this request. */
 public class PortletHttpServletRequestWrapper extends AbstractHttpServletRequestWrapper {
     /**
-     * {@link jakarta.servlet.http.HttpServletRequest} attribute that this {@link HttpServletRequest}
-     * object will be available.
+     * {@link jakarta.servlet.http.HttpServletRequest} attribute that this {@link
+     * HttpServletRequest} object will be available.
      */
     public static final String ATTRIBUTE__HTTP_SERVLET_REQUEST =
             PortletHttpServletRequestWrapper.class.getName() + ".PORTLET_HTTP_SERVLET_REQUEST";
