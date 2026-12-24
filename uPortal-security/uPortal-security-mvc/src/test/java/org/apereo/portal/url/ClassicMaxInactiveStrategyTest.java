@@ -237,6 +237,32 @@ public class ClassicMaxInactiveStrategyTest {
                 Integer.valueOf(-100));
     }
 
+    /** A negative GRANT is unlimited, also when a limited one comes after it. */
+    @Test
+    public void valid2GrantsNegativeFirst() {
+        testTwoPermissions(
+                IPermission.PERMISSION_TYPE_GRANT,
+                "-1",
+                IPermission.PERMISSION_TYPE_GRANT,
+                "3600",
+                Integer.valueOf(-1));
+    }
+
+    @Test
+    public void validDenyLimitsNegativeAndPositiveGrant() {
+        final IPermission negative =
+                createMockPermission(null, null, IPermission.PERMISSION_TYPE_GRANT, "-1");
+        final IPermission positive =
+                createMockPermission(null, null, IPermission.PERMISSION_TYPE_GRANT, "3600");
+        final IPermission deny =
+                createMockPermission(null, null, IPermission.PERMISSION_TYPE_DENY, "7200");
+        when(authorizationService.getAllPermissionsForPrincipal(
+                        principal, IPermission.PORTAL_SYSTEM, MAX_INACTIVE_ATTR, null))
+                .thenReturn(new IPermission[] {negative, positive, deny});
+
+        assertEquals(Integer.valueOf(7200), strategy.calcMaxInactive(person));
+    }
+
     @Test
     public void valid2Denys() {
         testTwoPermissions(
