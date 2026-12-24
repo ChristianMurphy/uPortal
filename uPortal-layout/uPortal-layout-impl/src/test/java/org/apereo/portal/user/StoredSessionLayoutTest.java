@@ -148,6 +148,21 @@ public class StoredSessionLayoutTest {
         assertEquals(Arrays.asList("First", "Second"), tabs(saved));
     }
 
+    /** Every request makes a layout manager, and each new one empties the cache. */
+    @Test
+    public void aChangeKeepsItsLayoutWhileAPageLoads() {
+        final MockHttpSession session = signIn();
+        final HttpServletRequest change = nextRequest(session);
+        addTab(change, "New");
+        final HttpServletRequest page = nextRequest(session);
+        assertEquals(Collections.emptyList(), tabs(layoutManager(page).getUserLayoutDOM()));
+
+        assertEquals(
+                Collections.singletonList("New"), tabs(layoutManager(change).getUserLayoutDOM()));
+        layoutManager(change).saveUserLayout();
+        assertEquals(Collections.singletonList("New"), tabs(saved));
+    }
+
     /** With sessions in Tomcat, a change in one browser shows in the user's other one. */
     @Test
     public void sessionsInTomcatShareTheLayout() {
