@@ -19,6 +19,11 @@ The store reads the entities as they are stored now, like `RDBMUserIdentityStore
 Both also apply to an export or import in the browser. There the export didn't stop, but the import deleted
 these preferences.
 
+A browser export could also write such a preference to another portlet of the user's file. The DAO for
+transient portlets gave the entity the node id that the portlet has in the layout of the administrator who
+is signed in. In a review with the real DAO, a preference of `xkcd` came out under `snappy`. The stored
+node id starts with `ctf.` and matches no node of the file, so this can't happen now.
+
 ## The types after a failure
 
 One failure used to keep all later types from being exported. `exportAllDataOfType` collects the failures of
@@ -36,5 +41,5 @@ stylesheet descriptors, which is another fault.
 
 | Id | Finding |
 | --- | --- |
-| MOD-I? | `dataExport` stopped at a user with preferences in a portlet outside the layout, and an import in the browser deleted those preferences. **Fixed** in `RDBMDistributedLayoutStore`. |
+| MOD-I? | `dataExport` stopped at a user with preferences in a portlet outside the layout, an import in the browser deleted those preferences, and an export in the browser could write them to another portlet of the user. **Fixed** in `RDBMDistributedLayoutStore`. |
 | MOD-I? | When one entity fails, `JaxbPortalDataHandlerService.exportAllDataOfType` finished its type and didn't export the types after it. **Fixed:** it exports all types and throws at the end. |
