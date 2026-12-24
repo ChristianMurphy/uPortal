@@ -52,7 +52,7 @@ public class ElementCollectionDeleteIntegrator implements Integrator {
             SessionFactoryImplementor sessionFactory) {
         sessionFactory
                 .getServiceRegistry()
-                .getService(EventListenerRegistry.class)
+                .requireService(EventListenerRegistry.class)
                 .appendListeners(EventType.PRE_DELETE, new EmptyElementCollectionDeleter());
     }
 

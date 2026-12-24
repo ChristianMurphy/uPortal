@@ -7,9 +7,7 @@
 -->
 <FindBugsFilter>
     <Match><Class name="org.apereo.portal.tenants.JpaTenant"/><Method name="compareTo"/><Bug pattern="EQ_COMPARETO_USE_OBJECT_EQUALS"/></Match>
-    <Match><Class name="org.apereo.portal.tenants.JpaTenant_"/><Field name="attributes"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.tenants.JpaTenant_"/><Field name="fname"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.tenants.JpaTenant_"/><Field name="id"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.tenants.JpaTenant_"/><Field name="name"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.tenants.TemplateDataTenantOperationsListener"/><Method name="createImportReportLineItem"/><Bug pattern="POTENTIAL_XML_INJECTION"/></Match>
     <Match><Class name="org.apereo.portal.tenants.TemplateDataTenantOperationsListener"/><Method name="onDelete"/><Bug pattern="POTENTIAL_XML_INJECTION"/></Match>

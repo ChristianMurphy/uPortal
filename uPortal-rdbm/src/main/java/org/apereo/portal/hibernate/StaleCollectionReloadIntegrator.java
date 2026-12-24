@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.hibernate;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.persistence.EntityNotFoundException;
 import java.io.Serializable;
 import java.util.Collection;
@@ -58,7 +59,7 @@ public class StaleCollectionReloadIntegrator implements Integrator {
             SessionFactoryImplementor sessionFactory) {
         sessionFactory
                 .getServiceRegistry()
-                .getService(EventListenerRegistry.class)
+                .requireService(EventListenerRegistry.class)
                 .setListeners(EventType.INIT_COLLECTION, new StaleCollectionReloader());
     }
 
@@ -87,11 +88,12 @@ public class StaleCollectionReloadIntegrator implements Integrator {
                     event.getSession()
                             .getPersistenceContextInternal()
                             .getCollectionEntry(event.getCollection());
-            if (entry == null || !LIFECYCLE_ROLE.equals(entry.getLoadedPersister().getRole())) {
+            final CollectionPersister persister = loadedPersister(entry);
+            if (persister == null || !LIFECYCLE_ROLE.equals(persister.getRole())) {
                 super.onInitializeCollection(event);
                 return;
             }
-            final boolean evicted = evictStaleEntry(event, entry);
+            final boolean evicted = evictStaleEntry(event, entry, persister);
             try {
                 super.onInitializeCollection(event);
             } catch (ObjectNotFoundException | EntityNotFoundException e) {
@@ -106,11 +108,18 @@ public class StaleCollectionReloadIntegrator implements Integrator {
                 throw e;
             }
             if (evicted && ((Collection<?>) event.getCollection()).isEmpty()) {
-                evictOwner(event, entry);
+                evictOwner(event, entry, persister);
                 throw new ObjectNotFoundException(
-                        entry.getLoadedKey(),
-                        entry.getLoadedPersister().getOwnerEntityPersister().getEntityName());
+                        entry.getLoadedKey(), persister.getOwnerEntityPersister().getEntityName());
             }
+        }
+
+        /**
+         * Null for a collection that the session doesn't have, that is new or that no longer
+         * belongs to an entity.
+         */
+        private static CollectionPersister loadedPersister(CollectionEntry entry) {
+            return entry == null ? null : entry.getLoadedPersister();
         }
 
         /**
@@ -119,10 +128,16 @@ public class StaleCollectionReloadIntegrator implements Integrator {
          * read a collection again after that failed. The entries that it loads here are in the
          * session when Hibernate asks for them, so they are read once.
          */
+        @SuppressFBWarnings(
+                value = "RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE",
+                justification =
+                        "Hibernate declares the result of internalLoad non-null, but with nullable ="
+                                + " true it returns null for an id without a row")
         private static boolean evictStaleEntry(
-                InitializeCollectionEvent event, CollectionEntry entry) {
+                InitializeCollectionEvent event,
+                CollectionEntry entry,
+                CollectionPersister persister) {
             final SessionImplementor session = event.getSession();
-            final CollectionPersister persister = entry.getLoadedPersister();
             if (event.getCollection().wasInitialized()
                     || !persister.hasCache()
                     || !session.getCacheMode().isGetEnabled()) {
@@ -163,8 +178,10 @@ public class StaleCollectionReloadIntegrator implements Integrator {
          * Without any rows, the definition itself is probably gone, and only this node's cache
          * still has it. The next request then asks the database for both.
          */
-        private static void evictOwner(InitializeCollectionEvent event, CollectionEntry entry) {
-            final CollectionPersister persister = entry.getLoadedPersister();
+        private static void evictOwner(
+                InitializeCollectionEvent event,
+                CollectionEntry entry,
+                CollectionPersister persister) {
             final CacheImplementor cache = event.getSession().getFactory().getCache();
             cache.evictCollectionData(persister.getRole(), entry.getLoadedKey());
             cache.evictEntityData(

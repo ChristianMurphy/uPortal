@@ -14,28 +14,13 @@
     <Match><Class name="org.apereo.portal.portlet.container.services.PortletCookieServiceImpl"/><Method name="setPortalCookieAlwaysSecure"/><Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/></Match>
     <Match><Class name="org.apereo.portal.portlet.container.services.PortletCookieServiceImpl"/><Method name="setPurgeExpiredCookiesPeriod"/><Bug pattern="AT_NONATOMIC_64BIT_PRIMITIVE"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.JpaPortletCookieDaoImpl"/><Method name="purgeExpiredCookies"/><Bug pattern="SQL_INJECTION_JPA"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.MarketplaceRatingImpl_"/><Field name="marketplaceRatingPK"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.MarketplaceRatingImpl_"/><Field name="rating"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.MarketplaceRatingImpl_"/><Field name="review"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortalCookieImpl_"/><Field name="created"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortalCookieImpl_"/><Field name="entityVersion"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortalCookieImpl_"/><Field name="expires"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortalCookieImpl_"/><Field name="internalPortalCookieId"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortalCookieImpl_"/><Field name="portletCookies"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortalCookieImpl_"/><Field name="value"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl"/><Method name="toCookie"/><Bug pattern="HTTPONLY_COOKIE"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl"/><Method name="toCookie"/><Bug pattern="INSECURE_COOKIE"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="comment"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="domain"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="entityVersion"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="expires"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="internalPortletCookieId"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="name"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="path"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="portalCookie"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="secure"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="value"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.portlet.dao.jpa.PortletCookieImpl_"/><Field name="version"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.jpa.SQLNextExceptionLoggerAspect"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.portlet.dao.trans.TransientPortletEntityDao"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.portlet.delegation.PortletDelegationDispatcherImpl"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>

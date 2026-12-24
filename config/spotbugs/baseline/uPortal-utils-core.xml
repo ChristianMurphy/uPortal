@@ -9,15 +9,7 @@
     <Match><Class name="org.apereo.portal.character.stream.events.CharacterDataEventImpl"/><Method name="create"/><Bug pattern="DM_STRING_CTOR"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.caching.RequestCacheAspect"/><Method name="getCacheStatistics"/><Bug pattern="DCN_NULLPOINTER_EXCEPTION"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.ClusterLockServiceImpl$DatabaseLockWorker"/><Method name="call"/><Bug pattern="IMSE_DONT_CATCH_IMSE"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="entityVersion"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="id"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="lastUpdate"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="lockEnd"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="lockStart"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="locked"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="name"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="previousServerId"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="serverId"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.MemoryEntityLockStore"/><Method name="singleton"/><Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="deleteAll"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
