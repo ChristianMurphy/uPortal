@@ -3253,6 +3253,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I753 | Layout | Two of a user's own tabs swapped places at every sign-in, and one of them was to the left of a locked tab of a fragment. It happened when that fragment became the user's soon after they had moved a tab. 5.17.9 has the same code. | **Fixed** in landing 40. |
 | MOD-I754 | Layout | A layout file can contain two places for one portlet of a fragment. After an import, the portlet could go back to the older place when the user had moved it. | **Fixed** in landing 40. |
 | MOD-I755 | Layout | Kept changes to a fragment that a user can't see (MOD-I531) have no end date. They stay until the user resets the layout or the fragment is deleted. | Open, later (owner, 2026-12-24): support a retention period. |
+| MOD-I756 | Portlets | A portlet that set a new preference to null and then to a value, before it stored its preferences, lost the first character of the value. 5.17.9 has the same code. | **Fixed** in landing 40. It does not repair values that were already stored that way. |
 
 ## Open questions
 
