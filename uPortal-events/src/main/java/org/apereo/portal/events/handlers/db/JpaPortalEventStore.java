@@ -372,6 +372,7 @@ public class JpaPortalEventStore extends BaseRawEventsJpaDao implements IPortalE
     }
 
     @Override
+    @RawEventsTransactional
     public void getAnalyticsEvents(
             Instant startTime,
             Instant endTime,
