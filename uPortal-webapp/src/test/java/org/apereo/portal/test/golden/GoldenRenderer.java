@@ -36,7 +36,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.TreeMap;
 import org.hibernate.proxy.HibernateProxy;
 
 /**
@@ -280,10 +280,13 @@ public final class GoldenRenderer {
         return null;
     }
 
-    private static List<Attribute<?, ?>> sorted(ManagedType<?> type) {
-        return type.getAttributes().stream()
-                .sorted(Comparator.comparing(Attribute::getName))
-                .collect(Collectors.toList());
+    /** By name, each once: Hibernate 6 lists the inherited attributes of an embeddable twice */
+    private static Collection<Attribute<?, ?>> sorted(ManagedType<?> type) {
+        final Map<String, Attribute<?, ?>> byName = new TreeMap<>();
+        for (final Attribute<?, ?> attribute : type.getAttributes()) {
+            byName.put(attribute.getName(), attribute);
+        }
+        return byName.values();
     }
 
     private boolean hasNaturalId(ManagedType<?> type) {
