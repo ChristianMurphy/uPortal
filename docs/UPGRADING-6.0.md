@@ -98,6 +98,12 @@ code in your overlay names one of them, use the new name:
 Bean ids, such as `primaryPropertyPlaceholderConfigurer`, are unchanged. The classes log under
 their new names.
 
+`org.springframework.util.xml.FixedXMLEventStreamReader` is gone. It was a copy of a Spring class
+with a fix that Spring has had for years. In code that uses it, write
+`StaxUtils.createEventStreamReader(eventReader)` instead of
+`new FixedXMLEventStreamReader(eventReader)`. `StaxUtils` is Spring's, in the same package, and it
+returns an `XMLStreamReader`.
+
 ## Spring Portlet MVC is now part of uPortal
 
 Spring Framework 5 dropped Spring Portlet MVC, and Spring Web Flow 2.5 dropped its portlet

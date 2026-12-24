@@ -55,8 +55,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassRelativeResourceLoader;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.util.xml.FixedXMLEventStreamReader;
 import org.springframework.util.xml.SimpleTransformErrorListener;
+import org.springframework.util.xml.StaxUtils;
 
 /** */
 @RunWith(MockitoJUnitRunner.class)
@@ -90,7 +90,7 @@ public class XsltPortalUrlProviderTest {
         final XMLEventReader eventReader =
                 xmlInputFactory.createXMLEventReader(
                         this.getClass().getResourceAsStream("test.xml"));
-        final XMLStreamReader streamReader = new FixedXMLEventStreamReader(eventReader);
+        final XMLStreamReader streamReader = StaxUtils.createEventStreamReader(eventReader);
         xmlSource = new StAXSource(streamReader);
 
         xslTemplate =
