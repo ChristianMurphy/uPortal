@@ -1819,6 +1819,12 @@ library in your own build.
 
 Guava goes from 32.0.0-android to 33.8.0-jre.
 
+Bouncy Castle goes from the `jdk15on` artifacts 1.70 to `bcprov-jdk18on`, `bcpkix-jdk18on` and
+`bcutil-jdk18on` 1.87. The packages have the same names. If your overlay declares a `jdk15on`
+artifact, declare the `jdk18on` one, or the web application has the classes twice.
+`uPortal-soffit-core` and `uPortal-security-core` no longer bring Bouncy Castle. A soffit whose own code
+uses it declares it in its own build.
+
 ## Timestamps are stored in UTC
 
 uPortal 5.17 stored some timestamp columns as the clock time of the portal server's JVM. The value
