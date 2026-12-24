@@ -451,6 +451,9 @@ the `javax.persistence` annotations.
   `CCPPProfileService` is gone from Pluto's container API, and `cCPPProfileService` from the
   portal's beans.
 * An address with a doubled slash or a `;` in its path answers 400 where 5.17 answered 500.
+* Spring 6 reads the error codes of the database only if `sql-error-codes.xml` is at the root of the
+  class path. uPortal has such a file, without entries, in one of its jars. If you have your own in
+  `WEB-INF/classes`, it is used in its place, as before.
 * The message of a nested Spring exception no longer has the message of its cause. Code of yours that
   logs `getMessage()` alone should log the exception itself.
 
