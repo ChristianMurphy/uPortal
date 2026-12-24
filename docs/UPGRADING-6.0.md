@@ -1819,6 +1819,25 @@ library in your own build.
 
 Guava goes from 32.0.0-android to 33.8.0-jre.
 
+## The skin no longer loads DataTables SearchPanes and Select
+
+The Respondr skin loaded the DataTables extensions SearchPanes and Select on every page, for the
+filters of the permission tables. Those tables are gone, and no other page of uPortal uses the
+extensions. DataTables itself and its Bootstrap 5 style stay.
+
+A portlet or skin of your own needs them if its script has a `searchPanes` or `select` option for a
+DataTables table, or calls `row().select()` on one. Then add the files to your skin's `skin.xml`,
+below the import of `common_skin.xml`. The resource server still has them:
+
+```xml
+<js>/resource-server/webjars/datatables.net-select/js/dataTables.select.min.js</js>
+<js>/resource-server/webjars/datatables.net-select-bs5/js/select.bootstrap5.min.js</js>
+<js>/resource-server/webjars/datatables.net-searchpanes/js/dataTables.searchPanes.min.js</js>
+<js>/resource-server/webjars/datatables.net-searchpanes-bs5/js/searchPanes.bootstrap5.min.js</js>
+<css>/resource-server/webjars/datatables.net-select-bs5/css/select.bootstrap5.min.css</css>
+<css>/resource-server/webjars/datatables.net-searchpanes-bs5/css/searchPanes.bootstrap5.min.css</css>
+```
+
 ## Timestamps are stored in UTC
 
 uPortal 5.17 stored some timestamp columns as the clock time of the portal server's JVM. The value
