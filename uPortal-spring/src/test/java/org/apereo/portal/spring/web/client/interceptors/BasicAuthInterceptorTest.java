@@ -15,7 +15,7 @@
 package org.apereo.portal.spring.web.client.interceptors;
 
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.hasKey;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -119,7 +119,7 @@ public class BasicAuthInterceptorTest {
         rest.postForLocation(url, data, Collections.emptyMap());
 
         // make sure auth header is correctly set...
-        assertThat(headers, hasKey(Headers.Authorization.name()));
+        assertNotNull(headers.get(Headers.Authorization.name()));
         assertThat(headers.get(Headers.Authorization.name()), contains(expectedHeader));
     }
 }

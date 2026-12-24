@@ -86,7 +86,6 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
-import org.springframework.security.web.access.intercept.FilterSecurityInterceptor;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
@@ -318,14 +317,17 @@ public class SecurityFilterChainTest {
         return send(request).getStatus();
     }
 
-    /** As in Spring Security 6, in place of the deprecated FilterSecurityInterceptor. */
+    /** In place of FilterSecurityInterceptor, which Spring Security 7 removes. */
     @Test
     public void authorizationFilterLetsEveryRequestThrough() throws Exception {
         final List<Class<?>> filters =
                 ((FilterChainProxy) chain)
                         .getFilters("/").stream().map(Object::getClass).collect(toList());
         assertTrue(filters.toString(), filters.contains(AuthorizationFilter.class));
-        assertFalse(filters.toString(), filters.contains(FilterSecurityInterceptor.class));
+        assertFalse(
+                filters.toString(),
+                filters.stream()
+                        .anyMatch(f -> f.getSimpleName().equals("FilterSecurityInterceptor")));
 
         assertEquals("without a session", 200, send(get("/index.jsp", null)).getStatus());
         for (final DispatcherType type : DispatcherType.values()) {
