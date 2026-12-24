@@ -433,6 +433,10 @@ Some old names fail without a message. Spring ignores `@PostConstruct` and `@Res
 `javax.annotation` when that API isn't on the class path, and Hibernate ignores a class with
 the `javax.persistence` annotations.
 
+uPortal-start's `tomcatDeploy` warns about each class, jar and JSP in the uPortal overlay that still has
+`javax.servlet`, `javax.el` or `javax.websocket` in it. `./gradlew :overlays:uPortal:javaxNames` does
+the same without a deployment. Neither looks for the other packages in the table.
+
 ### Your own `web.xml`, `securityContext.xml` and `persistence.xml`
 
 * Take over the new root elements of `web.xml`, `persistence.xml` and `orm.xml`, or run the script.
@@ -510,8 +514,11 @@ If you have portlets or other Java code of your own, check these changes between
 
 uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
 
+* After you update your checkout, run `./gradlew tomcatInstall tomcatDeploy`. `tomcatDeploy`,
+  `tomcatConfig` and `deployPortletApp` stop when the installed Tomcat still has `javax.servlet`.
+  `tomcatInstall` replaces the Tomcat directory, with its logs and web applications.
 * Copy `gradle.properties.example` to `gradle.properties` again and put your own values back. A copy
-  with `tomcatVersion=9` or older stops the build with a message.
+  with a `tomcatVersion` older than 10.1 stops the build with a message.
 * If you have your own `conf/server.xml` or a `META-INF/context.xml`, take out `disableURLRewriting`,
   which Tomcat 10 doesn't know. To keep session ids out of URLs, set
   `<tracking-mode>COOKIE</tracking-mode>` in the web application's `web.xml`.
@@ -523,13 +530,23 @@ uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
   `charset=ISO-8859-1`, although their bodies were UTF-8. A client that decodes by the declared
   charset now reads non-ASCII characters correctly.
 
-If you keep your own `gradle.properties`, copy two lines from `gradle.properties.example`:
+If you keep your own `gradle.properties`, copy these lines from `gradle.properties.example`:
 
 * `org.gradle.jvmargs` gives the build 1 GB of memory. Without it, the build can stop with
   `Java heap space`.
 * `tomcatSha512.<version>` holds the checksum of the Tomcat download. `tomcatInstall` stops if the
   download doesn't match, and only warns if the line is missing. If you choose another Tomcat, add a
   line with its version and the SHA-512 that Apache publishes.
+* `gradleDockerPluginVersion`. With the old 3.2.4 the build stops at "Could not get unknown property
+  'images'".
+
+Other keys that are missing from your file come from the example file, except the ones that start with
+`org.gradle`.
+
+`uPortalVersion` decides between Tomcat 10.1 and Tomcat 9. A released uPortal 5 gets Tomcat 9, and its
+WARs stay as they are. So does your own build of one up to 5.17.9, such as `5.17.9-uni1`. For another
+version of your own that is built on uPortal 5, such as `5.17.10-uni1`, put `jakartaTransform=false` in
+`gradle.properties`, or pass `-PjakartaTransform=false` to every Gradle command.
 
 A site that fills Tomcat's `shared/lib` itself (in its own container image, say) needs these jars in it:
 
@@ -573,8 +590,10 @@ to the `jakarta` names when it builds it (ADR 0011), and the portal provides a `
 in Tomcat's `shared/lib` that is compiled against `jakarta.servlet`.
 
 `tomcatDeploy` transforms the WARs of all overlays but uPortal's own and deploys the result. A portlet of
-yours in `overlays/` is one of them, and you don't have to do anything for it. For a portlet WAR that you
-build or deploy in another way, run the same step and deploy its output in place of the original:
+yours in `overlays/` is one of them, and you don't have to do anything for it.
+`./gradlew deployPortletApp -Dwarpath=/path/to/MyPortlet.war` transforms a WAR too, and then deploys it.
+For a portlet WAR that you deploy in another way, run the same step and deploy its output in place of the
+original:
 
 ```sh
 ./gradlew jakartaTransformWar -PjakartaWar=/path/to/MyPortlet.war
@@ -605,7 +624,8 @@ The step renames and keeps these packages:
 * It doesn't see class names that your code builds from strings at run time, such as
   `"javax." + "servlet"`. Search your source for them.
 
-Your WAR must not package the Servlet, JSP, EL or Portlet API jars. The report lists any it finds.
+Your WAR must not package the Servlet, JSP, EL or Portlet API jars. The build warns about a Servlet, JSP,
+EL or WebSocket API jar and says which one to take out. A Portlet API jar is only in the report.
 The Servlet 6 removals still apply to a transformed WAR: a method that Tomcat 10.1 removed, such as `HttpSession.getValue`, fails at run time. uPortal-start's
 `removedApiScan` lists such uses in the bundled WARs.
 
