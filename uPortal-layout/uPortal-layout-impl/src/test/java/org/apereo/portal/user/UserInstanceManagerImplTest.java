@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.user;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,10 +23,15 @@ import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import java.io.Serializable;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import org.apache.commons.lang3.SerializationUtils;
 import org.apereo.portal.IUserProfile;
 import org.apereo.portal.i18n.ILocaleStore;
 import org.apereo.portal.i18n.LocaleManagerFactory;
+import org.apereo.portal.i18n.SessionLocales;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.layout.UserLayoutManagerFactory;
@@ -100,6 +106,33 @@ public class UserInstanceManagerImplTest {
         request.getSession().setAttribute(IPersonManager.PERSON_SESSION_KEY, user);
 
         assertSame(user, manager.getUserInstance(request).getPerson());
+    }
+
+    /** As with sessions in Redis: the session comes back without its user instance. */
+    @Test
+    public void aGuestsLanguageLastsInAStoredSession() {
+        final LocaleManagerFactory factory = new LocaleManagerFactory();
+        manager.setLocaleManagerFactory(factory);
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        SessionLocales.choose(
+                request,
+                manager.getUserInstance(request).getLocaleManager(),
+                List.of(Locale.FRENCH));
+
+        final MockHttpServletRequest next = new MockHttpServletRequest();
+        Collections.list(request.getSession().getAttributeNames())
+                .forEach(
+                        name ->
+                                next.getSession()
+                                        .setAttribute(name, stored(request.getSession(), name)));
+
+        assertEquals(
+                Locale.FRENCH,
+                manager.getUserInstance(next).getLocaleManager().getLocales().get(0));
+    }
+
+    private static Object stored(HttpSession session, String name) {
+        return SerializationUtils.clone((Serializable) session.getAttribute(name));
     }
 
     /**

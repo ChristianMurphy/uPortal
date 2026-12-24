@@ -415,7 +415,7 @@ If your overlay replaces `mvcServletContext.xml`, take over the bean `permission
   Attributes from CAS or from request headers now last after the sign-in, too.
 * As in 5.17, a servlet that a portlet's web application has of its own doesn't see the portlet's
   session. The upload of attachments in Simple Content is such a servlet, and answers 500.
-* As in 5.17, a guest's choice of language lasts for one page only.
+* A guest's choice of language now lasts for the session. In 5.17 it lasted for one page only.
 * The portal's session cookie is `SESSION`. Code that looks for `JSESSIONID` doesn't find it.
 
 ### Logging
