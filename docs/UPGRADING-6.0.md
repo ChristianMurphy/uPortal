@@ -2779,7 +2779,7 @@ To end this, do one of these:
   command line, restart the portal or wait until its cache of fragments expires.
 * Let the owner sign in and save a layout. Users then lose the changes that don't fit the new layout.
 * Take the users out of the fragment's audience: import its `*.fragment-definition.xml` with another
-  audience. Users then lose their changes to the fragment. The portal can't delete a definition.
+  audience. The portal can't delete a definition.
 
 Make a full backup while all fragments are there. While the owner has no layout of their own, the
 exported `*.layout.xml` of a user with changes to the fragment is damaged: its import fails, or loses
@@ -2838,18 +2838,27 @@ So a deleted group with a large audience can keep many people from changing thei
 limit: it lasts until the group is back or you give the fragment another audience. Users can also reset
 their own layout, which drops all their changes. Everyone else can change their layout.
 
-This is only for a group that isn't found. If the portal finds the group, but the group's source doesn't
-answer who is a member, most sources count that as "not a member". The users' changes to the fragment are
-then lost, as before.
-
 The log has one warning for each fragment and group, "The audience of the fragment". If the group was
 deleted, import the fragment's `*.fragment-definition.xml` with another audience. Those who are in the
-new audience have their changes back, and the others lose them. A new group with the same name has a new
-key, so import the definition again after you create one.
+new audience have their changes back. A new group with the same name has a new key, so import the
+definition again after you create one.
 
-Users still lose their changes to a fragment when they leave a group that exists. There is one exception:
-if the audience is that group or a missing one, they keep the changes. They can't change their layout while
-the other group is missing.
+## Users have their changes back when they get a fragment again
+
+In 5.17, users lost their changes to a fragment at the first sign-in without it. One day without a group,
+or without an entry in the directory, was enough. Then the fragment came back as its owner made it: tabs
+had their old names and places, and removed portlets were there again.
+
+Now the portal keeps the changes. When users get the fragment again, they see it as they left it.
+Portlets of their own that they put into it are back too. That is so after a gap in the directory, for
+someone who leaves a group and joins it again a year later, and for a portlet that a user may not see for a
+while. Meanwhile, users can change the rest of their layout.
+
+There is no time limit. The changes to a tab, column or portlet go when the fragment's owner removes it.
+Users can clear all of their changes with Reset My Layout, also those to fragments that they don't see
+now.
+
+Changes that 5.17 has already dropped don't come back.
 
 ## Users can sign in when only a DENY limits their session
 

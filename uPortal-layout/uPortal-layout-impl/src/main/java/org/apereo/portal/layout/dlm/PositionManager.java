@@ -17,10 +17,12 @@ package org.apereo.portal.layout.dlm;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
@@ -600,25 +602,17 @@ public class PositionManager {
      * This method updates the positions recorded in a position set to reflect the ids of the nodes
      * in the composite view of the layout. Any position nodes already in existence are reused to
      * reduce database interaction needed to generate a new ID attribute. If any are left over after
-     * updating those position elements are removed. If no position set existed a new one is created
-     * for the parent. If no ILF nodes are found in the parent node then the position set as a whole
-     * is reclaimed.
+     * updating those position elements are removed. A node that the user doesn't see now keeps its
+     * place. If no position set existed a new one is created for the parent. If no ILF nodes are
+     * found in the parent node then the position set as a whole is reclaimed.
      */
     public static void updatePositionSet(Element compViewParent, Element plfParent, IPerson person)
             throws PortalException {
         if (LOG.isDebugEnabled()) LOG.debug("Updating Position Set");
 
-        if (compViewParent.getChildNodes().getLength() == 0) {
-            // no nodes to position. if set exists reclaim the space.
-            if (LOG.isDebugEnabled()) LOG.debug("No Nodes to position");
-            Element positions = getPositionSet(plfParent, person, false);
-            if (positions != null) plfParent.removeChild(positions);
-            return;
-        }
-        Element posSet = (Element) getPositionSet(plfParent, person, true);
-        Element position = (Element) posSet.getFirstChild();
-        Element viewNode = (Element) compViewParent.getFirstChild();
+        List<String> order = new ArrayList<>();
         boolean ilfNodesFound = false;
+        Element viewNode = (Element) compViewParent.getFirstChild();
 
         while (viewNode != null) {
             String ID = viewNode.getAttribute(Constants.ATT_ID);
@@ -633,23 +627,64 @@ public class PositionManager {
                     (type.equals("regular")
                             && // a regular, visible folder
                             hidden.equals("false"))) {
-                if (position != null) position.setAttribute(Constants.ATT_NAME, ID);
-                else position = createAndAppendPosition(ID, posSet, person);
-                position = (Element) position.getNextSibling();
+                order.add(ID);
             }
             viewNode = (Element) viewNode.getNextSibling();
         }
 
-        if (ilfNodesFound == false) // only plf nodes, no pos set needed
-        plfParent.removeChild(posSet);
-        else {
-            // reclaim any leftover positions
-            while (position != null) {
-                Element nextPos = (Element) position.getNextSibling();
-                posSet.removeChild(position);
-                position = nextPos;
+        Element posSet = getPositionSet(plfParent, person, false);
+        if (posSet != null && addNodesNotInView(order, posSet, compViewParent.getOwnerDocument())) {
+            ilfNodesFound = true;
+        }
+
+        if (!ilfNodesFound) { // only plf nodes, no pos set needed
+            if (posSet != null) plfParent.removeChild(posSet);
+            return;
+        }
+
+        if (posSet == null) posSet = getPositionSet(plfParent, person, true);
+        Element position = (Element) posSet.getFirstChild();
+        for (String ID : order) {
+            if (position != null) position.setAttribute(Constants.ATT_NAME, ID);
+            else position = createAndAppendPosition(ID, posSet, person);
+            position = (Element) position.getNextSibling();
+        }
+        // reclaim any leftover positions
+        while (position != null) {
+            Element nextPos = (Element) position.getNextSibling();
+            posSet.removeChild(position);
+            position = nextPos;
+        }
+    }
+
+    /**
+     * Puts the nodes that the position set has and the view doesn't into the order, each after the
+     * node that it followed. Those are nodes of fragments that the user doesn't see now (see {@link
+     * HiddenNodes}), without the ones that the user deleted.
+     */
+    private static boolean addNodesNotInView(List<String> order, Element posSet, Document view) {
+        Set<String> deleted = new HashSet<>();
+        NodeList deletes = posSet.getOwnerDocument().getElementsByTagName(Constants.ELM_DELETE);
+        for (int i = 0; i < deletes.getLength(); i++) {
+            deleted.add(((Element) deletes.item(i)).getAttribute(Constants.ATT_NAME));
+        }
+
+        boolean added = false;
+        int next = 0;
+        for (Node position = posSet.getFirstChild();
+                position != null;
+                position = position.getNextSibling()) {
+            String ID = ((Element) position).getAttribute(Constants.ATT_NAME);
+            if (order.contains(ID)) {
+                next = order.indexOf(ID) + 1;
+            } else if (ID.startsWith(Constants.FRAGMENT_ID_USER_PREFIX)
+                    && !deleted.contains(ID)
+                    && view.getElementById(ID) == null) {
+                order.add(next++, ID);
+                added = true;
             }
         }
+        return added;
     }
 
     /**

@@ -62,11 +62,11 @@ read in a new session.
 | The owner removes the portlet, or its original column | goes for the user |
 | The owner locks the portlet's place | goes. A locked portlet returns to its original column, and the user removed that one |
 | The owner locks the removed column against deletion | the column shows again, the portlet stays where the user put it, and the portlets deleted with the column don't come back |
-| The user loses the fragment | goes. If the fragment comes back, it is as its owner made it |
+| The user loses the fragment | goes, and comes back with the fragment (`keep-changes-to-hidden-fragments.md`) |
 | Export and import | the portlet stays |
 
-The user's deletions are forgotten when a fragment is lost and comes back. That is how it was before
-(`fragmentThatWasRemoved`), and this branch leaves it.
+This branch left it as it was that a user's deletions are forgotten when a fragment is lost and comes
+back. A later one keeps them (`keep-changes-to-hidden-fragments.md`).
 
 ## Since when
 

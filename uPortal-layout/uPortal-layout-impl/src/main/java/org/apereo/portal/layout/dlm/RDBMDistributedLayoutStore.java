@@ -119,6 +119,9 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
      */
     private final Map<String, Map<String, ShiftedFolder>> shiftedPaths = new ConcurrentHashMap<>();
 
+    /** The names of the fragments with a warning in the log since their last successful load */
+    private final Set<String> fragmentsNotLoaded = ConcurrentHashMap.newKeySet();
+
     private boolean errorOnMissingPortlet = true;
     private boolean errorOnMissingUser = true;
 
@@ -1570,9 +1573,21 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             // layout counts as a missing fragment.
             ILF = ILFBuilder.constructILF(PLF, applicableLayouts, person);
             incomplete = !failures.isEmpty();
-            final Document mergedPLF =
-                    fragmentMissing || incomplete ? (Document) PLF.cloneNode(true) : PLF;
-            this.mergePLFintoILF(person, mergedPLF, ILF, integrationResult);
+            // Changes to a node that the user doesn't see stay too, as long as it is in its
+            // fragment. The user sees them again when the fragment applies again, for example.
+            final Set<String> gone = HiddenNodes.getNotShown(PLF, ILF);
+            final boolean hidden = this.removeHiddenNodes(gone, locale);
+            final boolean keepAll = fragmentMissing || incomplete;
+            if (hidden && !keepAll && !gone.isEmpty()) {
+                HiddenNodes.removeChanges(PLF.getDocumentElement(), gone);
+                integrationResult.setChangedPLF(true);
+            }
+            final Document mergedPLF = keepAll || hidden ? (Document) PLF.cloneNode(true) : PLF;
+            this.mergePLFintoILF(
+                    person,
+                    mergedPLF,
+                    ILF,
+                    mergedPLF == PLF ? integrationResult : new IntegrationResult());
             if (incomplete && !fragmentMissing && !mergedPLF.isEqualNode(PLF)) {
                 fragmentMissing = true;
                 logger.info(
@@ -1582,7 +1597,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                         failures.getSources());
             }
             // push optimizations made during merge back into db.
-            if (integrationResult.isChangedPLF() && mergedPLF == PLF && !isReadOnly(profile)) {
+            if (integrationResult.isChangedPLF() && !isReadOnly(profile)) {
                 if (logger.isDebugEnabled()) {
                     logger.debug(
                             "Saving PLF for {} due to changes during merge.",
@@ -1628,6 +1643,63 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             }
         }
         return false;
+    }
+
+    /**
+     * Takes the nodes that are in their fragment out of the ids, and returns whether there were
+     * any. A fragment without a layout of its owner can have them all.
+     *
+     * <p>If a fragment can't be checked, all ids are taken out: they name an owner by the user id,
+     * and such a fragment doesn't give that id. That is so for a fragment that can't be loaded, and
+     * for one without an audience, which an administrator may have switched off for a while.
+     */
+    private boolean removeHiddenNodes(final Set<String> ids, final Locale locale) {
+        if (ids.isEmpty()) {
+            return false;
+        }
+        final int all = ids.size();
+        final List<FragmentDefinition> definitions = this.fragmentUtils.getFragmentDefinitions();
+        // Without a load: the view of such a fragment isn't cached, so each read would try again
+        if (definitions.stream().anyMatch(FragmentDefinition::isNoAudienceIncluded)) {
+            ids.clear();
+            return true;
+        }
+        for (final FragmentDefinition definition : definitions) {
+            final UserView userView = this.getUserViewToCheck(definition, locale);
+            if (userView == null) {
+                ids.clear();
+                return true;
+            }
+            final String owner =
+                    Constants.FRAGMENT_ID_USER_PREFIX
+                            + userView.getUserId()
+                            + Constants.FRAGMENT_ID_LAYOUT_PREFIX;
+            final Document layout = userView.getLayout();
+            final boolean ownersLayout = layout != null && userView.getLayoutId() != 0;
+            ids.removeIf(
+                    id ->
+                            id.startsWith(owner)
+                                    && (!ownersLayout || layout.getElementById(id) != null));
+        }
+        return ids.size() < all;
+    }
+
+    /** The fragment's view, or null if it can't be loaded. That may not fail other users' pages. */
+    private UserView getUserViewToCheck(final FragmentDefinition definition, final Locale locale) {
+        try {
+            final UserView userView = this.fragmentUtils.getUserView(definition, locale);
+            this.fragmentsNotLoaded.remove(definition.getName());
+            return userView;
+        } catch (RuntimeException e) {
+            if (this.fragmentsNotLoaded.add(definition.getName())) {
+                logger.warn(
+                        "The fragment '{}' can't be loaded. Until it can, the portal keeps all"
+                                + " changes to fragments that users don't see now.",
+                        definition.getName(),
+                        e);
+            }
+            return null;
+        }
     }
 
     private static boolean hasChanges(

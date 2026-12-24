@@ -64,6 +64,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import javax.xml.namespace.QName;
@@ -759,7 +760,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
         answerAudience(() -> true);
         assertFalse(manager.isFragmentMissing());
-        assertFalse("left Welcome", stored(ZOE).toString().contains("=u11l1"));
+        assertTrue("left Welcome", stored(ZOE).toString().contains("=u11l1"));
         addTab(manager, "New");
         manager.saveUserLayout();
         final List<String> tabs = tabNames(signInAsZoe().getLayout());
@@ -807,20 +808,238 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(stored, stored(NEWBIE));
     }
 
-    /** The group exists, and the subscriber isn't in it any more: the changes go, as before */
+    /** The group exists, and the subscriber isn't in it for a while */
     @Test
-    public void subscriberWhoLeavesTheAudienceLosesTheChanges() {
+    public void subscriberWhoComesBackToTheAudienceHasTheChanges() throws Exception {
         importAll();
-        signInAsZoe();
-        assertTrue(stored(ZOE).toString().contains("=u10l1s7"));
-
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
         answerAudience(() -> false);
-        assertFalse(signInAsZoe().isFragmentMissing());
-        assertFalse(stored(ZOE).toString(), stored(ZOE).toString().contains("=u10l1"));
+        answerAudience("Welcome", () -> false);
+
+        final DistributedLayoutManager manager = zoesSession();
+        assertFalse(manager.isFragmentMissing());
+        final String mine = vendor.storedString("Mine ✓ « » &");
+        assertEquals(Arrays.asList("_favorite", mine), tabNames(manager.getUserLayoutDOM()));
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
 
         answerAudience(() -> true);
+        answerAudience("Welcome", () -> true);
+        assertEquals(page, outline(signInAsZoe().getLayout()));
+        assertEquals(stored, stored(ZOE));
+    }
+
+    /** The user adds and moves tabs while the fragments don't apply */
+    @Test
+    public void changesToFragmentsStayWhenTheUserChangesTheLayoutWithoutThem() throws Exception {
+        importAll();
+        signInAsZoe();
+        answerAudience(() -> false);
+        answerAudience("Welcome", () -> false);
+        final DistributedLayoutManager manager = zoesSession();
+        final String root = manager.getRootFolderId();
+        addTab(manager, "New");
+        manager.saveUserLayout();
+        change(
+                m -> {
+                    final List<String> tabs = Collections.list(m.getChildIds(root));
+                    final int last = tabs.size() - 1;
+                    return m.moveNode(tabs.get(last), root, tabs.get(last - 1));
+                });
+        final String mine = vendor.storedString("Mine ✓ « » &");
+        assertEquals(Arrays.asList("_favorite", "New", mine), tabNames(signInAsZoe().getLayout()));
+
+        answerAudience(() -> true);
+        answerAudience("Welcome", () -> true);
         final List<String> tabs = tabNames(signInAsZoe().getLayout());
-        assertFalse(tabs.toString(), tabs.contains(vendor.storedString("Umbenannt 名前 🎉")));
+        assertTrue(tabs.toString(), tabs.contains(vendor.storedString("Umbenannt 名前 🎉")));
+        assertEquals(Arrays.asList("New", mine), tabs.subList(tabs.size() - 2, tabs.size()));
+        assertFalse("deleted", fnamesIn(zoesSession()).contains("calendar"));
+    }
+
+    @Test
+    public void ownPortletInAColumnOfAFragmentIsBackWithIt() throws Exception {
+        importAll();
+        signInAsZoe();
+        final DistributedLayoutManager manager = zoesSession();
+        final String portlet = addOwnPortlet(manager, FIXTURE_FIRST);
+        manager.saveUserLayout();
+        answerAudience(() -> false);
+
+        assertNull(zoesSession().getUserLayoutDOM().getElementById(portlet));
+
+        answerAudience(() -> true);
+        assertEquals(FIXTURE_FIRST, zoesSession().getParentId(portlet));
+    }
+
+    @Test
+    public void portletsKeepTheirOrderWhenOneIsAddedWithoutTheFragment() throws Exception {
+        importAll();
+        signInAsZoe();
+        final String own = "n" + structIdOf(ZOE, "CHAN_ID = 107");
+        final String moved = "u10l1n12";
+        final String column = zoesSession().getParentId(own);
+        change(m -> m.moveNode(moved, column, own));
+        assertEquals(
+                Arrays.asList(moved, own, XKCD),
+                Collections.list(zoesSession().getChildIds(column)));
+
+        answerAudience(() -> false);
+        final DistributedLayoutManager without = zoesSession();
+        assertEquals(Collections.singletonList(own), Collections.list(without.getChildIds(column)));
+        final String added = addOwnPortlet(without, column);
+        without.saveUserLayout();
+
+        answerAudience(() -> true);
+        assertEquals(
+                Arrays.asList(moved, own, XKCD, added),
+                Collections.list(zoesSession().getChildIds(column)));
+    }
+
+    /** The place in the fragment that doesn't apply is older than the user's last move */
+    @Test
+    public void aPortletMovedOutOfAHiddenColumnStaysWhereItIsMoved() throws Exception {
+        importAll();
+        signInAsZoe();
+        final String column = zoesSession().getParentId("n" + structIdOf(ZOE, "CHAN_ID = 107"));
+        change(m -> m.moveNode(FILES, FIXTURE_OTHER_COLUMN, null));
+
+        answerAudience(() -> false);
+        assertEquals(WELCOME_SECOND, zoesSession().getParentId(FILES));
+        change(m -> m.moveNode(FILES, column, null));
+
+        answerAudience(() -> true);
+        assertEquals(column, zoesSession().getParentId(FILES));
+        assertEquals(1, positionsOf(FILES));
+    }
+
+    /** What is gone for good goes, also while other changes wait for their fragment */
+    @Test
+    public void changesToNodesThatAreGoneGoOneByOne() throws Exception {
+        importAll();
+        change(m -> m.moveNode(FILES, m.getParentId("n" + structIdOf(ZOE, "CHAN_ID = 107")), null));
+        assertTrue(stored(ZOE).toString().contains("name=" + CALENDAR));
+        answerAudience(() -> false);
+
+        importWithout("welcome-lo.fragment-layout.xml", CALENDAR);
+        signInAsZoe();
+        assertFalse("removed by its owner", stored(ZOE).toString().contains("=" + CALENDAR));
+        assertTrue(stored(ZOE).toString().contains("name=" + FILES));
+        assertTrue("waits", stored(ZOE).toString().contains("=" + FIXTURE_TAB));
+
+        fragments.remove("Welcome");
+        clearFragments();
+        signInAsZoe();
+        assertFalse(stored(ZOE).toString(), stored(ZOE).toString().contains("=u11l1"));
+        assertTrue("waits", stored(ZOE).toString().contains("=" + FIXTURE_TAB));
+
+        answerAudience(() -> true);
+        assertTrue(
+                tabNames(signInAsZoe().getLayout())
+                        .contains(vendor.storedString("Umbenannt 名前 🎉")));
+    }
+
+    @Test
+    public void aResetClearsChangesToFragmentsThatDoNotApply() throws Exception {
+        importAll();
+        final String renamed = vendor.storedString("Umbenannt 名前 🎉");
+        assertTrue(tabNames(signInAsZoe().getLayout()).contains(renamed));
+        answerAudience(() -> false);
+        final DistributedLayoutManager manager = zoesSession();
+        assertTrue(transaction.execute(status -> manager.resetLayout((String) null)));
+
+        answerAudience(() -> true);
+        final Document layout = signInAsZoe().getLayout();
+        assertNotNull("the fragment's tab", layout.getElementById(FIXTURE_TAB));
+        assertFalse(tabNames(layout).toString(), tabNames(layout).contains(renamed));
+    }
+
+    /** The fragment doesn't apply, and its owner's layout can't be read at the same time */
+    @Test
+    public void changesStayWhileTheHiddenFragmentHasNoLayout() throws Exception {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        answerAudience(() -> false);
+        deleteLayout(FIXTURE_LO);
+        clearFragments();
+
+        assertFalse(signInAsZoe().isFragmentMissing());
+        assertEquals(stored, stored(ZOE));
+
+        importFixture("fixture-lo.fragment-layout.xml");
+        clearFragments();
+        answerAudience(() -> true);
+        assertEquals(page, outline(signInAsZoe().getLayout()));
+    }
+
+    /** A fragment for other users can't be loaded. An id doesn't tell whether it is one of its */
+    @Test
+    public void changesStayWhileAFragmentForOthersCannotBeLoaded() throws Exception {
+        importAll();
+        final List<String> stored = stored(ZOE);
+        // The first fragment has an owner that isn't a user, so its load fails
+        final Map<String, FragmentDefinition> others = new LinkedHashMap<>(fragments);
+        fragments.clear();
+        addFragment("Others", "others-lo", 90);
+        fragments.putAll(others);
+        answerAudience("Others", () -> false);
+        answerAudience(() -> false);
+        importWithout("welcome-lo.fragment-layout.xml", CALENDAR);
+        clearFragments();
+
+        final List<String> warnings = new ArrayList<>();
+        logging(
+                warnings,
+                "The fragment",
+                () -> {
+                    assertFalse(signInAsZoe().isFragmentMissing());
+                    clearFragments();
+                    return signInAsZoe();
+                });
+        assertEquals("nothing goes", stored, stored(ZOE));
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("'Others'"));
+
+        fragments.remove("Others");
+        clearFragments();
+        signInAsZoe();
+        assertFalse("removed by its owner", stored(ZOE).toString().contains("=" + CALENDAR));
+        assertTrue("waits", stored(ZOE).toString().contains("=" + FIXTURE_TAB));
+    }
+
+    /** An administrator switches a fragment off for a while: its definition has no audience */
+    @Test
+    public void changesStayWhileTheFragmentHasNoAudience() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        ReflectionTestUtils.setField(
+                fragments.get("Fixture Ünïcødé"), "evaluators", new ArrayList<>());
+        clearFragments();
+
+        assertFalse(signInAsZoe().isFragmentMissing());
+        assertEquals(stored, stored(ZOE));
+
+        answerAudience(() -> true);
+        assertEquals(page, outline(signInAsZoe().getLayout()));
+    }
+
+    /** The file has the changes to a fragment that the user doesn't see, and the import too */
+    @Test
+    public void exportAndImportKeepChangesToAFragmentThatDoesNotApply() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        answerAudience(() -> false);
+        signInAsZoe();
+
+        final List<String> warnings = new ArrayList<>();
+        store.importLayout(exportWithWarnings("fixture-zoe", warnings));
+        assertEquals(Collections.emptyList(), warnings);
+        signInAsZoe();
+
+        answerAudience(() -> true);
+        assertEquals(withoutOwnIds(page), withoutOwnIds(outline(signInAsZoe().getLayout())));
     }
 
     private void answerAudience(BooleanSupplier answer) {
@@ -866,12 +1085,12 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         // All sources answer, and the user isn't in the audience any more
         answerAudience(() -> false);
         assertFalse(signInAsZoe().isFragmentMissing());
-        assertFalse(stored(ZOE).toString(), stored(ZOE).toString().contains("=u10l1"));
+        assertTrue(stored(ZOE).toString(), stored(ZOE).toString().contains("=u10l1"));
     }
 
     /** The fragment is there, and the user has changes to portlets that depend on the source */
     @Test
-    public void subscriberKeepsChangesToPortletsWhileASourceOfGroupsFails() {
+    public void subscriberKeepsChangesToPortletsWhileASourceOfGroupsFails() throws Exception {
         importAll();
         final List<String> page = outline(signInAsZoe().getLayout());
         final List<String> stored = stored(ZOE);
@@ -892,7 +1111,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         forbidden.addAll(unavailable);
         sourceFails = false;
         assertFalse(signInAsZoe().isFragmentMissing());
-        assertNotEquals("without permission", stored, stored(ZOE));
+        assertEquals("without permission", stored, stored(ZOE));
+        assertNull(zoesSession().getUserLayoutDOM().getElementById(XKCD));
     }
 
     /** The session has the attributes of the sign-in, and the store completes them */
@@ -1191,6 +1411,11 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     private org.dom4j.Element exportWithWarnings(String userName, List<String> warnings) {
+        return logging(warnings, "The export", () -> export(userName));
+    }
+
+    /** Adds the store's messages with that start to the list */
+    private static <T> T logging(List<String> messages, String start, Supplier<T> action) {
         final ch.qos.logback.classic.Logger log =
                 (ch.qos.logback.classic.Logger)
                         LoggerFactory.getLogger(RDBMDistributedLayoutStore.class);
@@ -1198,12 +1423,12 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         appender.start();
         log.addAppender(appender);
         try {
-            return export(userName);
+            return action.get();
         } finally {
             log.detachAppender(appender);
             for (final ILoggingEvent event : appender.list) {
-                if (event.getMessage().startsWith("The export")) {
-                    warnings.add(event.getFormattedMessage());
+                if (event.getMessage().startsWith(start)) {
+                    messages.add(event.getFormattedMessage());
                 }
             }
         }
@@ -1900,14 +2125,10 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
-     * A fragment that was removed from the portal, or whose audience no longer includes the user:
-     * the user's changes to its nodes are left out of the merged layout, and the read saves the
-     * user's layout without them.
-     *
-     * <p>Questionable: the read itself drops the user's delete of the Welcome calendar and the
-     * whole tab order from the stored layout (the first and last rows of the golden), so they don't
-     * come back when the fragment does. The favorites fragment, still there, loses its column order
-     * too.
+     * A fragment that was removed from the portal: the user's changes to its nodes are left out of
+     * the merged layout, and the read saves the user's layout without them, also without the user's
+     * delete of the Welcome calendar. The tab order and the column order of the favorites have no
+     * effect without the fragment, and go too.
      */
     @Test
     public void fragmentThatWasRemoved() {
@@ -3120,9 +3341,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
-     * A user who no longer gets the fragment loses the portlet with it. As for every change to a
-     * fragment that is gone, the next sign-in forgets the move and the deletion. If the user gets
-     * the fragment again, it is as its owner made it.
+     * A portlet of a fragment that was removed from the portal goes with it. The next sign-in
+     * forgets the move and the deletion, so a fragment that is new again is as its owner made it.
      */
     @Test
     public void aMovedPortletGoesWithItsFragment() throws Exception {
