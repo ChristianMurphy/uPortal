@@ -6,6 +6,9 @@ dependencies {
     implementation "org.springframework.session:spring-session-data-redis:${springSessionVersion}"
     implementation "org.springframework.data:spring-data-redis:${springDataRedisVersion}"
     implementation "io.lettuce:lettuce-core:${lettuceVersion}"
+    constraints {
+        implementation "io.projectreactor:reactor-core:${reactorVersion}"
+    }
 
     compileOnly "${servletApiDependency}"
 
