@@ -94,7 +94,8 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     protected final IUserProfile profile;
 
     protected static final Random rnd = new Random();
-    protected String cacheKey = null; // Must be "updated" prior to use
+    // Volatile: a change of the layout sets it while it holds the lock of the layout, not of this
+    protected volatile String cacheKey = null; // Must be "updated" prior to use
     protected String rootNodeId = null;
 
     private boolean channelsAdded = false;
@@ -105,6 +106,9 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
     /** The layout that those changes work on, once it is loaded. */
     private DistributedUserLayout keptLayout;
+
+    /** The cache key of the layout when it was last loaded or saved while it is kept. */
+    private String savedKey;
 
     public DistributedLayoutManager(IPerson owner, IUserProfile profile) throws PortalException {
 
@@ -332,6 +336,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         }
         if (this.keepers > 0) {
             this.keptLayout = userLayout;
+            this.savedKey = this.cacheKey;
         }
         return userLayout;
     }
@@ -351,11 +356,15 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         if (this.keepers > 0) {
             return;
         }
-        final DistributedUserLayout changed = this.keptLayout;
+        final DistributedUserLayout kept = this.keptLayout;
         this.keptLayout = null;
-        // Another request may have cached the layout as it was before the change was saved
-        if (changed != null
-                && this.layoutCachingService.getCachedLayout(owner, profile) != changed) {
+        if (kept == null) {
+            return;
+        }
+        // A change that failed half way must not show, and the next save must not write it.
+        // Another request may have cached the layout as it was before the change was saved.
+        if (!Objects.equals(this.savedKey, this.cacheKey)
+                || this.layoutCachingService.getCachedLayout(owner, profile) != kept) {
             this.layoutCachingService.removeCachedLayout(owner, profile);
         }
     }
@@ -454,6 +463,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         }
 
         this.channelsAdded = false;
+        this.savedKey = this.cacheKey;
     }
 
     @Override

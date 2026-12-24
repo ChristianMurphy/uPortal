@@ -17,6 +17,7 @@ package org.apereo.portal.layout.dlm;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -33,14 +34,18 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import org.apereo.portal.IUserProfile;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.events.IPortalLayoutEventFactory;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.IUserLayoutStore;
+import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
+import org.apereo.portal.layout.node.UserLayoutFolderDescription;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.junit.After;
@@ -64,6 +69,7 @@ import org.w3c.dom.NodeList;
  */
 public class DistributedLayoutManagerReloadTest {
     private static final String USER_NAME = "student";
+    private static final String ROOT = "s1";
 
     private InvalidatingCacheManager cacheManager;
     private LayoutCachingService cachingService;
@@ -110,6 +116,9 @@ public class DistributedLayoutManagerReloadTest {
                         any(IUserProfile.class),
                         any(Document.class),
                         anyBoolean());
+
+        final AtomicInteger lastId = new AtomicInteger(10);
+        when(store.generateNewFolderId(any())).thenAnswer(call -> "s" + lastId.incrementAndGet());
 
         savedPlf = layout("Welcome");
     }
@@ -240,23 +249,57 @@ public class DistributedLayoutManagerReloadTest {
     }
 
     /**
-     * With sessions in Redis, each request makes a layout manager, and so drops the cached layout.
-     * A page that loads between two steps of a change must not take the first step away.
+     * The user signs in from a second browser between two steps of a change. With sessions in
+     * Redis, any page load does the same: each request makes a layout manager, and so drops the
+     * cached layout. The second step must still find what the first one added.
      */
     @Test
-    public void testAChangeKeepsItsLayoutWhileAPageLoads() {
+    public void testASecondSignInDuringAChange() {
         final DistributedLayoutManager change = signIn();
         try (IUserLayoutManager.KeptLayout kept = change.keepLayout()) {
-            addTab(change.getUserLayoutDOM(), "New");
-            addTab((Document) change.owner.getAttribute(Constants.PLF), "New");
+            final String tab = addFolder(change, "New", ROOT);
             assertEquals(List.of("Welcome"), tabNames(signIn().getUserLayoutDOM()));
-
-            assertEquals(List.of("Welcome", "New"), tabNames(change.getUserLayoutDOM()));
+            addFolder(change, "Column", tab);
             change.saveUserLayout();
         }
 
-        // The page cached the layout without the tab
-        assertEquals(List.of("Welcome", "New"), tabNames(change.getUserLayoutDOM()));
+        // The second browser cached the layout without the tab
+        assertEquals(List.of("Welcome", "New", "Column"), tabNames(change.getUserLayoutDOM()));
+        assertEquals(List.of("Welcome", "New", "Column"), tabNames(savedPlf));
+    }
+
+    /** The next page shows what is in the database, and the next save doesn't write the rest. */
+    @Test
+    public void testAChangeThatFailsHalfWayLeavesNothing() {
+        final DistributedLayoutManager change = signIn();
+        assertThrows(
+                IllegalStateException.class,
+                () -> {
+                    try (IUserLayoutManager.KeptLayout kept = change.keepLayout()) {
+                        addFolder(change, "New", ROOT);
+                        throw new IllegalStateException("the second step failed");
+                    }
+                });
+
+        assertEquals(List.of("Welcome"), tabNames(change.getUserLayoutDOM()));
+        change.saveUserLayout();
+        assertEquals(List.of("Welcome"), tabNames(savedPlf));
+    }
+
+    /** As when a layout action calls a service that keeps the layout, too. */
+    @Test
+    public void testAnInnerChangeDoesNotEndTheOuterOne() {
+        final DistributedLayoutManager change = signIn();
+        try (IUserLayoutManager.KeptLayout outer = change.keepLayout()) {
+            final String tab = addFolder(change, "New", ROOT);
+            try (IUserLayoutManager.KeptLayout inner = change.keepLayout()) {
+                addFolder(change, "Column 1", tab);
+            }
+            signIn().getUserLayoutDOM();
+            addFolder(change, "Column 2", tab);
+            change.saveUserLayout();
+        }
+        assertEquals(List.of("Welcome", "New", "Column 1", "Column 2"), tabNames(savedPlf));
     }
 
     /** Nobody replaced the cached layout, so the change costs no other request a reload. */
@@ -279,6 +322,15 @@ public class DistributedLayoutManagerReloadTest {
         }
     }
 
+    private static String addFolder(
+            DistributedLayoutManager manager, String name, String parentId) {
+        final IUserLayoutFolderDescription folder = new UserLayoutFolderDescription();
+        folder.setName(name);
+        folder.setId("tbd");
+        folder.setFolderType(IUserLayoutFolderDescription.REGULAR_TYPE);
+        return manager.addNode(folder, parentId, null).getId();
+    }
+
     /**
      * A new session of the user: its sign-in drops the cached layout, as afterPropertiesSet does.
      */
@@ -288,6 +340,7 @@ public class DistributedLayoutManagerReloadTest {
         manager.setLayoutCachingService(cachingService);
         manager.setDistributedLayoutStore(store);
         manager.setAuthorizationService(mock(IAuthorizationService.class));
+        manager.setPortalEventFactory(mock(IPortalLayoutEventFactory.class));
         cachingService.removeCachedLayout(person, profile);
         return manager;
     }
@@ -372,7 +425,10 @@ public class DistributedLayoutManagerReloadTest {
         } catch (ParserConfigurationException e) {
             throw new IllegalStateException(e);
         }
-        document.appendChild(document.createElement("layout"));
+        final Element root = document.createElement("folder");
+        root.setAttribute(Constants.ATT_ID, ROOT);
+        root.setIdAttribute(Constants.ATT_ID, true);
+        document.appendChild(root);
         for (String tab : tabs) {
             addTab(document, tab);
         }
@@ -391,7 +447,7 @@ public class DistributedLayoutManagerReloadTest {
 
     private static List<String> tabNames(Document plf) {
         final List<String> names = new ArrayList<>();
-        final NodeList folders = plf.getElementsByTagName("folder");
+        final NodeList folders = plf.getDocumentElement().getElementsByTagName("folder");
         for (int i = 0; i < folders.getLength(); i++) {
             names.add(((Element) folders.item(i)).getAttribute("name"));
         }

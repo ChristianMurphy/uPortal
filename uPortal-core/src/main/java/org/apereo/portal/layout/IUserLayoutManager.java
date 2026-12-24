@@ -87,6 +87,9 @@ public interface IUserLayoutManager {
      * manager may read the layout again at any call, when another request of the user has replaced
      * it. A change in more than one step then misses its first steps.
      *
+     * <p>What isn't saved when the answer is closed is dropped. When a change keeps the layout
+     * inside of another change, the outer one goes on keeping it.
+     *
      * <p>Only for a change. A page reads the layout once.
      */
     default KeptLayout keepLayout() {
