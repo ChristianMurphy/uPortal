@@ -39,8 +39,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Counts how many times users added each portlet to their layouts, from the daily portlet-layout
- * aggregations of the group of all users. Portlets that no longer exist, and portlets the user may
- * not subscribe to, are left out.
+ * aggregations of the group of all users. Portlets that no longer exist, that the user may not
+ * subscribe to or that nobody added are left out.
  */
 @Service
 public class PopularPortletsService {
@@ -97,7 +97,9 @@ public class PopularPortletsService {
         final List<PopularPortlet> portlets = new ArrayList<>();
         for (final Map.Entry<String, Counter> entry : counters.entrySet()) {
             final IPortletDefinition definition = entry.getValue().definition;
-            if (definition == null
+            // The aggregations also have portlets that users only moved or removed
+            if (entry.getValue().count == 0
+                    || definition == null
                     || !principal.canSubscribe(definition.getPortletDefinitionId().getStringId())) {
                 continue;
             }

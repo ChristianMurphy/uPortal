@@ -171,6 +171,21 @@ public class PopularPortletsServiceTest {
         assertTrue(popular(30).getPortlets().isEmpty());
     }
 
+    /** Such as a portlet that users only moved or removed in the period. */
+    @Test
+    public void leavesOutPortletsThatNobodyAdded() {
+        portlet("calendar", "11", true);
+        portlet("xkcd", "12", true);
+        added("xkcd", 0);
+        added("calendar", 0);
+        added("calendar", 1);
+
+        final List<PopularPortlet> portlets = popular(30).getPortlets();
+
+        assertEquals(1, portlets.size());
+        assertEquals("calendar", portlets.get(0).getFname());
+    }
+
     @Test
     public void keepsAMissingDescription() {
         final IPortletDefinition calendar = portlet("calendar", "11", true);
