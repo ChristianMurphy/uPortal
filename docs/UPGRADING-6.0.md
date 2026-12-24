@@ -2622,6 +2622,36 @@ the owner. Bring the owner's layout back, then export again.
 To find the fragment and its owner, look in the log for "Anomaly occurred while loading layout" or "has
 no layout".
 
+## Users keep their changes while a source of groups or attributes is down
+
+In 5.17, one sign-in while LDAP or Grouper didn't answer could delete a user's changes to a fragment. The
+user wasn't in the group for the fragment then, and the portal saved the layout without the changes.
+
+Now the user signs in without the fragment, and the stored layout stays as it is. As in the section above,
+users with changes can't change their layout meanwhile, and get the answer 409. When the source is back,
+a new sign-in shows everything again. An open page does so after about a minute, in rare cases after a
+few.
+
+The log has one warning a minute for each source: "The source 'uPortalLdapAttributeSource' didn't
+answer". For user attributes that is the id of your bean. It replaces the stack trace "Recovering From
+Exception" that Person Directory logged for each person. For each user whose layout is held back, there is
+the line "The layout of 'zoe' stays as it is stored".
+
+**If one user can never change the layout,** search the log for that second line with the user's name. The
+warning just before it has the reason. A source can fail for one person only, such as when LDAP has two
+entries and Person Directory expects one. Repair the entry. A person who isn't in the source at all is
+no failure.
+
+Check your own configuration:
+
+* The portal sees a failure of each bean of yours that is an `IPersonAttributeDao`. If one of them is a
+  `MergingPersonAttributeDaoImpl` with sources of its own, it hides their failures. Use
+  `org.apereo.portal.persondir.support.FailureNotingMergingPersonAttributeDao` in its place.
+* An incomplete answer is kept for 60 seconds, and then the source is asked again. If your source needs a
+  long time to fail, set a timeout on it. To ask less often, set
+  `org.apereo.portal.cache.region.org.apereo.services.persondir.USER_INFO.merged.incomplete=size=1000,
+  ttl=300` and the same for the other three caches whose names end in `.incomplete`.
+
 ## Users can sign in after a group of a fragment's audience was deleted
 
 In 5.17, a fragment whose audience names a deleted group kept people from signing in. The others could
