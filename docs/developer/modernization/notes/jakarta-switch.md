@@ -3,8 +3,8 @@
 Branch `build/jakarta-switch` in uPortal, from `feat/uportal-6` at `5b6b741ad4`. The half in uPortal-start
 is P6-2. The trial it repeats is `notes/jakarta-trial.md` on `chore/jakarta-trial`.
 
-Changes that also work on `javax` are on `refactor/before-jakarta`, which is merged into this branch.
-It can be merged into the integration branch first.
+Changes that also work on `javax` are on `refactor/before-jakarta`, and can be merged first. This
+branch has copies of its commits.
 
 ## Versions
 
@@ -44,14 +44,35 @@ exception. The trial used 6.9.0, and 6.6.0 is the one that Spring Data Redis 3.5
 
 ## SpotBugs covers less than before
 
-FindSecBugs 1.14.0, the newest release, lists some of its sinks and sources under the `javax.servlet`
-names only. They are the files for `REQUESTDISPATCHER_FILE_DISCLOSURE`, `HTTP_RESPONSE_SPLITTING`, the two
-`TRUST_BOUNDARY_VIOLATION` rules, XSS in servlets and in JSPs, and `taint-config/java-ee.txt`, which says
-what a request returns. So these rules no longer see uPortal's servlet code. The first sign was
-`AdminPageView`: SpotBugs called its suppression of `REQUESTDISPATCHER_FILE_DISCLOSURE` unnecessary, so
-it is gone. A passing run on `jakarta` says less than one on `javax` did. FindSecBugs reads more
-files of this kind from its `customconfigfile` properties, so uPortal could give it `jakarta` copies.
-That isn't done here.
+FindSecBugs 1.14.0, the newest release, lists sinks and sources by class name in text files. Some name
+`javax.servlet` only:
+
+| Rule or file | On `jakarta` |
+| --- | --- |
+| `REQUESTDISPATCHER_FILE_DISCLOSURE` | finds nothing |
+| `TRUST_BOUNDARY_VIOLATION` (attribute and value) | finds nothing |
+| `HTTP_RESPONSE_SPLITTING` | misses the servlet response |
+| `XSS_JSP_PRINT` | misses the JSP writer |
+| `XSS_SERVLET` | finds `PrintWriter`, misses `ServletOutputStream` and the text of `sendError` |
+| `taint-config/java-ee.txt` | what a request returns isn't known any more. This affects every rule that follows data from a request |
+
+The first sign was `AdminPageView`. SpotBugs called its suppression of
+`REQUESTDISPATCHER_FILE_DISCLOSURE` unnecessary, and it is gone. A passing run on `jakarta` says less than
+one on `javax` did. FindSecBugs reads more files of this kind from its `customconfigfile` properties.
+uPortal can give it `jakarta` copies. That is a follow-up (see the row below). I read these files, and
+haven't tried a seeded fault for each rule.
+
+## The first run of all tests
+
+3,243 tests ran and 133 failed, from 4 causes. All are in test code:
+
+| Failures | Cause | Does a site see it? |
+| --- | --- | --- |
+| 122 | the admin page tests send the plain CSRF token, and Spring Security 6 expects a masked one by default | no. The portal sets its handler itself |
+| 6 | Mockito can't spy on Spring 6.2's bean factory on JDK 21 | no |
+| 5 | the message of a nested Spring exception leaves out its cause | in logs. The first line of a failed start no longer has the reason. The `Caused by` lines below it do |
+
+The fixes also work on `javax` and are on `refactor/before-jakarta`.
 
 ## Second-level cache in a running portal
 
@@ -75,4 +96,4 @@ The 27 warnings HHH000207 at startup are the ones `notes/hibernate56.md` counted
 | --- | --- |
 | MOD-D? | CC/PP support is dropped in 6.0, because its API has no Jakarta release. Portlets get null, as they did without a CC/PP library (owner, 2026-12-24). |
 | MOD-I? | The Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. |
-| MOD-I? | FindSecBugs 1.14.0 lists the sinks for XSS, response splitting, trust boundaries and request dispatchers under `javax.servlet` only, so these rules don't see uPortal's code on `jakarta`. Open. |
+| MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_JSP_PRINT`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
