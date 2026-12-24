@@ -46,7 +46,7 @@ methods. Each passes a request parameter on:
 | `createValueExpression` (`EL_INJECTION`) | high | not found | high |
 
 The baselines have four entries for `SQL_INJECTION_JPA`, three in `uPortal-events` and one in `uPortal-web`. They
-matched nothing without `sql-jpa.txt`, and match again with it. `spotbugsMain` can't show that, because an unused
+didn't match any finding without `sql-jpa.txt`, and match again with it. `spotbugsMain` can't show that, because an unused
 entry doesn't fail it.
 
 More of its files have a `javax` name without a `jakarta` one. uPortal doesn't need them: the JAX-RS
