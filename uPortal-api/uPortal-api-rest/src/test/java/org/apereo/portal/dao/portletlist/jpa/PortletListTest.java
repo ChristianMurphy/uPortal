@@ -20,6 +20,7 @@ import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Collections;
 import org.apereo.portal.security.IPerson;
 import org.junit.Test;
 
@@ -102,5 +103,18 @@ public class PortletListTest {
                         expected.getMessage().contains("1 to 100 characters and no spaces"));
             }
         }
+    }
+
+    /** An item knows its list, so a hash of both would never end. */
+    @Test
+    public void aListWithItemsHasAHashCode() {
+        final PortletListItem item = new PortletListItem();
+        item.setEntityId("weather");
+        final PortletList list = named("Favorites");
+        list.clearAndSetItems(Collections.singletonList(item));
+        list.prepareForPersistence(requester());
+
+        assertEquals(list.hashCode(), list.hashCode());
+        assertEquals(item.hashCode(), item.hashCode());
     }
 }
