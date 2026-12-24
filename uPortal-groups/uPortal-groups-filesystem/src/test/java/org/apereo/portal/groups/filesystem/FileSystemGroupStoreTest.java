@@ -228,19 +228,39 @@ public class FileSystemGroupStoreTest {
         assertEquals(setOf(keyFor(new File(typeDir, "departments"))), keysOf(partial));
     }
 
-    // Names in another case: the store compiles the query as a case-sensitive pattern, so the
-    // case-insensitive search methods behave the same as the case-sensitive ones. A query that
-    // matches the stored case finds the group; one that differs in case does not. This pins the
-    // behavior the javadoc describes, not a wished-for one.
+    // Names in another case: the case insensitive methods ignore case, while the case sensitive
+    // methods still match case exactly.
     @Test
-    public void searchIsCaseSensitiveEvenForTheCaseInsensitiveMethods() {
+    public void searchIsCaseInsensitiveForTheCaseInsensitiveMethods() {
+        EntityIdentifier[] caseInsensitive =
+                store.searchForGroups("athletics", SearchMethod.DISCRETE_CI, IPerson.class);
+        assertEquals(setOf(keyFor(new File(typeDir, "Athletics"))), keysOf(caseInsensitive));
+
+        EntityIdentifier[] wrongCase =
+                store.searchForGroups("athletics", SearchMethod.DISCRETE, IPerson.class);
+        assertEquals(0, wrongCase.length);
+
         EntityIdentifier[] sameCase =
                 store.searchForGroups("Athletics", SearchMethod.DISCRETE, IPerson.class);
         assertEquals(setOf(keyFor(new File(typeDir, "Athletics"))), keysOf(sameCase));
+    }
 
-        EntityIdentifier[] otherCase =
-                store.searchForGroups("athletics", SearchMethod.DISCRETE_CI, IPerson.class);
-        assertEquals(0, otherCase.length);
+    // The query is matched as plain text, not a regular expression: a name with a regex character
+    // matches only itself. A period matches a period, not any character, and a plus sign does not
+    // throw or act as a quantifier.
+    @Test
+    public void searchMatchesTheQueryLiterally() throws Exception {
+        writeLines(new File(typeDir, "a.b"), "someone");
+        writeLines(new File(typeDir, "axb"), "someone");
+        writeLines(new File(typeDir, "c++"), "someone");
+
+        EntityIdentifier[] period =
+                store.searchForGroups("a.b", SearchMethod.DISCRETE, IPerson.class);
+        assertEquals(setOf(keyFor(new File(typeDir, "a.b"))), keysOf(period));
+
+        EntityIdentifier[] plus =
+                store.searchForGroups("c++", SearchMethod.CONTAINS, IPerson.class);
+        assertEquals(setOf(keyFor(new File(typeDir, "c++"))), keysOf(plus));
     }
 
     // A changed file is read again: the id readers do not cache, so a member added to a file is

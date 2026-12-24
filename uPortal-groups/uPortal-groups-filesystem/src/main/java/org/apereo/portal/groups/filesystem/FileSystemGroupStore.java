@@ -779,7 +779,9 @@ public class FileSystemGroupStore implements IEntityGroupStore, IEntityStore, IE
      * Returns an EntityIdentifier[] of groups of the given leaf type whose names match the query
      * string according to the search method.
      *
-     * <p>Treats case sensitive and case insensitive searches the same.
+     * <p>The query is matched as plain text, not as a regular expression, so a name with a regex
+     * character such as a period or a plus sign is searched for literally. The case insensitive
+     * methods ignore case, the others match case exactly.
      *
      * @param query String the string used to match group names.
      * @param searchMethod see org.apereo.portal.groups.IGroupConstants.
@@ -803,24 +805,30 @@ public class FileSystemGroupStore implements IEntityGroupStore, IEntityStore, IE
                             + leafType);
 
         if (baseDir != null) {
+            final String literal = Pattern.quote(query);
+            final boolean caseInsensitive =
+                    searchMethod == SearchMethod.DISCRETE_CI
+                            || searchMethod == SearchMethod.STARTS_WITH_CI
+                            || searchMethod == SearchMethod.ENDS_WITH_CI
+                            || searchMethod == SearchMethod.CONTAINS_CI;
             String nameFilter = null;
 
             switch (searchMethod) {
                 case DISCRETE:
                 case DISCRETE_CI:
-                    nameFilter = query;
+                    nameFilter = literal;
                     break;
                 case STARTS_WITH:
                 case STARTS_WITH_CI:
-                    nameFilter = query + ".*";
+                    nameFilter = literal + ".*";
                     break;
                 case ENDS_WITH:
                 case ENDS_WITH_CI:
-                    nameFilter = ".*" + query;
+                    nameFilter = ".*" + literal;
                     break;
                 case CONTAINS:
                 case CONTAINS_CI:
-                    nameFilter = ".*" + query + ".*";
+                    nameFilter = ".*" + literal + ".*";
                     break;
                 default:
                     throw new GroupsException(
@@ -829,7 +837,9 @@ public class FileSystemGroupStore implements IEntityGroupStore, IEntityStore, IE
                                     + searchMethod);
             }
 
-            final Pattern namePattern = Pattern.compile(nameFilter);
+            final int flags =
+                    caseInsensitive ? (Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE) : 0;
+            final Pattern namePattern = Pattern.compile(nameFilter, flags);
             final FilenameFilter filter =
                     new FilenameFilter() {
                         @Override
