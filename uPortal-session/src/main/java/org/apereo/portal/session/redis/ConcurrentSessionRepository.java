@@ -87,6 +87,16 @@ class ConcurrentSessionRepository<S extends Session>
      */
     static final class ConcurrentSession<S extends Session> implements Session {
 
+        /** What a negative interval means, a session that never times out. */
+        private static final Duration NEVER = Duration.ofSeconds(-1);
+
+        /**
+         * Stored for a session that never times out. With a negative interval, Spring Session gives
+         * the session 299 seconds in Redis, and reports its end at each save. Each request starts
+         * the time again.
+         */
+        private static final Duration STORED_NEVER = Duration.ofDays(365);
+
         /** Lets one save run at a time. Only a save and a new session id wait for it. */
         private final ReentrantLock saveLock = new ReentrantLock();
 
@@ -234,18 +244,21 @@ class ConcurrentSessionRepository<S extends Session>
 
         @Override
         public synchronized void setMaxInactiveInterval(Duration interval) {
+            final Duration stored = interval.isNegative() ? STORED_NEVER : interval;
             if (this.saving) {
-                this.waitingMaxInactiveInterval = interval;
+                this.waitingMaxInactiveInterval = stored;
             } else {
-                this.target.setMaxInactiveInterval(interval);
+                this.target.setMaxInactiveInterval(stored);
             }
         }
 
         @Override
         public synchronized Duration getMaxInactiveInterval() {
-            return this.waitingMaxInactiveInterval != null
-                    ? this.waitingMaxInactiveInterval
-                    : this.target.getMaxInactiveInterval();
+            final Duration stored =
+                    this.waitingMaxInactiveInterval != null
+                            ? this.waitingMaxInactiveInterval
+                            : this.target.getMaxInactiveInterval();
+            return stored.equals(STORED_NEVER) ? NEVER : stored;
         }
 
         @Override
