@@ -135,6 +135,7 @@ dependencies {
     webjars "org.jasig.resourceserver:resource-server-content:${resourceServerVersion}"
     webjars "org.webjars.npm:bootstrap:${bootstrapVersion}"
     webjars "org.webjars.npm:jstree:${jstreeVersion}"
+    webjars "org.webjars.npm:underscore:${underscoreVersion}"
 
     webcomponents project(':uPortal-webcomponents')
 
