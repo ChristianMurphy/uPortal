@@ -88,6 +88,7 @@ dependencies {
 
     // EmailPasswordResetNotificationImplTest reads the message that the portal sends
     testImplementation "org.eclipse.angus:angus-mail:${angusMailVersion}"
+    testImplementation "com.unboundid:unboundid-ldapsdk:${unboundidLdapSdkVersion}"
     testImplementation "com.tngtech.archunit:archunit-junit4:${archunitVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-driver-api')
