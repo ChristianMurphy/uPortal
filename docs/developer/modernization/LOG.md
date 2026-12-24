@@ -3250,6 +3250,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I750 | REST API | Once, a `GET` of a background preference answered 500, because its row wasn't found at the second lookup. Seen in 1 of about 950 requests, and not reproduced. | Open, low. |
 | MOD-I751 | Portlet Administration | A portlet couldn't be edited (500) when a group with a permission on it was deleted, or when the group's source, such as Grouper, didn't answer. 5.17.9 does this too. The form now leaves the group out, and a save keeps its permissions. | **Fixed** in landing 40. |
 | MOD-I752 | REST API | `DELETE /api/entity/portlet-definition/<fname>` answers 500 for a portlet with a permission of a deleted group, because it exports the portlet first. Removing the portlet in Portlet Administration works. | Open, low. |
+| MOD-I753 | Layout | Two of a user's own tabs swapped places at every sign-in, and one of them was to the left of a locked tab of a fragment. It happened when that fragment became the user's soon after they had moved a tab. 5.17.9 has the same code. | **Fixed** in landing 40. |
+| MOD-I754 | Layout | A layout file can contain two places for one portlet of a fragment. After an import, the portlet could go back to the older place when the user had moved it. | **Fixed** in landing 40. |
 
 ## Open questions
 
