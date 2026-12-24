@@ -187,7 +187,7 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                                 userName,
                                 type);
 
-                        final List<Integer> groupIds =
+                        final List<String> groupIds =
                                 jdbcOperations.queryForList(
                                         "SELECT M.GROUP_ID "
                                                 + "FROM UP_GROUP_MEMBERSHIP M, UP_GROUP G, UP_ENTITY_TYPE E "
@@ -195,19 +195,17 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                                                 + "  AND G.ENTITY_TYPE_ID = E.ENTITY_TYPE_ID "
                                                 + "  AND  E.ENTITY_TYPE_NAME = 'org.apereo.portal.security.IPerson'"
                                                 + "  AND  M.MEMBER_KEY =? AND  M.MEMBER_IS_GROUP = 'F'",
-                                        Integer.class,
+                                        String.class,
                                         userName);
 
                         // Remove from local group
                         // Delete from DeleteUser.java and place here
                         // must be made before delete user in UP_USER
-                        for (final Integer groupId : groupIds) {
-                            // GROUP_ID is a VARCHAR
-                            String gid = groupId.toString();
+                        for (final String groupId : groupIds) {
                             jdbcOperations.update(
                                     "DELETE FROM UP_GROUP_MEMBERSHIP WHERE MEMBER_KEY=? AND GROUP_ID=?",
                                     userName,
-                                    gid);
+                                    groupId);
                         }
 
                         jdbcOperations.update(
