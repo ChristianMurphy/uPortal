@@ -91,6 +91,5 @@
     <Match><Class name="org.apereo.portal.xml.stream.InjectingXMLEventReader"/><Method name="getAdditionalEvents"/><Bug pattern="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.xml.stream.events.AttributeWrapper"/><Method name="equals"/><Bug pattern="EQ_DOESNT_OVERRIDE_EQUALS"/></Match>
     <Match><Class name="org.apereo.portal.xml.stream.events.StartElementWrapper"/><Method name="equals"/><Bug pattern="EQ_DOESNT_OVERRIDE_EQUALS"/></Match>
-    <Match><Class name="org.springframework.util.xml.FixedXMLEventStreamReader"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="~org\.apereo\.portal\.jdbc\.DatabaseMetaDataImpl\$\d+"/><Method name="doInTransactionWithoutResult"/><Bug pattern="SQL_INJECTION_SPRING_JDBC"/></Match>
 </FindBugsFilter>
