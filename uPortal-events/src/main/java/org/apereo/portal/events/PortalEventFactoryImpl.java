@@ -799,6 +799,10 @@ public class PortalEventFactoryImpl implements IPortalEventFactory, ApplicationE
                 this.personAttributeDao.getPerson(person.getUserName(), null);
 
         final Map<String, List<String>> attributes = new LinkedHashMap<String, List<String>>();
+        if (personAttributes == null) {
+            // No attribute source knows the user, who may still sign in, such as with LDAP
+            return attributes;
+        }
 
         for (final Map.Entry<String, List<Object>> attributeEntry :
                 personAttributes.getAttributes().entrySet()) {
