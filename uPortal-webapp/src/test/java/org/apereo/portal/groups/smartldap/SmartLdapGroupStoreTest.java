@@ -434,6 +434,26 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void aBaseThatDoesNotExistIsNamed() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff"));
+        source.setBase("dc=example,dc=edu");
+        source.afterPropertiesSet();
+
+        // the DN twice, as in ou=groups,dc=example,dc=edu,dc=example,dc=edu
+        final Throwable failure =
+                assertThrows(
+                        Throwable.class,
+                        () -> ReflectionTestUtils.invokeMethod(store, "buildGroupsTree"));
+        assertTrue(
+                failure.toString(),
+                ExceptionUtils.getStackTrace(failure).contains("no entry '" + BASE + "'"));
+
+        store.setBaseGroupDn("ou=groups");
+        build(store);
+        assertNotNull(store.find(key("staff")));
+    }
+
+    @Test
     public void aWrongSettingIsRefused() {
         final SmartLdapGroupStore store = new SmartLdapGroupStore();
         assertThrows(IllegalArgumentException.class, () -> store.setPersonGroupsFrom("member"));

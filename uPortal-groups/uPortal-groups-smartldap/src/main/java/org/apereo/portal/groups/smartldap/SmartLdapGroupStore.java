@@ -200,8 +200,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     private IChildKeyModifier childKeyModifier;
 
     /**
-     * Period after which SmartLdap will drop and rebuild the groups tree. May be overridden in
-     * SmartLdapGroupStoreConfix.xml. A value of zero or less (negative) disables this feature.
+     * Period after which SmartLdap will drop and rebuild the groups tree. A value of zero or less
+     * (negative) disables this feature.
      */
     private long groupsTreeRefreshIntervalSeconds = 900; // default
 
@@ -965,7 +965,9 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         req.setAttribute("filter", filter); // This one changes iteratively...
         req.setAttribute("baseFilter", filter); // while this one stays the same.
         if (StringUtils.isBlank(baseGroupDn)) {
-            throw new IllegalStateException("baseGroupDn property not set");
+            throw new IllegalStateException(
+                    "SmartLDAP doesn't know where the groups are. Set ldap.smartLdap.baseGroupDn"
+                            + " (baseGroupDn).");
         }
         req.setAttribute("baseGroupDn", baseGroupDn);
         if (ldapContext == null) {

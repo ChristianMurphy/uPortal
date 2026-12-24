@@ -3423,6 +3423,64 @@ has caught up, new events are stored, but the statistics don't show them yet. On
 HSQLDB, a year with 127,000 open rows took an hour. Try it on a copy of your database first, and do it
 at a quiet time.
 
+## SmartLDAP: groups from an LDAP directory
+
+This section is for you if the `compositeGroupServices.xml` in your overlay has the service `smartldap` outside
+a comment.
+
+### Check the size limit of your directory first
+
+A directory can limit how many entries it gives to a user. uPortal 5.17 used the groups it got and didn't
+say that others were missing. In 6.0, SmartLDAP asks for the groups in pages, as is usual with Active
+Directory. If the directory still stops at a limit, SmartLDAP has no groups at all until you raise it,
+because a missing group can also mean a missing denial. The log then has an error with "The directory
+stopped at its size limit after".
+
+Before you upgrade, run this with the settings of your portal:
+
+```sh
+ldapsearch -LLL -E pr=500/noprompt -H "$URL" -D "$USER" -W -b "$BASE_GROUP_DN" "$FILTER" dn
+```
+
+If it ends with `Size limit exceeded`, raise the limit for the portal's user. In OpenLDAP, a line like this
+does it: `limits dn.exact="cn=portal,dc=example,dc=edu" size=unlimited size.prtotal=unlimited`.
+
+Your portal can have more groups and members than before. In Active Directory, SmartLDAP now also reads
+the groups after the first 1000, and the members of a group with more than 1500.
+
+### Settings in uPortal.properties
+
+You can set SmartLDAP up in `uPortal.properties` now. `portal.properties` describes the settings. If your
+overlay has its own `groupsContext.xml`, it keeps working, and these properties have no effect. To move to
+them, delete that file and copy your values:
+
+| Property of the bean in `groupsContext.xml` | Setting in `uPortal.properties` |
+| --- | --- |
+| `baseGroupDn` | `ldap.smartLdap.baseGroupDn` |
+| `filter` | `ldap.smartLdap.filter` |
+| `memberOfAttributeName` | `ldap.smartLdap.memberOfAttributeName` |
+| `childGroupKeyRegex` | `ldap.smartLdap.childGroupKeyRegex` |
+| `groupTreeSeparator` | `ldap.smartLdap.groupTreeSeparator` |
+| `displayPersonMembers` | `ldap.smartLdap.displayPersonMembers` |
+| `resolveMemberGroups` | `ldap.smartLdap.resolveMemberGroups` |
+| `resolveDn` | `ldap.smartLdap.resolveDn` |
+| `groupsTreeRefreshIntervalSeconds` | `ldap.smartLdap.groupsTreeRefreshIntervalSeconds` |
+| `keyAttributeName` of the `attributesMapper` | `ldap.smartLdap.keyAttributeName` |
+| `groupNameAttributeName` of the `attributesMapper` | `ldap.smartLdap.groupNameAttributeName` |
+| `membershipAttributeName` of the `attributesMapper` | `ldap.smartLdap.membershipAttributeName` |
+
+`childGroupKeyRegex` is empty by default. The file in 5.17 had an example there, which you may not need. Keep
+your own `groupsContext.xml` if it has another connection in `ldapContext`, a list in `resolveDnList` or a mapper of
+your own.
+
+### Directories without memberOf
+
+SmartLDAP can also find a person's groups by the members that each group lists. Set
+`ldap.smartLdap.personGroupsFrom=members`, and then:
+
+* If the groups name people by DN, set `ldap.smartLdap.personFilter`, such as `(uid={0})`.
+* With `posixGroup`, the members are user names. Set `ldap.smartLdap.membershipAttributeName=memberUid`.
+
 ## The older LDAP group store is removed
 
 uPortal had two ways to take groups from an LDAP directory. The older one, `LDAPGroupStore`, is gone. It was
@@ -3440,8 +3498,10 @@ portal's groups. Delete `LDAPGroupStoreConfig.xml` from your overlay too.
 
 Its groups came from LDAP searches in that file. Choose a replacement for each group:
 
-* **The directory has an entry for the group, and lists it in each person's `memberOf` attribute:** use
-  SmartLDAP. Uncomment its service in `compositeGroupServices.xml`, and set the `smartLdapGroupStore` bean in `groupsContext.xml`.
+* **The directory has an entry for the group:** use SmartLDAP. Uncomment its service in
+  `compositeGroupServices.xml`, and set `ldap.smartLdap.baseGroupDn` and `ldap.smartLdap.filter` in
+  `uPortal.properties`. If the directory has no `memberOf` attribute, see
+  [Directories without memberOf](#directories-without-memberof).
 * **The search looks at attributes of a person, such as a department:** make a PAGS group that tests the same
   attribute. Your person attribute source must read that attribute. For `union`, `intersection` and
   `subtract`, combine or invert the tests. A PAGS group has no list of its members, so Groups

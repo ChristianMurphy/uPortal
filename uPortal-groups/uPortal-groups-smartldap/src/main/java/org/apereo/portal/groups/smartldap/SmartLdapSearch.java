@@ -21,6 +21,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.naming.NameNotFoundException;
 import javax.naming.NamingEnumeration;
 import javax.naming.NamingException;
 import javax.naming.SizeLimitExceededException;
@@ -100,6 +101,8 @@ final class SmartLdapSearch {
                             + " portal's user, in OpenLDAP with 'limits' and size.prtotal, or"
                             + " narrow the base or the filter.",
                     e);
+        } catch (NameNotFoundException e) {
+            throw missingBase(baseDn, e);
         } catch (IOException e) {
             throw new IllegalStateException(e); // the control is encoded in memory
         } catch (NamingException e) {
@@ -126,11 +129,23 @@ final class SmartLdapSearch {
                 answer.close();
             }
             return dns;
+        } catch (NameNotFoundException e) {
+            throw missingBase(baseDn, e);
         } catch (NamingException e) {
             throw LdapUtils.convertLdapException(e);
         } finally {
             LdapUtils.closeContext(context);
         }
+    }
+
+    private static IllegalStateException missingBase(String baseDn, NameNotFoundException e) {
+        return new IllegalStateException(
+                "The directory has no entry '"
+                        + baseDn
+                        + "' where SmartLDAP should search. It is relative to the base of the"
+                        + " connection (ldap.defaultLdapContext.baseDn), so leave that part out: "
+                        + e.getMessage(),
+                e);
     }
 
     /** A context of a pool refuses request controls, so use the one that it stands for. */
