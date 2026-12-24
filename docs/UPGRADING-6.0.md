@@ -2358,7 +2358,7 @@ starts a guest session as in 5.x, so the race can still happen there. Setting
 The check is the filter `replacedSessionFilter` in uPortal's `web.xml`, right after
 `ExceptionLoggingFilter`. If your overlay replaces `web.xml`, add the filter there too.
 
-## A sign-out while a page is being served no longer answers 500
+## A sign-out while a page is being served answers 500 less often
 
 A sign-out in one tab ends the session its other tabs share. A page request already running
 on that session used to answer 500 once the layout was gone, either while its URL was
@@ -2369,6 +2369,9 @@ browser then loads the home page with a GET.
 The redirect is the filter `signOutDuringRenderFilter` in uPortal's `web.xml`, mapped on
 `RenderingDispatcherServlet` directly before `urlCanonicalizingFilter`, so it wraps both the
 canonicalization and the render. If your overlay replaces `web.xml`, add the filter there too.
+
+If the browser already has the first part of the page when the session ends, a redirect is no longer
+possible. The page can then still break off in the middle, as before.
 
 With sessions in Redis (`uPortal-session`), each request loads the session separately, so a
 sign-out that arrives on another request or server isn't seen while this one runs, and the
