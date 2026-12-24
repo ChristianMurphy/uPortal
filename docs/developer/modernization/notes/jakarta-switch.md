@@ -157,16 +157,30 @@ accents and other scripts in the names. All of them worked:
 
 The page of a tenant's action wasn't opened, because no tenant or action is set up. The address of an admin
 page with a slash at the end answers 404. No earlier release has these addresses, and the filter for the
-slash covers only `/api`.
+slash covers only `/api`. `/s/{service}/` has a
+mapping of its own.
 
 Every error in `portal.log` after the specs came from what a spec did. Examples are a query that fails on
 purpose and a request that was still running at sign-out.
+
+## After the review
+
+* `/s/{service}/` answered 404. `PortletRedirectionController` maps the slash now.
+* An encoded letter in the servlet's part of an address, such as `/%61pi/groups`, answered 500. Spring
+  can't tell the servlet's part of such an address. `PortalHttpFirewall` refuses it with 400.
+  Before the switch the address worked.
+* `@EnableRedisHttpSession` means a repository without session events since Spring Session 3.
+  `RedisSessionConfig` uses `@EnableRedisIndexedHttpSession`, which is the old one. With Redis on the same
+  machine, a sign-in and a sign-out worked, and the portal subscribed to the `del` and `expired` events.
+* uPortal's own listeners for `HttpSessionDestroyedEvent` don't hear Spring Session's events, before the
+  switch or after it. The event comes from `HttpSessionEventPublisher`, which is a listener in `web.xml`.
+  Spring Session only calls listeners that are Spring beans.
 
 ## Not tested here
 
 * Two servers, CAS, the HTTP replay, the query budgets and the migration equivalence. uPortal-start's
   workflows cover them.
-* Redis sessions, LDAP and SMTP against real servers.
+* LDAP and SMTP against real servers.
 * A running portal on a database other than HSQLDB. DB integration run 51475084690 ran uPortal's own tests on
   the five others.
 
@@ -180,3 +194,4 @@ CI run 51475083863 at `dcf428e` passed on JDK 21 and 25, with SpotBugs in the JD
 | MOD-I? | The Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. |
 | MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
 | MOD-I? | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). Not related to Jakarta. Open. |
+| MOD-I? | With sessions in Redis, `SessionIdTaggedCacheEntryPurger` and `PortletSessionExpirationManager` never hear that a session ended, because `HttpSessionEventPublisher` is only in `web.xml` and not a Spring bean. Older than the switch. By reading. Open. |

@@ -316,6 +316,19 @@ and 6. See also [The portal uses Jakarta EE](#the-portal-uses-jakarta-ee). Sprin
 among others, Spring Portlet MVC (uPortal's own copy is described above), the
 `orm.hibernate3` package, `DefaultAnnotationHandlerMapping` and `AnnotationMethodHandlerAdapter`.
 
+### Names of method parameters
+
+Spring 6.1 and later need the compiler option `-parameters` to know the name of a method parameter.
+Without it, code such as `@PathVariable String id` or `@RequestParam String name` compiles and
+fails at the first request. uPortal's own build sets the option. If your overlay has such code, add
+the option to the overlay's build, or put the name in the annotation, as in `@PathVariable("id")`.
+
+```groovy
+tasks.withType(JavaCompile).configureEach {
+    options.compilerArgs.add('-parameters')
+}
+```
+
 ### Transaction interceptor and aggregation DAOs
 
 * `org.apereo.portal.spring.tx.TransactionManagerCachingTransactionInterceptor` is removed,
@@ -433,7 +446,11 @@ the `javax.persistence` annotations.
 * uPortal stays on Hibernate 5.6. Its artifacts are now `hibernate-core-jakarta` and
   `hibernate-jpamodelgen-jakarta`. A dependency of your overlay that asks for `hibernate-core`
   puts the classes in the web application twice, so exclude it.
-* `org.eclipse.angus:angus-mail` replaces `javax.mail:mail`.
+* `org.eclipse.angus:angus-mail` replaces `javax.mail:mail`. With
+  `org.apereo.portal.email.protocol=smtps` it checks that the certificate of the mail server is for
+  the name in `org.apereo.portal.email.host`, which the old library didn't. If the two differ, the
+  mail for Forgot Password isn't sent. The user sees the same page as always, and the portal writes the
+  error to its log. Set the host to a name in the certificate. The default protocol, `smtp`, isn't affected.
 * The Jakarta Tags replace JSTL 1.1. JSPs keep their `http://java.sun.com/jsp/jstl/...` addresses.
 * The Servlet, JSP and EL APIs come from Tomcat. Don't put them in the web application.
 
@@ -2965,6 +2982,7 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
 | `/s/{service}` for a portlet that doesn't exist or that the user may not see | 404 |
 | Any address that Spring Security's firewall refuses, such as one with `%3B` | 400 |
+| An address with an encoded letter in its first part, such as `/%61pi/groups` | 400 |
 
 `/api/assignments/target/{target}.json` answered 200 with an empty list for a well-formed target that
 doesn't exist. It now answers 404.
