@@ -44,6 +44,7 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.test.jdbc.JdbcTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** */
 @RunWith(SpringJUnit4ClassRunner.class)
@@ -125,6 +126,47 @@ public class CounterStoreTest {
                                 "SELECT SEQUENCE_VALUE FROM UP_SEQUENCE WHERE SEQUENCE_NAME=?",
                                 Integer.class,
                                 "Test2"));
+    }
+
+    /** Ids start at 1, also when the counter starts below; the counter itself doesn't skip any */
+    @Test
+    public void testCounterThatStartsBelowOne() {
+        final HibernateStyleCounterStore store = counterStore(0, 3);
+
+        for (int id = 1; id <= 2; id++) {
+            getValue(store, "Zero", 1, 3, id);
+        }
+        for (int id = 3; id <= 5; id++) {
+            getValue(store, "Zero", 1, 6, id);
+        }
+    }
+
+    /** An increment size of 0 has always worked as 1 */
+    @Test
+    public void testOneIdAtATime() {
+        for (final int incrementSize : new int[] {1, 0}) {
+            final HibernateStyleCounterStore store = counterStore(10, incrementSize);
+            final String counter = "Size" + incrementSize;
+            for (int id = 10; id <= 12; id++) {
+                assertEquals(id, store.getNextId(counter));
+                assertEquals(
+                        id + 1,
+                        (int)
+                                jdbcTemplate.queryForObject(
+                                        "SELECT SEQUENCE_VALUE FROM UP_SEQUENCE WHERE SEQUENCE_NAME=?",
+                                        Integer.class,
+                                        counter));
+            }
+        }
+    }
+
+    private HibernateStyleCounterStore counterStore(int initialValue, int incrementSize) {
+        final HibernateStyleCounterStore store = new HibernateStyleCounterStore();
+        store.setInitialValue(initialValue);
+        store.setIncrementSize(incrementSize);
+        store.setJdbcOperations(jdbcTemplate);
+        store.setTransactionOperations(new TransactionTemplate(portalTransactionManager));
+        return store;
     }
 
     /**
