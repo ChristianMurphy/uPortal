@@ -23,10 +23,12 @@ import edu.internet2.middleware.grouperClient.api.GcGroupDelete;
 import edu.internet2.middleware.grouperClient.api.GcGroupSave;
 import edu.internet2.middleware.grouperClient.api.GcHasMember;
 import edu.internet2.middleware.grouperClient.util.GrouperClientUtils;
+import edu.internet2.middleware.grouperClient.ws.GcWebServiceError;
 import edu.internet2.middleware.grouperClient.ws.StemScope;
 import edu.internet2.middleware.grouperClient.ws.beans.WsFindGroupsResults;
 import edu.internet2.middleware.grouperClient.ws.beans.WsGetGroupsResult;
 import edu.internet2.middleware.grouperClient.ws.beans.WsGetGroupsResults;
+import edu.internet2.middleware.grouperClient.ws.beans.WsGetMembersResult;
 import edu.internet2.middleware.grouperClient.ws.beans.WsGetMembersResults;
 import edu.internet2.middleware.grouperClient.ws.beans.WsGetSubjectsResults;
 import edu.internet2.middleware.grouperClient.ws.beans.WsGroup;
@@ -35,14 +37,17 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsGroupToSave;
 import edu.internet2.middleware.grouperClient.ws.beans.WsHasMemberResult;
 import edu.internet2.middleware.grouperClient.ws.beans.WsHasMemberResults;
 import edu.internet2.middleware.grouperClient.ws.beans.WsQueryFilter;
+import edu.internet2.middleware.grouperClient.ws.beans.WsResultMeta;
 import edu.internet2.middleware.grouperClient.ws.beans.WsStemLookup;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubject;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.stream.Stream;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -60,6 +65,7 @@ import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.groups.ILockableEntityGroup;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.SourceFailures;
 
 /**
  * GrouperEntityGroupStore provides an implementation of the group store interface capable of
@@ -138,12 +144,13 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             return group;
 
         } catch (Exception e) {
-            LOGGER.warn(
+            noteFailure(e);
+            LOGGER.debug(
                     "Exception while attempting to retrieve "
                             + "group with key "
                             + key
-                            + " from Grouper web services: "
-                            + e.getMessage());
+                            + " from Grouper web services",
+                    e);
             return null;
         }
     }
@@ -218,12 +225,13 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             }
 
         } catch (Exception e) {
-            LOGGER.warn(
+            noteFailure(e);
+            LOGGER.debug(
                     "Exception while attempting to retrieve "
                             + "parents for entity with key "
                             + key
-                            + " from Grouper web services: "
-                            + e.getMessage());
+                            + " from Grouper web services",
+                    e);
             return Collections.<IEntityGroup>emptyList().iterator();
         }
 
@@ -285,12 +293,13 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             return members.iterator();
 
         } catch (Exception e) {
-            LOGGER.warn(
+            noteFailure(e);
+            LOGGER.debug(
                     "Exception while attempting to retrieve "
                             + "member entities of group with key "
                             + group.getKey()
-                            + " from Grouper web services: "
-                            + e.getMessage());
+                            + " from Grouper web services",
+                    e);
             return Collections.<IGroupMember>emptyList().iterator();
         }
     }
@@ -366,12 +375,13 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             return members.iterator();
 
         } catch (Exception e) {
-            LOGGER.warn(
+            noteFailure(e);
+            LOGGER.debug(
                     "Exception while attempting to retrieve "
                             + "member groups of group with key "
                             + group.getKey()
-                            + " from Grouper web services: "
-                            + e.getMessage());
+                            + " from Grouper web services",
+                    e);
             return Collections.<IGroupMember>emptyList().iterator();
         }
     }
@@ -432,14 +442,14 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             return groups.toArray(new EntityIdentifier[groups.size()]);
 
         } catch (Exception e) {
-            LOGGER.warn(
+            noteFailure(e);
+            LOGGER.debug(
                     "Exception while attempting to retrieve "
                             + "search results for query "
                             + query
                             + " and entity type "
-                            + leaftype.getCanonicalName()
-                            + " : "
-                            + e.getMessage());
+                            + leaftype.getCanonicalName(),
+                    e);
             return new EntityIdentifier[] {};
         }
     }
@@ -477,14 +487,14 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             return entityIdentifiers.toArray(new EntityIdentifier[entityIdentifiers.size()]);
 
         } catch (Exception e) {
-            LOGGER.warn(
+            noteFailure(e);
+            LOGGER.debug(
                     "Exception while attempting to retrieve "
                             + "search results for query "
                             + query
                             + " and entity type "
-                            + type.getCanonicalName()
-                            + " : "
-                            + e.getMessage());
+                            + type.getCanonicalName(),
+                    e);
             return new EntityIdentifier[] {};
         }
     }
@@ -547,6 +557,36 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
         }
 
         return wsGroup;
+    }
+
+    /** An answer that a person or group isn't there is no failure. */
+    static void noteFailure(Exception e) {
+        if (!(e instanceof GcWebServiceError)
+                || !isNotFound(((GcWebServiceError) e).getContainerResponseObject())) {
+            SourceFailures.add("Grouper", e);
+        }
+    }
+
+    private static boolean isNotFound(Object response) {
+        final Stream<WsResultMeta> results;
+        if (response instanceof WsGetGroupsResults
+                && ((WsGetGroupsResults) response).getResults() != null) {
+            results =
+                    Arrays.stream(((WsGetGroupsResults) response).getResults())
+                            .map(WsGetGroupsResult::getResultMetadata);
+        } else if (response instanceof WsGetMembersResults
+                && ((WsGetMembersResults) response).getResults() != null) {
+            results =
+                    Arrays.stream(((WsGetMembersResults) response).getResults())
+                            .map(WsGetMembersResult::getResultMetadata);
+        } else {
+            return false;
+        }
+        return results.anyMatch(
+                result ->
+                        result != null
+                                && ("SUBJECT_NOT_FOUND".equals(result.getResultCode())
+                                        || "GROUP_NOT_FOUND".equals(result.getResultCode())));
     }
 
     /**

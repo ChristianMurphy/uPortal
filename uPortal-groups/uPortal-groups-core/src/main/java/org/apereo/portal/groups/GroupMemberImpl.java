@@ -23,8 +23,9 @@ import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.cache.CacheKey;
-import org.apereo.portal.utils.cache.CacheLookup;
+import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,7 +47,7 @@ public abstract class GroupMemberImpl implements IGroupMember {
      */
     private EntityIdentifier underlyingEntityIdentifier;
 
-    private final Cache parentGroupsCache;
+    private final SourceAwareCache parentGroupsCache;
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     /** GroupMemberImpl constructor */
@@ -60,7 +61,7 @@ public abstract class GroupMemberImpl implements IGroupMember {
         ApplicationContext context = ApplicationContextLocator.getApplicationContext();
         CacheManager cacheManager = context.getBean(CacheManager.class);
         this.parentGroupsCache =
-                CacheLookup.requireCache(
+                SourceAwareCache.require(
                         cacheManager, "org.apereo.portal.groups.GroupMemberImpl.parentGroups");
     }
 
@@ -89,9 +90,12 @@ public abstract class GroupMemberImpl implements IGroupMember {
 
         if (cached == null) {
             final long changes = ParentGroupsCacheGuard.changes();
-            final Set<IEntityGroup> groups = buildParentGroupsSet();
-            ParentGroupsCacheGuard.putIfUnchanged(parentGroupsCache, cacheKey, groups, changes);
-            return groups;
+            try (SourceFailures.Recorder failures = SourceFailures.record()) {
+                final Set<IEntityGroup> groups = buildParentGroupsSet();
+                ParentGroupsCacheGuard.runIfUnchanged(
+                        () -> parentGroupsCache.put(cacheKey, groups, failures), changes);
+                return groups;
+            }
         }
 
         @SuppressWarnings("unchecked")

@@ -15,7 +15,9 @@
 package org.apereo.portal.groups.pags.dao;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -27,9 +29,13 @@ import java.util.Collections;
 import javax.naming.Name;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.groups.pags.dao.jpa.PagsGroupService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
+import org.apereo.portal.spring.locator.PersonAttributeDaoLocator;
+import org.apereo.portal.utils.SourceFailures;
+import org.apereo.services.persondir.IPersonAttributeDao;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -100,6 +106,46 @@ public class EntityPersonAttributesGroupStoreCacheTest {
                                         member.getUnderlyingEntityIdentifier()),
                                 Boolean.class));
         assertNotNull(cacheManager.getCache(PREFIX + "pagsGroup").get("Parent"));
+    }
+
+    /** Otherwise the "no" would outlive the failure, and nobody could tell where it came from. */
+    @Test
+    public void answerWithoutAFailedSourceIsNotCached() {
+        final IPersonAttributesGroupDefinition staff = definition("Staff");
+        when(dao.getPersonAttributesGroupDefinitionByName("Staff"))
+                .thenReturn(Collections.singleton(staff));
+        final IEntityGroup group = mock(IEntityGroup.class);
+        when(group.getName()).thenReturn("Staff");
+        when(group.getEntityIdentifier())
+                .thenReturn(new EntityIdentifier("pags.Staff", IEntityGroup.class));
+        final IGroupMember zoe = mock(IGroupMember.class);
+        when(zoe.getLeafType()).thenReturn((Class) IPerson.class);
+        when(zoe.getKey()).thenReturn("zoe");
+        when(zoe.getUnderlyingEntityIdentifier())
+                .thenReturn(new EntityIdentifier("zoe", IPerson.class));
+        final IPersonAttributeDao people = mock(IPersonAttributeDao.class);
+        when(people.getPerson("zoe", null))
+                .thenAnswer(
+                        i -> {
+                            SourceFailures.add("ldap", new IllegalStateException("refused"));
+                            return null;
+                        });
+
+        try (MockedStatic<PersonAttributeDaoLocator> locator =
+                        mockStatic(PersonAttributeDaoLocator.class);
+                SourceFailures.Recorder failures = SourceFailures.record()) {
+            locator.when(PersonAttributeDaoLocator::getPersonAttributeDao).thenReturn(people);
+            assertFalse(store.contains(group, zoe));
+            assertEquals(Collections.singleton("ldap"), failures.getSources());
+        }
+
+        assertNull(
+                cacheManager
+                        .getCache(PREFIX + "membership")
+                        .get(
+                                new MembershipCacheKey(
+                                        group.getEntityIdentifier(),
+                                        zoe.getUnderlyingEntityIdentifier())));
     }
 
     @Test(expected = IllegalStateException.class)

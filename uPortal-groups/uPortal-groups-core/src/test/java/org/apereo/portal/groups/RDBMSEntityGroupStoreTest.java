@@ -321,7 +321,11 @@ public class RDBMSEntityGroupStoreTest {
                         parentGroupEntityCache,
                         parentGroupEntityGroupCache,
                         createNewCache("org.apereo.portal.groups.GroupMemberImpl.parentGroups"),
-                        createNewCache("org.apereo.portal.groups.EntityGroupImpl.children")));
+                        createNewCache(
+                                "org.apereo.portal.groups.GroupMemberImpl.parentGroups.incomplete"),
+                        createNewCache("org.apereo.portal.groups.EntityGroupImpl.children"),
+                        createNewCache(
+                                "org.apereo.portal.groups.EntityGroupImpl.children.incomplete")));
         cacheManager.afterPropertiesSet();
         when(context.getBean(CacheManager.class)).thenReturn(cacheManager);
     }

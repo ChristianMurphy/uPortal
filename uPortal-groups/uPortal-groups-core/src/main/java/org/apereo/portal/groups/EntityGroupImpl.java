@@ -23,7 +23,8 @@ import javax.naming.Name;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.IBasicEntity;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
-import org.apereo.portal.utils.cache.CacheLookup;
+import org.apereo.portal.utils.SourceFailures;
+import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.Cache;
@@ -55,7 +56,7 @@ public class EntityGroupImpl extends GroupMemberImpl implements IEntityGroup {
     private IIndividualGroupService localGroupService;
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
-    private final Cache childrenCache;
+    private final SourceAwareCache childrenCache;
 
     // A group and its members share an entityType.
     private Class<? extends IBasicEntity> leafEntityType;
@@ -79,7 +80,7 @@ public class EntityGroupImpl extends GroupMemberImpl implements IEntityGroup {
         ApplicationContext context = ApplicationContextLocator.getApplicationContext();
         CacheManager cacheManager = context.getBean(CacheManager.class);
         this.childrenCache =
-                CacheLookup.requireCache(
+                SourceAwareCache.require(
                         cacheManager, "org.apereo.portal.groups.EntityGroupImpl.children");
     }
 
@@ -319,9 +320,11 @@ public class EntityGroupImpl extends GroupMemberImpl implements IEntityGroup {
         final Cache.ValueWrapper cached = childrenCache.get(cacheKey);
 
         if (cached == null) {
-            final Set<IGroupMember> children = buildChildrenSet();
-            childrenCache.put(cacheKey, children);
-            return children;
+            try (SourceFailures.Recorder failures = SourceFailures.record()) {
+                final Set<IGroupMember> children = buildChildrenSet();
+                childrenCache.put(cacheKey, children, failures);
+                return children;
+            }
         }
 
         @SuppressWarnings("unchecked")
@@ -430,13 +433,11 @@ public class EntityGroupImpl extends GroupMemberImpl implements IEntityGroup {
      */
     private void primAddMember(IGroupMember gm) throws GroupsException {
         final EntityIdentifier cacheKey = getUnderlyingEntityIdentifier();
-        @SuppressWarnings("unchecked")
-        final Set<IGroupMember> cached = childrenCache.get(cacheKey, Set.class);
-        final Set<IGroupMember> set = cached != null ? cached : buildChildrenSet();
-
-        final Set<IGroupMember> children = new HashSet<>(set);
-        children.add(gm);
-        childrenCache.put(cacheKey, children);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final Set<IGroupMember> children = new HashSet<>(getChildren());
+            children.add(gm);
+            childrenCache.put(cacheKey, children, failures);
+        }
     }
 
     /**
@@ -466,13 +467,11 @@ public class EntityGroupImpl extends GroupMemberImpl implements IEntityGroup {
      */
     private void primRemoveMember(IGroupMember gm) throws GroupsException {
         final EntityIdentifier cacheKey = getUnderlyingEntityIdentifier();
-        @SuppressWarnings("unchecked")
-        final Set<IGroupMember> cached = childrenCache.get(cacheKey, Set.class);
-        final Set<IGroupMember> set = cached != null ? cached : buildChildrenSet();
-
-        final Set<IGroupMember> children = new HashSet<>(set);
-        children.remove(gm);
-        childrenCache.put(cacheKey, children);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final Set<IGroupMember> children = new HashSet<>(getChildren());
+            children.remove(gm);
+            childrenCache.put(cacheKey, children, failures);
+        }
     }
 
     /**
