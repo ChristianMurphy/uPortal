@@ -126,4 +126,21 @@ public class PersonAttributesGroupDefinitionImplTest {
         assertEquals("", exported.elementText("tester-class"));
         assertEquals("", exported.elementText("test-value"));
     }
+
+    /** Hibernate reads the tests of a test group after it has put the test group in a set. */
+    @Test
+    public void testTestGroupStaysInItsSetWhenItsTestsChange() {
+        final PersonAttributesGroupTestGroupDefinitionImpl testGroup =
+                new PersonAttributesGroupTestGroupDefinitionImpl(
+                        new PersonAttributesGroupDefinitionImpl("Staff", null));
+        final Set<IPersonAttributesGroupTestGroupDefinition> testGroups = new HashSet<>();
+        testGroups.add(testGroup);
+
+        testGroup.setTests(
+                Collections.singleton(
+                        new PersonAttributesGroupTestDefinitionImpl(
+                                testGroup, "affiliation", "tester", "staff")));
+
+        assertTrue(testGroups.contains(testGroup));
+    }
 }

@@ -129,6 +129,15 @@ public class PagsDefinitionCacheRaceTest extends BasePortalJpaDaoTest {
         view();
     }
 
+    /** Hibernate 6 caches the tests as empty if something reads them during the load. */
+    @Test
+    public void theTestsAreThereWhenTheGroupIsReadFromTheCache() {
+        final List<String> expected =
+                Arrays.asList("tests=[affiliation=staff]", "members=[race-member-1]");
+        assertEquals("read from the database", expected, view());
+        assertEquals("read from the cache", expected, view());
+    }
+
     @Test
     public void aTestValueChangedDuringALoadTakesEffect() throws Exception {
         raceTestChange(false);
