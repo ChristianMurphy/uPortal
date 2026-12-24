@@ -15,6 +15,7 @@
 package org.apereo.portal.hibernate;
 
 import org.hibernate.boot.Metadata;
+import org.hibernate.boot.spi.BootstrapContext;
 import org.hibernate.collection.spi.PersistentCollection;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.event.service.spi.EventListenerRegistry;
@@ -47,9 +48,10 @@ public class ElementCollectionDeleteIntegrator implements Integrator {
     @Override
     public void integrate(
             Metadata metadata,
-            SessionFactoryImplementor sessionFactory,
-            SessionFactoryServiceRegistry serviceRegistry) {
-        serviceRegistry
+            BootstrapContext bootstrapContext,
+            SessionFactoryImplementor sessionFactory) {
+        sessionFactory
+                .getServiceRegistry()
                 .getService(EventListenerRegistry.class)
                 .appendListeners(EventType.PRE_DELETE, new EmptyElementCollectionDeleter());
     }
