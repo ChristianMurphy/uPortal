@@ -1782,30 +1782,16 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
     }
 
     /**
-     * Replaces the layout Document stored on a fragment definition with a new version. This is
-     * called when a fragment owner updates their layout.
+     * Loads the fragment again from the stored layout. This is called when a fragment owner updates
+     * their layout, which is saved already, so a fragment that can't be loaded doesn't fail that. A
+     * fragment without an audience has nothing to load.
      */
-    private void updateCachedLayout(
-            Document layout, IUserProfile profile, FragmentDefinition fragment) {
+    private void updateCachedLayout(IUserProfile profile, FragmentDefinition fragment) {
         final Locale locale = profile.getLocaleManager().getLocales().get(0);
-        // need to make a copy that we can fragmentize
-        layout = (Document) layout.cloneNode(true);
-
-        // Fix later to handle multiple profiles
-        final Element root = layout.getDocumentElement();
-        final UserView userView = this.fragmentUtils.getUserView(fragment, locale);
-        if (userView == null) {
-            throw new IllegalStateException(
-                    "No UserView found for fragment: " + fragment.getName());
-        }
-
-        root.setAttribute(
-                Constants.ATT_ID,
-                Constants.FRAGMENT_ID_USER_PREFIX
-                        + userView.getUserId()
-                        + Constants.FRAGMENT_ID_LAYOUT_PREFIX
-                        + "1");
         try {
+            // Without this load, the next line does nothing if this server hasn't had the fragment
+            // in this locale yet, and the other servers keep the old one
+            this.fragmentUtils.getUserView(fragment, locale);
             this.fragmentActivator.clearChacheForOwner(fragment.getOwnerId());
             this.fragmentUtils.getUserView(fragment, locale);
         } catch (final Exception e) {
@@ -1900,7 +1886,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     this.fragmentUtils.getFragmentDefinitionByOwner(person);
 
             if (fragment != null) {
-                this.updateCachedLayout(plf, profile, fragment);
+                this.updateCachedLayout(profile, fragment);
             }
         }
     }

@@ -972,15 +972,9 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     public void changesStayWhileAFragmentForOthersCannotBeLoaded() throws Exception {
         importAll();
         final List<String> stored = stored(ZOE);
-        // The first fragment has an owner that isn't a user, so its load fails
-        final Map<String, FragmentDefinition> others = new LinkedHashMap<>(fragments);
-        fragments.clear();
-        addFragment("Others", "others-lo", 90);
-        fragments.putAll(others);
-        answerAudience("Others", () -> false);
         answerAudience(() -> false);
         importWithout("welcome-lo.fragment-layout.xml", CALENDAR);
-        clearFragments();
+        addFragmentThatCannotBeLoaded();
 
         final List<String> warnings = new ArrayList<>();
         logging(
@@ -1008,15 +1002,58 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         importAll();
         final List<String> page = outline(signInAsZoe().getLayout());
         final List<String> stored = stored(ZOE);
-        ReflectionTestUtils.setField(
-                fragments.get("Fixture Ünïcødé"), "evaluators", new ArrayList<>());
-        clearFragments();
+        withoutAudience("Fixture Ünïcødé");
 
         assertFalse(signInAsZoe().isFragmentMissing());
         assertEquals(stored, stored(ZOE));
 
         answerAudience(() -> true);
         assertEquals(page, outline(signInAsZoe().getLayout()));
+    }
+
+    /** An administrator switches the fragment off, and its owner prepares what it has later */
+    @Test
+    public void theOwnerOfAFragmentWithoutAnAudienceCanSaveTheLayout() throws Exception {
+        importAll();
+        withoutAudience("Fixture Ünïcødé");
+        final IPerson owner = person("fixture-lo", FIXTURE_LO);
+        final DistributedLayoutManager manager = signIn(owner, profile(owner));
+        addTab(manager, "Prepared");
+        manager.saveUserLayout();
+        assertFalse(tabNames(signInAsZoe().getLayout()).contains("Prepared"));
+
+        answerAudience(() -> true);
+        final List<String> tabs = tabNames(signInAsZoe().getLayout());
+        assertTrue(tabs.toString(), tabs.contains("Prepared"));
+        assertTrue(tabs.toString(), tabs.contains(vendor.storedString("Umbenannt 名前 🎉")));
+    }
+
+    @Test
+    public void theLayoutOfAFragmentWithoutAnAudienceCanBeImported() throws Exception {
+        importAll();
+        withoutAudience("Welcome");
+        importWithout("welcome-lo.fragment-layout.xml", CALENDAR);
+
+        answerAudience("Welcome", () -> true);
+        final IPerson newbie = person("newbie", NEWBIE);
+        final Document layout = signIn(newbie, profile(newbie)).getUserLayoutDOM();
+        assertNotNull(layout.getElementById(WELCOME_TAB));
+        assertNull(layout.getElementById(CALENDAR));
+    }
+
+    private void withoutAudience(String fragment) {
+        ReflectionTestUtils.setField(fragments.get(fragment), "evaluators", new ArrayList<>());
+        clearFragments();
+    }
+
+    /** The first fragment has an owner that isn't a user, so its load fails */
+    private void addFragmentThatCannotBeLoaded() throws Exception {
+        final Map<String, FragmentDefinition> others = new LinkedHashMap<>(fragments);
+        fragments.clear();
+        addFragment("Others", "others-lo", 90);
+        fragments.putAll(others);
+        answerAudience("Others", () -> false);
+        clearFragments();
     }
 
     /** The file has the changes to a fragment that the user doesn't see, and the import too */
