@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import org.hibernate.MappingException;
 import org.hibernate.boot.model.naming.Identifier;
 import org.hibernate.boot.model.relational.SqlStringGenerationContext;
 import org.hibernate.boot.model.relational.internal.SqlStringGenerationContextImpl;
@@ -36,7 +35,6 @@ import org.hibernate.mapping.Column;
 import org.hibernate.mapping.ForeignKey;
 import org.hibernate.mapping.Index;
 import org.hibernate.mapping.PrimaryKey;
-import org.hibernate.mapping.SimpleValue;
 import org.hibernate.mapping.Table;
 import org.hibernate.mapping.UniqueKey;
 import org.hibernate.service.ServiceRegistry;
@@ -67,12 +65,14 @@ public class MetadataSchemaTool implements SchemaTool {
     private final ServiceRegistry serviceRegistry;
     private final Dialect dialect;
     private final SqlStringGenerationContext context;
+    private final TableColumnTypes columnTypes;
 
     public MetadataSchemaTool(MetadataImplementor metadata, ServiceRegistry serviceRegistry) {
         this.metadata = metadata;
         this.serviceRegistry = serviceRegistry;
         final JdbcServices jdbcServices = serviceRegistry.getService(JdbcServices.class);
         this.dialect = jdbcServices.getDialect();
+        this.columnTypes = TableColumnTypes.of(dialect);
         // The context Hibernate's own schema creator builds, so that tables.xml and the entity
         // tables get their names qualified the same way
         this.context =
@@ -195,7 +195,7 @@ public class MetadataSchemaTool implements SchemaTool {
 
     /**
      * Builds the Hibernate table model in the default namespace ({@code hibernate.default_catalog}
-     * and {@code hibernate.default_schema}), typing each column the way the dialect maps it.
+     * and {@code hibernate.default_schema}), with the column types of {@link TableColumnTypes}.
      */
     private Collection<Table> toTables(Collection<TableDefinition> tableDefinitions) {
         final List<Table> tables = new ArrayList<>(tableDefinitions.size());
@@ -208,12 +208,7 @@ public class MetadataSchemaTool implements SchemaTool {
             final Map<String, Column> columns = new HashMap<>();
             for (final TableDefinition.Column columnDefinition : tableDefinition.getColumns()) {
                 final Column column = new Column(columnDefinition.getName());
-                final SimpleValue value = new SimpleValue(metadata, table);
-                value.setTypeName(getHibernateType(columnDefinition));
-                column.setValue(value);
-                if (columnDefinition.getLength() != null) {
-                    column.setLength(columnDefinition.getLength());
-                }
+                column.setSqlType(columnTypes.getTypeName(columnDefinition));
                 column.setNullable(columnDefinition.isNullable());
                 table.addColumn(column);
                 columns.put(column.getName(), column);
@@ -252,22 +247,6 @@ public class MetadataSchemaTool implements SchemaTool {
             tables.add(table);
         }
         return tables;
-    }
-
-    private String getHibernateType(TableDefinition.Column column) {
-        try {
-            return dialect.getHibernateTypeName(column.getSqlType());
-        } catch (MappingException e) {
-            throw new IllegalArgumentException(
-                    "No mapped hibernate type found for '"
-                            + column.getSqlType()
-                            + "' Types value="
-                            + column.getSqlType()
-                            + " for column '"
-                            + column.getName()
-                            + "'",
-                    e);
-        }
     }
 
     /** A script target that keeps the statements in memory. */

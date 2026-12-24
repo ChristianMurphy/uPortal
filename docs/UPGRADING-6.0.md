@@ -1653,6 +1653,9 @@ If you customized any of the following, adapt it before you upgrade:
   `org.hibernate.boot.Metadata` instead of a `Configuration`. `HibernateConfigurationAware`
   beans get the dialect and a `SchemaTool` from `HibernateConfiguration`; `getConfiguration()` is
   gone.
+* **A dialect of your own that changes column types.** It no longer changes the tables in
+  `tables.xml`. `TableColumnTypes` has their types for each database, the same as before. The tables
+  of the JPA entities still follow the dialect.
 * **Custom dialects or `UserType`s.** User types now receive a
   `SharedSessionContractImplementor`. uPortal no longer has Joda-Time types: see
   [Joda-Time removed from the database mappings and the event aggregation
