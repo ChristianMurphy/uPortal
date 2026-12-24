@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.lang.StringUtils;
@@ -96,6 +97,11 @@ import org.w3c.dom.NodeList;
 public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
     private static final Pattern VALID_PATHREF_PATTERN = Pattern.compile(".+\\:/.+");
+
+    /** The owner, the path of the folder and the position of a portlet in a pathref */
+    private static final Pattern PORTLET_PATHREF_PATTERN =
+            Pattern.compile("([^:]+):(.+)/channel(?:\\[(\\d+)\\])?");
+
     private static final String BAD_PATHREF_MESSAGE = "## DLM: ORPHANED DATA ##";
     public static final String DEFAULT_LAYOUT_OWNER_PROPERTY =
             "org.apereo.portal.layout.dlm.defaultLayoutOwner";
@@ -103,6 +109,12 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
     private FragmentActivator fragmentActivator;
 
     private org.springframework.cache.Cache fragmentNodeInfoCache;
+
+    /**
+     * By owner and folder, the position from which an export of uPortal 5 counts a deleted portlet
+     * that the import leaves out. Known for the layouts imported since the start of the portal.
+     */
+    private final Map<String, Map<String, Integer>> shiftedPaths = new ConcurrentHashMap<>();
 
     private boolean errorOnMissingPortlet = true;
     private boolean errorOnMissingUser = true;
@@ -614,6 +626,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             target.getValue());
                 }
                 this.addOwnerOf(target.getValue(), ownersOfMissingNodes);
+                target.getParent().detach();
             }
         }
         for (final Iterator<org.dom4j.Attribute> names =
@@ -648,6 +661,9 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             n.getValue());
                 }
                 this.addOwnerOf(n.getValue(), ownersOfMissingNodes);
+                if (namesANode(n.getParent())) {
+                    n.getParent().detach();
+                }
             }
         }
         if (!ownersOfMissingNodes.isEmpty()) {
@@ -666,12 +682,64 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
     private static void removeWithReferences(
             final org.dom4j.Element channel, final org.dom4j.Element layout) {
         final String nodeId = channel.valueOf("@ID");
+        channel.detach();
+        if (nodeId.isEmpty()) {
+            return;
+        }
         for (final org.dom4j.Node node : layout.selectNodes("//dlm:*")) {
             if (nodeId.equals(node.valueOf("@name"))) {
                 node.detach();
             }
         }
-        channel.detach();
+    }
+
+    /** Whether the name of the element is the id of a node, or its path in a file. */
+    private static boolean namesANode(final org.dom4j.Element element) {
+        return Constants.ELM_POSITION.equals(element.getQualifiedName())
+                || Constants.ELM_DELETE.equals(element.getQualifiedName());
+    }
+
+    /**
+     * uPortal 5 left the second of two deleted portlets in a row in the layout of a fragment's
+     * owner, also when they are in two folders. The paths in the exports of the subscribers count
+     * it.
+     */
+    private void rememberShiftedPaths(final String owner, final org.dom4j.Element layout) {
+        final Map<String, Integer> folders = new HashMap<>();
+        final Map<org.dom4j.Element, Integer> counts = new HashMap<>();
+        boolean previousLeftOut = false;
+        for (final org.dom4j.Node channel : layout.selectNodes("//channel")) {
+            final boolean deleted =
+                    MissingPortletDefinition.FNAME.equals(channel.valueOf("@fname"));
+            if (deleted && !previousLeftOut) {
+                previousLeftOut = true;
+                continue;
+            }
+            previousLeftOut = false;
+            final int position = counts.merge(channel.getParent(), 1, Integer::sum);
+            if (deleted) {
+                folders.putIfAbsent(
+                        withoutFirstPositions(channel.getParent().getUniquePath()), position);
+            }
+        }
+        this.shiftedPaths.put(owner, folders);
+    }
+
+    private boolean isShiftedPortletPath(final String pathref) {
+        final Matcher matcher = PORTLET_PATHREF_PATTERN.matcher(pathref);
+        if (!matcher.matches()) {
+            return false;
+        }
+        final Integer shiftedFrom =
+                this.shiftedPaths
+                        .getOrDefault(matcher.group(1), Collections.emptyMap())
+                        .get(withoutFirstPositions(matcher.group(2)));
+        final int position = matcher.group(3) == null ? 1 : Integer.parseInt(matcher.group(3));
+        return shiftedFrom != null && position >= shiftedFrom;
+    }
+
+    private static String withoutFirstPositions(final String path) {
+        return path.replace("[1]", "");
     }
 
     private void addOwnerOf(final String nodeId, final Set<String> owners) {
@@ -889,7 +957,12 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final org.dom4j.Attribute a = itr.next();
             final Noderef dlmNoderef =
                     nodeReferenceFactory.getNoderefFromPathref(
-                            ownerUsername, a.getValue(), null, true, layout);
+                            ownerUsername,
+                            a.getValue(),
+                            // Only a portlet has one
+                            a.getParent().attributeValue("fname"),
+                            true,
+                            layout);
             if (dlmNoderef != null) {
                 // Change the value only if we have a valid pathref...
                 a.setValue(dlmNoderef.toString());
@@ -905,6 +978,16 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                                 (Iterator<?>) layout.selectNodes("//@dlm:target").iterator();
                 itr.hasNext(); ) {
             final org.dom4j.Attribute a = itr.next();
+            if (isShiftedPortletPath(a.getValue())) {
+                logger.warn(
+                        "The import of the layout of user '{}' drops a change to the portlet {},"
+                                + " because the file can mean another portlet: {}",
+                        ownerUsername,
+                        a.getValue(),
+                        a.getParent().attributeValue("name"));
+                a.setValue(BAD_PATHREF_MESSAGE);
+                continue;
+            }
             final Noderef dlmNoderef =
                     nodeReferenceFactory.getNoderefFromPathref(
                             ownerUsername, a.getValue(), null, true, layout);
@@ -924,6 +1007,15 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                  * the name attribute of some dlm:* elements, which seems to go
                  * unused intentionally in some circumstances
                  */
+                if (namesANode(a.getParent()) && !value.isEmpty()) {
+                    // A node id of the portal that wrote the file can be another node here
+                    logger.warn(
+                            "The import of the layout of user '{}' drops a {} of an unknown node: {}",
+                            ownerUsername,
+                            a.getParent().getQualifiedName(),
+                            value);
+                    a.getParent().detach();
+                }
                 continue;
             }
             final org.dom4j.Attribute fname = a.getParent().attribute("fname");
@@ -958,6 +1050,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                                 layout));
             }
         }
+
+        this.rememberShiftedPaths(ownerUsername, layout);
 
         // (3) Restore chanID attributes on <channel> elements...
         final Set<String> removedNodes = new HashSet<>();
