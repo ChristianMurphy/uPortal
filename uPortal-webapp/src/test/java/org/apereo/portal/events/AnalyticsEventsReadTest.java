@@ -52,8 +52,10 @@ public class AnalyticsEventsReadTest extends BaseRawEventsJpaDaoTest {
                                 null),
                         ImmutableSet.of("Student"),
                         Collections.emptyMap());
-        final Instant start = Instant.ofEpochMilli(event.getTimestamp());
-        final Instant end = start.plusSeconds(1);
+        final Instant time = Instant.ofEpochMilli(event.getTimestamp());
+        // Some databases store the time of an event less exactly than the portal has it
+        final Instant start = time.minusSeconds(1);
+        final Instant end = time.plusSeconds(1);
         executeInTransaction(
                 () -> {
                     portalEventDao.storePortalEvent(event);
