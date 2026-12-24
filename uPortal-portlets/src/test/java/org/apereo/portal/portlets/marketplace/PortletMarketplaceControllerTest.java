@@ -15,6 +15,7 @@
 package org.apereo.portal.portlets.marketplace;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,19 +23,25 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import javax.portlet.PortletPreferences;
+import javax.portlet.RenderRequest;
+import javax.portlet.RenderResponse;
 import javax.portlet.ResourceRequest;
 import javax.portlet.ResourceResponse;
 import org.apereo.portal.portlet.dao.IMarketplaceRatingDao;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.marketplace.IMarketplaceRating;
 import org.apereo.portal.portlet.marketplace.IMarketplaceService;
+import org.apereo.portal.portlet.marketplace.MarketplacePortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
+import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.security.AuthorizationPrincipalHelper;
 import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.url.IPortalRequestUtils;
 import org.junit.After;
@@ -60,6 +67,8 @@ public class PortletMarketplaceControllerTest {
     @Mock private IPersonManager personManager;
     @Mock private IPortalRequestUtils portalRequestUtils;
     @Mock private IAuthorizationPrincipal principal;
+    @Mock private IPerson person;
+    @Mock private IPortletDefinitionRegistry portletDefinitionRegistry;
     @Mock private ResourceRequest request;
     @Mock private ResourceResponse response;
     @Mock private PortletPreferences preferences;
@@ -75,6 +84,7 @@ public class PortletMarketplaceControllerTest {
         principals
                 .when(() -> AuthorizationPrincipalHelper.principalFromUser(any()))
                 .thenReturn(principal);
+        when(personManager.getPerson(any())).thenReturn(person);
         when(request.getRemoteUser()).thenReturn(USER);
         when(request.getPreferences()).thenReturn(preferences);
         when(preferences.getValue(any(), any())).thenReturn("true");
@@ -151,6 +161,73 @@ public class PortletMarketplaceControllerTest {
 
         verifyNoInteractions(marketplaceRatingDAO);
         verify(response).setProperty(ResourceResponse.HTTP_STATUS_CODE, "404");
+    }
+
+    @Test
+    public void guestMayNotRateAPortlet() {
+        final IPortletDefinition portlet = portlet();
+        when(marketplaceService.mayBrowsePortlet(principal, portlet)).thenReturn(true);
+        when(person.isGuest()).thenReturn(true);
+
+        controller.saveRating(request, response, request, FNAME, "3", null);
+
+        verifyNoInteractions(marketplaceRatingDAO);
+        verify(response).setProperty(ResourceResponse.HTTP_STATUS_CODE, "401");
+    }
+
+    /** The answer doesn't show the guest that the portlet exists. */
+    @Test
+    public void portletThatAGuestMayNotSeeIsNotFoundWhenRated() {
+        portlet();
+        when(person.isGuest()).thenReturn(true);
+
+        assertSaveIsNotFound();
+    }
+
+    @Test
+    public void guestHasNoRatingOfTheirOwn() {
+        final IPortletDefinition portlet = portlet();
+        when(marketplaceService.mayBrowsePortlet(principal, portlet)).thenReturn(true);
+        when(person.isGuest()).thenReturn(true);
+
+        assertEquals("json", controller.getRating(request, response, FNAME, request, model));
+
+        assertNull(model.get("rating"));
+        verifyNoInteractions(marketplaceRatingDAO, response);
+    }
+
+    @Test
+    public void onlyASignedInUserGetsTheFormToRate() {
+        final IPortletDefinition portlet = portlet();
+        when(portlet.getFName()).thenReturn(FNAME);
+        when(portletDefinitionRegistry.getPortletDefinitionByFname(FNAME)).thenReturn(portlet);
+        when(marketplaceService.mayBrowsePortlet(principal, portlet)).thenReturn(true);
+        final MarketplacePortletDefinition definition = mock(MarketplacePortletDefinition.class);
+        final IPortletDefinitionId id = portlet.getPortletDefinitionId();
+        when(definition.getPortletDefinitionId()).thenReturn(id);
+        when(marketplaceService.getOrCreateMarketplacePortletDefinition(portlet))
+                .thenReturn(definition);
+
+        assertTrue((Boolean) entryOf().get("canRate"));
+        verify(marketplaceRatingDAO).getRating(USER, portlet);
+
+        when(person.isGuest()).thenReturn(true);
+        final ExtendedModelMap entry = entryOf();
+        assertFalse((Boolean) entry.get("canRate"));
+        assertNull(entry.get("marketplaceRating"));
+        verifyNoMoreInteractions(marketplaceRatingDAO);
+    }
+
+    private ExtendedModelMap entryOf() {
+        final RenderRequest render = mock(RenderRequest.class);
+        when(render.getParameter("fName")).thenReturn(FNAME);
+        when(render.getRemoteUser()).thenReturn(USER);
+        when(render.getPreferences()).thenReturn(preferences);
+        final ExtendedModelMap entry = new ExtendedModelMap();
+        assertEquals(
+                "jsp/Marketplace/portlet/entry",
+                controller.entryView(render, mock(RenderResponse.class), null, render, entry));
+        return entry;
     }
 
     @Test
