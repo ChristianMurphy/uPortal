@@ -25,7 +25,6 @@ import java.util.Map;
 
 import org.springframework.web.servlet.DispatcherServlet;
 import org.springframework.web.servlet.View;
-import org.springframework.web.util.NestedServletException;
 
 /**
  * ViewRendererServlet is a bridge servlet, mainly for the Portlet MVC support.
@@ -94,7 +93,7 @@ public class ViewRendererServlet extends HttpServlet {
 			throw ex;
 		}
 		catch (Exception ex) {
-			throw new NestedServletException("View rendering failed", ex);
+			throw new ServletException("View rendering failed", ex);
 		}
 	}
 
