@@ -28,7 +28,7 @@ public final class HibernateConfigurationAwareInjector {
     private Collection<HibernateConfigurationAware> hibernateConfigurationAwareBeans =
             Collections.emptySet();
 
-    @Autowired
+    @Autowired(required = false)
     public void setHibernateConfigurationAwareBeans(
             Collection<HibernateConfigurationAware> hibernateConfigurationAwareBeans) {
         this.hibernateConfigurationAwareBeans = hibernateConfigurationAwareBeans;
