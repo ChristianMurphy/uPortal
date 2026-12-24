@@ -548,6 +548,51 @@ public class RootContextImportExportTest {
         return xml.append("</portlet-definition>").toString();
     }
 
+    /**
+     * A profile goes in for a user naming one theme and is exported, a second import names another
+     * theme, and the first file imported again puts the first theme back. The user and the three
+     * stylesheets are created first.
+     */
+    @Test
+    public void aProfileExportedFileReimports() throws Exception {
+        execute("INSERT INTO UP_USER (USER_ID, USER_NAME) VALUES (8800, 'rtprofileuser')");
+        importData(stylesheetDescriptor("RTProfileStructure", "classpath:/layout/structure.xsl"));
+        importData(stylesheetDescriptor("RTProfileThemeA", "classpath:/layout/theme-a.xsl"));
+        importData(stylesheetDescriptor("RTProfileThemeB", "classpath:/layout/theme-b.xsl"));
+        importData(profile("rtprofileuser", "roundtrip", "RTProfileStructure", "RTProfileThemeA"));
+
+        exportedFileReimports(
+                "profile",
+                "rtprofileuser|roundtrip",
+                profile("rtprofileuser", "roundtrip", "RTProfileStructure", "RTProfileThemeB"),
+                "RTProfileThemeA",
+                "RTProfileThemeB");
+    }
+
+    private static String stylesheetDescriptor(String name, String uri) {
+        return "<stylesheet-descriptor"
+                + " xmlns=\"https://source.jasig.org/schemas/uportal/io/stylesheet-descriptor\""
+                + " version=\"4.0\"><name>"
+                + name
+                + "</name><description>a stylesheet for the round-trip test</description><uri>"
+                + uri
+                + "</uri></stylesheet-descriptor>";
+    }
+
+    private static String profile(String username, String fname, String structure, String theme) {
+        return "<profile script=\"classpath://org/jasig/portal/io/import-profile_v3-2.crn\""
+                + " username=\""
+                + username
+                + "\"><name>Round Trip</name><fname>"
+                + fname
+                + "</fname><description>a profile for the round-trip test</description>"
+                + "<structure name=\""
+                + structure
+                + "\"/><theme name=\""
+                + theme
+                + "\"/></profile>";
+    }
+
     private static String permissionSet(
             String principal, String activity, String target, String permissionType) {
         return "<permission-set"
