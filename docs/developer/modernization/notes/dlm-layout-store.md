@@ -85,6 +85,7 @@ The test does what the portal does at startup and in a request:
 | `exportOfAPortletThatNoLongerExists` | the export leaves the portlet out (`dlm/export-missing-portlet.txt`) |
 | `fragmentOwnersOwnLayout` | an owner's view: hidden folders kept, deleted portlet left out (`dlm/fragment-owner-layout.txt`) |
 | `portletPreferencesThroughExportAndImport` | Q2 (`dlm/portlet-preferences.txt`) |
+| `randomLayoutsKeepTheirChangesThroughExportAndImport` | 40 seeded layouts with random changes and deleted portlets keep everything else through export and import |
 | `newNodeIds` | channel, folder and directive ids share `UP_USER.NEXT_STRUCT_ID` |
 | `subscriberPreferenceEqualToTheFragmentsIsRemovedOnRead` | a read removes a user's stylesheet value that equals the fragment's |
 

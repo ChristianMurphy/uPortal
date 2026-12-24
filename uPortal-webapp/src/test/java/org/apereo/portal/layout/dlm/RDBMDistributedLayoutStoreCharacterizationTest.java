@@ -52,6 +52,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.Callable;
@@ -2212,6 +2213,159 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 .map(ILoggingEvent::getFormattedMessage)
                 .filter(message -> message.startsWith("The import"))
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Users change their layouts at random, and portlets that the layouts place are deleted. After
+     * an export and import, a user must have lost the deleted portlets and nothing else, and every
+     * change must be on the portlet that it was made to. The seeds are fixed, and a failure names
+     * its seed and the steps.
+     */
+    @Test
+    public void randomLayoutsKeepTheirChangesThroughExportAndImport() throws Exception {
+        final PortletDefinitionRegistryLocator locator =
+                new PortletDefinitionRegistryLocator(portletDefinitionRegistry);
+        locator.afterPropertiesSet();
+        try {
+            importFragments();
+            for (int i = 1; i <= SPARE_PORTLETS; i++) {
+                portlets.put("spare-" + i, portlet("spare-" + i, 200 + i));
+            }
+            for (final String fname : portlets.keySet()) {
+                parameter(fname, null);
+            }
+            final Map<String, IPortletDefinition> all = new LinkedHashMap<>(portlets);
+            for (int seed = 0; seed < 40; seed++) {
+                portlets.putAll(all);
+                final List<String> steps = new ArrayList<>(List.of("seed " + seed));
+                try {
+                    randomRoundTrip(new Random(seed), steps);
+                } catch (RuntimeException e) {
+                    throw new AssertionError(steps.toString(), e);
+                }
+            }
+        } finally {
+            locator.destroy();
+        }
+    }
+
+    private static final int SPARE_PORTLETS = 6;
+
+    private void randomRoundTrip(Random random, List<String> steps) throws Exception {
+        importFragment(fragmentWithSparePortlets(random));
+        deleteLayout(ZOE);
+        entities.clear();
+        changeAtRandom(random, steps);
+
+        final List<String> deleted = new ArrayList<>(portlets.keySet());
+        // The hidden folders have these
+        deleted.removeAll(
+                List.of("dynamic-respondr-skin", "fragment-admin-exit", "personalization-gallery"));
+        Collections.shuffle(deleted, random);
+        deleted.subList(random.nextInt(7), deleted.size()).clear();
+        portlets.keySet().removeAll(deleted);
+        steps.add("deleted from the portal: " + deleted);
+        clearFragments();
+        final List<String> before = columnsWithChanges();
+
+        final org.dom4j.Element fixtureFragment = export("fixture-lo");
+        final org.dom4j.Element welcomeFragment = export("welcome-lo");
+        final org.dom4j.Element layout = export("fixture-zoe");
+        assertFalse(
+                "internal ids in the file: " + steps,
+                layout.asXML().matches("(?s).*\"u[0-9]+l[0-9]+[ns].*"));
+        entities.clear();
+        importFragment(fixtureFragment);
+        importFragment(welcomeFragment);
+        store.importLayout(layout);
+
+        assertEquals(steps.toString(), before, columnsWithChanges());
+    }
+
+    /** The fixture fragment, with up to three more portlets at random places in each column */
+    private static org.dom4j.Element fragmentWithSparePortlets(Random random) {
+        final org.dom4j.Element fragment = fixtureWithTabToDelete();
+        int id = 40;
+        for (final String columnId : List.of("s8", "s11", "s15")) {
+            final List<org.dom4j.Node> column = node(fragment, columnId).content();
+            for (int i = random.nextInt(4); i > 0; i--) {
+                final org.dom4j.Element portlet = node(fragment, "n16").createCopy();
+                portlet.addAttribute("ID", "n" + id++);
+                portlet.addAttribute("fname", "spare-" + (1 + random.nextInt(SPARE_PORTLETS)));
+                column.add(random.nextInt(column.size() + 1), portlet);
+            }
+        }
+        return fragment;
+    }
+
+    /** Zoe adds a tab, moves and removes portlets, and sets parameters and preferences. */
+    private void changeAtRandom(Random random, List<String> steps) throws Exception {
+        DistributedLayoutManager manager = zoesSession();
+        final String tab = addTab(manager, "Mine");
+        addOwnPortlet(manager, addTabColumn(manager, tab));
+        addPortlet(manager, addTabColumn(manager, tab));
+        for (int i = 3 + random.nextInt(8); i > 0; i--) {
+            final List<Element> columns = visibleColumns(manager);
+            final List<Element> shown = new ArrayList<>();
+            columns.forEach(column -> shown.addAll(elementsIn(column)));
+            final String portlet = shown.get(random.nextInt(shown.size())).getAttribute("ID");
+            final String column = columns.get(random.nextInt(columns.size())).getAttribute("ID");
+            switch (random.nextInt(6)) {
+                case 0:
+                    steps.add("remove " + portlet + " " + manager.deleteNode(portlet));
+                    break;
+                case 1:
+                    steps.add("parameter " + portlet);
+                    setParameter(manager, portlet, "value " + i);
+                    manager = zoesSession();
+                    break;
+                case 2:
+                    steps.add("preference " + portlet);
+                    entity(portlet, new PortletPreferenceImpl("color", false, "color " + i));
+                    break;
+                default:
+                    final boolean moved = manager.moveNode(portlet, column, null);
+                    steps.add("move " + portlet + " to " + column + " " + moved);
+            }
+        }
+        manager.saveUserLayout();
+    }
+
+    /** Zoe's columns, each with its portlets and her changes to them, without deleted portlets */
+    private List<String> columnsWithChanges() throws Exception {
+        final List<String> lines = new ArrayList<>();
+        for (final Element column : visibleColumns(zoesSession())) {
+            lines.add(((Element) column.getParentNode()).getAttribute("name"));
+            for (final Element portlet : elementsIn(column)) {
+                final String fname = portlet.getAttribute("fname");
+                if (MissingPortletDefinition.FNAME.equals(fname)) {
+                    continue;
+                }
+                final StringBuilder line = new StringBuilder("  " + fname);
+                for (final Element parameter : elementsIn(portlet)) {
+                    line.append(' ').append(parameter.getAttribute("value"));
+                }
+                final IPortletEntity entity = entities.get(portlet.getAttribute("ID"));
+                if (entity != null) {
+                    for (final IPortletPreference preference : entity.getPortletPreferences()) {
+                        line.append(' ').append(Arrays.toString(preference.getValues()));
+                    }
+                }
+                lines.add(line.toString());
+            }
+        }
+        return lines;
+    }
+
+    private static List<Element> visibleColumns(DistributedLayoutManager manager) {
+        final List<Element> columns = new ArrayList<>();
+        final Document layout = manager.getUserLayoutDOM();
+        for (final Element tab : elementsIn(layout.getElementById(manager.getRootFolderId()))) {
+            if ("regular".equals(tab.getAttribute("type"))) {
+                columns.addAll(elementsIn(tab));
+            }
+        }
+        return columns;
     }
 
     private static List<String> allFnames(Document layout) {
