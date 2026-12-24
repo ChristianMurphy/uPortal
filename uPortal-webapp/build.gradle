@@ -87,6 +87,9 @@ dependencies {
     compileOnly "${servletApiDependency}"
 
     // EmailPasswordResetNotificationImplTest reads the message that the portal sends
+    testImplementation("org.apereo.cas.client:cas-client-core:${casClientVersion}") {
+        exclude group: 'org.opensaml', module: 'opensaml'
+    }
     testImplementation "org.eclipse.angus:angus-mail:${angusMailVersion}"
     testImplementation "com.unboundid:unboundid-ldapsdk:${unboundidLdapSdkVersion}"
     testImplementation "com.tngtech.archunit:archunit-junit4:${archunitVersion}"

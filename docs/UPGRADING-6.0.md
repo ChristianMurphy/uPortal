@@ -2045,6 +2045,23 @@ The session attribute `COOKIE_CHECK_REFERER` and the constant
 address that `web.xml` maps the filter to. If your own `web.xml` maps it to other addresses, remove those
 mappings.
 
+## A CAS server that doesn't answer is given up
+
+When the CAS server accepted a connection and never answered, a sign-in waited as long as the server did,
+and so did a portlet that asked for a proxy ticket. uPortal now waits at most 5 seconds for a connection
+and 10 seconds for the answer. After that the user gets the same error page as when CAS refuses the
+connection, and can sign in again. A site whose CAS needs longer changes these in `security.properties`
+or `uPortal.properties`, where `0` turns a limit off:
+
+| Property | Default, in milliseconds |
+| --- | --- |
+| `cas.ticketValidationFilter.ticketValidator.connectTimeout` | 5000 |
+| `cas.ticketValidationFilter.ticketValidator.readTimeout` | 10000 |
+
+An overlay with its own `securityContext.xml` has no limits until it copies the bean
+`casConnectionFactory` and the properties `URLConnectionFactory` and `proxyRetriever` of the ticket
+validator. The older ClearPass support (`PasswordCachingCasAssertionSecurityContext`) has no limits.
+
 ## uPortal-start signs users in locally; CAS is opt-in
 
 uPortal-start no longer deploys a CAS 3.6 server (`overlays/cas`) into the portal's Tomcat.
