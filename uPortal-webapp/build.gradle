@@ -158,7 +158,7 @@ tasks.withType(Test).configureEach {
             systemProperty name, value
         }
     }
-    // ImportPermissionTargetsTest starts the portal's root context on a database of its own
+    // RootContextImportExportTest starts the portal's root context on a database of its own
     // (db-integration.yml), separate from the JPA/DAO tests' uportal.test.db.*, so the main step
     // leaves it on the in-memory HSQLDB. It also needs the schema export file (ddl).
     ['driver', 'url', 'username', 'password', 'dialect', 'validationQuery', 'ddl'].each { String key ->

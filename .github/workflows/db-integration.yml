@@ -235,7 +235,7 @@ jobs:
           ./gradlew -S --stacktrace --no-daemon --no-parallel -PquietCompile :uPortal-webapp:test
           "-Duportal.test.db.driver=$DB_DRIVER" "-Duportal.test.db.url=$DB_URL"
           "-Duportal.test.db.username=$DB_USERNAME" "-Duportal.test.db.password=$DB_PASSWORD"
-      # ImportPermissionTargetsTest starts the portal's root context, which the JPA/DAO tests do
+      # RootContextImportExportTest starts the portal's root context, which the JPA/DAO tests do
       # not. Give it a database of its own so it never shares tables with them, and run only that
       # class there. In the step above it stayed on HSQLDB, so it is not skipped on any database.
       - name: Create the import test's own database on ${{ matrix.vendor }}
@@ -255,7 +255,7 @@ jobs:
           DB_VALIDATION: ${{ matrix.rootValidation }}
         run: >-
           ./gradlew -S --stacktrace --no-daemon --no-parallel -PquietCompile :uPortal-webapp:test
-          --tests "*ImportPermissionTargetsTest"
+          --tests "*RootContextImportExportTest"
           "-Duportal.test.rootdb.driver=$DB_DRIVER" "-Duportal.test.rootdb.url=$DB_URL"
           "-Duportal.test.rootdb.username=$DB_USERNAME" "-Duportal.test.rootdb.password=$DB_PASSWORD"
           "-Duportal.test.rootdb.ddl=$DB_DDL" -Duportal.test.rootdb.dialect=
@@ -402,7 +402,7 @@ jobs:
           ./gradlew -S --stacktrace --no-daemon --no-parallel -PquietCompile :uPortal-webapp:test
           "-Duportal.test.db.driver=$DB_DRIVER" "-Duportal.test.db.url=$DB_URL"
           "-Duportal.test.db.username=$DB_USERNAME" "-Duportal.test.db.password=$DB_PASSWORD"
-      # ImportPermissionTargetsTest starts the portal's root context, which the JPA/DAO tests do
+      # RootContextImportExportTest starts the portal's root context, which the JPA/DAO tests do
       # not. Give it a database of its own so it never shares tables with them, and run only that
       # class there. In the step above it stayed on HSQLDB, so it is not skipped on any database.
       - name: Create the import test's own database on ${{ matrix.vendor }}
@@ -422,7 +422,7 @@ jobs:
           DB_VALIDATION: ${{ matrix.rootValidation }}
         run: >-
           ./gradlew -S --stacktrace --no-daemon --no-parallel -PquietCompile :uPortal-webapp:test
-          --tests "*ImportPermissionTargetsTest"
+          --tests "*RootContextImportExportTest"
           "-Duportal.test.rootdb.driver=$DB_DRIVER" "-Duportal.test.rootdb.url=$DB_URL"
           "-Duportal.test.rootdb.username=$DB_USERNAME" "-Duportal.test.rootdb.password=$DB_PASSWORD"
           "-Duportal.test.rootdb.ddl=$DB_DDL" -Duportal.test.rootdb.dialect=

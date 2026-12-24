@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prototype only (MOD-D16): sets up the database that ImportPermissionTargetsTest uses on a CI
+# Prototype only (MOD-D16): sets up the database that RootContextImportExportTest uses on a CI
 # server, kept apart from the JPA/DAO tests' database. db-integration.yml's db and db-full jobs
 # both call it, so the setup is in one place.
 #

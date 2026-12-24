@@ -133,12 +133,12 @@ completely before, too.
   Without the removal after completion 6 of them fail. Those cover both forms of `removePortalUID`, a
   caller's own transaction and a rollback.
 
-* The order of the beans, from the log of Spring's bean factory while `ImportPermissionTargetsTest`
+* The order of the beans, from the log of Spring's bean factory while `RootContextImportExportTest`
   starts the root context (971 beans). The reference of the importers makes Spring create 25 beans
   earlier than before this branch. One of the beans that they ask for isn't initialized yet at that
   time: `portalDataHandlerService`, asked by `PortalDataTypeTargetProviderImpl`. No other bean gets one
   that isn't ready and that it got ready before.
-* `ImportPermissionTargetsTest` also has an importer of a site that takes the authorization service
+* `RootContextImportExportTest` also has an importer of a site that takes the authorization service
   directly, and checks that an administrator may import and export every type.
 
 Seeded faults, each in a copy of the code. The first one was run again on the Caffeine caches, and

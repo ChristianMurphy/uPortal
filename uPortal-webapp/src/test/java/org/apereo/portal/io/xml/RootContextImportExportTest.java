@@ -69,7 +69,7 @@ import org.springframework.web.context.support.XmlWebApplicationContext;
  * takes the authorization service directly. Spring then creates the service, and the target
  * providers with it, while it still collects the importers and exporters.
  */
-public class ImportPermissionTargetsTest {
+public class RootContextImportExportTest {
 
     @ClassRule public static final TemporaryFolder PORTAL_HOME = new TemporaryFolder();
 
@@ -92,7 +92,7 @@ public class ImportPermissionTargetsTest {
                 System.getProperty("uportal.test.rootdb.driver", "org.hsqldb.jdbc.JDBCDriver");
         final String url =
                 System.getProperty(
-                        "uportal.test.rootdb.url", "jdbc:hsqldb:mem:ImportPermissionTargetsTest");
+                        "uportal.test.rootdb.url", "jdbc:hsqldb:mem:RootContextImportExportTest");
         final String username = System.getProperty("uportal.test.rootdb.username", "sa");
         final String password = System.getProperty("uportal.test.rootdb.password", "");
         final String validationQuery =
@@ -170,7 +170,7 @@ public class ImportPermissionTargetsTest {
         try (BufferedReader schema =
                         new BufferedReader(
                                 new InputStreamReader(
-                                        ImportPermissionTargetsTest.class.getResourceAsStream(
+                                        RootContextImportExportTest.class.getResourceAsStream(
                                                 "/org/apereo/portal/hibernate/ddl/" + ddl + ".sql"),
                                         StandardCharsets.UTF_8));
                 Statement statement = database.createStatement()) {

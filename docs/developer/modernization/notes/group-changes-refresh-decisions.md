@@ -48,7 +48,7 @@ group adds up to 300 s. The groups of a target have a cache of their own, `ENTIT
 * The import of groups writes to `UP_GROUP` with its own SQL. It now calls
   `RDBMEntityGroupStore.forgetSearches()` after the commit. Before, an import of a permission for a
   missing group cached the empty search. The permission was then refused for up to 300 s, also after
-  the group was imported. `ImportPermissionTargetsTest` imports in that order. All formats of groups go
+  the group was imported. `RootContextImportExportTest` imports in that order. All formats of groups go
   through the same script.
 
 ## Choices
