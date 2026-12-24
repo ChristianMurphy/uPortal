@@ -1976,6 +1976,13 @@ On a cluster, both caches of the group store now send their removals. Keep `clus
 * `org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntity`
 * `org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntityGroup`
 
+## Users without person attributes can sign in
+
+A user whom LDAP or another security provider accepted, but whom no attribute source knew, stayed a
+guest in 5.x. The portal failed with a `NullPointerException` when it recorded the sign-in. In 6.0
+such a user is signed in, with no attributes beyond the ones that the security provider gives. If
+your site relied on that failure to keep someone out, refuse the user in the security provider.
+
 ## Deep links and failed logins with local login
 
 The new setting `login.refUrlEncoder` (in `security.properties`) says how uPortal sends a guest
