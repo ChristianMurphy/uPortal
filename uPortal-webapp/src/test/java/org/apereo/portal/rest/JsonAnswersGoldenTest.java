@@ -40,6 +40,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.UnaryOperator;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -95,6 +96,7 @@ import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
+import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.xml.XmlBeanDefinitionReader;
 import org.springframework.core.io.ClassPathResource;
@@ -102,6 +104,14 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.access.PermissionEvaluator;
+import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.authorization.method.AuthorizationManagerAfterMethodInterceptor;
+import org.springframework.security.authorization.method.PostAuthorizeAuthorizationManager;
+import org.springframework.security.authorization.method.PostFilterAuthorizationMethodInterceptor;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -145,6 +155,7 @@ public class JsonAnswersGoldenTest {
         portlets();
         marketplace();
         layout();
+        entities();
 
         GoldenFiles.verify(
                 GOLDEN, answers, DatabaseVendor.HSQLDB, "no database", UnaryOperator.identity());
@@ -437,6 +448,62 @@ public class JsonAnswersGoldenTest {
         record(mvc, "failed", get("/layoutDoc"));
     }
 
+    private void entities() throws Exception {
+        final JsonEntityBean group = group();
+        final JsonEntityBean hidden = group();
+        hidden.setId("local.2");
+        final IGroupListHelper helper = mock(IGroupListHelper.class);
+        when(helper.getEntity("group", "local.1", true)).thenReturn(group);
+        when(helper.getEntity("group", "local.2", true)).thenReturn(hidden);
+        when(helper.search("group", "a")).thenReturn(Set.of(group, hidden));
+        when(helper.search("group", "b")).thenReturn(Set.of(hidden));
+        // Refuses null too, as PortalPermissionEvaluator does
+        final PermissionEvaluator evaluator = mock(PermissionEvaluator.class);
+        when(evaluator.hasPermission(any(), eq(group), eq("VIEW"))).thenReturn(true);
+        final EntitiesRESTController controller = new EntitiesRESTController();
+        controller.setGroupListHelper(helper);
+        final MockMvc mvc = mvc(withMethodSecurity(controller, evaluator));
+
+        SecurityContextHolder.getContext()
+                .setAuthentication(new TestingAuthenticationToken("jdoe", null));
+        try {
+            final String found = "/entities/group/local.1.json";
+            record(mvc, "allowed", get(found));
+            record(mvc, "allowed, for a browser", get(found).header("Accept", BROWSER_ACCEPT));
+            record(
+                    mvc,
+                    "allowed, asked for in XML",
+                    get(found).header("Accept", "application/xml"));
+            record(mvc, "not allowed", get("/entities/group/local.2.json"));
+            record(mvc, "null", get("/entities/group/none.json"));
+            final String search = "/entities.json?entityType[]=group&q=";
+            record(mvc, "one of two allowed", get(search + "a"));
+            record(mvc, "none allowed", get(search + "b"));
+            record(mvc, "none", get(search + "c"));
+            record(mvc, "without a type", get("/entities.json?q=a"));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    /** The controller with the annotations that mvcServletContext.xml turns on. */
+    private static Object withMethodSecurity(Object controller, PermissionEvaluator evaluator) {
+        final DefaultMethodSecurityExpressionHandler expressions =
+                new DefaultMethodSecurityExpressionHandler();
+        expressions.setPermissionEvaluator(evaluator);
+        final PostAuthorizeAuthorizationManager postAuthorize =
+                new PostAuthorizeAuthorizationManager();
+        postAuthorize.setExpressionHandler(expressions);
+        final PostFilterAuthorizationMethodInterceptor postFilter =
+                new PostFilterAuthorizationMethodInterceptor();
+        postFilter.setExpressionHandler(expressions);
+        final ProxyFactory proxy = new ProxyFactory(controller);
+        proxy.setProxyTargetClass(true);
+        proxy.addAdvisor(AuthorizationManagerAfterMethodInterceptor.postAuthorize(postAuthorize));
+        proxy.addAdvisor(postFilter);
+        return proxy.getProxy();
+    }
+
     private static PersonLookupHelperImpl lookupHelper() {
         final Map<String, List<Object>> attributes = new LinkedHashMap<>();
         attributes.put("username", new ArrayList<>(List.of("jdoe")));
@@ -525,6 +592,11 @@ public class JsonAnswersGoldenTest {
         try {
             response = mvc.perform(builder).andReturn().getResponse();
         } catch (ServletException e) {
+            if (e.getCause() instanceof AccessDeniedException) {
+                // Spring Security's filters answer 403
+                answers.add(asked + "access denied");
+                return;
+            }
             answers.add(asked + "fails: " + e.getMessage());
             return;
         }
