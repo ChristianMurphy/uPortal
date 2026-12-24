@@ -22,7 +22,9 @@ threads and the 100 database connections. Then pages failed that need nothing fr
   layouts are safe in the same way.
 * **What counts.** Only a timeout, a refused connection and the like, for a question about one person. A
   silent directory, a refused and a closed connection are all a `javax.naming.CommunicationException`, on
-  JDK 21 and 25. Any other error is an answer. A full connection pool says nothing either way. If the source
+  JDK 21 and 25. With an anonymous login Java doesn't send anything before the pool's test of the new connection, so a
+  silent directory shows up as the pool's `NoSuchElementException` "Unable to validate object", which counts
+  too. Any other error is an answer. A full connection pool says nothing either way. If the source
   answered somebody else meanwhile, a timeout doesn't count, because then only that query was slow.
 * **The LDAP pool.** With `maxTotalPerKey`, commons-pool 2.13.1 ignores the wait limit of 1 second as long
   as another caller is opening a connection. With `maxTotal` it keeps to it, so `pool.maxActive` sets that
@@ -51,6 +53,10 @@ The slow pages are those of the one request that asks, and of its user's other p
   four idle connections: 5 seconds for each, and 3 for the bind on a new one. Now it takes 9.1 seconds. The
   8.1 seconds in the load test fit one idle connection. Later sign-ins, each after the
   pause, took about 4 seconds.
+* With an anonymous login, each sign-in took 11.1 seconds, because the pause never began and the next question
+  of the sign-in waited again. Now the first takes 10.9 seconds, and later ones, each after the pause, 5.8.
+* When only the idle connections were dead, as after a firewall dropped them, a sign-in took 5.8 seconds and
+  had all attributes, and the next one took 0.7 seconds.
 * The log has one line when the source is left out and one when it answers again.
 * A person with two entries in the directory signed in again and again while 60 others did. All had their
   attributes within 1.2 seconds.
@@ -65,8 +71,10 @@ The slow pages are those of the one request that asks, and of its user's other p
 ## Limits
 
 * The first request after each pause still waits for the timeout. If the pool has an idle connection, it
-  waits twice, up to 8 seconds. The second wait is for a new connection. It stays, because a firewall can
+  waits twice, 8 to 10 seconds. The second wait is for a new connection. It stays, because a firewall can
   drop an idle connection without a word while the directory is fine.
+* A third wait is possible in a rare case. The pool opens a connection in the background if it has none idle,
+  and tests that one only about 2 minutes later. Until then it counts as new, also beside other idle ones.
 * If only one person's question is slow, and nobody else asks the source in that time, it is left out for 10
   seconds.
 * The pause is for sources of attributes. SmartLDAP and Grouper don't have it.

@@ -40,6 +40,9 @@ import org.slf4j.Logger;
 @NullMarked
 final class SourceGate {
 
+    /** From commons-pool. It has no other sign of this case */
+    private static final String NEW_CONNECTION_FAILED = "Unable to validate object";
+
     private final String source;
     private final Duration pause;
     private final LongSupplier nanoTime;
@@ -147,7 +150,10 @@ final class SourceGate {
                     return SourceGate.this.notReached(this, cause);
                 }
                 if (cause instanceof NoSuchElementException) {
-                    return false; // No free connection in the pool. That says nothing of the source
+                    // A pool of connections. A new one that fails its test had no answer from the
+                    // source. A full pool says nothing of the source
+                    return NEW_CONNECTION_FAILED.equals(cause.getMessage())
+                            && SourceGate.this.notReached(this, cause);
                 }
             }
             answered();
