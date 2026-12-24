@@ -14,13 +14,13 @@
  */
 package org.apereo.portal.hibernate;
 
+import java.lang.reflect.Proxy;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import org.hibernate.boot.model.naming.Identifier;
@@ -37,29 +37,65 @@ import org.hibernate.mapping.Index;
 import org.hibernate.mapping.PrimaryKey;
 import org.hibernate.mapping.Table;
 import org.hibernate.mapping.UniqueKey;
+import org.hibernate.mapping.Value;
 import org.hibernate.service.ServiceRegistry;
-import org.hibernate.tool.hbm2ddl.SchemaExport;
+import org.hibernate.tool.schema.SourceType;
 import org.hibernate.tool.schema.TargetType;
 import org.hibernate.tool.schema.internal.ExceptionHandlerHaltImpl;
+import org.hibernate.tool.schema.spi.ContributableMatcher;
 import org.hibernate.tool.schema.spi.ExecutionOptions;
 import org.hibernate.tool.schema.spi.SchemaManagementTool;
 import org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator;
+import org.hibernate.tool.schema.spi.ScriptSourceInput;
 import org.hibernate.tool.schema.spi.ScriptTargetOutput;
+import org.hibernate.tool.schema.spi.SourceDescriptor;
 import org.hibernate.tool.schema.spi.TargetDescriptor;
 
 /**
- * {@link SchemaTool} on the Hibernate 5 {@link MetadataImplementor} and schema management tool:
- * {@link SchemaExport} for create and drop, the schema migrator behind {@code SchemaUpdate} for
- * update, and the dialect's exporters for {@code tables.xml}. Every script goes to a {@link
- * TargetType#SCRIPT} target that collects the statements; nothing is executed here.
+ * {@link SchemaTool} on Hibernate's {@link MetadataImplementor} and schema management tool for
+ * create, drop and update, and the dialect's exporters for {@code tables.xml}. Every script goes to
+ * a {@link TargetType#SCRIPT} target that collects the statements; nothing is executed here.
  */
 public class MetadataSchemaTool implements SchemaTool {
     /**
-     * In Hibernate 5.6 a script target ends every statement with {@code
-     * hibernate.hbm2ddl.delimiter}, which defaults to {@code ;}. The callers run each statement
-     * through JDBC, where Oracle among others rejects a trailing semicolon.
+     * A script target ends every statement with {@code hibernate.hbm2ddl.delimiter}, which defaults
+     * to {@code ;}. The callers run each statement through JDBC, where Oracle among others rejects
+     * a trailing semicolon.
      */
     private static final String NO_DELIMITER = "";
+
+    /** Hibernate's name for the source of ordinary tables */
+    private static final String CONTRIBUTOR = "orm";
+
+    /** Creates and drops what the entities map, without a script file. */
+    private static final SourceDescriptor ENTITY_TABLES =
+            new SourceDescriptor() {
+                @Override
+                public SourceType getSourceType() {
+                    return SourceType.METADATA;
+                }
+
+                @Override
+                public ScriptSourceInput getScriptSourceInput() {
+                    return null;
+                }
+            };
+
+    /**
+     * The mapped value of a column of {@code tables.xml}, which no entity maps. The table exporter
+     * asks each column's value for an addition to the statement, and here there is none.
+     */
+    private static final Value NO_VALUE =
+            (Value)
+                    Proxy.newProxyInstance(
+                            Value.class.getClassLoader(),
+                            new Class<?>[] {Value.class},
+                            (proxy, method, arguments) -> {
+                                if (method.getReturnType() == String.class) {
+                                    return "";
+                                }
+                                return method.getReturnType() == boolean.class ? false : null;
+                            });
 
     private final MetadataImplementor metadata;
     private final ServiceRegistry serviceRegistry;
@@ -84,19 +120,33 @@ public class MetadataSchemaTool implements SchemaTool {
 
     @Override
     public List<String> getDropScript() {
-        return export(SchemaExport.Action.DROP);
+        final CollectingTarget target = new CollectingTarget();
+        final Map<String, Object> settings = settings();
+        serviceRegistry
+                .getService(SchemaManagementTool.class)
+                .getSchemaDropper(settings)
+                .doDrop(
+                        metadata,
+                        options(settings),
+                        ContributableMatcher.ALL,
+                        ENTITY_TABLES,
+                        target);
+        return target.statements;
     }
 
     @Override
     public List<String> getCreateScript() {
-        return export(SchemaExport.Action.CREATE);
-    }
-
-    private List<String> export(SchemaExport.Action action) {
         final CollectingTarget target = new CollectingTarget();
-        new SchemaExport()
-                .setDelimiter(NO_DELIMITER)
-                .doExecution(action, false, metadata, serviceRegistry, target);
+        final Map<String, Object> settings = settings();
+        serviceRegistry
+                .getService(SchemaManagementTool.class)
+                .getSchemaCreator(settings)
+                .doCreation(
+                        metadata,
+                        options(settings),
+                        ContributableMatcher.ALL,
+                        ENTITY_TABLES,
+                        target);
         return target.statements;
     }
 
@@ -104,33 +154,37 @@ public class MetadataSchemaTool implements SchemaTool {
     public List<String> getUpdateScript(Connection connection) {
         // SchemaUpdate itself always connects through the session factory's connection provider;
         // the migrator behind it reads the database through the caller's connection instead.
-        final Map<Object, Object> settings =
-                new HashMap<>(serviceRegistry.getService(ConfigurationService.class).getSettings());
+        final Map<String, Object> settings = settings();
         settings.put(AvailableSettings.HBM2DDL_CONNECTION, connection);
-        settings.put(AvailableSettings.FORMAT_SQL, false);
-        settings.put(AvailableSettings.HBM2DDL_DELIMITER, NO_DELIMITER);
-        final ExecutionOptions options =
-                SchemaManagementToolCoordinator.buildExecutionOptions(
-                        settings, ExceptionHandlerHaltImpl.INSTANCE);
         final CollectingTarget target = new CollectingTarget();
         serviceRegistry
                 .getService(SchemaManagementTool.class)
                 .getSchemaMigrator(settings)
-                .doMigration(metadata, options, target);
+                .doMigration(metadata, options(settings), ContributableMatcher.ALL, target);
         return target.statements;
     }
 
+    private Map<String, Object> settings() {
+        final Map<String, Object> settings =
+                new HashMap<>(serviceRegistry.getService(ConfigurationService.class).getSettings());
+        settings.put(AvailableSettings.FORMAT_SQL, false);
+        settings.put(AvailableSettings.HBM2DDL_DELIMITER, NO_DELIMITER);
+        return settings;
+    }
+
+    private static ExecutionOptions options(Map<String, Object> settings) {
+        return SchemaManagementToolCoordinator.buildExecutionOptions(
+                settings, ExceptionHandlerHaltImpl.INSTANCE);
+    }
+
     @Override
-    @SuppressWarnings("unchecked")
     public List<String> getDropScript(Collection<TableDefinition> tableDefinitions) {
         final Collection<Table> tables = toTables(tableDefinitions);
         final List<String> script = new ArrayList<>(tables.size() * 2);
 
         if (dialect.dropConstraints()) {
             for (final Table table : tables) {
-                for (final Iterator<ForeignKey> fks = table.getForeignKeyIterator();
-                        fks.hasNext(); ) {
-                    final ForeignKey fk = fks.next();
+                for (final ForeignKey fk : table.getForeignKeys().values()) {
                     if (fk.isPhysicalConstraint()) {
                         Collections.addAll(
                                 script,
@@ -150,7 +204,6 @@ public class MetadataSchemaTool implements SchemaTool {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<String> getCreateScript(Collection<TableDefinition> tableDefinitions) {
         final Collection<Table> tables = toTables(tableDefinitions);
         final List<String> script = new ArrayList<>(tables.size() * 2);
@@ -162,24 +215,21 @@ public class MetadataSchemaTool implements SchemaTool {
         }
 
         for (final Table table : tables) {
-            for (final Iterator<UniqueKey> uks = table.getUniqueKeyIterator(); uks.hasNext(); ) {
+            for (final UniqueKey uniqueKey : table.getUniqueKeys().values()) {
                 Collections.addAll(
                         script,
                         dialect.getUniqueKeyExporter()
-                                .getSqlCreateStrings(uks.next(), metadata, context));
+                                .getSqlCreateStrings(uniqueKey, metadata, context));
             }
 
-            for (final Iterator<Index> indexes = table.getIndexIterator(); indexes.hasNext(); ) {
+            for (final Index index : table.getIndexes().values()) {
                 Collections.addAll(
                         script,
-                        dialect.getIndexExporter()
-                                .getSqlCreateStrings(indexes.next(), metadata, context));
+                        dialect.getIndexExporter().getSqlCreateStrings(index, metadata, context));
             }
 
             if (dialect.hasAlterTable()) {
-                for (final Iterator<ForeignKey> fks = table.getForeignKeyIterator();
-                        fks.hasNext(); ) {
-                    final ForeignKey fk = fks.next();
+                for (final ForeignKey fk : table.getForeignKeys().values()) {
                     if (fk.isPhysicalConstraint()) {
                         Collections.addAll(
                                 script,
@@ -202,12 +252,14 @@ public class MetadataSchemaTool implements SchemaTool {
         for (final TableDefinition tableDefinition : tableDefinitions) {
             final Table table =
                     new Table(
+                            CONTRIBUTOR,
                             metadata.getDatabase().getDefaultNamespace(),
                             Identifier.toIdentifier(tableDefinition.getName()),
                             false);
             final Map<String, Column> columns = new HashMap<>();
             for (final TableDefinition.Column columnDefinition : tableDefinition.getColumns()) {
                 final Column column = new Column(columnDefinition.getName());
+                column.setValue(NO_VALUE);
                 column.setSqlType(columnTypes.getTypeName(columnDefinition));
                 column.setNullable(columnDefinition.isNullable());
                 table.addColumn(column);

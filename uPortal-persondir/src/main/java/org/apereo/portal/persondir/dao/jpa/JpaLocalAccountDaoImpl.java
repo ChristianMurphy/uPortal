@@ -262,7 +262,9 @@ public class JpaLocalAccountDaoImpl extends BasePortalJpaDao implements ILocalAc
                         this.createParameterExpression(String.class, "attrValue" + paramCount);
 
                 params.put(nameParam, entry.getKey());
-                params.put(valueParam, "%" + value.toLowerCase() + "%");
+                // A stored value starts with the prefix of NullSafeStringColumnConverter, which
+                // Hibernate 6 doesn't add to the pattern. The first wildcard stands for it.
+                params.put(valueParam, "_%" + value.toLowerCase() + "%");
 
                 // Build the and(eq, like) predicate and add it to the list of predicates for the
                 // where clause

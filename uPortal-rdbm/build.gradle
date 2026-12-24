@@ -5,7 +5,7 @@ dependencies {
 
     implementation "com.google.guava:guava:${guavaVersion}"
     api "org.apache.commons:commons-math3:${commonsMath3Version}"
-    implementation("org.hibernate:hibernate-core-jakarta:${hibernateVersion}") {
+    implementation("org.hibernate.orm:hibernate-core:${hibernateVersion}") {
         // One JAXB runtime in the web application: see uPortal-core/build.gradle
         exclude group: 'org.glassfish.jaxb', module: 'jaxb-runtime'
     }

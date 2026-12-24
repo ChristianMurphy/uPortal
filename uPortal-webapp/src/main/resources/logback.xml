@@ -192,4 +192,7 @@
   <logger name="org.hibernate.ejb.metamodel.MetadataContext" additivity="false" level="FATAL"/>
   <logger name="org.hibernate.engine.jdbc.spi.SqlExceptionHelper" additivity="false" level="FATAL"/>
 
+  <!-- Hibernate warns at each start that preferred_instant_jdbc_type in hibernate.properties may still change -->
+  <logger name="org.hibernate.orm.incubating" level="ERROR"/>
+
 </configuration>

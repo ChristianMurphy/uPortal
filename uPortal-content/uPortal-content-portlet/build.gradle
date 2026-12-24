@@ -9,7 +9,7 @@ dependencies {
     implementation project(':uPortal-rdbm')
 
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')
-    annotationProcessor "org.hibernate:hibernate-jpamodelgen-jakarta:${hibernateJpamodelgenVersion}"
+    annotationProcessor "org.hibernate.orm:hibernate-jpamodelgen:${hibernateJpamodelgenVersion}"
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
     compileOnly "${servletApiDependency}"
 

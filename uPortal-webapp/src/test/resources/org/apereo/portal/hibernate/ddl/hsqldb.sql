@@ -164,49 +164,49 @@ drop sequence UP_SS_USER_PREF_LAY_ATTR_SEQ if exists
 drop sequence UP_SS_USER_PREF_SEQ if exists
 drop sequence UP_TENANT_SEQ if exists
 drop sequence UP_VERSION_SEQ if exists
-drop table if exists UP_DLM_EVALUATOR CASCADE
-drop table if exists UP_DLM_EVALUATOR_PAREN CASCADE
-drop table if exists UP_JGROUPS_AUTH CASCADE
-drop table if exists UP_MESSAGE CASCADE
-drop table if exists UP_MUTEX CASCADE
-drop table if exists UP_PAGS_GROUP CASCADE
-drop table if exists UP_PAGS_GROUP_MEMBERS CASCADE
-drop table if exists UP_PAGS_TEST CASCADE
-drop table if exists UP_PAGS_TEST_GROUP CASCADE
-drop table if exists UP_PERMISSION_ACTIVITY CASCADE
-drop table if exists UP_PERMISSION_OWNER CASCADE
-drop table if exists UP_PERSON_ATTR CASCADE
-drop table if exists UP_PERSON_ATTR_VALUES CASCADE
-drop table if exists UP_PERSON_DIR CASCADE
-drop table if exists UP_PORTAL_COOKIES CASCADE
-drop table if exists UP_PORTLET_COOKIES CASCADE
-drop table if exists UP_PORTLET_DEF CASCADE
-drop table if exists UP_PORTLET_DEF_MDATA CASCADE
-drop table if exists UP_PORTLET_DEF_PARAM CASCADE
-drop table if exists UP_PORTLET_ENT CASCADE
-drop table if exists UP_PORTLET_ENT__STATES CASCADE
-drop table if exists UP_PORTLET_LIFECYCLE CASCADE
-drop table if exists UP_PORTLET_LIST CASCADE
-drop table if exists UP_PORTLET_LIST_ITEM CASCADE
-drop table if exists UP_PORTLET_PREF CASCADE
-drop table if exists UP_PORTLET_PREFS CASCADE
-drop table if exists UP_PORTLET_PREF_VALUES CASCADE
-drop table if exists UP_PORTLET_RATING CASCADE
-drop table if exists UP_PORTLET_TYPE CASCADE
-drop table if exists UP_PROFILE_SELECTION CASCADE
-drop table if exists UP_SS_DESC CASCADE
-drop table if exists UP_SS_DESC_LAY_ATTR CASCADE
-drop table if exists UP_SS_DESC_LAY_ATTR_ELMS CASCADE
-drop table if exists UP_SS_DESC_OUTPUT_PROP CASCADE
-drop table if exists UP_SS_DESC_PARAM CASCADE
-drop table if exists UP_SS_USER_PREF CASCADE
-drop table if exists UP_SS_USER_PREF_LAY_ATTR CASCADE
-drop table if exists UP_SS_USER_PREF_LAY_ATTR_VAL CASCADE
-drop table if exists UP_SS_USER_PREF_OUTPUT_PROP CASCADE
-drop table if exists UP_SS_USER_PREF_PARAM CASCADE
-drop table if exists UP_TENANT CASCADE
-drop table if exists UP_TENANT_ATTRIBUTES CASCADE
-drop table if exists UP_VERSION CASCADE
+drop table if exists UP_DLM_EVALUATOR cascade
+drop table if exists UP_DLM_EVALUATOR_PAREN cascade
+drop table if exists UP_JGROUPS_AUTH cascade
+drop table if exists UP_MESSAGE cascade
+drop table if exists UP_MUTEX cascade
+drop table if exists UP_PAGS_GROUP cascade
+drop table if exists UP_PAGS_GROUP_MEMBERS cascade
+drop table if exists UP_PAGS_TEST cascade
+drop table if exists UP_PAGS_TEST_GROUP cascade
+drop table if exists UP_PERMISSION_ACTIVITY cascade
+drop table if exists UP_PERMISSION_OWNER cascade
+drop table if exists UP_PERSON_ATTR cascade
+drop table if exists UP_PERSON_ATTR_VALUES cascade
+drop table if exists UP_PERSON_DIR cascade
+drop table if exists UP_PORTAL_COOKIES cascade
+drop table if exists UP_PORTLET_COOKIES cascade
+drop table if exists UP_PORTLET_DEF cascade
+drop table if exists UP_PORTLET_DEF_MDATA cascade
+drop table if exists UP_PORTLET_DEF_PARAM cascade
+drop table if exists UP_PORTLET_ENT cascade
+drop table if exists UP_PORTLET_ENT__STATES cascade
+drop table if exists UP_PORTLET_LIFECYCLE cascade
+drop table if exists UP_PORTLET_LIST cascade
+drop table if exists UP_PORTLET_LIST_ITEM cascade
+drop table if exists UP_PORTLET_PREF cascade
+drop table if exists UP_PORTLET_PREFS cascade
+drop table if exists UP_PORTLET_PREF_VALUES cascade
+drop table if exists UP_PORTLET_RATING cascade
+drop table if exists UP_PORTLET_TYPE cascade
+drop table if exists UP_PROFILE_SELECTION cascade
+drop table if exists UP_SS_DESC cascade
+drop table if exists UP_SS_DESC_LAY_ATTR cascade
+drop table if exists UP_SS_DESC_LAY_ATTR_ELMS cascade
+drop table if exists UP_SS_DESC_OUTPUT_PROP cascade
+drop table if exists UP_SS_DESC_PARAM cascade
+drop table if exists UP_SS_USER_PREF cascade
+drop table if exists UP_SS_USER_PREF_LAY_ATTR cascade
+drop table if exists UP_SS_USER_PREF_LAY_ATTR_VAL cascade
+drop table if exists UP_SS_USER_PREF_OUTPUT_PROP cascade
+drop table if exists UP_SS_USER_PREF_PARAM cascade
+drop table if exists UP_TENANT cascade
+drop table if exists UP_TENANT_ATTRIBUTES cascade
+drop table if exists UP_VERSION cascade
 -- RawEventsDb create
 create index IDX_UP_ANALYTICS_EVENTS_SERVER_ID on UP_ANALYTICS_EVENTS (SERVER_ID)
 create index IDX_UP_ANALYTICS_EVENTS_SESSION_ID on UP_ANALYTICS_EVENTS (SESSION_ID)
@@ -225,8 +225,8 @@ create table UP_RAW_EVENTS (EVENT_ID bigint not null, AGGREGATED boolean, ERROR_
 -- RawEventsDb drop
 drop sequence UP_ANALYTICS_EVENTS_SEQ if exists
 drop sequence UP_RAW_EVENTS_SEQ if exists
-drop table if exists UP_ANALYTICS_EVENTS CASCADE
-drop table if exists UP_RAW_EVENTS CASCADE
+drop table if exists UP_ANALYTICS_EVENTS cascade
+drop table if exists UP_RAW_EVENTS cascade
 -- AggrEventsDb create
 alter table UP_ACADEMIC_TERM_DETAIL add constraint UK_h3gl6cihs58jmkw0p8rxctq6e unique (TERM_END, TERM_START)
 alter table UP_AGGR_GROUP_MAPPING add constraint UK_nrmtcrt3gptt26te8fpbxbb4e unique (GROUP_NAME, GROUP_SERVICE)
@@ -375,31 +375,31 @@ drop sequence UP_TAB_RENDER_AGGR_SEQ if exists
 drop sequence UP_TIME_DIMENSION_SEQ if exists
 drop sequence UP_UNIQUE_STR_SEGMENT_SEQ if exists
 drop sequence UP_UNIQUE_STR_SEQ if exists
-drop table if exists UP_ACADEMIC_TERM_DETAIL CASCADE
-drop table if exists UP_AGGR_GROUP_MAPPING CASCADE
-drop table if exists UP_AGGR_PORTLET_MAPPING CASCADE
-drop table if exists UP_AGGR_TAB_MAPPING CASCADE
-drop table if exists UP_CONCURRENT_USER_AGGR CASCADE
-drop table if exists UP_DATE_DIMENSION CASCADE
-drop table if exists UP_EVENT_AGGR_CONF_GROUPS CASCADE
-drop table if exists UP_EVENT_AGGR_CONF_GROUPS_EXC CASCADE
-drop table if exists UP_EVENT_AGGR_CONF_GROUPS_INC CASCADE
-drop table if exists UP_EVENT_AGGR_CONF_INTRVL CASCADE
-drop table if exists UP_EVENT_AGGR_CONF_INTRVL_EXC CASCADE
-drop table if exists UP_EVENT_AGGR_CONF_INTRVL_INC CASCADE
-drop table if exists UP_EVENT_AGGR_STATUS CASCADE
-drop table if exists UP_EVENT_SESSION CASCADE
-drop table if exists UP_EVENT_SESSION_GROUPS CASCADE
-drop table if exists UP_LOGIN_EVENT_AGGR CASCADE
-drop table if exists UP_PORTLET_EXEC_AGGR CASCADE
-drop table if exists UP_PORTLET_LAYOUT_AGGR CASCADE
-drop table if exists UP_QUARTER_DETAIL CASCADE
-drop table if exists UP_SEARCH_REQ_AGGR CASCADE
-drop table if exists UP_TAB_RENDER_AGGR CASCADE
-drop table if exists UP_TIME_DIMENSION CASCADE
-drop table if exists UP_UNIQUE_STR CASCADE
-drop table if exists UP_UNIQUE_STR_SEGMENT CASCADE
-drop table if exists UP_UNIQUE_STR_SEGMENT__UIDS CASCADE
+drop table if exists UP_ACADEMIC_TERM_DETAIL cascade
+drop table if exists UP_AGGR_GROUP_MAPPING cascade
+drop table if exists UP_AGGR_PORTLET_MAPPING cascade
+drop table if exists UP_AGGR_TAB_MAPPING cascade
+drop table if exists UP_CONCURRENT_USER_AGGR cascade
+drop table if exists UP_DATE_DIMENSION cascade
+drop table if exists UP_EVENT_AGGR_CONF_GROUPS cascade
+drop table if exists UP_EVENT_AGGR_CONF_GROUPS_EXC cascade
+drop table if exists UP_EVENT_AGGR_CONF_GROUPS_INC cascade
+drop table if exists UP_EVENT_AGGR_CONF_INTRVL cascade
+drop table if exists UP_EVENT_AGGR_CONF_INTRVL_EXC cascade
+drop table if exists UP_EVENT_AGGR_CONF_INTRVL_INC cascade
+drop table if exists UP_EVENT_AGGR_STATUS cascade
+drop table if exists UP_EVENT_SESSION cascade
+drop table if exists UP_EVENT_SESSION_GROUPS cascade
+drop table if exists UP_LOGIN_EVENT_AGGR cascade
+drop table if exists UP_PORTLET_EXEC_AGGR cascade
+drop table if exists UP_PORTLET_LAYOUT_AGGR cascade
+drop table if exists UP_QUARTER_DETAIL cascade
+drop table if exists UP_SEARCH_REQ_AGGR cascade
+drop table if exists UP_TAB_RENDER_AGGR cascade
+drop table if exists UP_TIME_DIMENSION cascade
+drop table if exists UP_UNIQUE_STR cascade
+drop table if exists UP_UNIQUE_STR_SEGMENT cascade
+drop table if exists UP_UNIQUE_STR_SEGMENT__UIDS cascade
 -- tables.xml create
 alter table UP_ENTITY_TYPE add constraint UPET_NAME_UNQ unique (ENTITY_TYPE_NAME)
 alter table UP_USER add constraint UPU_USER_NAME unique (USER_NAME)
@@ -425,20 +425,20 @@ create table UP_USER_LAYOUT (LAYOUT_ID integer not null, USER_ID integer not nul
 create table UP_USER_LOCALE (USER_ID integer not null, LOCALE varchar(64) not null, PRIORITY integer, primary key (USER_ID, LOCALE))
 create table UP_USER_PROFILE (USER_ID integer not null, PROFILE_ID integer not null, PROFILE_FNAME varchar(50) not null, PROFILE_NAME varchar(50), DESCRIPTION varchar(100), LAYOUT_ID integer, STRUCTURE_SS_ID integer, THEME_SS_ID integer, primary key (USER_ID, PROFILE_ID))
 -- tables.xml drop
-drop table if exists JGROUPSPING CASCADE
-drop table if exists UP_ENTITY_CACHE_INVALIDATION CASCADE
-drop table if exists UP_ENTITY_LOCK CASCADE
-drop table if exists UP_ENTITY_TYPE CASCADE
-drop table if exists UP_GROUP CASCADE
-drop table if exists UP_GROUP_MEMBERSHIP CASCADE
-drop table if exists UP_LAYOUT_PARAM CASCADE
-drop table if exists UP_LAYOUT_STRUCT CASCADE
-drop table if exists UP_PERMISSION CASCADE
-drop table if exists UP_SEQUENCE CASCADE
-drop table if exists UP_USER CASCADE
-drop table if exists UP_USER_LAYOUT CASCADE
-drop table if exists UP_USER_LOCALE CASCADE
-drop table if exists UP_USER_PROFILE CASCADE
+drop table if exists JGROUPSPING cascade
+drop table if exists UP_ENTITY_CACHE_INVALIDATION cascade
+drop table if exists UP_ENTITY_LOCK cascade
+drop table if exists UP_ENTITY_TYPE cascade
+drop table if exists UP_GROUP cascade
+drop table if exists UP_GROUP_MEMBERSHIP cascade
+drop table if exists UP_LAYOUT_PARAM cascade
+drop table if exists UP_LAYOUT_STRUCT cascade
+drop table if exists UP_PERMISSION cascade
+drop table if exists UP_SEQUENCE cascade
+drop table if exists UP_USER cascade
+drop table if exists UP_USER_LAYOUT cascade
+drop table if exists UP_USER_LOCALE cascade
+drop table if exists UP_USER_PROFILE cascade
 -- PortalDb update after create
 -- RawEventsDb update after create
 -- AggrEventsDb update after create

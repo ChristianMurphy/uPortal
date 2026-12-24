@@ -15,7 +15,6 @@
 package org.apereo.portal.hibernate;
 
 import jakarta.persistence.EntityNotFoundException;
-import java.io.Serializable;
 import java.util.Collection;
 import org.hibernate.ObjectNotFoundException;
 import org.hibernate.boot.Metadata;
@@ -104,7 +103,7 @@ public class StaleCollectionReloadIntegrator implements Integrator {
                             .getPersistenceContextInternal()
                             .getCollectionEntry(event.getCollection());
             final CollectionPersister persister = entry.getLoadedPersister();
-            final Serializable ownerId = entry.getLoadedKey();
+            final Object ownerId = entry.getLoadedKey();
             final CacheImplementor cache = event.getSession().getFactory().getCache();
             cache.evictCollectionData(persister.getRole(), ownerId);
             cache.evictEntityData(persister.getOwnerEntityPersister().getEntityName(), ownerId);
@@ -123,12 +122,11 @@ public class StaleCollectionReloadIntegrator implements Integrator {
             if (!LIFECYCLE_ROLE.equals(role) || !persister.hasCache()) {
                 return false;
             }
-            final Serializable ownerId = entry.getLoadedKey();
+            final Object ownerId = entry.getLoadedKey();
             // Hibernate registers a collection here when it reads it from the database. A second
             // read in the same session would skip it, and hide the failure.
             if (context.getLoadContexts()
-                            .locateLoadingCollection(
-                                    persister, new CollectionKey(persister, ownerId))
+                            .findLoadingCollectionEntry(new CollectionKey(persister, ownerId))
                     != null) {
                 LOGGER.warn(
                         "Could not read the collection {} of {} from the database ({}).",

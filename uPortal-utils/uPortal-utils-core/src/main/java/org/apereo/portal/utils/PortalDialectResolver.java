@@ -14,39 +14,24 @@
  */
 package org.apereo.portal.utils;
 
-import org.apereo.portal.utils.hibernate4.dialects.MySQL5InnoDBCompressedDialect;
-import org.apereo.portal.utils.hibernate4.dialects.Oracle12ForceClobDialect;
-import org.apereo.portal.utils.hibernate4.dialects.PostgreSQL81Dialect;
-import org.apereo.portal.utils.hibernate4.dialects.PostgreSQL81TextClobDialect;
-import org.apereo.portal.utils.hibernate4.dialects.SQLServer2005NoHoldLockDialect;
+import org.apereo.portal.utils.hibernate6.dialects.HsqlFrozenDialect;
+import org.apereo.portal.utils.hibernate6.dialects.MySQLCompressedFrozenDialect;
+import org.apereo.portal.utils.hibernate6.dialects.MySQLFrozenDialect;
+import org.apereo.portal.utils.hibernate6.dialects.OracleFrozenDialect;
+import org.apereo.portal.utils.hibernate6.dialects.PostgreSQLFrozenDialect;
+import org.apereo.portal.utils.hibernate6.dialects.SQLServerFrozenDialect;
 import org.hibernate.dialect.Dialect;
-import org.hibernate.dialect.MySQL55Dialect;
-import org.hibernate.dialect.PostgreSQL9Dialect;
 import org.hibernate.engine.jdbc.dialect.spi.DialectResolutionInfo;
 import org.hibernate.engine.jdbc.dialect.spi.DialectResolver;
 
 /**
  * Picks uPortal's dialect for a database before Hibernate's standard resolver does.
  *
- * <p>Besides uPortal's own dialects, this keeps every database on the dialect Hibernate 4.3's
- * resolver chose for it. The dialect decides column types and whether generated ids are backed by
- * sequences or by one-row tables, so existing databases only keep working unchanged if it does not
- * move. Hibernate 5.2 would otherwise pick, for the same servers:
- *
- * <ul>
- *   <li>MySQL 5.7+ and MariaDB (MySQL metadata, version 6+): {@code MySQL57Dialect}, or a {@code
- *       MariaDB*Dialect} for MariaDB Connector/J, which create {@code datetime(6)} columns and,
- *       from MariaDB 10.3, real sequences instead of the {@code UP_*_SEQ} tables. Hibernate 4.3
- *       chose {@code MySQL5Dialect}; Hibernate 5.2's {@code MySQL5Dialect} declares {@code
- *       engine=MyISAM}, so {@code MySQL55Dialect}, the same types with the InnoDB engine that 4.3
- *       got from the server default, takes its place.
- *   <li>PostgreSQL 9.x and 10+: {@code PostgreSQL9xDialect} or {@code PostgreSQL95Dialect} ({@code
- *       uuid} columns for {@code java.util.UUID}, other lock syntax); Hibernate 4.3 chose {@code
- *       PostgreSQL9Dialect} and {@code PostgreSQL81Dialect}.
- *   <li>SQL Server 2008+: {@code SQLServer2008Dialect} or {@code SQLServer2012Dialect}, which have
- *       sequences; uPortal already forced {@code SQLServer2005Dialect}. It gets {@code
- *       SQLServer2005NoHoldLockDialect}, that dialect with Hibernate 4.3's write lock hint.
- * </ul>
+ * <p>The dialect decides column types, the names of keys, and whether generated ids are backed by
+ * sequences or by one-row tables. Existing databases only keep working unchanged if none of that
+ * moves, so each database gets a dialect that declares the schema of uPortal 5.17. Hibernate's own
+ * dialects would use real sequences on SQL Server and MariaDB in place of the {@code UP_*_SEQ}
+ * tables, and other column types on every database.
  *
  * @see <a
  *     href="https://github.com/uPortal-Project/uPortal-start/blob/master/docs/db-upgrade-harness.md">DB
@@ -58,45 +43,25 @@ public class PortalDialectResolver implements DialectResolver {
     @Override
     public Dialect resolveDialect(DialectResolutionInfo info) {
         final String databaseName = info.getDatabaseName();
-        final int databaseMajorVersion = info.getDatabaseMajorVersion();
-        final int databaseMinorVersion = info.getDatabaseMinorVersion();
-
-        if ("MySQL".equals(databaseName) && 5 == databaseMajorVersion) {
-            return new MySQL5InnoDBCompressedDialect();
+        if (databaseName == null) {
+            return null;
         }
-
-        // MySQL 8+, and MariaDB 10+ reporting MySQL metadata: Hibernate 4.3's MySQL5Dialect types
-        if ("MySQL".equals(databaseName) && databaseMajorVersion > 5) {
-            return new MySQL55Dialect();
+        switch (databaseName) {
+            case "HSQL Database Engine":
+                return new HsqlFrozenDialect(info);
+            case "PostgreSQL":
+                return new PostgreSQLFrozenDialect();
+            case "MySQL":
+                // MySQL Connector/J reports MariaDB 10.x as 5.5.5-10.x
+                return info.getDatabaseMajorVersion() == 5
+                        ? new MySQLCompressedFrozenDialect()
+                        : new MySQLFrozenDialect();
+            case "Oracle":
+                return new OracleFrozenDialect();
+            case "Microsoft SQL Server":
+                return new SQLServerFrozenDialect();
+            default:
+                return null;
         }
-
-        if ("PostgreSQL".equals(databaseName)
-                && 8 == databaseMajorVersion
-                && databaseMinorVersion <= 1) {
-            return new PostgreSQL81Dialect();
-        }
-
-        // Hibernate 4.3 knew PostgreSQL 8 and 9 only; it used PostgreSQL81Dialect for 10+.
-        // PostgreSQL81TextClobDialect is that dialect with CLOB columns pinned to text.
-        if ("PostgreSQL".equals(databaseName) && 9 == databaseMajorVersion) {
-            return new PostgreSQL9Dialect();
-        }
-        if ("PostgreSQL".equals(databaseName) && databaseMajorVersion >= 10) {
-            return new PostgreSQL81TextClobDialect();
-        }
-
-        // Ensure long varchar columns are forced to clob instead of long.
-        if ("Oracle".equals(databaseName) && databaseMajorVersion >= 12) {
-            return new Oracle12ForceClobDialect();
-        }
-
-        // This is due to a jTDS not supporting SQL Server 2008+, hence does not support some new
-        // types like TIME. SQLServer2005NoHoldLockDialect is SQLServer2005Dialect with Hibernate
-        // 4.3's lock hint for the one-row id tables.
-        if ("Microsoft SQL Server".equals(databaseName) && databaseMajorVersion >= 9) {
-            return new SQLServer2005NoHoldLockDialect();
-        }
-
-        return null;
     }
 }

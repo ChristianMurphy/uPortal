@@ -1,0 +1,8 @@
+description = "Apereo uPortal dialects for Hibernate 6"
+
+dependencies {
+    api "org.hibernate.orm:hibernate-community-dialects:${hibernateVersion}", {
+        exclude group: 'org.hibernate.orm', module: 'hibernate-core'
+    }
+    compileOnly "org.hibernate.orm:hibernate-core:${hibernateVersion}"
+}
