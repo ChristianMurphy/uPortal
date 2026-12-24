@@ -57,7 +57,8 @@ import org.apereo.portal.utils.cache.CacheKey;
 import org.hibernate.Cache;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
-import org.hibernate.metadata.ClassMetadata;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.persister.entity.EntityPersister;
 import org.hibernate.type.CollectionType;
 import org.hibernate.type.Type;
 import org.slf4j.Logger;
@@ -263,11 +264,11 @@ public class PortalRawEventsAggregatorImpl extends BaseAggrEventsJpaDao
             final List<String> collectionRoles = getCollectionRoles(sessionFactory, entityClass);
 
             for (final Serializable id : evictedEntityEntry.getValue()) {
-                cache.evictEntity(entityClass, id);
+                cache.evictEntityData(entityClass, id);
                 evictedEntities++;
 
                 for (final String collectionRole : collectionRoles) {
-                    cache.evictCollection(collectionRole, id);
+                    cache.evictCollectionData(collectionRole, id);
                     evictedCollections++;
                 }
             }
@@ -473,8 +474,12 @@ public class PortalRawEventsAggregatorImpl extends BaseAggrEventsJpaDao
 
         final com.google.common.collect.ImmutableList.Builder<String> collectionRolesBuilder =
                 ImmutableList.builder();
-        final ClassMetadata classMetadata = sessionFactory.getClassMetadata(entityClass);
-        for (final Type type : classMetadata.getPropertyTypes()) {
+        final EntityPersister persister =
+                sessionFactory
+                        .unwrap(SessionFactoryImplementor.class)
+                        .getMetamodel()
+                        .entityPersister(entityClass);
+        for (final Type type : persister.getPropertyTypes()) {
             if (type.isCollectionType()) {
                 collectionRolesBuilder.add(((CollectionType) type).getRole());
             }
@@ -524,7 +529,7 @@ public class PortalRawEventsAggregatorImpl extends BaseAggrEventsJpaDao
                     previousServerName);
             final Session session = getEntityManager().unwrap(Session.class);
             final Cache cache = session.getSessionFactory().getCache();
-            cache.evictEntityRegions();
+            cache.evictEntityData();
         }
 
         eventAggregatorStatus.setServerName(serverName);

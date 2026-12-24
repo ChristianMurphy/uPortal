@@ -215,7 +215,7 @@ public class PortletDefinitionDeleteRaceTest extends BasePortalJpaDaoTest {
                     }
                     return null;
                 });
-        sessionFactory.getCache().evictEntityRegions();
+        sessionFactory.getCache().evictEntityData();
 
         assertEquals("first", list());
     }

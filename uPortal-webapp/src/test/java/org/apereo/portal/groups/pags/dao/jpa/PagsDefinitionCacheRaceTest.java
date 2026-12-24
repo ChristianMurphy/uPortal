@@ -161,9 +161,9 @@ public class PagsDefinitionCacheRaceTest extends BasePortalJpaDaoTest {
     private void raceTestChange(boolean addTest) throws InterruptedException {
         cacheDefinition();
         // The tests of the test group are read again; the group and test group come from the cache
-        cache.evictCollectionRegion(
+        cache.evictCollectionData(
                 PersonAttributesGroupTestGroupDefinitionImpl.class.getName() + ".tests");
-        cache.evictEntityRegion(PersonAttributesGroupTestDefinitionImpl.class);
+        cache.evictEntityData(PersonAttributesGroupTestDefinitionImpl.class);
         CacheRace.race(
                 emf,
                 PersonAttributesGroupTestDefinitionImpl.class,
