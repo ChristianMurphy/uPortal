@@ -8,11 +8,14 @@ Define your LDAP connection settings in `uPortal.properties` or `global.properti
 
 ```properties
 # LDAP server connection settings (optional)
-# NOTE:  ldap.userName must be a fully-qualified DN
-ldap.url=
-ldap.baseDn=
-ldap.userName=
-ldap.password=
+# NOTE:  ldap.defaultLdapContext.user must be a fully-qualified DN
+ldap.defaultLdapContext.url=
+ldap.defaultLdapContext.baseDn=
+ldap.defaultLdapContext.user=
+ldap.defaultLdapContext.password=
+# How long to wait for a connection, and for each answer, in milliseconds (0 is no limit)
+#ldap.defaultLdapContext.connectTimeout=3000
+#ldap.defaultLdapContext.readTimeout=5000
 ```
 
 ## Step 2:  Add an LDAP Attribute source

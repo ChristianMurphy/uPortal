@@ -8,11 +8,14 @@ Définissez vos paramètres de connexion LDAP dans `uPortal.properties` ou `glob
 
 ```properties
 # Paramètres de connexion au serveur LDAP (facultatif)
-# REMARQUE: ldap.userName doit être un DN complet
-ldap.url=
-ldap.baseDn=
-ldap.userName=
-ldap.password=
+# REMARQUE: ldap.defaultLdapContext.user doit être un DN complet
+ldap.defaultLdapContext.url=
+ldap.defaultLdapContext.baseDn=
+ldap.defaultLdapContext.user=
+ldap.defaultLdapContext.password=
+# Délai d'attente d'une connexion et de chaque réponse, en millisecondes (0 : sans limite)
+#ldap.defaultLdapContext.connectTimeout=3000
+#ldap.defaultLdapContext.readTimeout=5000
 ```
 
 ## Étape 2: Ajouter une source d'attribut LDAP
