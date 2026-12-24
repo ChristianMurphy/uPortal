@@ -46,6 +46,8 @@ import org.apereo.portal.security.AuthorizationPrincipalHelper;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.ISecurityContext;
+import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.security.provider.PersonImpl;
 import org.junit.After;
 import org.junit.Assert;
@@ -95,12 +97,44 @@ public class MarketplaceRESTControllerTest {
         principals
                 .when(() -> AuthorizationPrincipalHelper.principalFromUser(any()))
                 .thenReturn(principal);
+        guestUserNames("guest,library");
+        signedIn(USER_NAME);
         mvc = MockMvcBuilders.standaloneSetup(marketplaceRESTController).build();
     }
 
     @After
     public void closePrincipals() {
         principals.close();
+    }
+
+    @After
+    public void restoreTheGuestUserNames() {
+        guestUserNames("guest");
+    }
+
+    private static void guestUserNames(String names) {
+        final PersonFactory factory = new PersonFactory();
+        factory.setGuestUsernamesProperty(names);
+        factory.init();
+    }
+
+    private void signedIn(String userName) {
+        final ISecurityContext securityContext = mock(ISecurityContext.class);
+        when(securityContext.isAuthenticated()).thenReturn(true);
+        final IPerson person = person(userName);
+        person.setSecurityContext(securityContext);
+        when(personManager.getPerson(any())).thenReturn(person);
+    }
+
+    private void notSignedIn(String userName) {
+        final IPerson person = person(userName);
+        when(personManager.getPerson(any())).thenReturn(person);
+    }
+
+    private static IPerson person(String userName) {
+        final IPerson person = new PersonImpl();
+        person.setUserName(userName);
+        return person;
     }
 
     /** A portlet with the fname, which the user may do nothing with. */
@@ -164,6 +198,55 @@ public class MarketplaceRESTControllerTest {
                 .andExpect(status().isBadRequest());
 
         verifyNoInteractions(marketplaceRatingDAO);
+    }
+
+    /** Each guest user name of the portal, not only "guest". */
+    @Test
+    public void guestMayNotRateAPortlet() throws Exception {
+        visiblePortlet();
+
+        for (final String guest : new String[] {"guest", "library"}) {
+            notSignedIn(guest);
+            mvc.perform(post("/marketplace/john/rating/3").with(remoteUser(guest)))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        verifyNoInteractions(marketplaceRatingDAO);
+    }
+
+    @Test
+    public void guestHasNoRatingOfTheirOwn() throws Exception {
+        visiblePortlet();
+
+        for (final String guest : new String[] {"guest", "library"}) {
+            notSignedIn(guest);
+            mvc.perform(get("/marketplace/john/getRating").with(remoteUser(guest)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().json("{\"rating\": null}"));
+        }
+
+        verifyNoInteractions(marketplaceRatingDAO);
+    }
+
+    /** The answer doesn't show the guest that the portlet exists. */
+    @Test
+    public void portletThatAGuestMayNotSeeIsNotFound() throws Exception {
+        portlet();
+        notSignedIn("guest");
+
+        assertRatingsAreNotFound();
+    }
+
+    /** The administrator's session has the person and the remote user of the other user. */
+    @Test
+    public void swappedIdentityRatesAsTheOtherUser() throws Exception {
+        final MarketplacePortletDefinition portlet = visiblePortlet();
+        signedIn("student");
+
+        mvc.perform(post("/marketplace/john/rating/2").with(remoteUser("student")))
+                .andExpect(status().isOk());
+
+        verify(marketplaceRatingDAO).createOrUpdateRating(2, "student", null, portlet);
     }
 
     /** Such as a portlet on a fragment's tab that isn't in the marketplace for the user. */

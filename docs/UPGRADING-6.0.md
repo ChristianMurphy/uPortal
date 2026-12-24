@@ -3247,6 +3247,7 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `/api/permissionAssignments` with a `principal` that isn't a type number, a dot and a key, such as `3.admin` | 404 |
 | `/api/marketplace/{fname}/rating/{rating}`, `/api/marketplace/{fname}/getRating` and `/api/v5-0/marketplace/{fname}/ratings` for a portlet that doesn't exist or that the user may not see | 404 |
 | `/api/marketplace/{fname}/rating/{rating}` with a rating that isn't a number | 400 |
+| `/api/marketplace/{fname}/rating/{rating}` for a guest | 401. See [Rating a portlet needs a sign-in](#rating-a-portlet-needs-a-sign-in) |
 | `/api/import` without a file | 400 |
 | `addFavorite` in `/api/layout` for an unknown portlet | 400 |
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
@@ -3260,6 +3261,36 @@ doesn't exist. It now answers 404.
 An `fname` or a permission owner with a character that no `fname` can have, such as an apostrophe, is now
 an unknown one. Each address answers as it does for any other unknown `fname`. The code of a site that calls
 `getPortletDefinitionByFname` or `getPermissionOwner` with such a name gets `null` and not an exception.
+
+## Rating a portlet needs a sign-in
+
+In 5.17 a guest could rate a portlet through the REST API. The rating was stored under the name of the
+guest user, so all guests together had one rating for each portlet. Now
+`POST /api/marketplace/{fname}/rating/{rating}` answers 401 for a guest, and
+`GET /api/marketplace/{fname}/getRating` answers `{"rating":null}`. A guest still sees the average.
+
+The ratings that guests already stored stay in the database and count in the average. To remove them,
+stop the portal, because it caches the portlets, and run these statements. Put the names from
+`org.apereo.portal.security.PersonFactory.guest_user_names` in place of `guest`.
+
+```sql
+-- the ratings of guests
+SELECT D.PORTLET_FNAME, R.USER_NAME, R.RATING, R.REVIEW
+  FROM UP_PORTLET_RATING R
+  JOIN UP_PORTLET_DEF D ON D.PORTLET_DEF_ID = R.PORTLET_ID
+ WHERE R.USER_NAME IN ('guest');
+
+DELETE FROM UP_PORTLET_RATING WHERE USER_NAME IN ('guest');
+
+-- the average of a portlet that only guests had rated
+UPDATE UP_PORTLET_DEF
+   SET AVG_RATING = NULL, AVG_RATING_USER_COUNT = NULL
+ WHERE AVG_RATING IS NOT NULL
+   AND PORTLET_DEF_ID NOT IN (SELECT PORTLET_ID FROM UP_PORTLET_RATING);
+```
+
+The portal works out the other averages again on its own. It does that every 6 hours by default
+(`org.apereo.portal.aggr.PortletRatingAggregatorImpl.AggregatePortletRatingsPeriod`).
 
 ## The /api/preferences endpoints are gone
 
