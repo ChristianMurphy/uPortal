@@ -46,6 +46,7 @@ import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPermissionPolicy;
 import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.security.IPerson;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.cache.CacheFactory;
 import org.apereo.portal.utils.cache.RegionTaggedCacheEntryPurger;
 import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
@@ -157,6 +158,24 @@ public class AuthorizationImplCacheTest {
 
         verifyPolicyCalls(1);
         assertEquals(1, permissionCache.getNativeCache().asMap().size());
+    }
+
+    /** The old "no" would hide a portlet, and nobody could tell that it isn't certain. */
+    @Test
+    public void checkWithoutAFailedSourceIsNotCached() {
+        when(policy.doesPrincipalHavePermission(any(), any(), any(), any(), any()))
+                .thenAnswer(
+                        i -> {
+                            SourceFailures.add("ldap", new IllegalStateException("refused"));
+                            return false;
+                        })
+                .thenReturn(true);
+
+        assertFalse(check(student, "target1"));
+        assertEquals(0, permissionCache.getNativeCache().asMap().size());
+        assertTrue(check(student, "target1"));
+        assertTrue(check(student, "target1"));
+        verifyPolicyCalls(2);
     }
 
     @Test

@@ -35,14 +35,18 @@ import org.apereo.portal.permission.IPermissionActivity;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.EntityTargetProviderImpl;
+import org.apereo.portal.permission.target.IPermissionTarget;
+import org.apereo.portal.permission.target.IPermissionTargetProvider;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.services.GroupService;
+import org.apereo.portal.utils.SourceFailures;
 import org.junit.Test;
 import org.mockito.MockedStatic;
+import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -60,6 +64,48 @@ public class AnyUnblockedGrantPermissionPolicyTargetTest {
             assertTrue(isGranted(GROUP, IPermission.ALL_GROUPS_TARGET, types));
             assertFalse(isGranted(GROUP, IPermission.ALL_CATEGORIES_TARGET, types));
         }
+    }
+
+    /** Whoever asks again after a source of groups is back gets the right answer. */
+    @Test
+    public void anAnswerWithoutAFailedSourceIsNotCached() {
+        final IPermissionOwner owner = mock(IPermissionOwner.class);
+        when(owner.getFname()).thenReturn("UP_PORTLET_SUBSCRIBE");
+        final IPermissionActivity activity = mock(IPermissionActivity.class);
+        when(activity.getFname()).thenReturn("SUBSCRIBE");
+        final IPermissionOwnerDao owners = mock(IPermissionOwnerDao.class);
+        when(owners.getPermissionActivity(any(), any())).thenReturn(activity);
+        final IAuthorizationPrincipal amy = mock(IAuthorizationPrincipal.class);
+        when(amy.getKey()).thenReturn("amy");
+        when(amy.getPrincipalString()).thenReturn("2.amy");
+        final IGroupMember member = mock(IGroupMember.class);
+        when(member.getParentGroups())
+                .thenAnswer(
+                        i -> {
+                            SourceFailures.add("ldap", new IllegalStateException("refused"));
+                            return Set.of();
+                        });
+        final IAuthorizationService service = mock(IAuthorizationService.class);
+        when(service.getGroupMember(amy)).thenReturn(member);
+        when(service.getPermissionsForPrincipal(any(), any(), any(), any()))
+                .thenReturn(new IPermission[0]);
+        final IPermissionTarget target = mock(IPermissionTarget.class);
+        when(target.getKey()).thenReturn("PORTLET_ID.42");
+        when(target.getTargetType()).thenReturn(IPermissionTarget.TargetType.PORTLET);
+        final AnyUnblockedGrantPermissionPolicy policy = new AnyUnblockedGrantPermissionPolicy();
+        policy.setCacheManager(new ConcurrentMapCacheManager());
+        final ConcurrentMapCache grants = new ConcurrentMapCache("grants");
+        policy.setHasUnblockedGrantCache(grants);
+        ReflectionTestUtils.setField(policy, "permissionOwnerDao", owners);
+        final IPermissionTargetProvider provider = mock(IPermissionTargetProvider.class);
+        when(provider.getTarget(any())).thenReturn(target);
+        final IPermissionTargetProviderRegistry providers =
+                mock(IPermissionTargetProviderRegistry.class);
+        when(providers.getTargetProvider(any())).thenReturn(provider);
+        ReflectionTestUtils.setField(policy, "targetProviderRegistry", providers);
+
+        assertFalse(policy.doesPrincipalHavePermission(service, amy, owner, activity, target));
+        assertTrue(grants.getNativeCache().isEmpty());
     }
 
     /** Whether someone with a permission on {@code granted} only has it on {@code key}. */
