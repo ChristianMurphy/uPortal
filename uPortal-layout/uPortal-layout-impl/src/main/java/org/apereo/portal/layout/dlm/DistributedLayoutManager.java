@@ -93,6 +93,11 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     private boolean channelsAdded = false;
     private boolean isFragmentOwner = false;
 
+    /** See {@link #keepLayout()}. */
+    private volatile boolean keepsLayout = false;
+
+    private volatile DistributedUserLayout keptLayout;
+
     public DistributedLayoutManager(IPerson owner, IUserProfile profile) throws PortalException {
 
         if (owner == null) {
@@ -202,7 +207,21 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         return userLayout.getLayout();
     }
 
+    /**
+     * From now on, this manager works on its own layout until it is told to reload. This is for a
+     * manager that lives for one request, as with sessions in Redis. There, every request of the
+     * user empties the shared cache, also between two steps of a change.
+     */
+    public void keepLayout() {
+        this.keepsLayout = true;
+        getDistributedUserLayout();
+    }
+
     protected DistributedUserLayout getDistributedUserLayout() {
+        final DistributedUserLayout kept = this.keptLayout;
+        if (kept != null) {
+            return kept;
+        }
         DistributedUserLayout userLayout =
                 this.layoutCachingService.getCachedLayout(owner, profile);
         // If another request cached the layout, the person lacks the user's own part of it, which
@@ -266,6 +285,9 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
 
             setUserLayoutDOM(userLayout);
         }
+        if (this.keepsLayout) {
+            this.keptLayout = userLayout;
+        }
         return userLayout;
     }
 
@@ -299,6 +321,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         try {
             // Clear the loaded document first if this is a forced reload
             if (reload) {
+                this.keptLayout = null;
                 this.layoutCachingService.removeCachedLayout(owner, profile);
             }
 
@@ -1408,6 +1431,7 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
             // see if the current user was the one to reset their layout and if
             // so we need to refresh our local copy of their layout
             if (person == owner) {
+                this.keptLayout = null;
                 this.layoutCachingService.removeCachedLayout(person, profile);
                 updateCacheKey();
                 getUserLayoutDOM();

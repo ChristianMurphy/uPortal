@@ -150,14 +150,15 @@ public class UserInstanceManagerImpl implements IUserInstanceManager {
 
         // A stored session comes back without the instance. Its person can hold the layout of the
         // sign-in, and the next change would save that over the later ones.
-        if (userInstanceHolder != null) {
+        final boolean stored = userInstanceHolder != null;
+        if (stored) {
             person.setAttribute(Constants.PLF, null);
             person.setAttribute(Constants.PLF_READ_ONLY, Boolean.TRUE);
         }
 
         // Create the user layout manager and user instance object
         IUserLayoutManager userLayoutManager =
-                userLayoutManagerFactory.getUserLayoutManager(person, userProfile);
+                userLayoutManagerFactory.getUserLayoutManager(person, userProfile, stored);
 
         final UserPreferencesManager userPreferencesManager =
                 new UserPreferencesManager(person, userProfile, userLayoutManager);
