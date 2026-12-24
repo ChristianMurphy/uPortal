@@ -131,6 +131,8 @@ jobs:
             password: uportal
             ddl: postgres-16
             importUrl: jdbc:postgresql://localhost:5432/uportal_import
+            importUsername: uportal
+            importPassword: uportal
             rootValidation: select 1
           - vendor: mariadb-12.3
             image: mariadb:12.3@sha256:2bdff1534a7e569fecaf4b10b66ad0d410806e382d9db29ba305448addda97c4
@@ -142,7 +144,9 @@ jobs:
             username: uportal
             password: uportal
             ddl: mariadb-11.4
-            importUrl: jdbc:mariadb://localhost:3306/uportal_import?useMysqlMetadata=true
+            importUrl: jdbc:mariadb://localhost:3307/uportal_import?useMysqlMetadata=true
+            importUsername: uportal
+            importPassword: uportal
             rootValidation: select 1
           # On every push since parallel inserts deadlocked on SQL Server only (MOD-I430)
           - vendor: sqlserver-2025
@@ -155,6 +159,8 @@ jobs:
             password: uPortal-Harness-1
             ddl: sqlserver-2022
             importUrl: jdbc:sqlserver://localhost:1433;databaseName=uportal_import;encrypt=false
+            importUsername: sa
+            importPassword: uPortal-Harness-1
             rootValidation: select 1
     services:
       db:
@@ -237,37 +243,14 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.db.id }}
           VENDOR: ${{ matrix.vendor }}
-        run: |
-          case "$VENDOR" in
-            postgres-*)
-              docker exec "$DB_CONTAINER" psql -U uportal -d postgres \
-                -c "CREATE DATABASE uportal_import OWNER uportal"
-              ;;
-            mariadb-*)
-              docker exec "$DB_CONTAINER" mariadb -uroot -puportal-root \
-                -e "CREATE DATABASE uportal_import; GRANT ALL ON uportal_import.* TO 'uportal'@'%'"
-              ;;
-            mysql-*)
-              docker exec "$DB_CONTAINER" mysql -uroot -puportal-root \
-                -e "CREATE DATABASE uportal_import; GRANT ALL ON uportal_import.* TO 'uportal'@'%'"
-              ;;
-            sqlserver-*)
-              docker exec "$DB_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -C -S localhost \
-                -U sa -P uPortal-Harness-1 \
-                -Q "IF DB_ID('uportal_import') IS NULL CREATE DATABASE uportal_import"
-              ;;
-            oracle-*)
-              docker exec "$DB_CONTAINER" bash -c \
-                "echo \"CREATE USER uportal_import IDENTIFIED BY uportal QUOTA UNLIMITED ON users; GRANT CONNECT, RESOURCE, CREATE TABLE, CREATE SEQUENCE TO uportal_import;\" | sqlplus -s system/uportal-sys@localhost/FREEPDB1"
-              ;;
-          esac
+        run: .github/scripts/import-test-db.sh create "$VENDOR" "$DB_CONTAINER"
       - name: Run the root-context import test on ${{ matrix.vendor }} on its own database
         if: ${{ !cancelled() }}
         env:
           DB_DRIVER: ${{ matrix.driver }}
           DB_URL: ${{ matrix.importUrl }}
-          DB_USERNAME: ${{ matrix.username }}
-          DB_PASSWORD: ${{ matrix.password }}
+          DB_USERNAME: ${{ matrix.importUsername }}
+          DB_PASSWORD: ${{ matrix.importPassword }}
           DB_DDL: ${{ matrix.ddl }}
           DB_VALIDATION: ${{ matrix.rootValidation }}
         run: >-
@@ -277,6 +260,9 @@ jobs:
           "-Duportal.test.rootdb.username=$DB_USERNAME" "-Duportal.test.rootdb.password=$DB_PASSWORD"
           "-Duportal.test.rootdb.ddl=$DB_DDL" -Duportal.test.rootdb.dialect=
           "-Duportal.test.rootdb.validationQuery=$DB_VALIDATION"
+      - name: Remove the import test's second server
+        if: ${{ always() }}
+        run: .github/scripts/import-test-db.sh remove
       # Artifacts cannot be downloaded everywhere (e.g. behind a proxy); show each failed test on
       # the run itself
       - name: Show failed tests as annotations
@@ -340,7 +326,9 @@ jobs:
             username: uportal
             password: uportal
             ddl: mysql-8.4
-            importUrl: jdbc:mysql://localhost:3306/uportal_import?useSSL=false&allowPublicKeyRetrieval=true
+            importUrl: jdbc:mysql://localhost:3307/uportal_import?useSSL=false&allowPublicKeyRetrieval=true
+            importUsername: uportal
+            importPassword: uportal
             rootValidation: select 1
           - vendor: oracle-23
             image: gvenzl/oracle-free:23.26.3-slim@sha256:6d61d267a3b978c24c5ac1790e62e927416a0aec446bd86e4b3a1527562757bd
@@ -422,37 +410,14 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.db.id }}
           VENDOR: ${{ matrix.vendor }}
-        run: |
-          case "$VENDOR" in
-            postgres-*)
-              docker exec "$DB_CONTAINER" psql -U uportal -d postgres \
-                -c "CREATE DATABASE uportal_import OWNER uportal"
-              ;;
-            mariadb-*)
-              docker exec "$DB_CONTAINER" mariadb -uroot -puportal-root \
-                -e "CREATE DATABASE uportal_import; GRANT ALL ON uportal_import.* TO 'uportal'@'%'"
-              ;;
-            mysql-*)
-              docker exec "$DB_CONTAINER" mysql -uroot -puportal-root \
-                -e "CREATE DATABASE uportal_import; GRANT ALL ON uportal_import.* TO 'uportal'@'%'"
-              ;;
-            sqlserver-*)
-              docker exec "$DB_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -C -S localhost \
-                -U sa -P uPortal-Harness-1 \
-                -Q "IF DB_ID('uportal_import') IS NULL CREATE DATABASE uportal_import"
-              ;;
-            oracle-*)
-              docker exec "$DB_CONTAINER" bash -c \
-                "echo \"CREATE USER uportal_import IDENTIFIED BY uportal QUOTA UNLIMITED ON users; GRANT CONNECT, RESOURCE, CREATE TABLE, CREATE SEQUENCE TO uportal_import;\" | sqlplus -s system/uportal-sys@localhost/FREEPDB1"
-              ;;
-          esac
+        run: .github/scripts/import-test-db.sh create "$VENDOR" "$DB_CONTAINER"
       - name: Run the root-context import test on ${{ matrix.vendor }} on its own database
         if: ${{ !cancelled() }}
         env:
           DB_DRIVER: ${{ matrix.driver }}
           DB_URL: ${{ matrix.importUrl }}
-          DB_USERNAME: ${{ matrix.importUsername || matrix.username }}
-          DB_PASSWORD: ${{ matrix.importPassword || matrix.password }}
+          DB_USERNAME: ${{ matrix.importUsername }}
+          DB_PASSWORD: ${{ matrix.importPassword }}
           DB_DDL: ${{ matrix.ddl }}
           DB_VALIDATION: ${{ matrix.rootValidation }}
         run: >-
@@ -462,6 +427,9 @@ jobs:
           "-Duportal.test.rootdb.username=$DB_USERNAME" "-Duportal.test.rootdb.password=$DB_PASSWORD"
           "-Duportal.test.rootdb.ddl=$DB_DDL" -Duportal.test.rootdb.dialect=
           "-Duportal.test.rootdb.validationQuery=$DB_VALIDATION"
+      - name: Remove the import test's second server
+        if: ${{ always() }}
+        run: .github/scripts/import-test-db.sh remove
       # Artifacts cannot be downloaded everywhere (e.g. behind a proxy); show each failed test on
       # the run itself
       - name: Show failed tests as annotations
