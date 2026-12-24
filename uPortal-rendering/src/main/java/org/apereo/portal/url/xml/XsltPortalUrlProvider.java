@@ -166,12 +166,20 @@ public class XsltPortalUrlProvider {
             final IPortletWindow portletWindow =
                     this.portletWindowRegistry.getOrCreateDefaultPortletWindowByFname(
                             request, fname);
+            if (portletWindow == null) {
+                // The user may not use the portlet
+                return new FailSafePortletUrlBuilder(null, portalUrlBuilder);
+            }
             final IPortletWindowId portletWindowId = portletWindow.getPortletWindowId();
             portletUrlBuilder = portalUrlBuilder.getPortletUrlBuilder(portletWindowId);
         } else if (StringUtils.isNotEmpty(layoutId)) {
             final IPortletWindow portletWindow =
                     this.portletWindowRegistry.getOrCreateDefaultPortletWindowByLayoutNodeId(
                             request, layoutId);
+            if (portletWindow == null) {
+                // The user may not use the portlet
+                return new FailSafePortletUrlBuilder(null, portalUrlBuilder);
+            }
             final IPortletWindowId portletWindowId = portletWindow.getPortletWindowId();
             portletUrlBuilder = portalUrlBuilder.getPortletUrlBuilder(portletWindowId);
         } else {

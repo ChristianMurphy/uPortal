@@ -259,4 +259,25 @@ public class XsltPortalUrlProviderTest {
         Diff d = new Diff(expected, result);
         assertTrue("Transformation result differs from what's expected" + d, d.similar());
     }
+
+    /** The registry has no window for a portlet that the user may not use. */
+    @Test
+    public void testPortletUrlWithoutPermission() {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+
+        for (String[] target : new String[][] {{"fname", ""}, {"", "n1"}}) {
+            final IPortletUrlBuilder url =
+                    xsltPortalUrlProvider.getPortletUrlBuilder(
+                            request,
+                            portalUrlBuilder,
+                            target[0],
+                            target[1],
+                            "maximized",
+                            "",
+                            "",
+                            "");
+            XsltPortalUrlProvider.addParameter(url, "name", "value");
+        }
+        verifyNoMoreInteractions(portalUrlBuilder);
+    }
 }

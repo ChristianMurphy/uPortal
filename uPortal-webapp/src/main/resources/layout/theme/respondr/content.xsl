@@ -51,6 +51,9 @@
     exclude-result-prefixes="url upAuth upGroup upMsg dlm xsi"
     version="1.0">
 
+  <!-- The rating dialog of each portlet needs the Portlet Marketplace, which this user may not be allowed to use. -->
+  <xsl:variable name="CAN_RATE_PORTLETS" select="upAuth:canRender($USER_ID, 'portletmarketplace')" />
+
   <!-- ========== TEMPLATE: CONTENT ========== -->
   <!-- ======================================= -->
   <!--
@@ -215,6 +218,7 @@
     <section id="portlet_{@ID}" class="up-portlet-wrapper {@fname} {$PORTLET_LOCKED} {$DELETABLE} {$FRAGMENT_OWNER_CSS} {$PORTLET_CHROME} {$PORTLET_ALTERNATE} {$PORTLET_HIGHLIGHT}"> <!-- Main portlet container.  The unique ID is needed for drag and drop.  The portlet fname is also written into the class attribute to allow for unique rendering of the portlet presentation. -->
 
     <!-- Start of the Marketplace Modal Section -->
+    <xsl:if test="$CAN_RATE_PORTLETS">
         <xsl:variable name="saveRatingPortletUrl">
             <xsl:call-template name="portalUrl">
                 <xsl:with-param name="url">
@@ -271,6 +275,7 @@
                 });
             })(up.jQuery);
         </script>
+    </xsl:if>
 <!-- End of the Marketplace Modal Section -->
 
         <!-- PORTLET CHROME CHOICE -->
@@ -479,7 +484,7 @@
             <xsl:if test="/layout/favorites/favorite[@fname = $curFname]">true</xsl:if>
           </xsl:variable>
 
-          <xsl:if test="$AUTHENTICATED='true'">
+          <xsl:if test="$AUTHENTICATED='true' and $CAN_RATE_PORTLETS">
             <li class="up-portlet-options-item rate">
               <a href="#" title="{upMsg:getMessage('rate.this.portlet', $USER_LANG)}" class="rateThisPortlet{@ID}" data-bs-toggle="modal" data-bs-target="#ratePortletModal{@ID}">
                 <span><xsl:value-of select="upMsg:getMessage('rate.this.portlet', $USER_LANG)"/></span>
