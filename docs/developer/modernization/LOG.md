@@ -2594,6 +2594,14 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 * **Existing data:** ratings that guests stored stay, and UPGRADING says how to remove them.
 * **Work:** landing 40. A native reader hasn't checked the seven translations of the new message.
 
+### MOD-D70: remove the older LDAP group store
+
+* **Decision (owner, 2026-12-24):** uPortal 6.0 has no `LDAPGroupStore`. 5.17 keeps it.
+* **Why:** it dates from 2002, was switched off by default and had no tests. SmartLDAP and PAGS cover the same
+  needs, and UPGRADING describes the move.
+* **Work:** landing 43. A new test checks that `compositeGroupServices.xml` names only classes that
+  exist, also in its comments.
+
 ## Issues
 
 | ID | Area | Issue | Impact / plan |

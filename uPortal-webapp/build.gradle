@@ -70,7 +70,6 @@ dependencies {
     api project(':uPortal-admin-pages')
     api project(':uPortal-groups:uPortal-groups-filesystem')
     api project(':uPortal-groups:uPortal-groups-grouper')
-    api project(':uPortal-groups:uPortal-groups-ldap')
     api project(':uPortal-groups:uPortal-groups-local')
     api project(':uPortal-groups:uPortal-groups-smartldap')
     api project(':uPortal-index')
