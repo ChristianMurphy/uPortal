@@ -54,7 +54,6 @@ The topics page marks each fact with one of these states.
 | Tested | Seen in a running portal, or checked by a test that CI runs |
 | Read | Read in the code or a configuration file |
 | Not verified | Nobody has checked it yet |
-| To be completed | To be completed before the release |
 | To be checked | A test is planned |
 
 The first version was checked on the 6.0 branch in December 2026, on HSQLDB, with uPortal-start and

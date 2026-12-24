@@ -20,7 +20,6 @@ Short names in the proof column:
 | A link to reset a password works for one hour. Known and unknown user names get the same answer | uPortal-start `tests/ux/smoke/forgot-password.spec.ts` and `reset-password.spec.ts` | Tested |
 | A session ends after 30 minutes without use. An administrator can set another time for a group | Tomcat's `conf/web.xml`, `ClassicMaxInactiveStrategy` | Tested for the default, read for the group |
 | uPortal has no multi-factor sign-in of its own. It comes from your sign-on service | `resources/security.properties` | Read |
-| Protection of local sign-in against guessing | | To be completed |
 
 **Responsible:** the university, for the sign-on service, multi-factor sign-in, password rules and limits on
 attempts. The project, for the code that takes over the user.

@@ -13,7 +13,7 @@ Branch `docs/audit-evidence`, from `staging/landing-38` (`d6b6caa`). Documentati
 | HECVAT question numbers | Missing. The EDUCAUSE site refuses automated reading |
 | SOC 2 criteria numbers | Missing. The AICPA text needs an account |
 | GDPR | Article titles come from search results of EUR-Lex, which refuses automated reading |
-| Entries marked "To be completed" or "To be checked" | Protection of local sign-in against guessing, and the purge on PostgreSQL |
+| Text marked "to be checked" | The purge of raw events on PostgreSQL |
 
 ## Checks
 
@@ -29,7 +29,7 @@ Branch `docs/audit-evidence`, from `staging/landing-38` (`d6b6caa`). Documentati
 
 ## Next steps
 
-1. Fill in the marked entries. Change the lines about the log of sign-ins as another user when
+1. Fill in the marked text. Change the lines about the log of sign-ins as another user when
    the logging changes.
 2. Add the HECVAT and SOC 2 numbers when someone supplies the documents.
 3. Read the pages again before the release. Compare the tables with uPortal-start's schema snapshot.
