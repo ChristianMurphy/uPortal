@@ -205,7 +205,9 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     protected DistributedUserLayout getDistributedUserLayout() {
         DistributedUserLayout userLayout =
                 this.layoutCachingService.getCachedLayout(owner, profile);
-        if (null == userLayout) {
+        // If another request cached the layout, the person lacks the user's own part of it, which
+        // a change needs. Only a load gives it to the person.
+        if (null == userLayout || (!owner.isGuest() && owner.getAttribute(Constants.PLF) == null)) {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Load from store for " + owner.getUserName());
             }
@@ -334,6 +336,11 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
         try {
             this.distributedLayoutStore.setUserLayout(this.owner, this.profile, uld, channelsAdded);
         } catch (Exception e) {
+            // What wasn't saved must not show on the next page, nor be saved with the next change
+            owner.setAttribute(Constants.PLF, null);
+            this.layoutCachingService.removeCachedLayout(owner, profile);
+            this.updateCacheKey();
+            this.channelsAdded = false;
             throw new PortalException(
                     "Exception encountered while "
                             + "saving layout for userId="
