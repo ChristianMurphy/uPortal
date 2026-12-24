@@ -36,14 +36,29 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
- * The classes copied from person-directory 1.8.16 behave as the originals. Each test runs the same
- * steps on the copy and on the original from the person-directory jar and compares the results. The
- * originals go away when uPortal stops depending on person-directory 1.8.x; delete the comparison
- * then and keep the expected values.
+ * The classes copied from person-directory 1.8.16 behave as the originals. The tests of the
+ * descriptors and the DAO run the same steps on the copy and on the original from the
+ * person-directory jar and compare the results. The original filter needs the older servlet API, so
+ * the tests of the filter compare with the values it gave. The originals go away when uPortal stops
+ * depending on person-directory 1.8.x. Delete the comparison then and keep the expected values.
  */
 public class CopiedPersonDirectoryClassesTest {
 
     private static final IPersonAttributeDaoFilter ALL = IPersonAttributeDaoFilter.alwaysChoose();
+
+    /** What the original filter made of {@link #request()}. */
+    private static final Map<String, List<Object>> ATTRIBUTES = new HashMap<>();
+
+    static {
+        ATTRIBUTES.put("remoteUser", Arrays.asList("student"));
+        ATTRIBUTES.put("serverName", Arrays.asList("portal.example.edu"));
+        ATTRIBUTES.put("agentDevice", Arrays.asList("Mozilla/5.0 (X11; Linux x86_64)"));
+        ATTRIBUTES.put("eppn", Arrays.asList("student@example.edu", "sam@example.edu"));
+        ATTRIBUTES.put("affiliation", Arrays.asList("member", "student"));
+        ATTRIBUTES.put("campus", Arrays.asList("north"));
+        ATTRIBUTES.put("locale", Arrays.asList("fr"));
+        ATTRIBUTES.put("idp", Arrays.asList("https://idp.example.edu/idp"));
+    }
 
     /** The request uPortal's requestAttributeSourceFilter sees after a Shibboleth or CAS login. */
     private static MockHttpServletRequest request() {
@@ -83,59 +98,20 @@ public class CopiedPersonDirectoryClassesTest {
         filter.setRequestAttributeMapping(mapping("Shib-Identity-Provider", "idp"));
     }
 
-    private static void configure(
-            org.apereo.services.persondir.support.web.RequestAttributeSourceFilter filter,
-            org.apereo.services.persondir.support.IAdditionalDescriptors d) {
-        filter.setAdditionalDescriptors(d);
-        filter.setUsernameAttribute("remoteUser");
-        filter.setRemoteUserAttribute("remoteUser");
-        filter.setServerNameAttribute("serverName");
-        filter.setProcessingPosition(
-                org.apereo.services.persondir.support.web.RequestAttributeSourceFilter
-                        .ProcessingPosition.BOTH);
-        filter.setHeaderAttributeMapping(
-                mapping("user-agent", "agentDevice", "eppn", "eppn", "affiliation", "affiliation"));
-        filter.setHeadersToIgnoreSemicolons(Collections.singleton("user-agent"));
-        filter.setCookieAttributeMapping(mapping("campus", "campus"));
-        filter.setParameterAttributeMapping(mapping("lang", "locale"));
-        filter.setRequestAttributeMapping(mapping("Shib-Identity-Provider", "idp"));
-    }
-
     @Test
-    public void filterSetsTheSameAttributesAsTheOriginal() throws Exception {
+    public void filterSetsTheAttributesOfTheRequest() throws Exception {
         final AdditionalDescriptors copy = new AdditionalDescriptors();
         final RequestAttributeSourceFilter copyFilter = new RequestAttributeSourceFilter();
         configure(copyFilter, copy);
         copyFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
 
-        final org.apereo.services.persondir.support.AdditionalDescriptors original =
-                new org.apereo.services.persondir.support.AdditionalDescriptors();
-        final org.apereo.services.persondir.support.web.RequestAttributeSourceFilter
-                originalFilter =
-                        new org.apereo.services.persondir.support.web
-                                .RequestAttributeSourceFilter();
-        configure(originalFilter, original);
-        originalFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
-
         assertEquals("student", copy.getName());
-        assertEquals(
-                Arrays.asList("student@example.edu", "sam@example.edu"),
-                copy.getAttributeValues("eppn"));
-        assertEquals(
-                Collections.singletonList("Mozilla/5.0 (X11; Linux x86_64)"),
-                copy.getAttributeValues("agentDevice"));
-        assertEquals("portal.example.edu", copy.getAttributeValue("serverName"));
-        assertEquals("north", copy.getAttributeValue("campus"));
-        assertEquals("fr", copy.getAttributeValue("locale"));
-        assertEquals("https://idp.example.edu/idp", copy.getAttributeValue("idp"));
-
-        assertEquals(original.getName(), copy.getName());
-        assertEquals(original.getAttributes(), copy.getAttributes());
+        assertEquals(ATTRIBUTES, copy.getAttributes());
     }
 
     /** With clearExistingAttributes, the filter replaces what the descriptors held. */
     @Test
-    public void filterClearsExistingAttributesLikeTheOriginal() throws Exception {
+    public void filterClearsExistingAttributes() throws Exception {
         final Map<String, List<Object>> old =
                 Collections.singletonMap("stale", Collections.<Object>singletonList("x"));
 
@@ -146,20 +122,8 @@ public class CopiedPersonDirectoryClassesTest {
         copyFilter.setClearExistingAttributes(true);
         copyFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
 
-        final org.apereo.services.persondir.support.AdditionalDescriptors original =
-                new org.apereo.services.persondir.support.AdditionalDescriptors();
-        original.addAttributes(old);
-        final org.apereo.services.persondir.support.web.RequestAttributeSourceFilter
-                originalFilter =
-                        new org.apereo.services.persondir.support.web
-                                .RequestAttributeSourceFilter();
-        configure(originalFilter, original);
-        originalFilter.setClearExistingAttributes(true);
-        originalFilter.doFilter(request(), new MockHttpServletResponse(), new MockFilterChain());
-
         assertNull(copy.getAttributeValues("stale"));
-        assertEquals("north", copy.getAttributeValue("campus"));
-        assertEquals(original.getAttributes(), copy.getAttributes());
+        assertEquals(ATTRIBUTES, copy.getAttributes());
 
         // Without the flag, the filter adds to what was there.
         final AdditionalDescriptors kept = new AdditionalDescriptors();
