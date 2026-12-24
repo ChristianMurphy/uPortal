@@ -15,9 +15,11 @@
 package org.apereo.portal.adminpages;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.nio.charset.StandardCharsets;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.servlet.mvc.condition.RequestCondition;
 import org.springframework.web.util.ServletRequestPathUtils;
+import org.springframework.web.util.UriUtils;
 
 /**
  * Finds the controller of a request by its portlet definition. The mappings of all pages start with
@@ -43,7 +45,12 @@ final class AdminPageCondition implements RequestCondition<AdminPageCondition> {
     @Override
     public @Nullable AdminPageCondition getMatchingCondition(HttpServletRequest request) {
         final String[] segments = ServletRequestPathUtils.getCachedPathValue(request).split("/", 3);
-        return segments.length > 1 && access.isPublishedAs(page, segments[1]) ? this : null;
+        if (segments.length < 2) {
+            return null;
+        }
+        // The path is as the client sent it, where a letter may be encoded
+        final String fname = UriUtils.decode(segments[1], StandardCharsets.UTF_8);
+        return access.isPublishedAs(page, fname) ? this : null;
     }
 
     @Override
