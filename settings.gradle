@@ -30,7 +30,6 @@ include 'uPortal-content:uPortal-content-publishing'
 
 include 'uPortal-groups:uPortal-groups-core'
 include 'uPortal-groups:uPortal-groups-filesystem'
-include 'uPortal-groups:uPortal-groups-ldap'
 include 'uPortal-groups:uPortal-groups-local'
 include 'uPortal-groups:uPortal-groups-grouper'
 include 'uPortal-groups:uPortal-groups-pags'

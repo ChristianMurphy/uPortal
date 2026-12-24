@@ -57,19 +57,6 @@ This list of component group services is processed by the composite, or "root" s
     <caching_enabled>false</caching_enabled>
   </service>
 
-<!--  Uncomment to configure an LDAP group service component.  Be sure to edit LDAPGroupStoreConfig.xml with your values. -->
-<!--
-  <service>
-    <name>ldap</name>
-    <service_factory>org.apereo.portal.groups.ReferenceIndividualGroupServiceFactory</service_factory>
-    <entity_store_factory>org.apereo.portal.groups.ldap.LDAPEntityStoreFactory</entity_store_factory>
-    <group_store_factory>org.apereo.portal.groups.ldap.LDAPGroupStoreFactory</group_store_factory>
-    <entity_searcher_factory>org.apereo.portal.groups.ldap.LDAPEntitySearcherFactory</entity_searcher_factory>
-    <internally_managed>false</internally_managed>
-    <caching_enabled>false</caching_enabled>
-  </service>
--->
-
 <!-- Uncomment to configure a file system group service component.  Change groupsRoot as appropriate. -->
 <!--
   <service groupsRoot="C:/groups">

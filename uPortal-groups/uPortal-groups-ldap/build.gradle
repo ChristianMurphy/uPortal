@@ -1,7 +1,0 @@
-description = "Apereo uPortal Groups LDAP"
-
-dependencies {
-    implementation project(':uPortal-groups:uPortal-groups-core')
-
-    implementation "org.springframework.ldap:spring-ldap-core:${springLdapVersion}"
-}

@@ -3422,3 +3422,45 @@ cleanup then goes forward about a day at a time, and continues where it was afte
 has caught up, new events are stored, but the statistics don't show them yet. On a test portal with
 HSQLDB, a year with 127,000 open rows took an hour. Try it on a copy of your database first, and do it
 at a quiet time.
+
+## The older LDAP group store is removed
+
+uPortal had two ways to take groups from an LDAP directory. The older one, `LDAPGroupStore`, is gone. It was
+switched off by default. SmartLDAP stays.
+
+You used it if the `compositeGroupServices.xml` in your overlay has a service with these classes outside a
+comment:
+
+```xml
+<group_store_factory>org.apereo.portal.groups.ldap.LDAPGroupStoreFactory</group_store_factory>
+```
+
+Remove that `<service>` before you start 6.0. A service whose classes are missing stops all of the
+portal's groups. Delete `LDAPGroupStoreConfig.xml` from your overlay too.
+
+Its groups came from LDAP searches in that file. Choose a replacement for each group:
+
+* **The directory has an entry for the group, and lists it in each person's `memberOf` attribute:** use
+  SmartLDAP. Uncomment its service in `compositeGroupServices.xml`, and set the `smartLdapGroupStore` bean in `groupsContext.xml`.
+* **The search looks at attributes of a person, such as a department:** make a PAGS group that tests the same
+  attribute. Your person attribute source must read that attribute. For `union`, `intersection` and
+  `subtract`, combine or invert the tests. A PAGS group has no list of its members, so Groups
+  Administration shows none.
+
+Then move the permissions and memberships. The old groups have keys that start with the name of the
+service, `ldap` in uPortal's example. These queries find what still names them:
+
+```sql
+-- permissions
+SELECT * FROM UP_PERMISSION WHERE PRINCIPAL_KEY LIKE 'ldap.%' OR TARGET LIKE 'ldap.%';
+-- old groups that are members of other groups
+SELECT * FROM UP_GROUP_MEMBERSHIP WHERE MEMBER_SERVICE = 'ldap';
+```
+
+Give the new groups the same permissions and memberships. Until then, their members don't have what the old
+groups gave them. An old group that was *denied* something needs care: that denial no longer applies to
+its members. The audience of a fragment or a PAGS test can also depend on a group, so search your
+`fragment-definition` and `pags-group` files for the names of the old groups.
+
+The store also found people in the directory by name. Without it, the people search uses the portal's
+person attribute sources.
