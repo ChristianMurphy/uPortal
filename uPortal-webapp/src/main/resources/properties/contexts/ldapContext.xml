@@ -73,7 +73,10 @@
         <constructor-arg>
             <bean class="org.springframework.ldap.pool2.factory.PoolConfig">
                 <property name="minIdlePerKey" value="${ldap.defaultLdapContext.pool.minIdle:1}"/>
-                <property name="maxTotalPerKey" value="${ldap.defaultLdapContext.pool.maxActive:32}"/>
+                <!-- Not maxTotalPerKey: with that one, commons-pool ignores maxWaitMillis as long as other
+                     callers are opening connections, and a silent directory lets all of them queue -->
+                <property name="maxTotalPerKey" value="-1"/>
+                <property name="maxTotal" value="${ldap.defaultLdapContext.pool.maxActive:32}"/>
                 <property name="maxIdlePerKey" value="${ldap.defaultLdapContext.pool.maxIdle:4}"/>
                 <property name="maxWaitMillis" value="${ldap.defaultLdapContext.pool.maxWait:1000}"/>
                 <property name="testOnBorrow" value="${ldap.defaultLdapContext.pool.testOnBorrow:true}"/>

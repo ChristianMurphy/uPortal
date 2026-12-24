@@ -26,6 +26,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -95,6 +96,42 @@ public class LdapContextTimeoutsTest {
 
             final long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - start);
             assertTrue(callers + " callers took " + seconds + " s", seconds < callers / 2);
+        } finally {
+            threads.shutdownNow();
+        }
+    }
+
+    /**
+     * They would wait until the connection of the first caller has failed, and then try one by one
+     */
+    @Test(timeout = 60_000)
+    public void callersWithoutAFreeConnectionGiveUp() throws Exception {
+        final Map<String, Object> settings = new HashMap<>();
+        settings.put(TIMEOUTS + "connectTimeout", "5000");
+        settings.put(TIMEOUTS + "readTimeout", "5000");
+        settings.put(TIMEOUTS + "pool.maxActive", "1");
+        settings.put(TIMEOUTS + "pool.maxWait", "100");
+        final int callers = 4;
+        final ExecutorService threads = Executors.newFixedThreadPool(callers);
+        try (GenericXmlApplicationContext context = ldapContext(settings)) {
+            final ContextSource attributes =
+                    context.getBean("defaultLdapContext", ContextSource.class);
+            final List<Future<?>> calls = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                calls.add(threads.submit(attributes::getReadOnlyContext));
+            }
+
+            int withoutAConnection = 0;
+            for (final Future<?> call : calls) {
+                Throwable cause = assertThrows(ExecutionException.class, call::get);
+                while (cause.getCause() != null) {
+                    cause = cause.getCause();
+                }
+                if (cause instanceof NoSuchElementException) {
+                    withoutAConnection++;
+                }
+            }
+            assertEquals(callers - 1, withoutAConnection);
         } finally {
             threads.shutdownNow();
         }
