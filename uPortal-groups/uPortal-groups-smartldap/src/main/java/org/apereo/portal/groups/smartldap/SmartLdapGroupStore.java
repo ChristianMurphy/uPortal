@@ -97,6 +97,16 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         this.ldapContext = ldapContext;
     }
 
+    /**
+     * How many groups to ask the directory for at a time. Active Directory gives at most 1000 in
+     * one answer. Zero or less asks for all groups at once.
+     */
+    private volatile int pageSize = 500; // default
+
+    public void setPageSize(int pageSize) {
+        this.pageSize = pageSize;
+    }
+
     private volatile boolean resolveMemberGroups = false; // default
 
     public void setResolveMemberGroups(boolean resolveMemberGroups) {
@@ -563,6 +573,15 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     public void updateMembers(IEntityGroup group) throws GroupsException {
         log.warn("Unsupported method accessed:  SmartLdapGroupStore.updateMembers");
         throw new UnsupportedOperationException(UNSUPPORTED_MESSAGE);
+    }
+
+    /** Reads the groups that the filter finds, for init.crn. */
+    public List<Object> searchForRecords(String baseDn, String filter) {
+        final SmartLdapSearch.EntryMapper mapper =
+                attributesMapper != null
+                        ? entry -> attributesMapper.mapFromAttributes(entry.getAttributes())
+                        : contextMapper::mapFromContext;
+        return new SmartLdapSearch(ldapContext, pageSize).search(baseDn, filter, mapper);
     }
 
     public LdapRecord detectAndEliminateGroupReferences(

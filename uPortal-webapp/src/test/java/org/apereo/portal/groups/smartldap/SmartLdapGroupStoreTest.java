@@ -14,8 +14,10 @@
  */
 package org.apereo.portal.groups.smartldap;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -25,8 +27,17 @@ import static org.mockito.Mockito.when;
 
 import com.unboundid.ldap.listener.InMemoryDirectoryServer;
 import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
+import com.unboundid.ldap.listener.interceptor.InMemoryInterceptedSearchEntry;
+import com.unboundid.ldap.listener.interceptor.InMemoryInterceptedSearchRequest;
+import com.unboundid.ldap.listener.interceptor.InMemoryOperationInterceptor;
 import com.unboundid.ldap.sdk.Attribute;
+import com.unboundid.ldap.sdk.Control;
 import com.unboundid.ldap.sdk.Entry;
+import com.unboundid.ldap.sdk.LDAPException;
+import com.unboundid.ldap.sdk.ResultCode;
+import com.unboundid.ldap.sdk.SearchRequest;
+import com.unboundid.ldap.sdk.SearchResultEntry;
+import com.unboundid.ldap.sdk.controls.SimplePagedResultsControl;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -36,8 +47,11 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.naming.ldap.LdapContext;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.groups.EntityImpl;
+import org.apereo.portal.groups.EntityTestingGroupImpl;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.security.IPerson;
@@ -53,6 +67,8 @@ import org.junit.rules.Timeout;
 import org.mockito.MockedStatic;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.ldap.core.ContextMapper;
+import org.springframework.ldap.core.DirContextOperations;
 import org.springframework.ldap.core.support.LdapContextSource;
 import org.springframework.ldap.pool2.factory.PoolConfig;
 import org.springframework.ldap.pool2.factory.PooledContextSource;
@@ -78,6 +94,10 @@ public class SmartLdapGroupStoreTest {
 
     private InMemoryDirectoryServer directory;
     private LdapContextSource source;
+    private volatile int entriesPerAnswer;
+    private volatile int membersPerAnswer;
+    private volatile boolean restIsMissing;
+    private volatile boolean pagesAreUnknown;
     private GenericApplicationContext context;
     private MockedStatic<ApplicationContextLocator> applicationContext;
     private MockedStatic<EntityTypesLocator> entityTypes;
@@ -248,6 +268,207 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void moreGroupsThanOnePageAreAllRead() throws Exception {
+        final Entry[] groups = new Entry[25];
+        for (int i = 0; i < groups.length; i++) {
+            groups[i] = group("group" + i);
+        }
+        final SmartLdapGroupStore store = store(groups);
+        onlyPagesOf(10);
+
+        store.setPageSize(10);
+        build(store);
+
+        for (int i = 0; i < groups.length; i++) {
+            assertNotNull(store.find(key("group" + i)));
+        }
+    }
+
+    @Test
+    public void moreGroupsThanTheDirectoryGivesAreAnError() throws Exception {
+        final Entry[] groups = new Entry[25];
+        for (int i = 0; i < groups.length; i++) {
+            groups[i] = group("group" + i);
+        }
+        final SmartLdapGroupStore store = store(groups);
+        onlyPagesOf(10);
+
+        store.setPageSize(0);
+        final Throwable failure =
+                assertThrows(
+                        Throwable.class,
+                        () -> ReflectionTestUtils.invokeMethod(store, "buildGroupsTree"));
+
+        assertTrue(
+                failure.toString(),
+                ExceptionUtils.getStackTrace(failure)
+                        .contains("stopped at its size limit after 10 groups"));
+    }
+
+    @Test
+    public void aRefreshAtTheSizeLimitKeepsTheGroupsFromBefore() throws Exception {
+        final SmartLdapGroupStore store = store(group("a"), group("b"), group("c"));
+        store.setPageSize(0);
+        onlyPagesOf(1);
+
+        ReflectionTestUtils.setField(store, "lastTreeRefreshTime", Long.valueOf(0L));
+        store.find(key("a"));
+        for (final Thread thread : Thread.getAllStackTraces().keySet()) {
+            if (thread.getName().equals("SmartLdap Refresh Worker")) {
+                thread.join();
+            }
+        }
+
+        assertNotNull(store.find(key("a")));
+        assertNotNull(store.find(key("b")));
+        assertNotNull(store.find(key("c")));
+    }
+
+    @Test
+    public void memberGroupsOfAGroupWithSpecialCharactersAreRead() throws Exception {
+        final String odd = "cn=Smith\\, John * (Co," + BASE;
+        final String other = "cn=other,ou=other,dc=example,dc=edu";
+        final Entry parent = oddGroup(odd);
+        parent.addAttribute("member", other);
+        final SmartLdapGroupStore store = store(parent);
+        directory.add("dn: ou=other,dc=example,dc=edu", "objectClass: organizationalUnit");
+        final Entry child = group("other");
+        child.setDN(other);
+        child.setAttribute("groupKey", other);
+        child.addAttribute("memberOf", odd);
+        directory.add(child);
+        store.setResolveMemberGroups(true);
+        store.setResolveDn("ou=other,dc=example,dc=edu");
+
+        build(store);
+
+        assertEquals(
+                Collections.singletonList(other),
+                Arrays.asList(store.findMemberGroupKeys(store.find(odd))));
+    }
+
+    @Test
+    public void aLimitForTheMemberGroupsOfAGroupIsAnError() throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("everyone", "cn=elsewhere,ou=other,dc=example,dc=edu"));
+        directory.add("dn: ou=other,dc=example,dc=edu", "objectClass: organizationalUnit");
+        for (int i = 0; i < 5; i++) {
+            final Entry entry = group("other" + i);
+            entry.setDN("cn=other" + i + ",ou=other,dc=example,dc=edu");
+            entry.addAttribute("memberOf", key("everyone"));
+            directory.add(entry);
+        }
+        store.setResolveMemberGroups(true);
+        store.setResolveDn("ou=other,dc=example,dc=edu");
+        store.setPageSize(0);
+        onlyPagesOf(3);
+
+        final Throwable failure =
+                assertThrows(
+                        Throwable.class,
+                        () -> ReflectionTestUtils.invokeMethod(store, "buildGroupsTree"));
+
+        assertTrue(
+                failure.toString(),
+                ExceptionUtils.getStackTrace(failure)
+                        .contains("stopped at its size limit after 3 groups"));
+    }
+
+    @Test
+    public void aDirectoryWithoutPagesAnswersAllAtOnce() throws Exception {
+        final SmartLdapGroupStore store = store(group("a"), group("b"), group("c"));
+        pagesAreUnknown = true;
+        store.setPageSize(1);
+
+        build(store);
+
+        assertNotNull(store.find(key("a")));
+        assertNotNull(store.find(key("b")));
+        assertNotNull(store.find(key("c")));
+    }
+
+    @Test
+    public void aContextMapperCanReadTheGroups() throws Exception {
+        final SmartLdapGroupStore store = store(group("everyone", key("staff")), group("staff"));
+        store.setAttributesMapper(null);
+        store.setContextMapper(
+                (ContextMapper<LdapRecord>)
+                        entry -> {
+                            final DirContextOperations context = (DirContextOperations) entry;
+                            final IEntityGroup group =
+                                    new EntityTestingGroupImpl(
+                                            context.getNameInNamespace(), IPerson.class);
+                            group.setCreatorID("System");
+                            group.setName(context.getStringAttribute("cn"));
+                            final String[] members = context.getStringAttributes("member");
+                            return new LdapRecord(
+                                    group,
+                                    members == null
+                                            ? Collections.emptyList()
+                                            : Arrays.asList(members));
+                        });
+
+        build(store);
+
+        assertEquals(Collections.singleton(key("staff")), memberKeys(store, "everyone"));
+    }
+
+    @Test
+    public void membersInRangesAreAllRead() throws Exception {
+        final String[] members = new String[35];
+        for (int i = 0; i < members.length; i++) {
+            members[i] = "uid=person" + i + ",ou=people,dc=example,dc=edu";
+        }
+        members[0] = key("first");
+        members[34] = key("last");
+        final SmartLdapGroupStore store =
+                store(group("big", members), group("first"), group("last"));
+        rangesOf(10);
+
+        store.setDisplayPersonMembers(true);
+        build(store);
+
+        assertEquals(
+                new HashSet<>(Arrays.asList(key("first"), key("last"))), memberKeys(store, "big"));
+        final Set<Object> people = new HashSet<>();
+        store.findEntitiesForGroup(store.find(key("big"))).forEachRemaining(people::add);
+        assertEquals(33, people.size());
+    }
+
+    @Test
+    public void aRangeWithoutItsRestIsAnError() throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("big", key("a"), key("b"), key("c")), group("c"));
+        rangesOf(2);
+        restIsMissing = true;
+
+        assertThrows(
+                Throwable.class, () -> ReflectionTestUtils.invokeMethod(store, "buildGroupsTree"));
+    }
+
+    @Test
+    public void aPooledConnectionAsksForNoPagesAfterwards() throws Exception {
+        final SmartLdapGroupStore store = store(group("a"), group("b"), group("c"));
+        final PoolConfig poolConfig = new PoolConfig();
+        poolConfig.setMaxTotal(1);
+        final PooledContextSource pool = new PooledContextSource(poolConfig);
+        pool.setContextSource(source);
+        store.setLdapContext(pool);
+        store.setPageSize(1);
+
+        build(store);
+
+        assertNotNull(store.find(key("c")));
+        assertEquals(0, pool.getNumActive());
+        final LdapContext context = (LdapContext) pool.getReadOnlyContext();
+        final LdapContext fresh = (LdapContext) source.getReadOnlyContext();
+        assertArrayEquals(fresh.getRequestControls(), context.getRequestControls());
+        fresh.close();
+        context.close();
+        pool.destroy();
+    }
+
+    @Test
     public void aRefreshThatFailsKeepsTheGroupsFromBefore() throws Exception {
         final SmartLdapGroupStore store = store(group("staff"));
         assertNotNull(store.find(key("staff")));
@@ -316,6 +537,7 @@ public class SmartLdapGroupStoreTest {
         final InMemoryDirectoryServerConfig config =
                 new InMemoryDirectoryServerConfig("dc=example,dc=edu");
         config.setSchema(null);
+        config.addInMemoryOperationInterceptor(new ActiveDirectoryLimits());
         config.addAdditionalBindCredentials("cn=portal", "portal");
         directory = new InMemoryDirectoryServer(config);
         directory.add("dn: dc=example,dc=edu", "objectClass: domain", "dc: example");
@@ -345,12 +567,85 @@ public class SmartLdapGroupStoreTest {
         store.setGroupsTreeRefreshIntervalSeconds(900);
         ReflectionTestUtils.setField(store, "personAttributeDao", personAttributeDao);
 
-        // Build the tree on this thread, where the application-context stand-in applies. The store
-        // builds it in a worker thread, which the thread-local stand-in would not reach.
+        build(store);
+        return store;
+    }
+
+    /**
+     * Builds the tree on this thread, where the application-context stand-in applies. The store
+     * builds it in a worker thread, which the thread-local stand-in would not reach.
+     */
+    private static void build(SmartLdapGroupStore store) {
         final Object tree = ReflectionTestUtils.invokeMethod(store, "buildGroupsTree");
         ReflectionTestUtils.setField(store, "groupsTree", tree);
         ReflectionTestUtils.setField(
                 store, "lastTreeRefreshTime", Long.valueOf(System.currentTimeMillis()));
-        return store;
+    }
+
+    /** From now on, one answer has at most that many entries, as in Active Directory. */
+    private void onlyPagesOf(int size) {
+        entriesPerAnswer = size;
+    }
+
+    /** From now on, one answer has at most that many members, as in Active Directory. */
+    private void rangesOf(int size) {
+        membersPerAnswer = size;
+    }
+
+    /** Makes the in-memory directory limit its answers as Active Directory does. */
+    private final class ActiveDirectoryLimits extends InMemoryOperationInterceptor {
+        private int next;
+
+        @Override
+        public void processSearchRequest(InMemoryInterceptedSearchRequest intercepted)
+                throws LDAPException {
+            final SearchRequest request = intercepted.getRequest().duplicate();
+            next = 0;
+            final List<String> attributes = new ArrayList<>();
+            for (final String attribute : request.getAttributeList()) {
+                if (attribute.startsWith("member;range=")) {
+                    next = Integer.parseInt(attribute.replaceAll("member;range=(\\d+)-\\*", "$1"));
+                    attributes.add("member");
+                } else {
+                    attributes.add(attribute);
+                }
+            }
+            request.setAttributes(attributes);
+            if (pagesAreUnknown) {
+                for (final Control control : request.getControls()) {
+                    if (control.isCritical()) {
+                        throw new LDAPException(ResultCode.UNAVAILABLE_CRITICAL_EXTENSION);
+                    }
+                }
+                request.setControls();
+            }
+            if (entriesPerAnswer > 0
+                    && request.getControl(SimplePagedResultsControl.PAGED_RESULTS_OID) == null) {
+                request.setSizeLimit(entriesPerAnswer);
+            }
+            intercepted.setRequest(request);
+        }
+
+        @Override
+        public void processSearchEntry(InMemoryInterceptedSearchEntry intercepted) {
+            final SearchResultEntry entry = intercepted.getSearchEntry();
+            final Attribute members = entry.getAttribute("member");
+            if (membersPerAnswer == 0 || members == null || members.size() <= membersPerAnswer) {
+                return;
+            }
+            final List<Attribute> attributes = new ArrayList<>(entry.getAttributes());
+            attributes.remove(members);
+            if (next == 0 || !restIsMissing) {
+                final int end = Math.min(next + membersPerAnswer, members.size());
+                attributes.add(
+                        new Attribute(
+                                "member;range="
+                                        + next
+                                        + "-"
+                                        + (end == members.size() ? "*" : end - 1),
+                                Arrays.copyOfRange(members.getValues(), next, end)));
+            }
+            intercepted.setSearchEntry(new SearchResultEntry(entry.getDN(), attributes));
+        }
     }
 }
