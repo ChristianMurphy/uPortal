@@ -67,3 +67,10 @@ Redis connection:
 - org.apereo.portal.session.redis.timeout
 - org.apereo.portal.session.redis.password
 - org.apereo.portal.session.redis.database
+
+## Sessions that never time out
+
+A user with a MAX_INACTIVE permission of -1 has a session that never times out.
+Redis keeps such a session until the user signs out, or for a year after its
+last request, also when the portal restarts.  Allow for these sessions when you
+choose the memory of the Redis server.
