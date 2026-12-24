@@ -165,7 +165,7 @@ The `BatchTinCanProvider` configuration is similar to the configuration for `Def
  - configuration.
  -->
 <task:scheduled-tasks scheduler="uPortalTaskScheduler">
-   <task:scheduled ref="scormCloudTinCanBatchProvider" method="sendBatch" fixed-delay="${org.apereo.portal.tincan-api.batch-scheduler.delayMS:2000}"/>
+   <task:scheduled ref="scormCloudTinCanBatchProvider" method="sendBatch" fixed-delay="${org.apereo.portal.tincan-api.batch-scheduler.delayMS:2000}" initial-delay="120000"/>
 </task:scheduled-tasks>
 
 <!--
