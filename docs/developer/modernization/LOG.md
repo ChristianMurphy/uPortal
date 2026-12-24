@@ -3248,6 +3248,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I748 | uPortal-start | The CAS server for development asked for the password again at each application, because single sign-on was off. | **Fixed** in landing 40. |
 | MOD-I749 | Persistence | A second import of a PAGS group failed on Hibernate 6.6, because the generated `hashCode` of a test group read its tests too early. | **Fixed** in landing 40. (`notes/hibernate-66.md`) |
 | MOD-I750 | REST API | Once, a `GET` of a background preference answered 500, because its row wasn't found at the second lookup. Seen in 1 of about 950 requests, and not reproduced. | Open, low. |
+| MOD-I751 | Portlet Administration | A portlet couldn't be edited (500) when a group with a permission on it was deleted, or when the group's source, such as Grouper, didn't answer. 5.17.9 does this too. The form now leaves the group out, and a save keeps its permissions. | **Fixed** in landing 40. |
+| MOD-I752 | REST API | `DELETE /api/entity/portlet-definition/<fname>` answers 500 for a portlet with a permission of a deleted group, because it exports the portlet first. Removing the portlet in Portlet Administration works. | Open, low. |
 
 ## Open questions
 
