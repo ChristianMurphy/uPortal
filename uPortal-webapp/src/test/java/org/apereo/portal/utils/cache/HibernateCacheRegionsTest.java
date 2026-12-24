@@ -103,8 +103,9 @@ public class HibernateCacheRegionsTest {
             try {
                 final SessionFactoryImplementor sessionFactory =
                         entityManagerFactory.unwrap(SessionFactoryImplementor.class);
-                for (final String entity :
-                        sessionFactory.getMetamodel().entityPersisters().keySet()) {
+                for (final EntityPersister persister :
+                        sessionFactory.getMappingMetamodel().streamEntityDescriptors().toList()) {
+                    final String entity = persister.getEntityName();
                     if (!queryRoots.contains(entity.substring(entity.lastIndexOf('.') + 1))) {
                         continue;
                     }
@@ -313,7 +314,7 @@ public class HibernateCacheRegionsTest {
         final Map<String, Object> keys = new TreeMap<>();
         try (Session session = sessionFactory.openSession()) {
             for (final EntityPersister entity :
-                    sessionFactory.getMetamodel().entityPersisters().values()) {
+                    sessionFactory.getMappingMetamodel().streamEntityDescriptors().toList()) {
                 if (entity.canReadFromCache()) {
                     final EntityDataAccess access = entity.getCacheAccessStrategy();
                     keys.put(
@@ -335,7 +336,7 @@ public class HibernateCacheRegionsTest {
                 }
             }
             for (final CollectionPersister collection :
-                    sessionFactory.getMetamodel().collectionPersisters().values()) {
+                    sessionFactory.getMappingMetamodel().streamCollectionDescriptors().toList()) {
                 if (collection.hasCache()) {
                     final CollectionDataAccess access = collection.getCacheAccessStrategy();
                     keys.put(

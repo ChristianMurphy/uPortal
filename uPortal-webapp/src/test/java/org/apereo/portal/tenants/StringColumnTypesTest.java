@@ -326,8 +326,8 @@ public class StringColumnTypesTest extends BasePortalJpaDaoTest {
                 () -> {
                     final EntityPersister persister =
                             sessionFactory
-                                    .getMetamodel()
-                                    .entityPersister(
+                                    .getMappingMetamodel()
+                                    .getEntityDescriptor(
                                             "org.apereo.portal.permission.dao.jpa.PermissionOwnerImpl");
                     final NaturalIdCacheKey key =
                             (NaturalIdCacheKey)

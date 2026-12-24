@@ -477,8 +477,8 @@ public class PortalRawEventsAggregatorImpl extends BaseAggrEventsJpaDao
         final EntityPersister persister =
                 sessionFactory
                         .unwrap(SessionFactoryImplementor.class)
-                        .getMetamodel()
-                        .entityPersister(entityClass);
+                        .getMappingMetamodel()
+                        .getEntityDescriptor(entityClass);
         for (final Type type : persister.getPropertyTypes()) {
             if (type.isCollectionType()) {
                 collectionRolesBuilder.add(((CollectionType) type).getRole());
