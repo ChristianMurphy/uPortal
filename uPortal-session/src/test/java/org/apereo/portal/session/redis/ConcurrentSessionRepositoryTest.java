@@ -298,6 +298,40 @@ public class ConcurrentSessionRepositoryTest {
     }
 
     @Test
+    public void aSessionThatNeverTimesOutIsStoredForAYear() {
+        final Session session = savedSession();
+        session.setMaxInactiveInterval(Duration.ofSeconds(-1));
+
+        save(session);
+
+        assertStoredForAYear(session);
+    }
+
+    @Test
+    public void aSessionThatNeverTimesOutSinceASaveIsStoredForAYear() {
+        final Session session = savedSession();
+        session.setAttribute("b", "early");
+        duringNextSave(
+                () -> {
+                    session.setMaxInactiveInterval(Duration.ofSeconds(-1));
+                    assertEquals(Duration.ofSeconds(-1), session.getMaxInactiveInterval());
+                });
+
+        save(session);
+
+        assertStoredForAYear(session);
+    }
+
+    private void assertStoredForAYear(Session session) {
+        assertEquals(
+                (int) Duration.ofDays(365).getSeconds(),
+                this.hashes.get(KEY + session.getId()).get("maxInactiveInterval"));
+        assertEquals(Duration.ofSeconds(-1), session.getMaxInactiveInterval());
+        assertEquals(Duration.ofSeconds(-1), load(session).getMaxInactiveInterval());
+        assertFalse(load(session).isExpired());
+    }
+
+    @Test
     public void newSessionIdAtSignInKeepsTheAttributes() {
         final Session session = savedSession();
         final String guestId = session.getId();
