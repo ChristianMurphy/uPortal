@@ -16,7 +16,6 @@ package org.apereo.portal.concurrency.locking;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
-import jakarta.persistence.PersistenceException;
 import jakarta.persistence.RollbackException;
 import java.time.Duration;
 import org.apereo.portal.IPortalInfoProvider;
@@ -287,8 +286,8 @@ public class JpaClusterLockDao extends BasePortalJpaDao implements IClusterLockD
                         try {
                             entityManager.flush();
                             logger.trace("Created {}", clusterMutex);
-                        } catch (PersistenceException e) {
-                            if (e.getCause() instanceof ConstraintViolationException) {
+                        } catch (RuntimeException e) {
+                            if (isConstraintViolation(e)) {
                                 // ignore, another thread beat us to creation
                                 logger.debug(
                                         "Failed to create mutex, it was likely created concurrently by another thread: "
@@ -307,6 +306,15 @@ public class JpaClusterLockDao extends BasePortalJpaDao implements IClusterLockD
                     }
                 },
                 null);
+    }
+
+    /**
+     * Hibernate 5 wraps the violation in a PersistenceException. In Hibernate 6 it is a
+     * PersistenceException itself, and arrives without a wrapper.
+     */
+    private static boolean isConstraintViolation(RuntimeException e) {
+        return e instanceof ConstraintViolationException
+                || e.getCause() instanceof ConstraintViolationException;
     }
 
     /**

@@ -18,14 +18,19 @@ import static junit.framework.Assert.assertNotNull;
 import static junit.framework.Assert.assertNull;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceException;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CountDownLatch;
@@ -38,6 +43,7 @@ import org.apereo.portal.concurrency.CallableWithoutResult;
 import org.apereo.portal.test.BasePortalJpaDaoTest;
 import org.apereo.portal.test.ThreadGroupRunner;
 import org.apereo.portal.utils.threading.ThrowingRunnable;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
@@ -88,6 +94,35 @@ public class JpaClusterLockDaoTest extends BasePortalJpaDaoTest {
                                 false);
         final ClusterMutex mutex = execute(() -> lateDao.getClusterMutex(mutexName));
         assertEquals(otherServersMutex.getId(), mutex.getId());
+    }
+
+    /**
+     * Hibernate 5 wraps the violation of the unique name, Hibernate 6 throws it as it is. Both mean
+     * that another server created the mutex.
+     */
+    @Test
+    public void testLostCreationRaceWithAndWithoutWrapper() {
+        final ConstraintViolationException violation =
+                new ConstraintViolationException("test", new SQLException("test"), "UK_test");
+        assertNull(mutexCreatedWhenFlushThrows(violation));
+        assertNull(mutexCreatedWhenFlushThrows(new PersistenceException(violation)));
+
+        final PersistenceException other = new PersistenceException(new SQLException("test"));
+        assertSame(
+                other,
+                assertThrows(PersistenceException.class, () -> mutexCreatedWhenFlushThrows(other)));
+    }
+
+    private static ClusterMutex mutexCreatedWhenFlushThrows(RuntimeException flushFailure) {
+        final EntityManager entityManager = mock(EntityManager.class);
+        doThrow(flushFailure).when(entityManager).flush();
+        final PlatformTransactionManager transactionManager =
+                mock(PlatformTransactionManager.class);
+        when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        final LateJpaClusterLockDao dao = new LateJpaClusterLockDao();
+        dao.setEntityManager(entityManager);
+        dao.setPlatformTransactionManager(transactionManager);
+        return dao.findOrCreateClusterMutex("mutex");
     }
 
     /** Pauses getLock after it has read the mutex in its transaction, before it locks it. */
