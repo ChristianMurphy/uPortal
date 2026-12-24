@@ -19,6 +19,8 @@ import static org.junit.Assert.assertNull;
 import static org.mockito.MockitoAnnotations.initMocks;
 
 import org.apereo.portal.portlet.om.IPortletType;
+import org.apereo.portal.portlet.om.PortletLifecycleState;
+import org.apereo.portal.security.provider.PersonImpl;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
@@ -77,5 +79,21 @@ public class PortletDefinitionImplTest {
         assertNull(
                 "Whitespace value should have been interpreted as no parameter value.",
                 portletDefinition.getAlternativeMaximizedLinkTarget());
+    }
+
+    /** MySQL rounds a fraction of a second up, and the portlet would be published in the future. */
+    @Test
+    public void aStateThatBeginsNowHasNoFractionOfASecond() throws Exception {
+        final PortletDefinitionImpl portletDefinition =
+                new PortletDefinitionImpl(
+                        mockType, "fname", "name", "title", "applicationId", "portletName", false);
+        if (System.currentTimeMillis() % 1000 == 0) {
+            Thread.sleep(1);
+        }
+
+        portletDefinition.updateLifecycleState(PortletLifecycleState.PUBLISHED, new PersonImpl());
+
+        assertEquals(0, portletDefinition.getLifecycle().get(0).getDate().getTime() % 1000);
+        assertEquals(PortletLifecycleState.PUBLISHED, portletDefinition.getLifecycleState());
     }
 }

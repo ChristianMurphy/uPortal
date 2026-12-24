@@ -241,9 +241,10 @@ public class ExternalPortletDefinitionUnmarshallerTest {
                         .findFirst()
                         .orElseThrow(AssertionError::new);
         final long maintenanceMillis = maintenanceEntry.getDate().getTime();
+        assertEquals("MySQL would round a fraction of a second up", 0, maintenanceMillis % 1000);
         assertTrue(
                 "MAINTENANCE should get the import time, but got " + maintenanceEntry.getDate(),
-                maintenanceMillis >= before && maintenanceMillis <= after);
+                maintenanceMillis > before - 1000 && maintenanceMillis <= after);
         assertSame(maintenanceEntry, entries.get(1));
 
         // getLifecycleState() only counts entries strictly before now
