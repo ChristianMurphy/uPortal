@@ -42,6 +42,10 @@
         <security:session-management session-authentication-strategy-ref="sessionAuthenticationStrategy"
                                      authentication-strategy-explicit-invocation="true" />
         <security:request-cache ref="requestCache" />
+        <!-- The value of Spring Security 5.  Version 6 would send 0. -->
+        <security:headers>
+            <security:xss-protection header-value="1; mode=block" />
+        </security:headers>
         <!-- Apply Spring Security's baked-in CSRF solution to most non-GET, non-HEAD requests -->
         <security:csrf request-matcher-ref="portalCsrfSecurityRequestMatcher"
                        request-handler-ref="csrfTokenRequestHandler" />
