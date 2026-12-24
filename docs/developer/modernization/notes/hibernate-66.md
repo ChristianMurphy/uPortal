@@ -67,22 +67,71 @@ MariaDB and need `longtext`.
 On PostgreSQL 16, 6.6 worked with a schema that 5.6 had created, and `pg_dump` showed the same schema
 before and after.
 
-## What is still open for 6.6
+## The step itself
 
-* `StaleCollectionReloadIntegrator` needs a new way to know whether a collection came from the cache.
-* `[` in the search for a portlet on SQL Server is no longer escaped, because the older dialect that
-  uPortal uses isn't a subclass of `SQLServerDialect`.
-* The account search sends its pattern without the prefix of the string columns. The DAO has to add it.
-* `uPortal-hibernate3-dialects` and `uPortal-hibernate4-dialects` have to stay as they are. Portlets
-  that uPortal-start deploys contain them. The dialects for 6.6 need a module of their own.
-* `hibernate.criteria.copy_tree=false` belongs to the step.
-* The tests of `uPortal-webapp` need more than the 512 MB of heap that Gradle gives them. They pass with
-  1 GB.
-* 6.6 no longer returns an account more than once from the eager join (MOD-I143). The goldens have to
-  change for that.
+The branch follows `refactor/hibernate-6-ready-entities` and `refactor/hibernate-6-ready-infrastructure`.
+The fixes of the PAGS import and of the portlet entity also work on Hibernate 5.6 and can be merged before the rest. The other commits have to be
+merged together. After the version alone, tests of the cached portlet lifecycle fail until the listener follows.
 
-Not tested: a running portal, a copy of a 5.17 database, the database upgrade harness, and servers other
-than HSQLDB and PostgreSQL.
+* **Dialects.** `uPortal-hibernate6-dialects` has one dialect for each database. It declares the 5.17
+  schema, and it leaves out the unique keys of the four one-to-one columns until the 6.0 schema. The
+  dialects are meant for the minimum versions of 6.0 (ADR 0009): PostgreSQL 18, MySQL 9.7, MariaDB
+  12.3, SQL Server 2025 and Oracle 23.26.
+  `uPortal-hibernate3-dialects` and `uPortal-hibernate4-dialects` stay as they are, because portlets
+  that uPortal-start deploys contain them.
+* **Cache between servers.** Hibernate 6 puts the column value of a natural id in its cache key. For the
+  date and time dimensions that is a `java.sql.Date` or `java.sql.Time`. `InvalidationChannel`
+  doesn't accept these two classes, because uPortal never deletes a dimension row and so never sends
+  such a key. If a site's own code deleted one, the other servers would refuse the key and empty that region. Their
+  log would have the warning "Can't read a key or value of" with its name.
+* **Portlet lifecycle.** `StaleCollectionReloadIntegrator` looks for the rows of the cached ids before
+  Hibernate fills the collection, because Hibernate 6 can't read a collection again after a failure.
+  It needs as many statements as 5.6: none when everything is cached.
+* **Searches.** The account search adds the prefix of the stored values itself. The portlet search
+  escapes `[` on SQL Server by the parent class of all its dialects.
+* **Merge.** Hibernate 6.6 throws an `OptimisticLockException` if it merges a detached entity whose row
+  is gone. In a request nothing is detached, because the filter keeps one entity manager open. These
+  places can meet the exception:
+  * The import of a PAGS group that exists already failed, and left the group without its tests. The
+    helper no longer deletes the test groups that the mapping deletes.
+  * The delete of a portlet entity in a portlet's thread failed on 5.6 as well, with another exception.
+    The DAO now ignores an entity that is gone.
+  * `PortletMaintenanceScheduler` inserted a portlet again that was deleted while it ran. Now its run
+    fails, and the next one continues without that portlet.
+* **Plans.** `hibernate.criteria.copy_tree=false` keeps the plans of the Criteria queries in the cache.
+* **Goldens.** Hibernate 6 returns an account once, where 5.6 returned it again for each attribute
+  (MOD-I143).
+* **`PortletDefinitionDeleteRaceTest`.** Where the database takes an array, 6.6 reads all definitions with
+  one statement. The test accepts a list with the portlet that was deleted during the read. It still
+  fails when the read throws.
+* **Heap of the tests.** With 512 MB, the tests of `uPortal-webapp` spent 100 seconds in 272 full
+  collections. They now have 1 GB.
+
+The 3,323 tests ran without a failure on HSQLDB. The tests of the DAOs and goldens also ran on PostgreSQL 16.
+
+### On a running portal
+
+These runs used uPortal-start of the same day and PostgreSQL 16, because no PostgreSQL 18 was at hand.
+
+* **A database that 5.17.9 created.** The migration equivalence test read back the same data, 277 files
+  without a difference. `pg_dump -s` gave the same file before and after 6.6 used the database. The
+  schema snapshot matched the one of 5.17.
+* **The Playwright tests** on that kind of database: 694 passed at the first try, and 9 that need the
+  locale `ar-XB` were skipped.
+* **A cluster of two portals.** All checks of `tests/cluster/cluster.sh` passed. The nodes read
+  every batch of cache changes they received.
+* **Query budgets** on a fresh HSQLDB: each of the 14 requests ran as many statements as its budget
+  or fewer.
+* **Raw events on PostgreSQL.** 6.6 aggregated 44 events that 5.17.9 had written, and purged their rows.
+  The text column still has only the number of the large object. A purge leaves the large objects in
+  the database, with 5.17.9 as well.
+* **A second import** of `data/base` and `data/quickstart` of uPortal-start. It failed for the
+  PAGS groups with tests. The test of the fix does the same import.
+* **An old class name in `hibernate.dialect`** stops the start of the portal with a
+  `ClassNotFoundException` in the log.
+* **The log.** At each start Hibernate logged warning HHH90006001 for the setting
+  `hibernate.type.preferred_instant_jdbc_type`, because the setting may still change. `logback.xml` now
+  leaves out the category `org.hibernate.orm.incubating`, which has no other message.
 
 ## Spring 7
 
