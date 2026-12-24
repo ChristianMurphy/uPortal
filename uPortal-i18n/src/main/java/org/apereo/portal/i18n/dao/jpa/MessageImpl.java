@@ -121,7 +121,7 @@ class MessageImpl implements Message, Serializable {
     public boolean equals(Object obj) {
         if (this == obj) return true;
         if (obj == null) return false;
-        if (obj instanceof Message) return false;
+        if (!(obj instanceof Message)) return false;
         Message other = (Message) obj;
         if (this.code == null) {
             if (other.getCode() != null) return false;
