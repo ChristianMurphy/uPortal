@@ -3242,3 +3242,25 @@ an unknown one. Each address answers as it does for any other unknown `fname`. T
 `/api/preferences/definition/{fname}` (GET and PUT) are removed, with
 `PortletPreferencesRESTController`. They answered 500 from the day they were added. The controller was never injected, and no part
 of uPortal called them. A site that called them has no replacement.
+
+## Event statistics of hours and minutes are closed
+
+The event aggregation closes a row when its hour, five minutes or minute is over. Up to 5.17 it missed
+many of them, on every site. The numbers in such a row are right, and the statistics reports show them
+as before. But the row keeps its working data, which for logins and concurrent users is the list of
+the user names or session keys it counted. Now these rows are closed within about a minute, and the
+lists are deleted.
+
+Rows from before the upgrade stay as they are. To have them closed too, stop every portal server, set
+the date from which the cleanup starts, and start the portal again:
+
+```sql
+UPDATE UP_EVENT_AGGR_STATUS SET LAST_EVENT_DATE = TIMESTAMP '2020-01-01 00:00:00'
+WHERE PROCESSING_TYPE = 'CLEAN_UNCLOSED';
+```
+
+Use the date of your oldest statistics. SQL Server takes the date without the word `TIMESTAMP`. The
+cleanup then goes forward about a day at a time, and continues where it was after a restart. Until it
+has caught up, new events are stored, but the statistics don't show them yet. On a test portal with
+HSQLDB, a year with 127,000 open rows took an hour. Try it on a copy of your database first, and do it
+at a quiet time.
