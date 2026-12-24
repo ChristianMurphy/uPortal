@@ -127,7 +127,7 @@ public class EffectiveMappingGoldenTest extends BasePortalJpaDaoTest {
         if (generator instanceof SequenceStyleGenerator) {
             final SequenceStyleGenerator sequence = (SequenceStyleGenerator) generator;
             return "sequence-style("
-                    + sequence.getDatabaseStructure().getName()
+                    + sequence.getDatabaseStructure().getPhysicalName().render()
                     + " initial="
                     + sequence.getDatabaseStructure().getInitialValue()
                     + " increment="
