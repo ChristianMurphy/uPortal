@@ -259,6 +259,18 @@ final class EntityGraphComparator {
         }
         final List<Object> actualList = list(actual);
         if (isOrdered(field)) {
+            // Hibernate 6 ends a list at its last value that isn't NULL, so an element at the end
+            // that Oracle turns into NULL is not read back. The portal stores no such element: the
+            // two lists of strings (PortletPreferenceImpl, LocalAccountPersonAttributeImpl) put a
+            // prefix before each value, which the builder leaves out for the preference.
+            // A null in the entity itself stays a recorded difference.
+            for (int last = expectedList.size() - 1; last >= 0; last--) {
+                final Object element = expectedList.get(last);
+                if (element == null || !readsBackAsNull(slot, embeddable, element)) {
+                    break;
+                }
+                expectedList.remove(last);
+            }
             if (expectedList.size() != actualList.size()) {
                 differences.add(
                         path

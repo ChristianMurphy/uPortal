@@ -106,6 +106,12 @@ merged together. After the version alone, tests of the cached portlet lifecycle 
   same average as HSQLDB.
 * **Constraint violations.** They arrive without a `PersistenceException` around them. The Hibernate
   exception is a `PersistenceException` itself now, so the callers that catch one still do.
+* **NULL at the end of a list.** Where the last rows of a list of strings hold NULL, 5.6 read them as
+  null and 6.6 leaves them out. The rows stay in the table. A NULL before another value is read as null by
+  both. Only the lists of preference values and of the attribute values of a local account have an order.
+  Both store a prefix before each value, so an empty string isn't NULL on Oracle either, and
+  a portlet gets the same answer from both versions. `EntityRoundTripGoldenTest` stores the values without
+  the prefix, and expects the shorter list on Oracle. Sets and maps leave out NULL in both versions.
 * **`PortletDefinitionDeleteRaceTest`.** Where the database takes an array, 6.6 reads all definitions with
   one statement. The test accepts a list with the portlet that was deleted during the read. It still
   fails when the read throws.
