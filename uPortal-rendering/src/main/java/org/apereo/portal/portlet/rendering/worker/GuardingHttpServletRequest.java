@@ -266,9 +266,6 @@ public class GuardingHttpServletRequest extends HttpServletRequestWrapper {
     }
 
     /* (non-Javadoc)
-     * @see jakarta.servlet.http.HttpServletRequestWrapper#isRequestedSessionIdFromUrl()
-     */
-    /* (non-Javadoc)
      * @see jakarta.servlet.ServletRequestWrapper#getRequest()
      */
     @Override
@@ -502,9 +499,6 @@ public class GuardingHttpServletRequest extends HttpServletRequestWrapper {
         return super.getRequestDispatcher(path);
     }
 
-    /* (non-Javadoc)
-     * @see jakarta.servlet.ServletRequestWrapper#getRealPath(java.lang.String)
-     */
     /* (non-Javadoc)
      * @see jakarta.servlet.ServletRequestWrapper#getRemotePort()
      */
