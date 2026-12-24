@@ -42,7 +42,6 @@ import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
-import org.hibernate.annotations.Type;
 
 /** */
 @Entity
@@ -75,7 +74,6 @@ public class PortletPreferenceImpl implements IPortletPreference, Cloneable {
      * CLOB columns (oid on PostgreSQL).
      */
     @Column(name = "PREF_NAME", length = 100000)
-    @Type(type = "org.hibernate.type.StringType")
     private String name = null;
 
     @Column(name = "READ_ONLY", nullable = false)
@@ -85,7 +83,6 @@ public class PortletPreferenceImpl implements IPortletPreference, Cloneable {
     @JoinTable(name = "UP_PORTLET_PREF_VALUES", joinColumns = @JoinColumn(name = "PORTLET_PREF_ID"))
     @OrderColumn(name = "VALUE_ORDER")
     @Column(name = "PREF_VALUE", length = 100000)
-    @Type(type = "org.hibernate.type.StringType")
     @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private List<String> values = new ArrayList<>(0);

@@ -27,7 +27,6 @@ import jakarta.persistence.Table;
 import java.io.Serializable;
 import java.time.Instant;
 import org.apereo.portal.events.PortalEvent;
-import org.hibernate.annotations.Type;
 
 /** Persistent wrapper for storing portal events */
 @Entity
@@ -72,7 +71,6 @@ public class PersistentPortalEvent implements Serializable {
     private final String userName;
 
     @Column(name = "EVENT_TYPE", length = 200, nullable = false, updatable = false)
-    @Type(type = "class")
     private final Class<PortalEvent> eventType;
 
     @Column(name = "EVENT_DATA", nullable = false, updatable = false, length = 10000)
