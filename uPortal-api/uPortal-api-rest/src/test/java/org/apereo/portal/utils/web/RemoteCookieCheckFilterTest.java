@@ -19,6 +19,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import java.io.IOException;
 import java.util.Set;
+import org.apereo.portal.rest.RemoteCookieCheckController;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
@@ -59,5 +60,25 @@ public class RemoteCookieCheckFilterTest {
         remoteCookieCheckFilter.doFilter(req, res, new MockFilterChain());
 
         Assert.assertEquals(requestURI, req.getSession().getAttribute("COOKIE_CHECK_REFERER"));
+    }
+
+    /** With sessions in Redis, the session cookie is Spring Session's SESSION. */
+    @Test
+    public void aSessionCookieOfAnotherNameIsEnough() throws Exception {
+        final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/uPortal/Login");
+        request.setCookies(new Cookie("SESSION", "MTIz"));
+        request.setRequestedSessionId("123");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        final MockFilterChain chain = new MockFilterChain();
+
+        new RemoteCookieCheckFilter().doFilter(request, response, chain);
+
+        Assert.assertNull(response.getRedirectedUrl());
+        Assert.assertSame(request, chain.getRequest());
+
+        // The page that the check sends the browser to
+        request.getSession().setAttribute("COOKIE_CHECK_REFERER", "/uPortal/Login?a=b");
+        new RemoteCookieCheckController().verifyCookiesEnabled(request, response);
+        Assert.assertEquals("/uPortal/Login?a=b", response.getRedirectedUrl());
     }
 }

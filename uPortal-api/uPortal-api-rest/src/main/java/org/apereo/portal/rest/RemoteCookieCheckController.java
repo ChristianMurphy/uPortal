@@ -15,7 +15,6 @@
 package org.apereo.portal.rest;
 
 import jakarta.servlet.ServletException;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -33,19 +32,7 @@ public class RemoteCookieCheckController {
     public ModelAndView verifyCookiesEnabled(
             HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
-        boolean cookieFound = false;
-        Cookie[] cookies = request.getCookies();
-
-        if (cookies != null) {
-            for (Cookie cookie : cookies) {
-                if (cookie.getName().equalsIgnoreCase(RemoteCookieCheckFilter.COOKIE_NAME)) {
-                    cookieFound = true;
-                    break;
-                }
-            }
-        }
-
-        if (cookieFound) {
+        if (RemoteCookieCheckFilter.hasSessionCookie(request)) {
             String referer =
                     (String)
                             request.getSession()
