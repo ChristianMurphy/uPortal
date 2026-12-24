@@ -29,6 +29,7 @@ import org.apereo.portal.xml.xpath.XPathOperations;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 
@@ -141,8 +142,16 @@ public final class NodeReferenceFactory {
                 layoutStore.getUserLayoutTuple(layoutOwnerName, layoutOwnerUserId);
         final Document userLayout = userLayoutInfo.second.getLayout();
 
-        final Node targetNode =
+        Node targetNode =
                 this.xPathOperations.evaluate(layoutPath, userLayout, XPathConstants.NODE);
+        if (fname != null && (targetNode == null || !fname.equals(fnameOf(targetNode)))) {
+            final Node sameFname = findInSameFolder(layoutPath, fname, userLayout);
+            if (sameFname != null) {
+                this.log.info(
+                        "The portlet '" + fname + "' is now at another place than " + pathref);
+                targetNode = sameFname;
+            }
+        }
         if (targetNode == null) {
             this.log.warn("No layout node found for pathref: " + pathref);
             return null;
@@ -182,6 +191,38 @@ public final class NodeReferenceFactory {
 
         final Node idAttr = attributes.getNamedItem("ID");
         return new Noderef(layoutOwnerUserId, LAYOUT_ID_FIRST_NODE, idAttr.getTextContent());
+    }
+
+    /**
+     * The one portlet with this fname in the folder of the path, or null. The fragment can have
+     * more or fewer portlets there than at the export.
+     */
+    private Node findInSameFolder(String layoutPath, String fname, Document layout) {
+        final int lastStep = layoutPath.lastIndexOf('/');
+        if (lastStep <= 0) {
+            return null;
+        }
+        final Node folder =
+                this.xPathOperations.evaluate(
+                        layoutPath.substring(0, lastStep), layout, XPathConstants.NODE);
+        Node found = null;
+        for (Node child = folder == null ? null : folder.getFirstChild();
+                child != null;
+                child = child.getNextSibling()) {
+            if (fname.equals(fnameOf(child))) {
+                if (found != null) {
+                    return null;
+                }
+                found = child;
+            }
+        }
+        return found;
+    }
+
+    private static String fnameOf(Node node) {
+        return node instanceof Element && ((Element) node).hasAttribute("fname")
+                ? ((Element) node).getAttribute("fname")
+                : null;
     }
 
     /**
