@@ -3271,6 +3271,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I771 | Sessions | With sessions in Redis, a guest who chose a language got one page in it. The choice is lost with the next page, as in 5.17. | **Fixed** in landing 42: the choice has a session attribute of its own. |
 | MOD-I772 | Sign-in | A sign-out in one tab can cut off a page that is loading in another tab, if the browser already has the first part. A portlet then fails, and the portal can't start a session for the error portlet any more. MOD-I553 covers only the time before that. | **Fixed** in landing 42: the page goes out without the portlets that weren't ready. In a test, 53 of 183 pages were cut off before the fix. After it, all 363 were whole. Such a page is missing from the statistics. |
 | MOD-I773 | Sign-in | A sign-out while a page is made fills `portal.log` with error lines: 770 in a test with 363 sign-outs. Most are from the theme's XSLT, where building a portlet address fails without the session. The user sees a complete page or the home page. | Open, and left as it is. Quieter logs would need a check in the theme stage and one in each of two portlet workers. |
+| MOD-I774 | Import/Export | The Export link had no address if the form was filled in before the page's script ran. The emergency alert delays that script with a blocking request. The import and export spec failed once in Firefox for this reason. | **Fixed** in landing 42: the script also reads the form when it starts. |
 
 ## Open questions
 
