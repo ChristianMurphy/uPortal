@@ -137,8 +137,12 @@ public class MarketplaceRESTController {
             return null;
         }
 
-        IMarketplaceRating tempRating =
-                marketplaceRatingDAO.getRating(request.getRemoteUser(), portletDefinition);
+        // All guests have the same few user names, so a rating under one isn't this guest's own
+        final IMarketplaceRating tempRating =
+                isGuest(request)
+                        ? null
+                        : marketplaceRatingDAO.getRating(
+                                request.getRemoteUser(), portletDefinition);
         if (tempRating != null) {
             return new ModelAndView(
                     "json",
@@ -158,6 +162,11 @@ public class MarketplaceRESTController {
         final MarketplacePortletDefinition portletDefinition = findPortlet(request, fname);
         if (portletDefinition == null) {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return null;
+        }
+
+        if (isGuest(request)) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return null;
         }
 
@@ -183,6 +192,11 @@ public class MarketplaceRESTController {
                         || principal.canManage(id)
                 ? portletDefinition
                 : null;
+    }
+
+    private boolean isGuest(HttpServletRequest request) {
+        final IPerson person = personManager.getPerson(request);
+        return person == null || person.isGuest();
     }
 
     private IAuthorizationPrincipal principalOf(HttpServletRequest request) {
