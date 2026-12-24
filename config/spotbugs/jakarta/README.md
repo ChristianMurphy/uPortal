@@ -1,15 +1,17 @@
 # FindSecBugs rules for the Jakarta names
 
-FindSecBugs 1.14.0 lists some sinks and sources of the Servlet API by class name, under
-`javax.servlet` only. The files here are the entries of its own files with `jakarta.servlet` in
-place of `javax.servlet`. Methods that Servlet 6 removed are left out. The root `build.gradle` gives
+FindSecBugs 1.14.0 lists some sinks and sources of Jakarta EE by class name, under their `javax`
+names only. The files here are the entries of its own files with the `jakarta` names. Methods that Servlet 6 removed are left out. The root `build.gradle` gives
 the files to every SpotBugs task.
 
 | File | Used for |
 | --- | --- |
 | `java-ee.txt` | what a request returns, for every rule that follows data from a request |
+| `el.txt` | `EL_INJECTION` |
 | `requestdispatcher-file-disclosure.txt` | `REQUESTDISPATCHER_FILE_DISCLOSURE` |
 | `response-splitting.txt` | `HTTP_RESPONSE_SPLITTING` |
+| `smtp.txt` | `SMTP_HEADER_INJECTION` |
+| `sql-jpa.txt` | `SQL_INJECTION_JPA` |
 | `trust-boundary-violation-*.txt` | `TRUST_BOUNDARY_VIOLATION` |
 | `xss-servlet.txt` | `XSS_SERVLET`, for `sendError` and `ServletOutputStream` |
 
