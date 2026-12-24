@@ -61,14 +61,14 @@
           <div class="row mb-3">
             <label class="col-form-label col-sm-4" for="${n}userName"><spring:message code="username"/></label>
             <div class="col-sm-8">
-              <input class="xform-control" type="text" id="${n}userName" name="userName" value="${ attemptedUsername }"/>
+              <input class="xform-control mw-100" type="text" id="${n}userName" name="userName" value="${ attemptedUsername }"/>
             </div>
            </div>
 
           <div class="row mb-3">
             <label class="col-form-label col-sm-4" for="${n}password"><spring:message code="password"/></label>
             <div class="col-sm-8">
-              <input class="xform-control" type="password" id="${n}password" name="password"/>
+              <input class="xform-control mw-100" type="password" id="${n}password" name="password"/>
             </div>
           </div>
 
