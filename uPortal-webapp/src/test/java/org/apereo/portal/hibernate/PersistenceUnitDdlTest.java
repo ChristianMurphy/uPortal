@@ -16,6 +16,7 @@ package org.apereo.portal.hibernate;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.fail;
 
 import java.io.IOException;
@@ -38,14 +39,17 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import javax.xml.parsers.SAXParserFactory;
 import org.apache.commons.io.IOUtils;
 import org.apereo.portal.hibernate.DelegatingHibernateIntegrator.HibernateConfiguration;
 import org.apereo.portal.tools.dbloader.TableXmlHandler;
+import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
@@ -127,7 +131,9 @@ public class PersistenceUnitDdlTest {
         final DriverManagerDataSource hsqldb =
                 new DriverManagerDataSource("jdbc:hsqldb:mem:ddl-" + database, "sa", "");
         hsqldb.setDriverClassName("org.hsqldb.jdbc.JDBCDriver");
-        final DataSource dataSource = productName == null ? hsqldb : reportingVendor(hsqldb);
+        final List<String> executed = new ArrayList<>();
+        final DataSource dataSource =
+                recording(productName == null ? hsqldb : reportingVendor(hsqldb), executed);
         if ("Oracle".equals(productName)) {
             createOracleSequenceView(hsqldb);
         }
@@ -158,6 +164,20 @@ public class PersistenceUnitDdlTest {
         try {
             for (final String persistenceUnit : PERSISTENCE_UNITS) {
                 factories.add(entityManagerFactory(persistenceUnit, dataSource));
+            }
+            assertEquals(
+                    "The portal must not change the schema when it starts",
+                    Collections.emptyList(),
+                    executed.stream()
+                            .filter(
+                                    sql ->
+                                            !sql.trim()
+                                                    .toLowerCase(Locale.ROOT)
+                                                    .startsWith("select"))
+                            .collect(Collectors.toList()));
+
+            for (final LocalContainerEntityManagerFactoryBean factory : factories) {
+                assertBulkChangesNeedNoTemporaryTable(factory);
             }
 
             for (final String persistenceUnit : PERSISTENCE_UNITS) {
@@ -331,6 +351,60 @@ public class PersistenceUnitDdlTest {
             }
         }
         fail(message.toString());
+    }
+
+    /**
+     * Hibernate changes entities that have several tables, in bulk, with a temporary table. On
+     * Oracle the portal doesn't create it (hibernate*.cfg.xml), so such a statement would fail.
+     */
+    private static void assertBulkChangesNeedNoTemporaryTable(
+            LocalContainerEntityManagerFactoryBean factory) {
+        final SessionFactoryImplementor sessionFactory =
+                factory.getObject().unwrap(SessionFactoryImplementor.class);
+        sessionFactory
+                .getMappingMetamodel()
+                .forEachEntityDescriptor(
+                        entity ->
+                                assertNull(
+                                        entity.getEntityName(),
+                                        entity.getSqmMultiTableMutationStrategy()));
+    }
+
+    /** Notes the SQL of every statement, also of one that HSQLDB refuses. */
+    private static DataSource recording(DataSource target, List<String> executed) {
+        return proxy(
+                DataSource.class,
+                target,
+                (method, result) ->
+                        method.getName().equals("getConnection")
+                                ? recordSql(Connection.class, result, executed)
+                                : result);
+    }
+
+    private static <T> T recordSql(Class<T> type, Object target, List<String> executed) {
+        final InvocationHandler handler =
+                (proxy, method, args) -> {
+                    if (args != null && args.length > 0 && args[0] instanceof String) {
+                        if (method.getName().startsWith("execute")
+                                || method.getName().startsWith("prepare")
+                                || method.getName().equals("addBatch")) {
+                            executed.add((String) args[0]);
+                        }
+                    }
+                    try {
+                        final Object result = method.invoke(target, args);
+                        return method.getName().equals("createStatement")
+                                ? recordSql(Statement.class, result, executed)
+                                : result;
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                };
+        return type.cast(
+                Proxy.newProxyInstance(
+                        PersistenceUnitDdlTest.class.getClassLoader(),
+                        new Class<?>[] {type},
+                        handler));
     }
 
     /**
