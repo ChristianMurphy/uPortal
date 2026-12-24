@@ -352,6 +352,12 @@ public class PortletDefinitionImpl implements IPortletDefinition {
         this.usersRated = usersRated;
     }
 
+    /** Makes the portlet one that nobody has rated, as after its creation. */
+    public void clearRating() {
+        this.rating = null;
+        this.usersRated = null;
+    }
+
     /* (non-Javadoc)
      * @see org.apereo.portal.om.portlet.IPortletDefinition#getPortletDefinitionId()
      */

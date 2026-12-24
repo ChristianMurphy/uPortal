@@ -279,4 +279,76 @@ public class JpaMarketplaceRatingDaoTest extends BasePortalJpaDaoTest {
                     }
                 });
     }
+
+    /** A portlet whose last rating is gone looks like one that was never rated. */
+    @Test
+    public void aggregationClearsAPortletWithoutRatings() {
+        rate("user1", "fname1", 5);
+        rate("user2", "fname2", 2);
+        aggregate();
+        assertRating("fname1", 5.0, 1);
+        assertRating("fname2", 2.0, 1);
+
+        this.execute(
+                () -> {
+                    marketplaceRatingDao.clearRatingsForPortlet(
+                            portletDefinitionDao.getPortletDefinitionByFname("fname1"));
+                    return null;
+                });
+        aggregate();
+
+        assertRating("fname1", null, 0);
+        assertRating("fname2", 2.0, 1);
+    }
+
+    /** The job runs often, and each write of a definition makes every server read it again. */
+    @Test
+    public void aggregationWritesOnlyChangedPortlets() {
+        rate("user2", "fname2", 2);
+        aggregate();
+        final List<?> versions = versions();
+
+        aggregate();
+
+        assertEquals(versions, versions());
+    }
+
+    private void rate(String user, String fname, int rating) {
+        this.execute(
+                () ->
+                        marketplaceRatingDao.createOrUpdateRating(
+                                rating,
+                                user,
+                                "review",
+                                portletDefinitionDao.getPortletDefinitionByFname(fname)));
+    }
+
+    private void aggregate() {
+        this.execute(
+                () -> {
+                    marketplaceRatingDao.aggregateMarketplaceRating();
+                    return null;
+                });
+    }
+
+    private void assertRating(String fname, Double rating, long usersRated) {
+        this.execute(
+                () -> {
+                    final IPortletDefinition portlet =
+                            portletDefinitionDao.getPortletDefinitionByFname(fname);
+                    assertEquals(fname, rating, portlet.getRating());
+                    assertEquals(fname, usersRated, (long) portlet.getUsersRated());
+                    return null;
+                });
+    }
+
+    private List<?> versions() {
+        return this.execute(
+                () ->
+                        getEntityManager()
+                                .createQuery(
+                                        "SELECT d.entityVersion FROM PortletDefinitionImpl d"
+                                                + " ORDER BY d.fname")
+                                .getResultList());
+    }
 }

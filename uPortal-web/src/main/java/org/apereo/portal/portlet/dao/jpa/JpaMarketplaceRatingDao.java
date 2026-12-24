@@ -288,6 +288,17 @@ public class JpaMarketplaceRatingDao extends BasePortalJpaDao
                 }
             }
         }
+
+        // The portlets whose last rating is gone. Not an UPDATE, which would drop all definitions
+        // from the cache at each run, also when there is nothing to change.
+        em.createQuery(
+                        "SELECT d FROM PortletDefinitionImpl d"
+                                + " WHERE (d.rating IS NOT NULL OR d.usersRated IS NOT NULL)"
+                                + "   AND NOT EXISTS (SELECT m.rating FROM MarketplaceRatingImpl m"
+                                + "     WHERE m.marketplaceRatingPK.portletDefinition = d)",
+                        PortletDefinitionImpl.class)
+                .getResultList()
+                .forEach(PortletDefinitionImpl::clearRating);
     }
 
     @Override
