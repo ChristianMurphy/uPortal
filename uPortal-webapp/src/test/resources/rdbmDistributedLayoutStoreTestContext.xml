@@ -128,7 +128,7 @@
         <constructor-arg value="org.apereo.portal.i18n.ILocaleStore" />
     </bean>
     <bean id="portletEntityDao" class="org.apereo.portal.spring.MockitoFactoryBean">
-        <qualifier value="transient" />
+        <qualifier value="persistence" />
         <constructor-arg value="org.apereo.portal.portlet.dao.IPortletEntityDao" />
     </bean>
     <bean id="portletEntityRegistry" class="org.apereo.portal.spring.MockitoFactoryBean">

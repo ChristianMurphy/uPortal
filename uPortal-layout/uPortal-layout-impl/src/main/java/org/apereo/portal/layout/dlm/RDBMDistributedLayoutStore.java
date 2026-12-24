@@ -43,6 +43,7 @@ import org.apereo.portal.jdbc.RDBMServices;
 import org.apereo.portal.layout.LayoutStructure;
 import org.apereo.portal.layout.StructureParameter;
 import org.apereo.portal.layout.StylesheetUserPreferencesImpl;
+import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.layout.om.IStylesheetDescriptor;
 import org.apereo.portal.layout.om.IStylesheetUserPreferences;
@@ -154,8 +155,12 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         this.portalDataHandlerService = portalDataHandlerService;
     }
 
+    /**
+     * The entities as they are stored. The "transient" DAO needs the layout of the user who sends
+     * the current request, and an export or import from the command line has no request.
+     */
     @Autowired
-    public void setPortletEntityDao(@Qualifier("transient") IPortletEntityDao portletEntityDao) {
+    public void setPortletEntityDao(@Qualifier("persistence") IPortletEntityDao portletEntityDao) {
         this.portletEntityDao = portletEntityDao;
     }
 
@@ -1224,6 +1229,13 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
 
             // Delete all portlet preferences for entities that were not imported
             for (final IPortletEntity portletEntity : oldPortletEntities) {
+                // An export can't have the preferences of a portlet that isn't in the layout
+                if (portletEntity
+                        .getLayoutNodeId()
+                        .startsWith(TransientUserLayoutManagerWrapper.SUBSCRIBE_PREFIX)) {
+                    continue;
+                }
+
                 portletEntity.setPortletPreferences(null);
 
                 if (portletEntityRegistry.shouldBePersisted(portletEntity)) {
