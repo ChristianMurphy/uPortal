@@ -840,6 +840,13 @@ value as a preference of the portlet definition, before or after the conversion.
 definition with `<webAppName>/uPortal</webAppName>` in place of `<isFramework>true</isFramework>`.
 Change it to the framework form first.
 
+Web components aren't counted as portlet executions. After the upgrade the report of portlet executions
+gets nothing new for them, and the total falls. In uPortal-start's data these are the fnames `favorites`,
+`popular-portlets`, `passwordmgr`, `reset-my-layout`, `background-preference`, `user-locales-selector`,
+`session-timeout`, `search` and `search-launcher`. The portal counts sign-ins and page views as before.
+If your portal uses Google Analytics, it no longer gets the page view `/portlet/<fname>` for these
+portlets. If it sends xAPI statements about portlets, they leave them out too.
+
 ## Favorites is a web component
 
 The Favorites channel (`favorites`) was the Favorites portlet. It is now a **Web Component**
