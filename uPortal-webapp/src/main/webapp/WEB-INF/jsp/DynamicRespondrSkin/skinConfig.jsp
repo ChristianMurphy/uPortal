@@ -137,7 +137,8 @@
             $(settings.portletSelector).find(".loadingMessage").removeClass("d-none");
         };
 
-        $('#${n}skinManagerConfig .cancelButton').on('click', exitConfigMode);
+        // This script is on the page twice, because the portlet also writes the form into the head
+        $('#${n}skinManagerConfig .cancelButton').off('click').on('click', exitConfigMode);
 
         $(settings.formSelector).on('submit', function (event) {
             showLoading();
