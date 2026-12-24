@@ -3264,6 +3264,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I764 | Sign-in | A browser without a session cookie that signs in through the address `/Login?userName=…` has its password checked twice, before and after the cookie check. With PBKDF2 each check takes about 0.2 s. 5.17 has the same order of filters. CAS isn't affected. | Open, low. |
 | MOD-I765 | Emergency alert | The portlet (NotificationPortlet, `jquery.notice.js`) sends a synchronous request while a page loads. Firefox drops a key that is pressed meanwhile. The Firefox run of landing 40 lost an Enter key in the search box that way. | Open, low. The fix belongs in NotificationPortlet. The browser test waits. |
 | MOD-I766 | Person attributes | When the cached attributes of a person expire, each portlet of a page that needs them reads the directory at the same moment. One read would be enough. Seen in a load test with 200 users. | Open, low. A Caffeine loading cache, or a lock per person, would share the read. |
+| MOD-I767 | Export | `dataExport` stopped with a NullPointerException at the permission set of a deleted group, and at the set of a user who isn't on the list of exported users. | **Fixed** in landing 42: the export writes a warning and no file for such a set. A group from Grouper or another outside source can be missing while that source is away. The export still stops there, and the message has the key of the group. |
+| MOD-I768 | Export | `export-group_membership.crn` still marks a group that it skips with a `cancel` attribute, which nothing reads. | Open, low. |
 
 ## Open questions
 

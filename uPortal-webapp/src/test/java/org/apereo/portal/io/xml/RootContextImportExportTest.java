@@ -21,6 +21,9 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -46,6 +49,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.RDBMEntityGroupStore;
+import org.apereo.portal.io.PropertiesFilesIsIncludedUser;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
@@ -61,6 +65,7 @@ import org.junit.BeforeClass;
 import org.junit.ClassRule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.core.NestedExceptionUtils;
@@ -318,6 +323,96 @@ public class RootContextImportExportTest {
             assertTrue(rows.next());
             assertEquals("local." + rows.getString("GROUP_ID"), rows.getString("PRINCIPAL_KEY"));
         }
+    }
+
+    /** An export of the set of a principal, into a new directory. */
+    private static boolean exportSet(File directory, String type, String principal) {
+        return context.getBean(IPortalDataHandlerService.class)
+                .exportData(
+                        "permission-set",
+                        "UP_GONE|"
+                                + type
+                                + "|"
+                                + principal
+                                + "|VIEW|"
+                                + (type.equals(GROUP) ? 3 : 2),
+                        directory);
+    }
+
+    private static void storeGone(int principalType, String principal) throws SQLException {
+        try (Statement statement = database.createStatement()) {
+            statement.execute(
+                    "INSERT INTO UP_PERMISSION (OWNER, PRINCIPAL_TYPE, PRINCIPAL_KEY, ACTIVITY,"
+                            + " TARGET, PERMISSION_TYPE) VALUES ('UP_GONE', "
+                            + principalType
+                            + ", '"
+                            + principal
+                            + "', 'VIEW', 'here', 'DENY')");
+        }
+    }
+
+    private static final String GROUP = IEntityGroup.class.getName();
+
+    @Test
+    public void theSetOfADeletedGroupIsNotExported() throws Exception {
+        final File directory = PORTAL_HOME.newFolder();
+        final Logger logger =
+                (Logger) LoggerFactory.getLogger("org.apereo.portal.io.export-permissions");
+        for (String group : Arrays.asList("local.99999", "pags.Gone")) {
+            storeGone(3, group);
+            final ListAppender<ILoggingEvent> log = new ListAppender<>();
+            log.start();
+            logger.addAppender(log);
+            try {
+                assertFalse(exportSet(directory, GROUP, group));
+            } finally {
+                logger.detachAppender(log);
+            }
+            assertEquals(1, log.list.size());
+            assertEquals(
+                    "The permission set of the group "
+                            + group
+                            + " (owner=UP_GONE, activity=VIEW) is not exported, because the group"
+                            + " was deleted.",
+                    log.list.get(0).getFormattedMessage());
+        }
+        assertEquals(0, directory.list().length);
+    }
+
+    /** Grouper gives no group while it's away, and the export must not lose the DENY then. */
+    @Test
+    public void theSetOfAGroupThatMayStillExistStopsTheExport() throws Exception {
+        final File directory = PORTAL_HOME.newFolder();
+        storeGone(3, "grouper.staff");
+
+        final RuntimeException failure =
+                assertThrows(
+                        RuntimeException.class, () -> exportSet(directory, GROUP, "grouper.staff"));
+
+        assertEquals(
+                "Can't export the permission set of the group grouper.staff (owner=UP_GONE,"
+                        + " activity=VIEW), because the group can't be found. Export it when the"
+                        + " source of the group answers, or remove the permissions if the group was"
+                        + " deleted.",
+                NestedExceptionUtils.getMostSpecificCause(failure).getMessage());
+        assertEquals(0, directory.list().length);
+    }
+
+    @Test
+    public void theSetOfAUserWhoIsNotIncludedIsNotExported() throws Exception {
+        final File directory = PORTAL_HOME.newFolder();
+        storeGone(2, "someone");
+
+        final PropertiesFilesIsIncludedUser included =
+                context.getBean(PropertiesFilesIsIncludedUser.class);
+        included.setUserNames(Collections.singleton("system"));
+        try {
+            assertFalse(exportSet(directory, IPerson.class.getName(), "someone"));
+        } finally {
+            included.setUserNames(Collections.singleton("*"));
+        }
+
+        assertEquals(0, directory.list().length);
     }
 
     /**

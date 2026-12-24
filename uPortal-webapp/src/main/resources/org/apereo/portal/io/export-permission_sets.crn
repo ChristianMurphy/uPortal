@@ -50,11 +50,19 @@
                     <choose>
                         <when test="${jexl(ENTITY_TYPE_NAME.equals('org.apereo.portal.groups.IEntityGroup'))}">
                             <with-attribute key="GROUP" value="${groovy(org.apereo.portal.services.GroupService.findGroup(PRINCIPAL_KEY))}">
-                                <!-- Check for group name == null (indicates an orphaned record) -->
                                 <choose>
-                                    <when test="${jexl(GROUP.getName() == null)}">
-                                        <log logger-name="org.apereo.portal.io.export-permissions" level="warn">Permission principal references a deleted group;  removing orphaned reference.</log>
-                                        <append-node node="${attributeNode(cancel=true)}"/>
+                                    <when test="${groovy(GROUP == null || GROUP.getName() == null)}">
+                                        <groovy>
+                                            <script>
+                                                if (!org.apereo.portal.io.MissingGroup.isDeleted(PRINCIPAL_KEY)) {
+                                                    throw new IllegalStateException("Can't export the permission set of the group " + PRINCIPAL_KEY
+                                                            + " (owner=" + OWNER + ", activity=" + ACTIVITY + "), because the group can't be found."
+                                                            + " Export it when the source of the group answers, or remove the permissions if the"
+                                                            + " group was deleted.")
+                                                }
+                                            </script>
+                                        </groovy>
+                                        <log logger-name="org.apereo.portal.io.export-permissions" level="warn">The permission set of the group ${PRINCIPAL_KEY} (owner=${OWNER}, activity=${ACTIVITY}) is not exported, because the group was deleted.</log>
                                     </when>
                                     <otherwise>
                                         <!-- All is well... -->
@@ -79,7 +87,6 @@
                                     </when>
                                     <otherwise>
                                         <log logger-name="org.apereo.portal.io.export-permission_sets" level="warn">user, ${USER_NAME}: Not on included user list, skipping permission export</log>
-                                        <append-node node="${attributeNode(cancel=true)}"/>
                                     </otherwise>
                                 </choose>
                             </with-attribute>
@@ -148,7 +155,12 @@
                         </subtasks>
                     </sql-query>
 
-                    <return value="${Attributes.NODE}"/>
+                    <!-- Without a principal, a deleted group or a user who isn't included, there is no file -->
+                    <choose>
+                        <when test="${groovy(Attributes.NODE.element('principal') != null)}">
+                            <return value="${Attributes.NODE}"/>
+                        </when>
+                    </choose>
                 </subtasks>
             </with>
         </subtasks>
