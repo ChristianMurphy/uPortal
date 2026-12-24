@@ -28,7 +28,6 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportResource;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.core.io.ClassPathResource;
@@ -152,7 +151,8 @@ public class EventFlushScheduleTest {
         return count;
     }
 
-    @Configuration
+    // No @Configuration: the component scan in applicationContext.xml would find this class in the
+    // other tests, and load schedulerContext.xml twice
     @ImportResource("classpath:properties/contexts/schedulerContext.xml")
     static class Config {
         @Bean
