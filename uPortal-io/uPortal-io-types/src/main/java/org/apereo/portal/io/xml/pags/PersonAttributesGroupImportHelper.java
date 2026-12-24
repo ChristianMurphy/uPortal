@@ -123,14 +123,8 @@ public class PersonAttributesGroupImportHelper {
                 personAttributesGroupDefinitionDao.getPersonAttributesGroupDefinitionByName(
                         groupName);
         IPersonAttributesGroupDefinition group = groups.iterator().next();
-        Set<IPersonAttributesGroupTestGroupDefinition> testGroups = group.getTestGroups();
-        // Disconnect the test groups
+        // The mapping deletes the test groups that are no longer in the set, and their tests
         group.setTestGroups(new HashSet<IPersonAttributesGroupTestGroupDefinition>());
         personAttributesGroupDefinitionDao.updatePersonAttributesGroupDefinition(group);
-        // Cascade the test group delete to the tests
-        for (IPersonAttributesGroupTestGroupDefinition testGroup : testGroups) {
-            personAttributesGroupTestGroupDefinitionDao
-                    .deletePersonAttributesGroupTestGroupDefinition(testGroup);
-        }
     }
 }
