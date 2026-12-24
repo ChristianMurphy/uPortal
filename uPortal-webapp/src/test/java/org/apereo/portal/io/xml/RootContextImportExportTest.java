@@ -407,6 +407,69 @@ public class RootContextImportExportTest {
                 context.getBean(IPortletTypeRegistry.class).getPortletType(name).getId());
     }
 
+    /**
+     * The entity type import adds a type that is not registered yet, and leaves an already
+     * registered one alone: it adds missing types only. So the first import writes the description,
+     * and a second import of the same class with another description does not change it.
+     */
+    @Test
+    public void anEntityTypeImportAddsAMissingTypeAndLeavesAnExistingOne() throws Exception {
+        final String className = "org.apereo.portal.security.provider.PersonImpl";
+        importData(entityType(className, "FirstEntityDescription"));
+        final String afterFirst = exportToFile("entity-type", className);
+        assertTrue(afterFirst, afterFirst.contains("FirstEntityDescription"));
+
+        importData(entityType(className, "SecondEntityDescription"));
+        final String afterSecond = exportToFile("entity-type", className);
+        assertTrue(afterSecond, afterSecond.contains("FirstEntityDescription"));
+        assertFalse(afterSecond, afterSecond.contains("SecondEntityDescription"));
+    }
+
+    private static String entityType(String className, String descName) {
+        return "<entity-type"
+                + " script=\"classpath://org/jasig/portal/io/import-entity-type_v3-2.crn\"><name>"
+                + className
+                + "</name><desc-name>"
+                + descName
+                + "</desc-name></entity-type>";
+    }
+
+    /**
+     * A permission for one target goes in as a grant and is exported, a second import flips that
+     * target to deny, and the first file imported again puts the grant back. The import adds
+     * targets rather than replacing the set, but it does replace a target's grant or deny, which is
+     * what this checks.
+     */
+    @Test
+    public void aPermissionSetExportedFileReimports() throws Exception {
+        importData(permissionSet("admin", "ROUND_TRIP_ACTIVITY", "round-trip-target", "GRANT"));
+        final String id =
+                "UP_SYSTEM|org.apereo.portal.security.IPerson|admin|ROUND_TRIP_ACTIVITY|2";
+        exportedFileReimports(
+                "permission-set",
+                id,
+                permissionSet("admin", "ROUND_TRIP_ACTIVITY", "round-trip-target", "DENY"),
+                "GRANT",
+                "DENY");
+    }
+
+    private static String permissionSet(
+            String principal, String activity, String target, String permissionType) {
+        return "<permission-set"
+                + " script=\"classpath://org/apereo/portal/io/import-permission_set_v5-0.crn\">"
+                + "<owner>UP_SYSTEM</owner>"
+                + "<principal-type>org.apereo.portal.security.IPerson</principal-type>"
+                + "<principal><literal>"
+                + principal
+                + "</literal></principal><activity>"
+                + activity
+                + "</activity><target permission-type=\""
+                + permissionType
+                + "\"><literal>"
+                + target
+                + "</literal></target></permission-set>";
+    }
+
     private static String portletType(String name, String uri) {
         return "<portlet-type xmlns=\"https://source.jasig.org/schemas/uportal/io/portlet-type\""
                 + " version=\"4.0\"><name>"
