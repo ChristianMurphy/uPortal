@@ -417,6 +417,9 @@ If your overlay replaces `mvcServletContext.xml`, take over the bean `permission
   session. The upload of attachments in Simple Content is such a servlet, and answers 500.
 * A guest's choice of language now lasts for the session. In 5.17 it lasted for one page only.
 * The portal's session cookie is `SESSION`. Code that looks for `JSESSIONID` doesn't find it.
+* When one browser sends another layout change within about 50 ms, such as a second tab, only one of
+  them is kept, although both are answered as saved. With sessions in Tomcat, they wait for each other
+  and both are kept.
 
 ### Logging
 
