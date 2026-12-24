@@ -29,10 +29,12 @@
  +-->
 <beans xmlns="http://www.springframework.org/schema/beans" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xmlns:aop="http://www.springframework.org/schema/aop"
+    xmlns:tx="http://www.springframework.org/schema/tx"
     xmlns:context="http://www.springframework.org/schema/context"
     xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans-3.1.xsd
                         http://www.springframework.org/schema/aop http://www.springframework.org/schema/aop/spring-aop-3.1.xsd
-                        http://www.springframework.org/schema/context http://www.springframework.org/schema/context/spring-context-3.1.xsd">
+                        http://www.springframework.org/schema/context http://www.springframework.org/schema/context/spring-context-3.1.xsd
+                        http://www.springframework.org/schema/tx http://www.springframework.org/schema/tx/spring-tx-3.1.xsd">
 
     <!-- @Autowired, @Value, @Resource, @PostConstruct and @PersistenceContext, as the test runner
          (and the portal's component scanning) enables them -->
@@ -150,19 +152,7 @@
     <bean class="org.apereo.portal.hibernate.HibernateConfigurationAwareInjector" />
     <bean class="org.apereo.portal.jpa.OpenEntityManagerAspect" />
 
-    <!-- As sharedJpaTestContext.xml: <tx:annotation-driven/> with uPortal's transaction interceptor -->
-    <bean id="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource#0"
-            class="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource"/>
-    <bean id="org.springframework.transaction.interceptor.TransactionInterceptor#0"
-            class="org.apereo.portal.spring.tx.DialectAwareTransactionInterceptor">
-        <property name="transactionAttributeSource" ref="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource#0" />
-        <property name="transactionManagerBeanName" value="transactionManager" />
-    </bean>
-    <bean id="org.springframework.transaction.config.internalTransactionAdvisor"
-            class="org.springframework.transaction.interceptor.BeanFactoryTransactionAttributeSourceAdvisor">
-        <property name="transactionAttributeSource" ref="org.springframework.transaction.annotation.AnnotationTransactionAttributeSource#0" />
-        <property name="adviceBeanName" value="org.springframework.transaction.interceptor.TransactionInterceptor#0" />
-    </bean>
+    <tx:annotation-driven/>
     <aop:aspectj-autoproxy/>
 
 

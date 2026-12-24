@@ -333,7 +333,11 @@ tasks.withType(JavaCompile).configureEach {
 
 * `org.apereo.portal.spring.tx.TransactionManagerCachingTransactionInterceptor` is removed,
   because Spring caches the transaction managers itself. If your code or Spring XML uses it, use
-  Spring's `TransactionInterceptor`, or `DialectAwareTransactionInterceptor`, which stays.
+  Spring's `TransactionInterceptor`.
+* `org.apereo.portal.spring.tx.DialectAwareTransactionInterceptor` and its annotation
+  `DialectAwareTransactional` are removed. `persistenceContext.xml` has `<tx:annotation-driven/>` in
+  place of the interceptor. On PostgreSQL the portlet definitions and entities are now read without
+  a transaction, as on the other databases.
 * `BaseStatisticsReportController.getBaseAggregationDao()` returns
   `BaseAggregationDao<? extends T, K>`. A subclass that returns `BaseAggregationDao<T, K>` still
   compiles.
@@ -465,8 +469,6 @@ the same without a deployment. Neither looks for the other old names in the tabl
   request and `isRequestedSessionIdFromUrl`. A portlet that calls one fails with
   `NoSuchMethodError`. Use `encodeURL`, `encodeRedirectURL`, `setStatus(int)` or `sendError`,
   `getServletContext().getRealPath` and `isRequestedSessionIdFromURL`.
-* A subclass of `DialectAwareTransactionInterceptor` overrides
-  `determineTransactionManager(TransactionAttribute, Class)`.
 * **CC/PP is gone.** The API (`javax.ccpp`) has no Jakarta release. If you added a CC/PP library, remove
   it. The request attribute `PortletRequest.CCPP_PROFILE` is always null, as it was without a library.
   `CCPPProfileService` is gone from Pluto's container API, and `cCPPProfileService` from the
