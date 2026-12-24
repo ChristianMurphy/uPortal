@@ -113,7 +113,7 @@ public class ResetMyLayoutRESTControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("{\"userName\":\"student\"}", true));
 
-        verify(userLayoutHelper, never()).resetUserLayout(any());
+        verify(userLayoutHelper, never()).resetUserLayoutAllProfiles(any());
     }
 
     @Test
@@ -125,7 +125,7 @@ public class ResetMyLayoutRESTControllerTest {
 
         final ArgumentCaptor<IPersonAttributes> reset =
                 ArgumentCaptor.forClass(IPersonAttributes.class);
-        verify(userLayoutHelper).resetUserLayout(reset.capture());
+        verify(userLayoutHelper).resetUserLayoutAllProfiles(reset.capture());
         assertEquals("student", reset.getValue().getName());
         assertEquals("student", reset.getValue().getAttributeValue(IPerson.USERNAME));
     }
@@ -142,7 +142,7 @@ public class ResetMyLayoutRESTControllerTest {
 
         final ArgumentCaptor<IPersonAttributes> reset =
                 ArgumentCaptor.forClass(IPersonAttributes.class);
-        verify(userLayoutHelper).resetUserLayout(reset.capture());
+        verify(userLayoutHelper).resetUserLayoutAllProfiles(reset.capture());
         assertEquals("student", reset.getValue().getName());
     }
 
@@ -152,7 +152,7 @@ public class ResetMyLayoutRESTControllerTest {
         mockMvc.perform(api(post("/uPortal" + URI)).header(csrfToken.getHeaderName(), "forged"))
                 .andExpect(status().isForbidden());
 
-        verify(userLayoutHelper, never()).resetUserLayout(any());
+        verify(userLayoutHelper, never()).resetUserLayoutAllProfiles(any());
     }
 
     @Test
@@ -162,7 +162,7 @@ public class ResetMyLayoutRESTControllerTest {
                                 .header("Authorization", "Bearer eyJhbGciOiJIUzUxMiJ9.e30.sig"))
                 .andExpect(status().isOk());
 
-        verify(userLayoutHelper).resetUserLayout(any());
+        verify(userLayoutHelper).resetUserLayoutAllProfiles(any());
     }
 
     @Test
@@ -179,7 +179,7 @@ public class ResetMyLayoutRESTControllerTest {
                                         true));
         mockMvc.perform(withCsrf(post("/uPortal" + URI))).andExpect(status().isUnauthorized());
 
-        verify(userLayoutHelper, never()).resetUserLayout(any());
+        verify(userLayoutHelper, never()).resetUserLayoutAllProfiles(any());
     }
 
     @Test
@@ -189,6 +189,6 @@ public class ResetMyLayoutRESTControllerTest {
         mockMvc.perform(api(get("/uPortal" + URI))).andExpect(status().isUnauthorized());
         mockMvc.perform(withCsrf(post("/uPortal" + URI))).andExpect(status().isUnauthorized());
 
-        verify(userLayoutHelper, never()).resetUserLayout(any());
+        verify(userLayoutHelper, never()).resetUserLayoutAllProfiles(any());
     }
 }

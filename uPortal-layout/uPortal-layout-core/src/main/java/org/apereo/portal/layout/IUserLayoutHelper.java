@@ -23,7 +23,8 @@ import org.apereo.services.persondir.IPersonAttributes;
 public interface IUserLayoutHelper {
 
     /**
-     * Reset the user layout for the {@link IPersonAttributes} argument.
+     * Reset the user layout for the {@link IPersonAttributes} argument, in the "default" profile
+     * only. A user who signs in with another profile keeps the layout.
      *
      * @param person
      */

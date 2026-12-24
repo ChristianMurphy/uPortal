@@ -196,7 +196,7 @@ public class UserController {
             // The portal makes a user's layout when they sign in for the first time
             Notice.warning(redirectAttributes, "admin.user-manager.no-layout", name);
         } else {
-            userLayoutHelper.resetUserLayout(
+            userLayoutHelper.resetUserLayoutAllProfiles(
                     new NamedPersonImpl(name, Map.of(IPerson.USERNAME, List.of(name))));
             Notice.success(redirectAttributes, "layout.for.name.has.been.reset", name);
         }

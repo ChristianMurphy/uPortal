@@ -929,7 +929,9 @@ The Reset My Layout channel (`reset-my-layout`) was the ResetMyLayout portlet, a
 It is now a **Web Component** channel that renders `<up-reset-my-layout>`. The element reads the
 signed-in user's name from `GET /api/v6-0/layout/reset` and resets that user's layout with
 `POST /api/v6-0/layout/reset`. The request contains no user name or ID. The API resets only the
-layout of the session's user, and guests get 401. Users see the same steps and text. The first
+layout of the session's user, and guests get 401. It resets all profiles of the user, because they
+share one layout. The portlet reset the `default` profile only, and changed nothing for a user of
+another one. Users see the same steps and text. The first
 step explains the reset and offers Reset Now. The confirmation shows the user's name, with Reset
 Layout and Cancel. After the reset, the channel says Success and offers Continue. Every session
 of the user shows the default layout at its next page load, the page that reset included. The

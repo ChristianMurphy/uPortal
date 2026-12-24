@@ -302,7 +302,7 @@ public class UserControllerTest {
 
         final ArgumentCaptor<IPersonAttributes> person =
                 ArgumentCaptor.forClass(IPersonAttributes.class);
-        verify(users.userLayoutHelper).resetUserLayout(person.capture());
+        verify(users.userLayoutHelper).resetUserLayoutAllProfiles(person.capture());
         assertEquals(LEE, person.getValue().getName());
         assertEquals(LEE, person.getValue().getAttributeValue(IPerson.USERNAME));
         assertEquals(

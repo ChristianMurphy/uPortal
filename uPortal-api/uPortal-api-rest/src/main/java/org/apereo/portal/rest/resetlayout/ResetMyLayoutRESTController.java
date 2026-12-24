@@ -36,10 +36,10 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  *   <li>{@code GET /api/v6-0/layout/reset}: {@code {"userName": "student"}}, the user whose layout
  *       a reset would act on, for the confirmation step.
- *   <li>{@code POST /api/v6-0/layout/reset}: resets that layout the way the Reset My Layout flow
- *       did ({@link IUserLayoutHelper#resetUserLayout}: the default profile goes back to the
+ *   <li>{@code POST /api/v6-0/layout/reset}: resets that layout ({@link
+ *       IUserLayoutHelper#resetUserLayoutAllProfiles}: every profile of the user goes back to the
  *       default layout, and the user's structure and theme preferences are deleted), and answers
- *       the same body. The user sees the default layout from their next sign-in on.
+ *       the same body.
  * </ul>
  *
  * <p>The request names no user: the layout is always the one of the portal session's user. Guests
@@ -76,7 +76,7 @@ public class ResetMyLayoutRESTController {
         if (person == null) {
             return refuseGuest();
         }
-        userLayoutHelper.resetUserLayout(
+        userLayoutHelper.resetUserLayoutAllProfiles(
                 new NamedPersonImpl(person.getUserName(), person.getAttributeMap()));
         return answer(person);
     }
