@@ -17,6 +17,7 @@ package org.apereo.portal.concurrency.caching;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.Serializable;
 import java.lang.annotation.AnnotationFormatError;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import javax.management.InstanceAlreadyExistsException;
@@ -26,6 +27,7 @@ import javax.management.NotCompliantMBeanException;
 import javax.management.ObjectName;
 import org.apereo.portal.url.IPortalRequestUtils;
 import org.apereo.portal.utils.ConcurrentMapUtils;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.cache.CacheKey;
 import org.apereo.portal.utils.web.PortalWebUtils;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -104,6 +106,10 @@ public class RequestCacheAspect implements InitializingBean {
         final ConcurrentMap<CacheKey, Object> cache =
                 PortalWebUtils.getMapRequestAttribute(currentPortalRequest, CACHE_MAP);
         Object result = cache.get(cacheKey);
+        if (result instanceof IncompleteResult) {
+            SourceFailures.repeat(((IncompleteResult) result).failedSources);
+            result = ((IncompleteResult) result).result;
+        }
 
         // Return null if placeholder was cached
         if (requestCache.cacheNull() && result == NULL_PLACEHOLDER) {
@@ -130,7 +136,7 @@ public class RequestCacheAspect implements InitializingBean {
             return result;
         }
 
-        try {
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
             // Execute the annotated method
             result = pjp.proceed();
             final long time = System.nanoTime() - start;
@@ -139,11 +145,11 @@ public class RequestCacheAspect implements InitializingBean {
 
             if (result != null) {
                 // Cache the not-null result
-                cache.put(cacheKey, result);
+                cache.put(cacheKey, withFailures(result, failures));
                 logger.debug("Cached result for invocation of: {}", cacheKey);
             } else if (requestCache.cacheNull()) {
                 // If caching nulls cache the placeholder
-                cache.put(cacheKey, NULL_PLACEHOLDER);
+                cache.put(cacheKey, withFailures(NULL_PLACEHOLDER, failures));
                 logger.debug("Cached null for invocation of: {}", cacheKey);
             }
 
@@ -158,6 +164,21 @@ public class RequestCacheAspect implements InitializingBean {
                 logger.debug("Cached exception for invocation of: {}", cacheKey);
             }
             throw t;
+        }
+    }
+
+    private static Object withFailures(Object result, SourceFailures.Recorder failures) {
+        return failures.isEmpty() ? result : new IncompleteResult(result, failures.getSources());
+    }
+
+    /** A result that was given while a source didn't answer. A hit has to note that again. */
+    private static final class IncompleteResult {
+        private final Object result;
+        private final Set<String> failedSources;
+
+        private IncompleteResult(Object result, Set<String> failedSources) {
+            this.result = result;
+            this.failedSources = failedSources;
         }
     }
 

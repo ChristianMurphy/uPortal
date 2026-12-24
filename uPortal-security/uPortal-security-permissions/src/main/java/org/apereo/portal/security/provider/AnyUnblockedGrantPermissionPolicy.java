@@ -31,6 +31,7 @@ import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPermissionPolicy;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.cache.CacheKey;
 import org.apereo.portal.utils.cache.CacheLookup;
 import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
@@ -253,10 +254,16 @@ public class AnyUnblockedGrantPermissionPolicy implements IPermissionPolicy {
         if (cached.isPresent()) {
             return cached.get();
         }
-        final boolean answer =
-                hasUnblockedPathToGrant(service, principal, owner, activity, target, seenGroups);
-        DecisionCacheMarker.put(hasUnblockedGrantCache, cacheKey, marker, answer);
-        return answer;
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final boolean answer =
+                    hasUnblockedPathToGrant(
+                            service, principal, owner, activity, target, seenGroups);
+            // If a source of groups didn't answer, the next check asks again
+            if (failures.isEmpty()) {
+                DecisionCacheMarker.put(hasUnblockedGrantCache, cacheKey, marker, answer);
+            }
+            return answer;
+        }
     }
 
     /**

@@ -57,6 +57,7 @@ import org.apereo.portal.services.EntityCachingService;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
 import org.apereo.portal.spring.locator.PortletCategoryRegistryLocator;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.Tuple;
 import org.apereo.portal.utils.cache.CacheFactory;
 import org.apereo.portal.utils.cache.CacheKey;
@@ -586,6 +587,23 @@ public class AuthorizationImpl implements IAuthorizationService {
             return cachedResult.get();
         }
 
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final boolean result =
+                    this.computePrincipalHasPermission(principal, owner, activity, target, policy);
+            // If a source of groups didn't answer, the next check asks again
+            if (failures.isEmpty()) {
+                DecisionCacheMarker.put(this.doesPrincipalHavePermissionCache, key, marker, result);
+            }
+            return result;
+        }
+    }
+
+    private boolean computePrincipalHasPermission(
+            IAuthorizationPrincipal principal,
+            String owner,
+            String activity,
+            String target,
+            IPermissionPolicy policy) {
         boolean result = false; // fail closed
 
         /*
@@ -643,8 +661,6 @@ public class AuthorizationImpl implements IAuthorizationService {
                             IPermission.ALL_TARGET,
                             policy);
         }
-
-        DecisionCacheMarker.put(this.doesPrincipalHavePermissionCache, key, marker, result);
 
         return result;
     }
