@@ -2034,6 +2034,17 @@ of your own needs both timeouts in its `baseEnvironmentProperties`.
 `ldap.defaultLdapContext.pool` properties keep their names and defaults. If your overlay has its own
 `ldapContext.xml`, it keeps the old pool and no limits until you copy these beans.
 
+## The cookie check of `/Login` keeps the address
+
+A browser without a session cookie goes from `/Login` to `/api/cookiecheck` and back. The query string of
+`/Login` now travels in the address of the check. In 5.x the session held it, and a browser that opened
+several tabs at once could end on an empty page or on the page of another tab.
+
+The session attribute `COOKIE_CHECK_REFERER` and the constant
+`RemoteCookieCheckFilter.REFERER_ATTRIBUTE` are gone. The check always returns to `/Login`, the only
+address that `web.xml` maps the filter to. If your own `web.xml` maps it to other addresses, remove those
+mappings.
+
 ## uPortal-start signs users in locally; CAS is opt-in
 
 uPortal-start no longer deploys a CAS 3.6 server (`overlays/cas`) into the portal's Tomcat.
