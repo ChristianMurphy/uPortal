@@ -28,6 +28,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.apache.commons.lang.Validate;
+import org.apereo.portal.IUserDataRemover;
 import org.apereo.portal.jpa.BasePortalJpaDao;
 import org.apereo.portal.jpa.OpenEntityManager;
 import org.apereo.portal.portlet.dao.IMarketplaceRatingDao;
@@ -42,7 +43,8 @@ import org.springframework.stereotype.Repository;
 
 @Repository("marketplaceRatingDAO")
 @Qualifier("persistence")
-public class JpaMarketplaceRatingDao extends BasePortalJpaDao implements IMarketplaceRatingDao {
+public class JpaMarketplaceRatingDao extends BasePortalJpaDao
+        implements IMarketplaceRatingDao, IUserDataRemover {
 
     private static final String CLEAR_RATINGS_JPQL =
             "DELETE FROM MarketplaceRatingImpl m "
@@ -286,6 +288,17 @@ public class JpaMarketplaceRatingDao extends BasePortalJpaDao implements IMarket
                 }
             }
         }
+    }
+
+    @Override
+    @PortalTransactional
+    public void removeUserData(String userName) {
+        getEntityManager()
+                .createQuery(
+                        "DELETE FROM MarketplaceRatingImpl m"
+                                + " WHERE m.marketplaceRatingPK.userName = :userName")
+                .setParameter("userName", userName)
+                .executeUpdate();
     }
 
     /**

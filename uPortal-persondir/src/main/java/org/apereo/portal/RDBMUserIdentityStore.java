@@ -72,6 +72,25 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
             "org.apereo.portal.RDBMUserIdentityStore.userLockCache";
     private static final String PROFILE_TABLE = "UP_USER_PROFILE";
 
+    /**
+     * The target of a permission is a user's name only for the activities whose targets are people.
+     * For another activity the same text can be the name of an attribute, for example.
+     */
+    private static final String DELETE_PERMISSIONS_ON_USER =
+            "DELETE FROM UP_PERMISSION WHERE TARGET=? AND EXISTS ("
+                    + "SELECT 1 FROM UP_PERMISSION_ACTIVITY A, UP_PERMISSION_OWNER O "
+                    + "WHERE A.OWNER_ID = O.OWNER_ID "
+                    + "  AND O.OWNER_FNAME = UP_PERMISSION.OWNER "
+                    + "  AND A.ACTIVITY_FNAME = UP_PERMISSION.ACTIVITY "
+                    + "  AND A.OWNER_TARGET_PROVIDER IN "
+                    + "      ('peopleAndGroupsTargetProvider', 'allEntitiesTargetProvider'))";
+
+    /**
+     * The target of a permission has no type. These are the services of compositeGroupServices.xml.
+     */
+    private static final Pattern GROUP_KEY =
+            Pattern.compile("(local|pags|ldap|filesystem|smartldap|grouper)\\..+");
+
     private static final String USERNAME_VALIDATOR_REGEX = "^[^\\s]{1,100}$";
     private static final Pattern USERNAME_VALIDATOR_PATTERN =
             Pattern.compile(USERNAME_VALIDATOR_REGEX);
@@ -90,6 +109,7 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     private ILocalAccountDao localAccountDao;
     private Cache userLockCache;
     private IAuthorizationService authorizationService;
+    private List<IUserDataRemover> userDataRemovers = List.of();
 
     @Autowired
     public void setPortletEntityDao(@Qualifier("persistence") IPortletEntityDao portletEntityDao) {
@@ -111,6 +131,12 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     @Autowired
     public void setAuthorizationService(@Lazy IAuthorizationService authorizationService) {
         this.authorizationService = authorizationService;
+    }
+
+    /** Lazy, because these beans may need this one. */
+    @Autowired(required = false)
+    public void setUserDataRemovers(@Lazy List<IUserDataRemover> userDataRemovers) {
+        this.userDataRemovers = userDataRemovers;
     }
 
     @Autowired
@@ -186,6 +212,14 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                                 "DELETE FROM UP_PERMISSION WHERE PRINCIPAL_KEY=? AND PRINCIPAL_TYPE=?",
                                 userName,
                                 type);
+                        if (GROUP_KEY.matcher(userName).matches()) {
+                            log.warn(
+                                    "Kept the permissions on "
+                                            + userName
+                                            + ", which may be a group");
+                        } else {
+                            jdbcOperations.update(DELETE_PERMISSIONS_ON_USER, userName);
+                        }
 
                         final List<String> groupIds =
                                 jdbcOperations.queryForList(
@@ -237,6 +271,10 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                                 stylesheetUserPreferences) {
                             stylesheetUserPreferencesDao.deleteStylesheetUserPreferences(
                                     stylesheetUserPreference);
+                        }
+
+                        for (final IUserDataRemover remover : userDataRemovers) {
+                            remover.removeUserData(userName);
                         }
 
                         final ILocalAccountPerson person = localAccountDao.getPerson(userName);

@@ -29,6 +29,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apereo.portal.RDBMUserIdentityStore;
+import org.apereo.portal.RemovalOfAUserTest;
 import org.apereo.portal.io.xml.crn.CernunnosDataImporter;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.permission.IPermissionActivity;
@@ -128,6 +129,8 @@ public class PermissionWritesOutsideTheServiceTest {
                 "CREATE TABLE UP_PERMISSION (OWNER VARCHAR(255), PRINCIPAL_TYPE INTEGER,"
                         + " PRINCIPAL_KEY VARCHAR(255), ACTIVITY VARCHAR(255), TARGET VARCHAR(255),"
                         + " PERMISSION_TYPE VARCHAR(255))");
+        jdbc.execute(RemovalOfAUserTest.PERMISSION_OWNER_TABLE);
+        jdbc.execute(RemovalOfAUserTest.PERMISSION_ACTIVITY_TABLE);
         jdbc.execute("CREATE TABLE UP_USER (USER_ID INTEGER, USER_NAME VARCHAR(100))");
         jdbc.execute("CREATE TABLE UP_GROUP (GROUP_ID INTEGER, ENTITY_TYPE_ID INTEGER)");
         jdbc.execute(

@@ -42,6 +42,8 @@
     <bean id="tenantDao" class="org.apereo.portal.tenants.JpaTenantDao" />
     <bean id="versionDao" class="org.apereo.portal.version.dao.jpa.JpaVersionDao" />
     <bean id="marketplaceRatingDAO" class="org.apereo.portal.portlet.dao.jpa.JpaMarketplaceRatingDao"/>
+    <bean id="profileSelectionDao" class="org.apereo.portal.layout.profile.dao.jpa.ProfileSelectionDaoImpl"/>
+    <bean id="portletListDao" class="org.apereo.portal.dao.portletlist.jpa.PortletListDao"/>
     <bean id="authDao" class="org.apereo.portal.jgroups.auth.JdbcAuthDao">
         <property name="jdbcOperations" ref="jdbcOperations" />
     </bean>

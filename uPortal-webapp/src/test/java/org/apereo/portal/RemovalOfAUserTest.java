@@ -15,7 +15,10 @@
 package org.apereo.portal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
@@ -39,6 +42,12 @@ public class RemovalOfAUserTest {
     private static final String STUDENT = "student";
     private static final String STAFF = "staff";
 
+    public static final String PERMISSION_OWNER_TABLE =
+            "CREATE TABLE UP_PERMISSION_OWNER (OWNER_ID BIGINT, OWNER_FNAME VARCHAR(128))";
+    public static final String PERMISSION_ACTIVITY_TABLE =
+            "CREATE TABLE UP_PERMISSION_ACTIVITY (OWNER_ID BIGINT, ACTIVITY_FNAME VARCHAR(128),"
+                    + " OWNER_TARGET_PROVIDER VARCHAR(255))";
+
     private EmbeddedDatabase dataSource;
     private JdbcTemplate jdbc;
     private RDBMUserIdentityStore identityStore;
@@ -55,7 +64,10 @@ public class RemovalOfAUserTest {
         jdbc.execute(
                 "CREATE TABLE UP_ENTITY_TYPE (ENTITY_TYPE_ID INTEGER, ENTITY_TYPE_NAME VARCHAR(255))");
         jdbc.execute(
-                "CREATE TABLE UP_PERMISSION (PRINCIPAL_TYPE INTEGER, PRINCIPAL_KEY VARCHAR(255))");
+                "CREATE TABLE UP_PERMISSION (PRINCIPAL_TYPE INTEGER, PRINCIPAL_KEY VARCHAR(255),"
+                        + " OWNER VARCHAR(255), ACTIVITY VARCHAR(255), TARGET VARCHAR(255))");
+        jdbc.execute(PERMISSION_OWNER_TABLE);
+        jdbc.execute(PERMISSION_ACTIVITY_TABLE);
         jdbc.execute("CREATE TABLE UP_USER (USER_ID INTEGER, USER_NAME VARCHAR(100))");
         jdbc.execute("CREATE TABLE UP_GROUP (GROUP_ID VARCHAR(240), ENTITY_TYPE_ID INTEGER)");
         jdbc.execute(
@@ -122,6 +134,97 @@ public class RemovalOfAUserTest {
         assertEquals(
                 List.of("T"),
                 jdbc.queryForList("SELECT MEMBER_IS_GROUP FROM UP_GROUP_MEMBERSHIP", String.class));
+    }
+
+    @Test
+    public void leavesNoPermissionOnTheUser() {
+        jdbc.update("INSERT INTO UP_PERMISSION_OWNER VALUES (1, 'UP_USERS')");
+        for (final String activity : List.of("EDIT_USER", "VIEW_USER_ATTRIBUTE")) {
+            jdbc.update(
+                    "INSERT INTO UP_PERMISSION_ACTIVITY VALUES (1, ?, ?)",
+                    activity,
+                    activity.equals("EDIT_USER")
+                            ? "peopleAndGroupsTargetProvider"
+                            : "userAttributesTargetProvider");
+            for (final String target : List.of(STUDENT, STAFF)) {
+                jdbc.update(
+                        "INSERT INTO UP_PERMISSION VALUES (2, 'helpdesk', 'UP_USERS', ?, ?)",
+                        activity,
+                        target);
+            }
+        }
+
+        identityStore.removePortalUID(STUDENT);
+
+        // An attribute can have the name of a user
+        assertEquals(
+                List.of(
+                        "EDIT_USER staff",
+                        "VIEW_USER_ATTRIBUTE staff",
+                        "VIEW_USER_ATTRIBUTE student"),
+                jdbc.queryForList(
+                        "SELECT ACTIVITY || ' ' || TARGET FROM UP_PERMISSION ORDER BY 1",
+                        String.class));
+    }
+
+    /** The principal of a permission has a type, so a group can have the name of a user. */
+    @Test
+    public void leavesThePermissionsOfAGroupWithTheUsersName() {
+        for (final int type : new int[] {2, 3}) {
+            jdbc.update(
+                    "INSERT INTO UP_PERMISSION VALUES (?, ?, 'UP_USERS', 'EDIT_USER', 'x')",
+                    type,
+                    STUDENT);
+        }
+
+        identityStore.removePortalUID(STUDENT);
+
+        assertEquals(
+                List.of(3),
+                jdbc.queryForList("SELECT PRINCIPAL_TYPE FROM UP_PERMISSION", Integer.class));
+    }
+
+    /** The target has no type, so a name that can be the key of a group is left alone. */
+    @Test
+    public void leavesThePermissionsOnAGroupWithTheUsersName() {
+        jdbc.update("INSERT INTO UP_USER VALUES (9, 'local.14')");
+        jdbc.update("INSERT INTO UP_PERMISSION_OWNER VALUES (1, 'UP_USERS')");
+        jdbc.update(
+                "INSERT INTO UP_PERMISSION_ACTIVITY"
+                        + " VALUES (1, 'EDIT_USER', 'peopleAndGroupsTargetProvider')");
+        jdbc.update(
+                "INSERT INTO UP_PERMISSION"
+                        + " VALUES (2, 'helpdesk', 'UP_USERS', 'EDIT_USER', 'local.14')");
+
+        identityStore.removePortalUID("local.14");
+
+        assertEquals(
+                List.of("local.14"),
+                jdbc.queryForList("SELECT TARGET FROM UP_PERMISSION", String.class));
+    }
+
+    @Test
+    public void asksTheOthersToRemoveTheirData() {
+        final IUserDataRemover ratings = mock(IUserDataRemover.class);
+        final IUserDataRemover lists = mock(IUserDataRemover.class);
+        identityStore.setUserDataRemovers(List.of(ratings, lists));
+
+        identityStore.removePortalUID(STUDENT);
+
+        verify(ratings).removeUserData(STUDENT);
+        verify(lists).removeUserData(STUDENT);
+    }
+
+    /** A user that is half removed can't be removed again, because the first step fails then. */
+    @Test
+    public void keepsTheUserWhenDataCannotBeRemoved() {
+        final IUserDataRemover broken = mock(IUserDataRemover.class);
+        doThrow(new IllegalStateException("broken")).when(broken).removeUserData(STUDENT);
+        identityStore.setUserDataRemovers(List.of(broken));
+
+        assertThrows(IllegalStateException.class, () -> identityStore.removePortalUID(STUDENT));
+
+        assertEquals(2, jdbc.queryForList("SELECT USER_NAME FROM UP_USER", String.class).size());
     }
 
     private void assertNoMembershipStaysIn(String... groupIds) {

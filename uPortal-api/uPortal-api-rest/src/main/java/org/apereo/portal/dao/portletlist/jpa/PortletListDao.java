@@ -5,6 +5,7 @@ import jakarta.persistence.TypedQuery;
 import jakarta.persistence.criteria.*;
 import java.util.*;
 import lombok.extern.slf4j.Slf4j;
+import org.apereo.portal.IUserDataRemover;
 import org.apereo.portal.dao.portletlist.IPortletList;
 import org.apereo.portal.dao.portletlist.IPortletListDao;
 import org.apereo.portal.jpa.BasePortalJpaDao;
@@ -13,7 +14,7 @@ import org.springframework.stereotype.Repository;
 
 @Slf4j
 @Repository("portletListDao")
-public class PortletListDao extends BasePortalJpaDao implements IPortletListDao {
+public class PortletListDao extends BasePortalJpaDao implements IPortletListDao, IUserDataRemover {
 
     private CriteriaQuery<PortletList> portletListsQuery;
 
@@ -193,5 +194,13 @@ public class PortletListDao extends BasePortalJpaDao implements IPortletListDao 
                 portletListUuid);
         this.getEntityManager().remove(list);
         return true;
+    }
+
+    @PortalTransactional
+    @Override
+    public void removeUserData(String userName) {
+        for (final IPortletList list : getPortletLists(userName)) {
+            this.getEntityManager().remove(list);
+        }
     }
 }
