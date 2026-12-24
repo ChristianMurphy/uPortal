@@ -198,9 +198,7 @@ of Tomcat's, with no test (the plan audit records 0 of 339 lines covered). Sprin
 with a `CorsConfigurationSource` reads the same `cors.*` properties and keeps the bean name
 `corsFilter` that `web.xml` wires. Nothing in uPortal reads the `cors.request.decorate` request
 attributes, and that option can go. Write tests of today's answers first, because the preflight
-header values will differ a little. Spring's filter also refuses the unsafe combination of any
-origin with credentials, which the copy allows (see the note sent to the coordinator). Effort S to
-M.
+header values will differ a little. Effort S to M.
 
 ### 4. Delete `FixedXMLEventStreamReader`
 
@@ -226,9 +224,9 @@ the methods, drop the dialect annotations, and use `<tx:annotation-driven/>`. Te
 
 `RDBMPermissionImpl` (843 lines) and `RDBMEntityGroupStore` (1,718 lines) run raw JDBC through
 `RDBMServices.getConnection()`, outside Spring's transactions. `RDBMServices.commit` catches every
-exception and only logs it. A failed commit then looks like success. Moving these onto
+exception and only logs it. A caller does not see a failed commit. Moving these onto
 `JdbcTemplate` (or `JdbcClient`, Spring 6.1) and the caller's transaction keeps the same SQL and
-removes that trap. Use `JdbcTemplate.batchUpdate` for the insert loops, because `JdbcClient` has no
+lets a failed commit reach the caller. Use `JdbcTemplate.batchUpdate` for the insert loops, because `JdbcClient` has no
 batch call. Recheck the timing of the permission cache marker, which today is set outside the
 transaction. This is not tied to a Hibernate step. Moving them to JPA instead would add cache
 regions and mapping risk for no gain, and they should stay as SQL. Effort M each.
@@ -388,6 +386,3 @@ them today.
   on `Message` then keeps duplicates, and a lookup by an equal instance misses. A failing test is three lines: build two `MessageImpl` with the same code, locale and
   value, and assert they are equal. It fails, because the `instanceof` branch returns false before
   the field comparison it was meant to guard.
-
-A security-sensitive set of findings went to the coordinator alone, as the brief requires, and is
-not in this note.
