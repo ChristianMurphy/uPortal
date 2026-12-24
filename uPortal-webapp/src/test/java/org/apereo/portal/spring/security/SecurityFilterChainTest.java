@@ -44,6 +44,7 @@ import java.net.HttpURLConnection;
 import java.net.Proxy;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -79,6 +80,7 @@ import org.springframework.mock.web.MockHttpServletMapping;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -88,6 +90,7 @@ import org.springframework.security.web.access.intercept.FilterSecurityIntercept
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.savedrequest.SavedRequest;
 import org.springframework.web.HttpRequestHandler;
 
 /**
@@ -330,6 +333,85 @@ public class SecurityFilterChainTest {
             request.setDispatcherType(type);
             assertEquals(type.name(), 200, send(request).getStatus());
         }
+    }
+
+    /** The portal's own permissions decide, so the one rule is for every address. */
+    @Test
+    public void aGuestGetsThroughAtEveryAddress() throws Exception {
+        for (final MockHttpServletRequest request : addresses("GET")) {
+            assertEquals(request.getRequestURI(), 200, send(request).getStatus());
+        }
+    }
+
+    /** A request that needs a sign-in is repeated afterwards, if it only reads. */
+    @Test
+    public void onlyAGetRequestIsKeptForTheTimeAfterASignIn() throws Exception {
+        for (final String method : List.of("GET", "HEAD", "POST")) {
+            for (final MockHttpServletRequest request : addresses(method)) {
+                final String name = method + " " + request.getRequestURI();
+                if ("POST".equals(method)) {
+                    final HttpSession session = signIn(new MockHttpSession(), null);
+                    request.setSession(session);
+                    request.addHeader("X-CSRF-TOKEN", tokenOnAPageOf(session));
+                }
+                final MockHttpServletResponse response =
+                        send(
+                                request,
+                                (servletRequest, servletResponse) -> {
+                                    throw new InsufficientAuthenticationException("no sign-in");
+                                });
+
+                assertEquals(name, 302, response.getStatus());
+                final SavedRequest kept =
+                        request.getSession(false) == null
+                                ? null
+                                : (SavedRequest)
+                                        request.getSession(false)
+                                                .getAttribute("SPRING_SECURITY_SAVED_REQUEST");
+                if ("GET".equals(method)) {
+                    assertNotNull(name, kept);
+                    assertEquals(
+                            "http://localhost" + request.getRequestURI() + "?a=b%0Ac&continue",
+                            kept.getRedirectUrl());
+                } else {
+                    assertNull(name, kept);
+                }
+            }
+        }
+    }
+
+    /** Requests as Tomcat makes them, for the kinds of address that the portal has. */
+    private static List<MockHttpServletRequest> addresses(String method) {
+        final List<MockHttpServletRequest> requests = new ArrayList<>();
+        for (final String[] address :
+                new String[][] {
+                    // As sent, the servlet, and the rest of the address decoded
+                    {"/", "/", null},
+                    {"/index.jsp", "/index.jsp", null},
+                    {"/api/groups", "/api", "/groups"},
+                    {"/api/groups/", "/api", "/groups/"},
+                    {"/api/%67roups", "/api", "/groups"},
+                    {"/api/v5-0/people/j%C3%B6rg", "/api", "/v5-0/people/j\u00f6rg"},
+                    {"/api/people/a%20b.json", "/api", "/people/a b.json"},
+                    {"/f/welcome/normal/render.uP", "/f", "/welcome/normal/render.uP"},
+                    {"/p/what-is-uportal/max/render.uP", "/p", "/what-is-uportal/max/render.uP"},
+                }) {
+            final MockHttpServletRequest request = get(address[1], null);
+            request.setMethod(method);
+            request.setRequestURI("/uPortal" + address[0]);
+            request.setPathInfo(address[2]);
+            request.setQueryString("a=b%0Ac");
+            if (address[2] != null) {
+                request.setHttpServletMapping(
+                        new MockHttpServletMapping(
+                                address[2].substring(1),
+                                address[1] + "/*",
+                                "servlet",
+                                MappingMatch.PATH));
+            }
+            requests.add(request);
+        }
+        return requests;
     }
 
     @Test
