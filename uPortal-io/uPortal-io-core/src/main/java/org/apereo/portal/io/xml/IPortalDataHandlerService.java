@@ -197,7 +197,9 @@ public interface IPortalDataHandlerService {
     public boolean exportData(String typeId, String dataId, File directory);
 
     /**
-     * Export all the portal data for each type and save it to the specified directory
+     * Export all the portal data for each type and save it to the specified directory. The types
+     * after a failure are exported too. An exception at the end has the number of failures of each
+     * type, unless the options say not to fail on an error.
      *
      * @param typeIds TypeIds from {@link #getExportPortalDataTypes()} to export all data for
      * @param directory Directory to save exported data to

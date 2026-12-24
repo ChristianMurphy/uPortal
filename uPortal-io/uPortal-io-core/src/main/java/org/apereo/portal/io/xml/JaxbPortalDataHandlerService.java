@@ -1028,6 +1028,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
         }
 
         try {
+            final List<String> failedTypes = new LinkedList<>();
             for (final String typeId : typeIds) {
                 final List<FutureHolder<?>> failedFutures = new LinkedList<>();
 
@@ -1040,8 +1041,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
                 for (final IPortalData data : dataForType) {
                     final String dataId = data.getDataId();
 
-                    // Check for completed futures on every iteration, needed to fail as fast as
-                    // possible on an import exception
+                    // Check for completed futures on every iteration, to log a failure early
                     final List<FutureHolder<?>> newFailed =
                             waitForFutures(exportFutures, reportWriter, logDirectory, false);
                     failedFutures.addAll(newFailed);
@@ -1077,15 +1077,17 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
 
                 reportWriter.flush();
 
-                if (failOnError && !failedFutures.isEmpty()) {
-                    throw new RuntimeException(
-                            failedFutures.size()
-                                    + " "
-                                    + typeId
-                                    + " entities failed to export.\n"
-                                    + "\tPer-entity exception logs and a full report can be found in "
-                                    + logDirectory.toURI()); // location clickable in some shells
+                if (!failedFutures.isEmpty()) {
+                    failedTypes.add(failedFutures.size() + " " + typeId);
                 }
+            }
+
+            if (failOnError && !failedTypes.isEmpty()) {
+                throw new RuntimeException(
+                        String.join(", ", failedTypes)
+                                + " entities failed to export.\n"
+                                + "\tPer-entity exception logs and a full report can be found in "
+                                + logDirectory.toURI()); // location clickable in some shells
             }
         } catch (InterruptedException e) {
             throw new RuntimeException("Interrupted while waiting for entities to export", e);

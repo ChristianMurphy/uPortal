@@ -19,6 +19,12 @@ The store reads the entities as they are stored now, like `RDBMUserIdentityStore
 Both also apply to an export or import in the browser. There the export didn't stop, but the import deleted
 these preferences.
 
+## The types after a failure
+
+One failure used to keep all later types from being exported. `exportAllDataOfType` collects the failures of
+all types now and throws at the end, with the count for each type. The log has each failure when it
+happens, as before.
+
 ## Evidence
 
 On `javax`, JDK 21 and HSQLDB: `portlet-modes.spec.ts` for `about-college-life` and `xkcd` stored the preferences.
@@ -31,4 +37,4 @@ stylesheet descriptors, which is another fault.
 | Id | Finding |
 | --- | --- |
 | MOD-I? | `dataExport` stopped at a user with preferences in a portlet outside the layout, and an import in the browser deleted those preferences. **Fixed** in `RDBMDistributedLayoutStore`. |
-| MOD-I? | When one entity fails, `JaxbPortalDataHandlerService.exportAllDataOfType` finishes its type and doesn't export the types after it. Open. |
+| MOD-I? | When one entity fails, `JaxbPortalDataHandlerService.exportAllDataOfType` finished its type and didn't export the types after it. **Fixed:** it exports all types and throws at the end. |

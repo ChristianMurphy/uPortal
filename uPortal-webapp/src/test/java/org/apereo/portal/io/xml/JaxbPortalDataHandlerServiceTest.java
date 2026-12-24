@@ -17,7 +17,10 @@ package org.apereo.portal.io.xml;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -26,6 +29,7 @@ import static org.mockito.Mockito.when;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableList.Builder;
 import com.google.common.collect.ImmutableSet;
+import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Collection;
@@ -40,6 +44,7 @@ import javax.xml.transform.Templates;
 import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamSource;
+import org.apereo.portal.io.xml.entitytype.EntityTypePortalDataType;
 import org.apereo.portal.io.xml.user.ExternalUser;
 import org.apereo.portal.io.xml.user.UserPortalDataType;
 import org.apereo.portal.xml.XmlUtilities;
@@ -57,6 +62,7 @@ import org.mockito.junit.MockitoJUnitRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.oxm.Marshaller;
 import org.springframework.oxm.Unmarshaller;
 import org.springframework.oxm.jaxb.Jaxb2Marshaller;
 import org.springframework.scheduling.concurrent.ThreadPoolExecutorFactoryBean;
@@ -220,6 +226,51 @@ public class JaxbPortalDataHandlerServiceTest {
         assertEquals("defaultTemplateUser", externalUser.getDefaultUser());
         assertEquals("(MD5)mhmjKvf2F3gPizS9DrA+CsFmqj74oTSb", externalUser.getPassword());
         assertNull(externalUser.getLastPasswordChange());
+    }
+
+    @Test
+    public void exportOfATypeGoesOnAfterAnotherTypeFailed() throws Exception {
+        final IDataExporter<Object> broken = exporter(new EntityTypePortalDataType(), "a", "b");
+        when(broken.exportData(any())).thenThrow(new IllegalStateException("no request"));
+        final IDataExporter<Object> working = exporter(new UserPortalDataType(), "zoe");
+        when(working.exportData("zoe")).thenReturn("zoe");
+        when(working.getMarshaller()).thenReturn(mock(Marshaller.class));
+        when(working.getFileName("zoe")).thenReturn("zoe");
+        this.dataImportExportService.setDataExporters(Arrays.asList(broken, working));
+        this.dataImportExportService.init();
+        final String brokenType = broken.getPortalDataType().getTypeId();
+        final String workingType = working.getPortalDataType().getTypeId();
+        final File directory = tempFolder.newFolder("export");
+
+        final RuntimeException failure =
+                assertThrows(
+                        RuntimeException.class,
+                        () ->
+                                this.dataImportExportService.exportAllDataOfType(
+                                        ImmutableSet.of(brokenType, workingType),
+                                        directory,
+                                        new IPortalDataHandlerService.BatchExportOptions()
+                                                .setLogDirectoryParent(
+                                                        tempFolder.newFolder("exportLog"))));
+
+        assertTrue(
+                failure.getMessage(),
+                failure.getMessage().startsWith("2 " + brokenType + " entities failed"));
+        final File exported =
+                new File(new File(directory, workingType), "zoe." + workingType + ".xml");
+        assertTrue(exported.toString(), exported.exists());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static IDataExporter<Object> exporter(IPortalDataType type, String... ids) {
+        final IDataExporter<Object> exporter = mock(IDataExporter.class);
+        when(exporter.getPortalDataType()).thenReturn(type);
+        final List<IPortalData> data = new LinkedList<>();
+        for (final String id : ids) {
+            data.add(new SimpleStringPortalData(id, null, null));
+        }
+        doReturn(data).when(exporter).getPortalData();
+        return exporter;
     }
 
     @Test
