@@ -125,9 +125,9 @@
     <!--
      | XML view resolver for JSON view
      +-->
-    <bean id="xmlViewResolver" class="org.springframework.web.servlet.view.XmlViewResolver">
+    <bean id="xmlViewResolver" class="org.apereo.portal.web.view.XmlFileViewResolver">
+        <constructor-arg value="classpath:properties/contexts/views/mvcViews.xml"/>
         <property name="order" value="1"/>
-        <property name="location" value="classpath:properties/contexts/views/mvcViews.xml"/>
     </bean>
 
     <!--
