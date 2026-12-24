@@ -11,6 +11,9 @@ dependencies {
     api("org.lesscss:lesscss:${lesscssVersion}") {
         exclude group: 'org.slf4j', module: 'slf4j-simple'
     }
+    constraints {
+        runtimeOnly "org.mozilla:rhino:${rhinoVersion}"
+    }
     api "org.springframework:spring-context-support:${springVersion}"
 
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
