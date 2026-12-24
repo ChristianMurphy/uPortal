@@ -2750,6 +2750,16 @@ Users still lose their changes to a fragment when they leave a group that exists
 if the audience is that group or a missing one, they keep the changes. They can't change their layout while
 the other group is missing.
 
+## Users can sign in when only a DENY limits their session
+
+A `MAX_INACTIVE` permission sets how many seconds a session may be idle. If a group had only a `DENY` of
+it, its members got error 500 at the sign-in. The value of the `DENY` is now their limit, also when it's
+higher than the portal's default timeout. A `DENY` next to a `GRANT` works as before: the lower value
+counts.
+
+The portal now ignores a `GRANT` or `DENY` of `0`, with a warning in its log. Such a value also stopped
+users from signing in. If no other `MAX_INACTIVE` permission applies to them, they get the default timeout.
+
 ## Layout actions on a node the layout no longer has answer 400
 
 A user who is signed in twice can change the layout from both sessions. Each session saves its
