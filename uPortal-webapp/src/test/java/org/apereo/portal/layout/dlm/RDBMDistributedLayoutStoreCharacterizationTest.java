@@ -2418,6 +2418,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         deleteLayout(ZOE);
         entities.clear();
         changeAtRandom(random, steps);
+        // Of a portlet that she opened by its address
+        entity("ctf.90", new PortletPreferenceImpl("feed", false, "outside the layout"));
 
         final List<String> deleted = new ArrayList<>(portlets.keySet());
         // The hidden folders have these
@@ -2436,12 +2438,14 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertFalse(
                 "internal ids in the file: " + steps,
                 layout.asXML().matches("(?s).*\"u[0-9]+l[0-9]+[ns].*"));
-        entities.clear();
+        assertFalse(steps.toString(), layout.asXML().contains("outside the layout"));
+        entities.keySet().retainAll(List.of("ctf.90"));
         importFragment(fixtureFragment);
         importFragment(welcomeFragment);
         store.importLayout(layout);
 
         assertEquals(steps.toString(), before, columnsWithChanges());
+        assertTrue(steps.toString(), entities.containsKey("ctf.90"));
     }
 
     /** The fixture fragment, with up to three more portlets at random places in each column */
