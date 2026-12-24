@@ -51,6 +51,8 @@ dependencies {
         // spring-ldap-core asks for an older one than the rest of Spring
         runtimeOnly "io.micrometer:micrometer-core:${micrometerVersion}"
         // For the Microsoft Graph source of person-directory, which asks for an older one
+        runtimeOnly "com.squareup.okhttp3:logging-interceptor:${okhttpVersion}"
+        runtimeOnly "com.squareup.okhttp3:okhttp:${okhttpVersion}"
         runtimeOnly "com.squareup.okio:okio:${okioVersion}"
     }
     compileOnly "org.projectlombok:lombok:${lombokVersion}"
