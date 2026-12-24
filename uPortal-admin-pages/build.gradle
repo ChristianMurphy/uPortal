@@ -27,3 +27,8 @@ dependencies {
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
     testImplementation "${servletApiDependency}"
 }
+
+tasks.named('test') {
+    // The Spring contexts of the tests stay in memory and took almost all of the default 512 MB
+    maxHeapSize = '1g'
+}
