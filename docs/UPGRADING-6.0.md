@@ -417,7 +417,7 @@ its own code. It works on any Git checkout, such as your overlay's. Commit first
 the diff.
 
 Some old names fail without a message. Spring ignores `@PostConstruct` and `@Resource` from
-`javax.annotation` when that API isn't in the web application, and Hibernate ignores a class with
+`javax.annotation` when that API isn't on the class path, and Hibernate ignores a class with
 the `javax.persistence` annotations.
 
 ### Your own `web.xml`, `securityContext.xml` and `persistence.xml`
@@ -486,12 +486,15 @@ If you have portlets or other Java code of your own, check these changes between
   writes and reads an ordinary space. uPortal itself doesn't use the
   localized formats.
 
-## uPortal-start runs Tomcat 9
+## uPortal-start runs Tomcat 10.1
 
-uPortal-start installs Tomcat 9.0 instead of 8.5, and these answers look different:
+uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. A `gradle.properties` of your own that
+sets `tomcatVersion` to 9 stops the build with a message. Take the value from
+`gradle.properties.example`. For a released uPortal 5, uPortal-start installs Tomcat 9
+(`javaxTomcatVersion`). These answers look different:
 
 * Tomcat's own error pages, such as the 404 page for a missing file, show the Tomcat version,
-  now 9.0. They showed 8.5 before. To hide the version, set
+  now 10.1. They showed 8.5 before. To hide the version, set
   `showServerInfo="false"` on the `ErrorReportValve` in `server.xml`.
 * JSON error responses from the `/api` controllers (401, 403 and 404) say
   `Content-Type: application/json;charset=UTF-8`. On Tomcat 8.5 the same responses said
@@ -531,18 +534,18 @@ default with a released uPortal 5.17, which doesn't publish uPortal's.
 
 ## Portlet WARs are transformed from javax to jakarta
 
-uPortal 6 is moving to Tomcat 10.1 and later, where the Servlet, JSP, EL and WebSocket APIs are in
+uPortal 6 runs on Tomcat 10.1, where the Servlet, JSP, EL and WebSocket APIs are in
 `jakarta` packages. Portlets keep compiling against `javax.portlet` and `javax.servlet`: a portlet
 built for uPortal 5 is built the same way for uPortal 6. uPortal-start transforms each portlet WAR
 to the `jakarta` names when it builds it (ADR 0011), and the portal provides a `javax.portlet` API
 in Tomcat's `shared/lib` that is compiled against `jakarta.servlet`.
 
-For now the step is opt-in, because uPortal itself is still on `javax`: `./gradlew
--PjakartaTransform assemble` writes each bundled portlet's transformed WAR to
-`overlays/<name>/build/jakarta`. For a portlet WAR you build or deploy yourself, run the same step:
+The build does this for every overlay but uPortal's own. `tomcatDeploy` deploys the transformed WARs,
+and `./gradlew assemble` writes them to `overlays/<name>/build/jakarta`. For a portlet WAR you build
+or deploy yourself, run the same step:
 
 ```sh
-./gradlew -PjakartaTransform jakartaTransformWar -PjakartaWar=/path/to/MyPortlet.war
+./gradlew jakartaTransformWar -PjakartaWar=/path/to/MyPortlet.war
 ```
 
 It writes `build/jakarta/MyPortlet.war` and a report, `build/reports/jakarta-transform-MyPortlet.txt`.
@@ -561,8 +564,8 @@ The step renames and keeps these packages:
   `javax.transaction` and `javax.xml.bind` as they are. A WAR that uses them keeps packaging those
   APIs, with one exception, `javax.annotation`.
 * Tomcat 9 gave every webapp the JSR-250 API (`javax.annotation.Resource`, `PostConstruct`,
-  `PreDestroy`). Tomcat 10.1 and 11 give only `jakarta.annotation`. With `-PjakartaTransform`,
-  uPortal-start's `tomcatConfig` puts `javax.annotation-api` 1.3.2 in Tomcat's `shared/lib` for
+  `PreDestroy`). Tomcat 10.1 gives only `jakarta.annotation`. uPortal-start's
+  `tomcatConfig` puts `javax.annotation-api` 1.3.2 in Tomcat's `shared/lib` for
   that reason. A site that fills `shared/lib` itself adds that jar there or to its WAR. Without
   it, Spring ignores `@Resource` and
   `@PostConstruct` without an error. The report says when a WAR uses them without the API.
@@ -571,8 +574,7 @@ The step renames and keeps these packages:
   `"javax." + "servlet"`. Search your source for them.
 
 Your WAR must not package the Servlet, JSP, EL or Portlet API jars. The report lists any it finds.
-The Servlet 6 and Pages 4.0 removals still apply to a transformed WAR: a method that Tomcat 10.1
-or 11 removed, such as `HttpSession.getValue`, fails at run time. uPortal-start's
+The Servlet 6 removals still apply to a transformed WAR: a method that Tomcat 10.1 removed, such as `HttpSession.getValue`, fails at run time. uPortal-start's
 `removedApiScan` lists such uses in the bundled WARs.
 
 ## The resource-server classes are part of uPortal, and the page cache is gone
