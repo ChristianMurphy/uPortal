@@ -18,6 +18,8 @@ import java.math.BigInteger;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -313,10 +315,11 @@ import org.springframework.stereotype.Component;
                 // We will support case insensitivity of entry/@name in the XML
                 final PortletLifecycleState state =
                         PortletLifecycleState.valueOf(entry.getName().toUpperCase());
-                // Entries added by an upgrade transform will not have a date
+                // Entries added by an upgrade transform will not have a date. They get whole
+                // seconds, because MySQL rounds a fraction up, into the future
                 final Date date =
                         entry.getValue().getTime().equals(useCurrentDatetimeSignal)
-                                ? new Date()
+                                ? Date.from(Instant.now().truncatedTo(ChronoUnit.SECONDS))
                                 : entry.getValue().getTime();
                 convertedEntries.put(
                         new IPortletLifecycleEntry() {

@@ -41,6 +41,8 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -693,7 +695,10 @@ public class PortletDefinitionImpl implements IPortletDefinition {
 
     @Override
     public void updateLifecycleState(PortletLifecycleState lifecycleState, IPerson user) {
-        updateLifecycleState(lifecycleState, user, new Date());
+        // MySQL rounds a fraction of a second up. The entry would begin in the future, and the
+        // portlet couldn't be seen until then
+        updateLifecycleState(
+                lifecycleState, user, Date.from(Instant.now().truncatedTo(ChronoUnit.SECONDS)));
     }
 
     /**
