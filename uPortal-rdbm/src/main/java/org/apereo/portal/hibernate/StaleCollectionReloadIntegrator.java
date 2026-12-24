@@ -15,14 +15,16 @@
 package org.apereo.portal.hibernate;
 
 import jakarta.persistence.EntityNotFoundException;
+import java.io.Serializable;
 import java.util.Collection;
 import org.hibernate.ObjectNotFoundException;
 import org.hibernate.boot.Metadata;
 import org.hibernate.cache.spi.CacheImplementor;
+import org.hibernate.cache.spi.access.CollectionDataAccess;
+import org.hibernate.cache.spi.entry.CollectionCacheEntry;
 import org.hibernate.engine.spi.CollectionEntry;
-import org.hibernate.engine.spi.CollectionKey;
-import org.hibernate.engine.spi.PersistenceContext;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.engine.spi.SessionImplementor;
 import org.hibernate.event.internal.DefaultInitializeCollectionEventListener;
 import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.EventType;
@@ -30,6 +32,7 @@ import org.hibernate.event.spi.InitializeCollectionEvent;
 import org.hibernate.integrator.spi.Integrator;
 import org.hibernate.persister.collection.CollectionPersister;
 import org.hibernate.service.spi.SessionFactoryServiceRegistry;
+import org.hibernate.type.EntityType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -78,71 +81,92 @@ public class StaleCollectionReloadIntegrator implements Integrator {
 
         @Override
         public void onInitializeCollection(InitializeCollectionEvent event) {
+            final CollectionEntry entry =
+                    event.getSession()
+                            .getPersistenceContextInternal()
+                            .getCollectionEntry(event.getCollection());
+            if (entry == null || !LIFECYCLE_ROLE.equals(entry.getLoadedPersister().getRole())) {
+                super.onInitializeCollection(event);
+                return;
+            }
+            final boolean evicted = evictStaleEntry(event, entry);
             try {
                 super.onInitializeCollection(event);
             } catch (ObjectNotFoundException | EntityNotFoundException e) {
                 // The first comes from a plain SessionFactory, the second from JPA's
-                if (!evict(event, e)) {
-                    throw e;
+                if (!evicted) {
+                    LOGGER.warn(
+                            "Could not read the collection {} of {} from the database ({}).",
+                            LIFECYCLE_ROLE,
+                            entry.getLoadedKey(),
+                            e.getMessage());
                 }
-                super.onInitializeCollection(event);
-                if (((Collection<?>) event.getCollection()).isEmpty()) {
-                    evictOwner(event);
-                    throw e;
+                throw e;
+            }
+            if (evicted && ((Collection<?>) event.getCollection()).isEmpty()) {
+                evictOwner(event, entry);
+                throw new ObjectNotFoundException(
+                        entry.getLoadedKey(),
+                        entry.getLoadedPersister().getOwnerEntityPersister().getEntityName());
+            }
+        }
+
+        /**
+         * Evicts the lifecycle if its cache entry has the id of a row that is gone, and says
+         * whether it did. This has to come before Hibernate fills the collection: Hibernate 6 can't
+         * read a collection again after that failed. The entries that it loads here are in the
+         * session when Hibernate asks for them, so they are read once.
+         */
+        private static boolean evictStaleEntry(
+                InitializeCollectionEvent event, CollectionEntry entry) {
+            final SessionImplementor session = event.getSession();
+            final CollectionPersister persister = entry.getLoadedPersister();
+            if (event.getCollection().wasInitialized()
+                    || !persister.hasCache()
+                    || !session.getCacheMode().isGetEnabled()) {
+                return false;
+            }
+            final Object ownerId = entry.getLoadedKey();
+            final SessionFactoryImplementor factory = session.getFactory();
+            final CollectionDataAccess cache = persister.getCacheAccessStrategy();
+            final Object cached =
+                    cache.get(
+                            session,
+                            cache.generateCacheKey(
+                                    ownerId, persister, factory, session.getTenantIdentifier()));
+            if (cached == null) {
+                return false;
+            }
+            final CollectionCacheEntry lifecycle =
+                    (CollectionCacheEntry)
+                            persister.getCacheEntryStructure().destructure(cached, factory);
+            final String entityName =
+                    ((EntityType) persister.getElementType()).getAssociatedEntityName();
+            for (final Serializable id : lifecycle.getState()) {
+                if (session.internalLoad(entityName, id, true, true) == null) {
+                    factory.getCache().evictCollectionData(LIFECYCLE_ROLE, ownerId);
+                    LOGGER.warn(
+                            "The cached collection {} of {} has the id {} without a row."
+                                    + " Evicted it, and reading it from the database.",
+                            LIFECYCLE_ROLE,
+                            ownerId,
+                            id);
+                    return true;
                 }
             }
+            return false;
         }
 
         /**
          * Without any rows, the definition itself is probably gone, and only this node's cache
          * still has it. The next request then asks the database for both.
          */
-        private static void evictOwner(InitializeCollectionEvent event) {
-            final CollectionEntry entry =
-                    event.getSession()
-                            .getPersistenceContextInternal()
-                            .getCollectionEntry(event.getCollection());
+        private static void evictOwner(InitializeCollectionEvent event, CollectionEntry entry) {
             final CollectionPersister persister = entry.getLoadedPersister();
-            final Object ownerId = entry.getLoadedKey();
             final CacheImplementor cache = event.getSession().getFactory().getCache();
-            cache.evictCollectionData(persister.getRole(), ownerId);
-            cache.evictEntityData(persister.getOwnerEntityPersister().getEntityName(), ownerId);
-        }
-
-        /**
-         * Evicts the lifecycle if the failed read used its cache entry, and says whether it did. It
-         * doesn't ask the cache for the entry: another thread or a replicated removal can take it
-         * out after this thread read it.
-         */
-        private static boolean evict(InitializeCollectionEvent event, RuntimeException cause) {
-            final PersistenceContext context = event.getSession().getPersistenceContextInternal();
-            final CollectionEntry entry = context.getCollectionEntry(event.getCollection());
-            final CollectionPersister persister = entry.getLoadedPersister();
-            final String role = persister.getRole();
-            if (!LIFECYCLE_ROLE.equals(role) || !persister.hasCache()) {
-                return false;
-            }
-            final Object ownerId = entry.getLoadedKey();
-            // Hibernate registers a collection here when it reads it from the database. A second
-            // read in the same session would skip it, and hide the failure.
-            if (context.getLoadContexts()
-                            .findLoadingCollectionEntry(new CollectionKey(persister, ownerId))
-                    != null) {
-                LOGGER.warn(
-                        "Could not read the collection {} of {} from the database ({}).",
-                        role,
-                        ownerId,
-                        cause.getMessage());
-                return false;
-            }
-            event.getSession().getFactory().getCache().evictCollectionData(role, ownerId);
-            LOGGER.warn(
-                    "The cached collection {} of {} has an id without a row ({})."
-                            + " Evicted it, and reading it from the database.",
-                    role,
-                    ownerId,
-                    cause.getMessage());
-            return true;
+            cache.evictCollectionData(persister.getRole(), entry.getLoadedKey());
+            cache.evictEntityData(
+                    persister.getOwnerEntityPersister().getEntityName(), entry.getLoadedKey());
         }
     }
 }

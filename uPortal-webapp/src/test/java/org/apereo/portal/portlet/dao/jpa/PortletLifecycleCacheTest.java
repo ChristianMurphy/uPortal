@@ -32,7 +32,9 @@ import org.apereo.portal.portlet.om.IPortletType;
 import org.apereo.portal.portlet.om.PortletLifecycleState;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.test.BasePortalJpaDaoTest;
+import org.hibernate.Cache;
 import org.hibernate.engine.spi.SessionFactoryImplementor;
+import org.hibernate.stat.Statistics;
 import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -79,30 +81,7 @@ public class PortletLifecycleCacheTest extends BasePortalJpaDaoTest {
         when(user.getID()).thenReturn(7);
         final long now = System.currentTimeMillis();
 
-        final IPortletDefinitionId id =
-                executeInTransaction(
-                        () -> {
-                            final IPortletType type =
-                                    jpaChannelTypeDao.createPortletType("BaseType", "foobar");
-                            final IPortletDefinition created =
-                                    new PortletDefinitionImpl(
-                                            type,
-                                            "lifecycle-cache",
-                                            "Lifecycle Cache",
-                                            "Lifecycle Cache",
-                                            "/uPortal",
-                                            "lifecycleCache",
-                                            true);
-                            created.clearLifecycle();
-                            created.updateLifecycleState(
-                                    PortletLifecycleState.PUBLISHED,
-                                    user,
-                                    new Date(now - 2 * HOUR));
-                            created.updateLifecycleState(
-                                    PortletLifecycleState.EXPIRED, user, new Date(now + 2 * HOUR));
-                            jpaPortletDefinitionDao.savePortletDefinition(created);
-                            return created.getPortletDefinitionId();
-                        });
+        final IPortletDefinitionId id = createDefinition(user, now);
 
         final List<PortletLifecycleState> scheduled =
                 Arrays.asList(PortletLifecycleState.PUBLISHED, PortletLifecycleState.EXPIRED);
@@ -124,6 +103,66 @@ public class PortletLifecycleCacheTest extends BasePortalJpaDaoTest {
                 Arrays.asList(PortletLifecycleState.PUBLISHED, PortletLifecycleState.MAINTENANCE);
         assertEquals(changed, lifecycle(id));
         assertEquals("Read again, from the cache", changed, lifecycle(id));
+    }
+
+    /**
+     * The listener that looks for deleted rows reads the entries itself. It must not cost a
+     * statement that Hibernate doesn't need.
+     */
+    @Test
+    public void theLifecycleIsReadWithoutAdditionalStatements() {
+        final IPerson user = mock(IPerson.class);
+        when(user.getID()).thenReturn(7);
+        final IPortletDefinitionId id = createDefinition(user, System.currentTimeMillis());
+        final Cache cache =
+                this.entityManagerFactory.unwrap(SessionFactoryImplementor.class).getCache();
+        lifecycle(id);
+
+        assertEquals("everything is cached", 0, statements(id));
+        cache.evictEntityData(PortletLifecycleEntryImpl.class);
+        assertEquals("one for each entry that isn't cached", 2, statements(id));
+        cache.evictCollectionData(PortletDefinitionImpl.class.getName() + ".lifecycleEntries");
+        assertEquals("one for the collection", 1, statements(id));
+        assertEquals("everything is cached again", 0, statements(id));
+    }
+
+    private long statements(IPortletDefinitionId id) {
+        final Statistics statistics =
+                this.entityManagerFactory.unwrap(SessionFactoryImplementor.class).getStatistics();
+        final boolean enabled = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        try {
+            final long before = statistics.getPrepareStatementCount();
+            lifecycle(id);
+            return statistics.getPrepareStatementCount() - before;
+        } finally {
+            statistics.setStatisticsEnabled(enabled);
+        }
+    }
+
+    /** A definition that is published and expires later. */
+    private IPortletDefinitionId createDefinition(IPerson user, long now) {
+        return executeInTransaction(
+                () -> {
+                    final IPortletType type =
+                            jpaChannelTypeDao.createPortletType("BaseType", "foobar");
+                    final IPortletDefinition created =
+                            new PortletDefinitionImpl(
+                                    type,
+                                    "lifecycle-cache",
+                                    "Lifecycle Cache",
+                                    "Lifecycle Cache",
+                                    "/uPortal",
+                                    "lifecycleCache",
+                                    true);
+                    created.clearLifecycle();
+                    created.updateLifecycleState(
+                            PortletLifecycleState.PUBLISHED, user, new Date(now - 2 * HOUR));
+                    created.updateLifecycleState(
+                            PortletLifecycleState.EXPIRED, user, new Date(now + 2 * HOUR));
+                    jpaPortletDefinitionDao.savePortletDefinition(created);
+                    return created.getPortletDefinitionId();
+                });
     }
 
     /** The states of the definition's lifecycle entries, as a new session loads them. */
