@@ -78,6 +78,7 @@ public class CasAssertionSecurityContext extends ChainingSecurityContext
         if (decryptCredentialToPassword) {
             String decryptCredentialToPasswordPrivateKey =
                     applicationContext.getBean(DECRYPT_CRED_TO_PWD_KEY, String.class);
+            algorithm = applicationContext.getBean(DECRYPT_CRED_TO_PWD_ALG, String.class);
             if (key == null) {
                 try {
                     key = getPrivateKeyFromFile(decryptCredentialToPasswordPrivateKey);
@@ -98,7 +99,6 @@ public class CasAssertionSecurityContext extends ChainingSecurityContext
                             e);
                 }
             }
-            algorithm = applicationContext.getBean(DECRYPT_CRED_TO_PWD_ALG, String.class);
         }
     }
 
