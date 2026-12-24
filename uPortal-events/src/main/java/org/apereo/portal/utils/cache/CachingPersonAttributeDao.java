@@ -22,7 +22,15 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.apache.commons.lang3.Validate;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
@@ -44,6 +52,9 @@ import org.springframework.cache.interceptor.KeyGenerator;
  * the cache, and {@code null} results are cached as a marker when {@code cacheNullResults} is set.
  *
  * <p>A result that lacks a source, because the source didn't answer, is cached for a shorter time.
+ *
+ * <p>If several threads ask for the same person at once, one of them asks the sources, and the
+ * others wait for its answer or failure.
  *
  * @since 6.0
  */
@@ -72,6 +83,11 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
     private SourceAwareCache userInfoCache;
     private boolean cacheNullResults = false;
 
+    /** The questions that a thread is reading the answer to, by cache key. */
+    private final ConcurrentMap<Object, Reading> readings = new ConcurrentHashMap<>();
+
+    private long maxWaitMillis = 10_000;
+
     public void setCachedPersonAttributesDao(IPersonAttributeDao cachedPersonAttributesDao) {
         Validate.notNull(cachedPersonAttributesDao, "cachedPersonAttributesDao may not be null");
         this.cachedPersonAttributesDao = cachedPersonAttributesDao;
@@ -92,8 +108,12 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
         this.cacheNullResults = cacheNullResults;
     }
 
+    /** How long a caller waits for another one's answer before it asks the sources by itself. */
+    void setMaxWaitMillis(long maxWaitMillis) {
+        this.maxWaitMillis = maxWaitMillis;
+    }
+
     @Override
-    @SuppressWarnings("unchecked")
     public Set<IPersonAttributes> getPeopleWithMultivaluedAttributes(
             Map<String, List<Object>> seed, IPersonAttributeDaoFilter filter) {
         Validate.notNull(seed, "The query seed Map cannot be null.");
@@ -102,30 +122,143 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
                 "No 'cachedPersonAttributesDao' has been specified.");
         Validate.validState(this.userInfoCache != null, "No 'userInfoCache' has been specified.");
 
-        // A KeyGenerator never returns null (MOD-I225)
-        final Object cacheKey = this.generateKey(seed);
-        final Cache.ValueWrapper cached = this.userInfoCache.get(cacheKey);
-        if (cached != null && cached.get() != null) {
-            Set<IPersonAttributes> cacheResults = (Set<IPersonAttributes>) cached.get();
-            if (NULL_RESULTS_OBJECT.equals(cacheResults)) {
-                cacheResults = null;
-            }
-            logger.debug("Retrieved query from cache. key='{}'", cacheKey);
-            return cacheResults;
+        final Object cacheKey = this.generateKey(seed).orElse(null);
+        if (cacheKey == null) {
+            return this.read(null, null, seed, filter).get();
+        }
+        final Optional<Answer> cached = this.fromCache(cacheKey);
+        if (cached.isPresent()) {
+            return cached.get().get();
         }
 
-        try (SourceFailures.Recorder failures = SourceFailures.record()) {
-            final Set<IPersonAttributes> queryResults =
-                    this.cachedPersonAttributesDao.getPeopleWithMultivaluedAttributes(seed, filter);
-
-            if (queryResults != null) {
-                this.userInfoCache.put(cacheKey, queryResults, failures);
-            } else if (this.cacheNullResults) {
-                this.userInfoCache.put(cacheKey, NULL_RESULTS_OBJECT, failures);
+        // The portlets of a page ask for the same user at the same time
+        final Reading own = new Reading();
+        final Reading other = this.readings.putIfAbsent(cacheKey, own);
+        if (other != null) {
+            final Optional<Answer> answer = other.await(this.maxWaitMillis);
+            if (answer.isPresent()) {
+                SourceFailures.repeat(answer.get().failedSources);
+                return answer.get().get();
             }
-            logger.debug("Stored query results in cache. key='{}'", cacheKey);
+            return this.read(cacheKey, other, seed, filter).get();
+        }
+        Answer answer = null;
+        try {
+            // Another thread can have stored it since the look into the cache
+            answer = this.fromCache(cacheKey).orElse(null);
+            if (answer == null) {
+                answer = this.read(cacheKey, own, seed, filter);
+            }
+            return answer.get();
+        } finally {
+            // First, so that nobody who comes later gets this failure
+            this.readings.remove(cacheKey, own);
+            own.finish(answer);
+        }
+    }
 
-            return queryResults;
+    @SuppressWarnings("unchecked")
+    private Optional<Answer> fromCache(Object cacheKey) {
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final Cache.ValueWrapper cached = this.userInfoCache.get(cacheKey);
+            if (cached == null || cached.get() == null) {
+                return Optional.empty();
+            }
+            final Set<IPersonAttributes> people = (Set<IPersonAttributes>) cached.get();
+            logger.debug("Retrieved query from cache. key='{}'", cacheKey);
+            return Optional.of(
+                    new Answer(
+                            NULL_RESULTS_OBJECT.equals(people) ? null : people,
+                            failures.getSources(),
+                            null));
+        }
+    }
+
+    /**
+     * @param reading the answer is stored only as long as this one is current. Null if there is no
+     *     key to store it with
+     */
+    private Answer read(
+            Object cacheKey,
+            Reading reading,
+            Map<String, List<Object>> seed,
+            IPersonAttributeDaoFilter filter) {
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            try {
+                final Set<IPersonAttributes> queryResults =
+                        this.cachedPersonAttributesDao.getPeopleWithMultivaluedAttributes(
+                                seed, filter);
+                if (reading != null && (queryResults != null || this.cacheNullResults)) {
+                    final Object value = queryResults != null ? queryResults : NULL_RESULTS_OBJECT;
+                    this.readings.computeIfPresent(
+                            cacheKey,
+                            (key, current) -> {
+                                if (current == reading) {
+                                    this.userInfoCache.put(key, value, failures);
+                                    logger.debug("Stored query results in cache. key='{}'", key);
+                                }
+                                return current;
+                            });
+                }
+                return new Answer(queryResults, failures.getSources(), null);
+            } catch (RuntimeException e) {
+                return new Answer(null, failures.getSources(), e);
+            }
+        }
+    }
+
+    /** The people, or the exception, and the sources that failed meanwhile. */
+    private static final class Answer {
+        private final Set<IPersonAttributes> people;
+        private final Set<String> failedSources;
+        private final RuntimeException failure;
+
+        private Answer(
+                Set<IPersonAttributes> people,
+                Set<String> failedSources,
+                RuntimeException failure) {
+            this.people = people;
+            this.failedSources = failedSources;
+            this.failure = failure;
+        }
+
+        private Set<IPersonAttributes> get() {
+            if (failure != null) {
+                throw failure;
+            }
+            return people;
+        }
+    }
+
+    /** One thread reads, and the others with the same question wait for its answer. */
+    private static final class Reading {
+        private final Thread reader = Thread.currentThread();
+        private final CompletableFuture<Answer> answer = new CompletableFuture<>();
+
+        private void finish(Answer result) {
+            if (result != null) {
+                answer.complete(result);
+            } else {
+                answer.cancel(false); // The reader got an Error, or the cache failed
+            }
+        }
+
+        /**
+         * @return empty if the caller has to read by itself: the reader needs too long, or it is
+         *     this thread, because a source asked for the same person again
+         */
+        private Optional<Answer> await(long millis) {
+            if (reader == Thread.currentThread()) {
+                return Optional.empty();
+            }
+            try {
+                return Optional.of(answer.get(millis, TimeUnit.MILLISECONDS));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            } catch (TimeoutException | ExecutionException | CancellationException e) {
+                return Optional.empty();
+            }
         }
     }
 
@@ -143,14 +276,22 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
 
     /** Evicts the cached result for the given multivalued seed. */
     public void removeUserAttributesMultivaluedSeed(Map<String, List<Object>> seed) {
-        final Object cacheKey = this.generateKey(seed);
-        if (cacheKey != null) {
-            this.userInfoCache.evict(cacheKey);
-        }
+        this.generateKey(seed)
+                .ifPresent(
+                        key -> {
+                            // First, so that a reader with the old answer doesn't store it
+                            this.readings.remove(key);
+                            this.userInfoCache.evict(key);
+                        });
     }
 
-    private Object generateKey(Map<String, List<Object>> seed) {
-        return this.cacheKeyGenerator.generate(this, GET_PEOPLE_WITH_MULTIVALUED_ATTRIBUTES, seed);
+    /**
+     * @return empty if the seed has nothing that a key can be made of
+     */
+    private Optional<Object> generateKey(Map<String, List<Object>> seed) {
+        return Optional.ofNullable(
+                this.cacheKeyGenerator.generate(
+                        this, GET_PEOPLE_WITH_MULTIVALUED_ATTRIBUTES, seed));
     }
 
     @Override
