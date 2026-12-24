@@ -3059,6 +3059,7 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `/api/fragmentList` with a `sort` other than `PRECEDENCE` or `NAME`, `/api/portlets.json` with an unknown `requiredPermissionType` | 400 |
 | `/api/v4-3/dlm/portletRegistry.json` with a `category` or `categoryId` that doesn't exist | 404 |
 | `/api/permissionAssignments` with a `principal` that isn't a type number, a dot and a key, such as `3.admin` | 404 |
+| `/api/marketplace/{fname}/rating/{rating}`, `/api/marketplace/{fname}/getRating` and `/api/v5-0/marketplace/{fname}/ratings` for a portlet that doesn't exist or that the user may not see | 404 |
 | `/api/import` without a file | 400 |
 | `addFavorite` in `/api/layout` for an unknown portlet | 400 |
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
