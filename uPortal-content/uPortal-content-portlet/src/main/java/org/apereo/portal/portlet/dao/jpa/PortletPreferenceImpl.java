@@ -30,7 +30,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import org.apache.commons.lang.builder.EqualsBuilder;
 import org.apache.commons.lang.builder.HashCodeBuilder;
@@ -211,13 +210,13 @@ public class PortletPreferenceImpl implements IPortletPreference, Cloneable {
             this.valuesArray = null;
             this.values = null;
             this.nullValues = true;
-        } else if (this.values == null) {
-            this.values = new ArrayList<>(Arrays.asList(values));
-            this.nullValues = false;
-            this.valuesArray = values.clone();
         } else {
             this.nullValues = false;
-            this.values.clear();
+            if (this.values == null) {
+                this.values = new ArrayList<>(values.length);
+            } else {
+                this.values.clear();
+            }
             for (final String value : values) {
                 if (value == null) {
                     this.values.add(NULL_MARKER);
