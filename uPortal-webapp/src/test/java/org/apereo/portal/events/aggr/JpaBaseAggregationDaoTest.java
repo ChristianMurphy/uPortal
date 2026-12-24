@@ -19,6 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.google.common.base.Function;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -887,6 +888,71 @@ public abstract class JpaBaseAggregationDaoTest<
                                                 start.minusDays(1), end.plusDays(1), interval);
 
                         assertEquals(0, baseAggregations.size());
+                    }
+                });
+    }
+
+    /** The portal closes one interval at a time, and most of them start and end on the same day */
+    @Test
+    public final void unclosedAggregationIsFoundByTheBoundsOfItsOwnInterval() throws Exception {
+        final ZonedDateTime start =
+                ZonedDateTime.of(
+                        LocalDate.of(2026, 3, 10), LocalTime.of(10, 0), ZoneId.systemDefault());
+        populateDateTimeDimensions(start, start.plusHours(1), null);
+        final IEntityGroup group = mock(IEntityGroup.class);
+        when(group.getServiceName()).thenReturn(new CompositeName("local"));
+        when(group.getName()).thenReturn("Group A");
+        when(compositeGroupService.findGroup("local.0")).thenReturn(group);
+
+        for (final AggregationInterval interval :
+                new AggregationInterval[] {AggregationInterval.MINUTE, AggregationInterval.HOUR}) {
+            final AggregationIntervalInfo info =
+                    this.executeInTransaction(
+                            new Callable<AggregationIntervalInfo>() {
+                                @Override
+                                public AggregationIntervalInfo call() {
+                                    final AggregationIntervalInfo info =
+                                            aggregationIntervalHelper.getIntervalInfo(
+                                                    interval, start.plusMinutes(7));
+                                    final AggregatedGroupMapping group =
+                                            aggregatedGroupLookupDao.getGroupMapping("local.0");
+                                    final T aggregation =
+                                            getAggregationDao()
+                                                    .createAggregation(
+                                                            createAggregationKey(info, group));
+                                    updateAggregation(info, aggregation, new Random(0));
+                                    getAggregationDao().updateAggregation(aggregation);
+                                    return info;
+                                }
+                            });
+            assertEquals(info.getStart().toLocalDate(), info.getEnd().toLocalDate());
+
+            final Duration length = Duration.between(info.getStart(), info.getEnd());
+            assertEquals(interval + " before", 0, closeFrom(info.getStart().minus(length), info));
+            assertEquals(interval + " after", 0, closeFrom(info.getEnd(), info));
+            assertEquals(interval + " itself", 1, closeFrom(info.getStart(), info));
+            assertEquals(interval + " once closed", 0, closeFrom(info.getStart(), info));
+        }
+    }
+
+    /** Closes what is unclosed in an interval as long as this one, and returns how many */
+    private int closeFrom(final ZonedDateTime from, final AggregationIntervalInfo info) {
+        final Duration length = Duration.between(info.getStart(), info.getEnd());
+        return this.executeInTransaction(
+                new Callable<Integer>() {
+                    @Override
+                    public Integer call() {
+                        final Collection<T> unclosed =
+                                getAggregationDao()
+                                        .getUnclosedAggregations(
+                                                from,
+                                                from.plus(length),
+                                                info.getAggregationInterval());
+                        for (final T aggregation : unclosed) {
+                            aggregation.intervalComplete(info.getTotalDuration());
+                            getAggregationDao().updateAggregation(aggregation);
+                        }
+                        return unclosed.size();
                     }
                 });
     }

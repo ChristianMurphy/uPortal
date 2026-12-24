@@ -304,7 +304,8 @@ public abstract class JpaBaseAggregationDao<
                                                 cb.greaterThanOrEqualTo(
                                                         dd.get(DateDimensionImpl_.date), startDate),
                                                 cb.lessThan(
-                                                        dd.get(DateDimensionImpl_.date), endDate)));
+                                                        dd.get(DateDimensionImpl_.date),
+                                                        endPlusOneDate)));
                                 keyPredicates.add(
                                         cb.or( // Restrict start of range by time as well
                                                 cb.greaterThan(
@@ -315,8 +316,7 @@ public abstract class JpaBaseAggregationDao<
                                 keyPredicates.add(
                                         cb.or( // Restrict end of range by time as well
                                                 cb.lessThan(
-                                                        dd.get(DateDimensionImpl_.date),
-                                                        endPlusOneDate),
+                                                        dd.get(DateDimensionImpl_.date), endDate),
                                                 cb.lessThan(
                                                         td.get(TimeDimensionImpl_.time), endTime)));
                                 keyPredicates.add(
