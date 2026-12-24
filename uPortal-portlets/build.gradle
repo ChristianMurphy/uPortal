@@ -5,7 +5,10 @@ dependencies {
     api project(':uPortal-tenants')
     api project(':uPortal-web')
 
-    implementation "software.amazon.awssdk:s3:${awsVersion}"
+    implementation("software.amazon.awssdk:s3:${awsVersion}") {
+        // For the asynchronous clients only. The dynamic skin stores its files with S3Client
+        exclude group: 'software.amazon.awssdk', module: 'netty-nio-client'
+    }
     implementation "org.eclipse.angus:angus-mail:${angusMailVersion}"
     api "org.antlr:ST4:${stringtemplateVersion}"
     api("org.lesscss:lesscss:${lesscssVersion}") {
