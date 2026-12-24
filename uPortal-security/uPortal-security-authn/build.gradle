@@ -8,6 +8,10 @@ dependencies {
     implementation("org.apereo.cas.client:cas-client-core:${casClientVersion}") {
         exclude group: 'org.opensaml', module: 'opensaml'
     }
+    constraints {
+        // cas-client-core asks for an older one
+        implementation "com.nimbusds:nimbus-jose-jwt:${nimbusJoseJwtVersion}"
+    }
 
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
