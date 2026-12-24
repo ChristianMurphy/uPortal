@@ -558,6 +558,10 @@ public class HandlerMethodInvoker {
 			throws Exception {
 
 		Class<?> paramType = methodParam.getParameterType();
+		// Before the check for a Map, which HttpHeaders is no more in Spring 7
+		if (HttpHeaders.class.isAssignableFrom(paramType)) {
+			return resolveHttpHeaders(webRequest);
+		}
 		if (Map.class.isAssignableFrom(paramType)) {
 			return resolveRequestHeaderMap((Class<? extends Map<?, ?>>) paramType, webRequest);
 		}
@@ -583,15 +587,22 @@ public class HandlerMethodInvoker {
 		return binder.convertIfNecessary(headerValue, paramType, methodParam);
 	}
 
+	private HttpHeaders resolveHttpHeaders(NativeWebRequest webRequest) {
+		HttpHeaders result = new HttpHeaders();
+		for (Iterator<String> iterator = webRequest.getHeaderNames(); iterator.hasNext();) {
+			String headerName = iterator.next();
+			// The name comes from getHeaderNames, so it has values (MOD-I225)
+			for (String headerValue : Objects.requireNonNull(webRequest.getHeaderValues(headerName),
+					"No values for header " + headerName)) {
+				result.add(headerName, headerValue);
+			}
+		}
+		return result;
+	}
+
 	private Map<String, ?> resolveRequestHeaderMap(Class<? extends Map<?, ?>> mapType, NativeWebRequest webRequest) {
 		if (MultiValueMap.class.isAssignableFrom(mapType)) {
-			MultiValueMap<String, String> result;
-			if (HttpHeaders.class.isAssignableFrom(mapType)) {
-				result = new HttpHeaders();
-			}
-			else {
-				result = new LinkedMultiValueMap<String, String>();
-			}
+			MultiValueMap<String, String> result = new LinkedMultiValueMap<String, String>();
 			for (Iterator<String> iterator = webRequest.getHeaderNames(); iterator.hasNext();) {
 				String headerName = iterator.next();
 				// The name comes from getHeaderNames, so it has values (MOD-I225)
