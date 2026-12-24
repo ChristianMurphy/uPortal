@@ -14,7 +14,6 @@
  */
 package org.apereo.portal.adminpages;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
@@ -36,9 +35,6 @@ import org.thymeleaf.spring6.view.ThymeleafView;
 public class AdminPageView extends ThymeleafView {
 
     @Override
-    @SuppressFBWarnings(
-            value = "REQUESTDISPATCHER_FILE_DISCLOSURE",
-            justification = "The path holds the encoded fname of a published portlet definition")
     public void render(
             @Nullable Map<String, ?> model,
             HttpServletRequest request,
@@ -64,6 +60,7 @@ public class AdminPageView extends ThymeleafView {
                 });
         final String fname = frame.getDefinition().getFName();
         AdminPageChannelRenderer.setContent(request, fname, content.toString());
+        // The path holds the encoded fname of a published portlet definition
         request.getRequestDispatcher(
                         "/p/"
                                 + UriUtils.encodePathSegment(fname, StandardCharsets.UTF_8)
