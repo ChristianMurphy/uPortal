@@ -32,7 +32,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.util.HashSet;
 import java.util.Set;
-import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupDefinition;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupTestDefinition;
@@ -42,7 +41,11 @@ import org.dom4j.QName;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
-@EqualsAndHashCode
+/**
+ * Test groups are equal only if they are the same object. Hibernate puts them in a set while it
+ * reads them, and a hash of the tests would read the tests at that moment. Hibernate 6 then caches
+ * them as empty.
+ */
 @ToString
 @Entity
 @Table(name = "UP_PAGS_TEST_GROUP")
@@ -66,16 +69,13 @@ public class PersonAttributesGroupTestGroupDefinitionImpl
     @Id
     @GeneratedValue(generator = "UP_PAGS_TEST_GROUP_GEN")
     @Column(name = "PAGS_TEST_GROUP_ID")
-    @EqualsAndHashCode.Exclude
     private long id = -1L;
 
     @Version
     @Column(name = "ENTITY_VERSION")
-    @EqualsAndHashCode.Exclude
     private long entityVersion;
 
     @ToString.Exclude
-    @EqualsAndHashCode.Exclude
     @ManyToOne(fetch = FetchType.EAGER, targetEntity = PersonAttributesGroupDefinitionImpl.class)
     @JoinColumn(name = "PAGS_GROUP_ID", nullable = false)
     @JsonBackReference // Addresses infinite recursion by excluding from serialization
