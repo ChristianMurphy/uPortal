@@ -20,6 +20,7 @@ import static org.junit.Assert.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.Arrays;
 import java.util.Collections;
 import org.apereo.portal.IUserProfile;
 import org.apereo.portal.cache.invalidation.CacheRegion;
@@ -47,17 +48,22 @@ public class LayoutCachingServiceTest {
     public void setUp() {
         cacheManager =
                 new InvalidatingCacheManager(
-                        Collections.singletonList(
-                                CacheRegion.named(LayoutCachingService.LAYOUT_CACHE_NAME)
-                                        .maximumSize(100)
-                                        .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
-                                        .build()),
+                        Arrays.asList(
+                                region(LayoutCachingService.LAYOUT_CACHE_NAME),
+                                region(LayoutCachingService.INCOMPLETE_LAYOUT_CACHE_NAME)),
                         null);
         cache = cacheManager.getCache(LayoutCachingService.LAYOUT_CACHE_NAME);
         purger.setCacheManager(cacheManager);
 
         service = new LayoutCachingService();
         service.setCacheManager(cacheManager);
+    }
+
+    private static CacheRegion region(String name) {
+        return CacheRegion.named(name)
+                .maximumSize(100)
+                .taggedBy(RegionTaggedCacheEntryPurger::tagsOf)
+                .build();
     }
 
     @After
@@ -85,6 +91,26 @@ public class LayoutCachingServiceTest {
         assertSame(layout, service.getCachedLayout(person("student"), profile(1)));
         assertNull(service.getCachedLayout(person("student"), profile(2)));
         assertNull(service.getCachedLayout(person("staff"), profile(1)));
+    }
+
+    /** In a cache with a shorter time to live. */
+    @Test
+    public void incompleteLayoutReplacesAndIsReplaced() {
+        final DistributedUserLayout complete = new DistributedUserLayout(null);
+        final DistributedUserLayout incomplete =
+                new DistributedUserLayout(null, null, null, false, true);
+        service.cacheLayout(person("student"), profile(1), complete);
+
+        service.cacheLayout(person("student"), profile(1), incomplete);
+        assertSame(incomplete, service.getCachedLayout(person("student"), profile(1)));
+        assertEquals(0, cache.getNativeCache().asMap().size());
+
+        service.cacheLayout(person("student"), profile(1), complete);
+        assertSame(complete, service.getCachedLayout(person("student"), profile(1)));
+
+        service.cacheLayout(person("student"), profile(1), incomplete);
+        service.removeCachedLayout(person("student"), profile(1));
+        assertNull(service.getCachedLayout(person("student"), profile(1)));
     }
 
     @Test

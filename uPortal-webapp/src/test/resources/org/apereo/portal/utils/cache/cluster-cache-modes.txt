@@ -123,6 +123,7 @@ org.apereo.portal.layout.dlm.FragmentActivator.userViewErrors local
 org.apereo.portal.layout.dlm.FragmentActivator.userViews remove replace
 org.apereo.portal.layout.dlm.FragmentDefinition.Query local
 org.apereo.portal.layout.dlm.LAYOUT_CACHE remove replace
+org.apereo.portal.layout.dlm.LAYOUT_CACHE.incomplete remove replace
 org.apereo.portal.layout.dlm.NODEREF_CACHE local
 org.apereo.portal.layout.dlm.RDBMDistributedLayoutStore.fragmentNodeInfoCache local
 org.apereo.portal.layout.dlm.providers.EvaluatorGroup.evaluators remove replace

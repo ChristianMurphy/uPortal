@@ -27,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -47,6 +48,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -84,6 +86,7 @@ import org.apereo.portal.layout.PortletSubscribeIdResolver;
 import org.apereo.portal.layout.TransientUserLayoutManagerWrapper;
 import org.apereo.portal.layout.dao.IStylesheetDescriptorDao;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
+import org.apereo.portal.layout.dlm.providers.AttributeEvaluator;
 import org.apereo.portal.layout.dlm.remoting.UpdatePreferencesServlet;
 import org.apereo.portal.layout.node.IUserLayoutChannelDescription;
 import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
@@ -109,15 +112,19 @@ import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.provider.PersonImpl;
 import org.apereo.portal.services.AuthorizationServiceFacade;
+import org.apereo.portal.services.SignInAttributes;
 import org.apereo.portal.spring.locator.PortletDefinitionRegistryLocator;
 import org.apereo.portal.test.golden.DatabaseVendor;
 import org.apereo.portal.test.golden.GoldenFiles;
 import org.apereo.portal.user.IUserInstance;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.apereo.portal.utils.MapPopulator;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.Tuple;
 import org.apereo.portal.xml.XmlUtilities;
 import org.apereo.portal.xml.xpath.XPathOperations;
+import org.apereo.services.persondir.IPersonAttributeDao;
+import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.dom4j.io.SAXReader;
 import org.junit.After;
 import org.junit.Before;
@@ -250,11 +257,19 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     /** Fragment portlets the user may not render */
     private final List<String> forbidden = new ArrayList<>();
 
+    /** Whether the permission for the forbidden ones depends on a source that doesn't answer */
+    private boolean sourceFails;
+
+    @Autowired private IPersonAttributeDao personAttributeDao;
+
+    @Autowired private SignInAttributes signInAttributes;
+
     @Before
     public void setUp() throws Exception {
         jdbc = new JdbcTemplate(dataSource);
         layoutCachingService = new LayoutCachingService();
         layoutCachingService.setLayoutCache(new ConcurrentMapCache("layouts"));
+        layoutCachingService.setIncompleteLayoutCache(new ConcurrentMapCache("incomplete"));
         transaction = new TransactionTemplate(transactionManager);
         vendor = DatabaseVendor.of(dataSource);
         caseSensitiveNames = caseSensitiveTableNames();
@@ -318,9 +333,13 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         // Every user may render every portlet unless a test forbids one. The facade is a JVM
         // singleton, which another test class may have created first with its own service.
         forbidden.clear();
+        sourceFails = false;
         final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
         when(principal.canRender(anyString()))
-                .thenAnswer(i -> !forbidden.contains(i.<String>getArgument(0)));
+                .thenAnswer(
+                        i ->
+                                !forbidden.contains(i.<String>getArgument(0))
+                                        || (sourceFails && failedSource()));
         when(authorizationService.newPrincipal(anyString(), any())).thenReturn(principal);
         previousAuthorizationService =
                 ReflectionTestUtils.getField(
@@ -376,6 +395,17 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 AuthorizationServiceFacade.instance(),
                 "m_authorization",
                 previousAuthorizationService);
+        // The context keeps the mocks until the JVM ends, and they keep every call
+        clearInvocations(
+                userIdentityStore,
+                portletDefinitionRegistry,
+                fragmentDefinitionDao,
+                counterStore,
+                localeStore,
+                authorizationService,
+                personAttributeDao,
+                portletEntityDao,
+                portletEntityRegistry);
         // Only this test's rows: on a vendor's database the other test classes share the tables
         transaction.execute(
                 status -> {
@@ -799,6 +829,124 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 fragments.get(fragment),
                 "evaluators",
                 new ArrayList<>(Collections.singletonList(evaluator)));
+    }
+
+    /** Who is in the audience can't be told, because the directory is down for a while */
+    @Test
+    public void subscriberKeepsChangesWhileASourceOfGroupsFails() throws Exception {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        answerAudience(this::failedSource);
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager manager = signIn(profile);
+
+        final List<String> tabs = tabNames(manager.getUserLayoutDOM());
+        assertFalse(tabs.toString(), tabs.contains(vendor.storedString("Umbenannt 名前 🎉")));
+        assertTrue("another fragment", tabs.contains("Welcome"));
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
+        assertTrue(manager.isFragmentMissing());
+        assertRefused(() -> addTab(manager, "New"));
+        manager.saveUserLayout();
+        assertEquals("rows after a save", stored, stored(ZOE));
+
+        // The same session, once the layout is read again
+        answerAudience(() -> true);
+        assertFalse(manager.isFragmentMissing());
+        assertEquals(page, outline(manager.getUserLayoutDOM()));
+        addTab(manager, "New");
+        manager.saveUserLayout();
+        assertTrue(tabNames(signInAsZoe().getLayout()).contains("New"));
+
+        // All sources answer, and the user isn't in the audience any more
+        answerAudience(() -> false);
+        assertFalse(signInAsZoe().isFragmentMissing());
+        assertFalse(stored(ZOE).toString(), stored(ZOE).toString().contains("=u10l1"));
+    }
+
+    /** The fragment is there, and the user has changes to portlets that depend on the source */
+    @Test
+    public void subscriberKeepsChangesToPortletsWhileASourceOfGroupsFails() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        final List<String> stored = stored(ZOE);
+        for (final IPortletDefinition portlet : portlets.values()) {
+            forbidden.add(portlet.getPortletDefinitionId().getStringId());
+        }
+        sourceFails = true;
+
+        final DistributedUserLayout layout = signInAsZoe();
+        assertTrue(layout.isFragmentMissing());
+        assertNotEquals(page, outline(layout.getLayout()));
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
+
+        final List<String> unavailable = new ArrayList<>(forbidden);
+        forbidden.clear();
+        assertEquals(page, outline(signInAsZoe().getLayout()));
+
+        forbidden.addAll(unavailable);
+        sourceFails = false;
+        assertFalse(signInAsZoe().isFragmentMissing());
+        assertNotEquals("without permission", stored, stored(ZOE));
+    }
+
+    /** The session has the attributes of the sign-in, and the store completes them */
+    @Test
+    public void subscriberKeepsChangesWhileASourceOfAttributesFails() {
+        importAll();
+        signInAsZoe();
+        final List<String> stored = stored(ZOE);
+        ReflectionTestUtils.setField(
+                fragments.get("Fixture Ünïcødé"),
+                "evaluators",
+                new ArrayList<>(
+                        Collections.singletonList(
+                                new AttributeEvaluator("role", "equals", "staff"))));
+        final Map<String, List<Object>> attributes = new HashMap<>();
+        attributes.put(IPerson.USERNAME, Collections.singletonList("fixture-zoe"));
+        when(personAttributeDao.getPerson("fixture-zoe", null))
+                .thenAnswer(
+                        i -> {
+                            if (!attributes.containsKey("role")) {
+                                failedSource();
+                            }
+                            return new NamedPersonImpl("fixture-zoe", attributes);
+                        });
+        final IPerson zoe = person("fixture-zoe", ZOE);
+        signInAttributes.set(zoe);
+
+        assertTrue(layout(zoe, profile(zoe)).isFragmentMissing());
+        assertEquals(stored, stored(ZOE));
+
+        attributes.put("role", Collections.singletonList("staff"));
+        zoe.setAttribute(Constants.PLF, (List<Object>) null);
+        final DistributedUserLayout layout = layout(zoe, profile(zoe));
+        assertFalse(layout.isIncomplete());
+        assertTrue(tabNames(layout.getLayout()).contains(vendor.storedString("Umbenannt 名前 🎉")));
+        assertEquals(stored, stored(ZOE));
+    }
+
+    /** Only a user who would lose something is kept from changing the layout */
+    @Test
+    public void userWithoutChangesCanChangeTheLayoutWhileASourceOfGroupsFails() throws Exception {
+        importAll();
+        answerAudience(this::failedSource);
+        final IUserProfile profile = profile(person("newbie", NEWBIE));
+        final DistributedLayoutManager manager = signIn(person("newbie", NEWBIE), profile);
+
+        assertFalse(manager.isFragmentMissing());
+        assertTrue(manager.getDistributedUserLayout().isIncomplete());
+        addTab(manager, "Mine");
+        manager.saveUserLayout();
+
+        assertTrue(
+                tabNames(signIn(person("newbie", NEWBIE), profile).getUserLayoutDOM())
+                        .contains("Mine"));
+    }
+
+    private boolean failedSource() {
+        SourceFailures.add("ldap", new IllegalStateException("Connection refused"));
+        return false;
     }
 
     private boolean missingGroup() {

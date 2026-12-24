@@ -61,9 +61,11 @@ import org.apereo.portal.properties.PropertiesManager;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.provider.BrokenSecurityContext;
 import org.apereo.portal.security.provider.PersonImpl;
+import org.apereo.portal.services.SignInAttributes;
 import org.apereo.portal.utils.DocumentFactory;
 import org.apereo.portal.utils.IFragmentDefinitionUtils;
 import org.apereo.portal.utils.MapPopulator;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.Tuple;
 import org.apereo.portal.utils.cache.CacheLookup;
 import org.apereo.portal.xml.XmlUtilitiesImpl;
@@ -143,6 +145,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
     private IPortalDataHandlerService portalDataHandlerService;
     private IFragmentDefinitionUtils fragmentUtils;
 
+    private SignInAttributes signInAttributes;
     @Autowired private NodeReferenceFactory nodeReferenceFactory;
 
     @Autowired
@@ -173,6 +176,11 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
     public void setStylesheetUserPreferencesDao(
             IStylesheetUserPreferencesDao stylesheetUserPreferencesDao) {
         this.stylesheetUserPreferencesDao = stylesheetUserPreferencesDao;
+    }
+
+    @Autowired
+    public void setSignInAttributes(SignInAttributes signInAttributes) {
+        this.signInAttributes = signInAttributes;
     }
 
     @Autowired
@@ -1488,6 +1496,14 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
      * elements that they have been allowed to changed.
      */
     private DistributedUserLayout _getUserLayout(IPerson person, IUserProfile profile) {
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            this.signInAttributes.complete(person);
+            return this._getUserLayout(person, profile, failures);
+        }
+    }
+
+    private DistributedUserLayout _getUserLayout(
+            IPerson person, IUserProfile profile, SourceFailures.Recorder failures) {
 
         final String userName = (String) person.getAttribute("username");
         final FragmentDefinition ownedFragment =
@@ -1498,6 +1514,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         final Document ILF;
         final Document PLF = this.getPLF(person, profile);
         boolean fragmentMissing = false;
+        boolean incomplete = false;
 
         // If this user is an owner then ownedFragment will be non null. For
         // fragment owners and owners of any default layout from which a
@@ -1548,10 +1565,24 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                                     PLF, undecidedFragmentDefinitions, locale);
             // The merge drops changes to nodes that it doesn't find. Those to a missing fragment
             // stay in the user's own layout, in this session and in the database.
-            final Document mergedPLF = fragmentMissing ? (Document) PLF.cloneNode(true) : PLF;
-            ILF = this.createCompositeILF(person, mergedPLF, applicableLayouts, integrationResult);
+            // It also drops them if a source of groups or attributes didn't answer, so a fragment
+            // or one of its portlets isn't there. Then a merge that would change the user's own
+            // layout counts as a missing fragment.
+            ILF = ILFBuilder.constructILF(PLF, applicableLayouts, person);
+            incomplete = !failures.isEmpty();
+            final Document mergedPLF =
+                    fragmentMissing || incomplete ? (Document) PLF.cloneNode(true) : PLF;
+            this.mergePLFintoILF(person, mergedPLF, ILF, integrationResult);
+            if (incomplete && !fragmentMissing && !mergedPLF.isEqualNode(PLF)) {
+                fragmentMissing = true;
+                logger.info(
+                        "The layout of '{}' stays as it is stored, because {} didn't answer. The"
+                                + " user can't change it until it does.",
+                        userName,
+                        failures.getSources());
+            }
             // push optimizations made during merge back into db.
-            if (integrationResult.isChangedPLF() && !fragmentMissing && !isReadOnly(profile)) {
+            if (integrationResult.isChangedPLF() && mergedPLF == PLF && !isReadOnly(profile)) {
                 if (logger.isDebugEnabled()) {
                     logger.debug(
                             "Saving PLF for {} due to changes during merge.",
@@ -1563,7 +1594,7 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     this.fragmentUtils.getFragmentNames(applicableFragmentDefinitions));
         }
         return this.createDistributedUserLayout(
-                person, profile, ILF, fragmentNames, fragmentMissing);
+                person, profile, ILF, fragmentNames, fragmentMissing, incomplete);
     }
 
     /**
@@ -1641,16 +1672,12 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
         return PLF;
     }
 
-    /**
-     * Creates a composite ILF (incorporated layouts fragment) by first using the applicable
-     * fragment layouts, then merging in the PLF (personal layout fragment).
-     */
-    private Document createCompositeILF(
+    /** Merges the PLF (personal layout fragment) into the ILF (incorporated layouts fragment). */
+    private void mergePLFintoILF(
             final IPerson person,
             final Document PLF,
-            final List<Document> applicableLayouts,
+            final Document ILF,
             final IntegrationResult integrationResult) {
-        final Document ILF = ILFBuilder.constructILF(PLF, applicableLayouts, person);
         PLFIntegrator.mergePLFintoILF(PLF, ILF, integrationResult);
         if (logger.isDebugEnabled()) {
             logger.debug(
@@ -1662,7 +1689,6 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                     person.getAttribute(IPerson.USERNAME),
                     XmlUtilitiesImpl.toString(ILF));
         }
-        return ILF;
     }
 
     private DistributedUserLayout createDistributedUserLayout(
@@ -1670,7 +1696,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final IUserProfile profile,
             final Document ILF,
             final Set<String> fragmentNames,
-            final boolean fragmentMissing) {
+            final boolean fragmentMissing,
+            final boolean incomplete) {
         final int structureStylesheetId = profile.getStructureStylesheetId();
         final IStylesheetUserPreferences distributedStructureStylesheetUserPreferences =
                 this.loadDistributedStylesheetUserPreferences(
@@ -1685,7 +1712,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                 ILF,
                 distributedStructureStylesheetUserPreferences,
                 distributedThemeStylesheetUserPreferences,
-                fragmentMissing);
+                fragmentMissing,
+                incomplete);
     }
 
     /**
@@ -2242,7 +2270,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                         userLayout.getLayout(),
                         userLayout.getDistributedStructureStylesheetUserPreferences(),
                         userLayout.getDistributedThemeStylesheetUserPreferences(),
-                        ownerWithoutLayout));
+                        ownerWithoutLayout,
+                        false));
     }
 
     private static final List<FormOfLayoutCorruption> KNOWN_FORMS_OF_LAYOUT_CORRUPTION =

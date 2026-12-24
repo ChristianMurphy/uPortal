@@ -95,6 +95,10 @@
     <bean id="xmlUtilities" class="org.apereo.portal.xml.XmlUtilitiesImpl" />
 
     <bean id="fragmentActivator" class="org.apereo.portal.layout.dlm.FragmentActivator" />
+    <bean id="signInAttributes" class="org.apereo.portal.services.SignInAttributes" />
+    <bean id="personAttributeDao" class="org.apereo.portal.spring.MockitoFactoryBean">
+        <constructor-arg value="org.apereo.services.persondir.IPersonAttributeDao" />
+    </bean>
     <bean id="fragmentDefinitionUtils" class="org.apereo.portal.utils.FragmentDefinitionUtils" />
     <bean id="configurationLoader" class="org.apereo.portal.layout.dlm.RDBMConfigurationLoader">
         <property name="fragmentDao" ref="fragmentDefinitionDao" />
