@@ -74,3 +74,18 @@ A user with a MAX_INACTIVE permission of -1 has a session that never times out.
 Redis keeps such a session until the user signs out, or for a year after its
 last request, also when the portal restarts.  Allow for these sessions when you
 choose the memory of the Redis server.
+
+## Limits
+
+With sessions in Redis, some things differ from sessions in Tomcat:
+
+- The session cookie of the portal is `SESSION`, not `JSESSIONID`.
+- Only a session attribute that is set gets stored.  Code that changes an
+  object in the session has to call `setAttribute` again.  Tomcat's session
+  replication needs this, too.
+- Each attribute has to be serializable.  One that isn't loses all changes
+  that a request made to the session.
+- A web application of a portlet can have servlets of its own.  When the
+  browser calls such a servlet, it doesn't see the portlet's session.
+  Uploading an attachment in Simple Content fails for this reason.
+- A guest's choice of language lasts for one page only.

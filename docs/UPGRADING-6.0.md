@@ -376,6 +376,13 @@ looks up the user `john.smith`. uPortal 5.17 cut the name at the dot and looked 
   cluster has only database 0.
 * If your overlay defines its own `RedisConnectionFactory` with `JedisConnectionFactory`, add Jedis 3
   to the web application or move it to `LettuceConnectionFactory`.
+* The mode, window state and render parameters of a portlet now last from one page to the next. In
+  5.17 they were lost with sessions in Redis, so forms such as "Add a calendar" never opened.
+  Attributes from CAS or from request headers now last after the sign-in, too.
+* As in 5.17, a servlet that a portlet's web application has of its own doesn't see the portlet's
+  session. The upload of attachments in Simple Content is such a servlet, and answers 500.
+* As in 5.17, a guest's choice of language lasts for one page only.
+* The portal's session cookie is `SESSION`. Code that looks for `JSESSIONID` doesn't find it.
 
 ### Logging
 
