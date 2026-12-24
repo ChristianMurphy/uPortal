@@ -14,6 +14,9 @@
  */
 package org.apereo.portal.portlet.dao.jpa;
 
+import static org.hamcrest.CoreMatchers.anyOf;
+import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -180,13 +183,15 @@ public class PortletDefinitionDeleteRaceTest extends BasePortalJpaDaoTest {
         HOLD.release.countDown();
         reader.join(TimeUnit.SECONDS.toMillis(WAIT_SECONDS));
 
-        assertEquals(
+        final String others =
                 "first,"
                         + IntStream.range(0, BATCH_SIZE)
                                 .mapToObj(i -> "other" + i)
                                 .sorted()
-                                .collect(Collectors.joining(",")),
-                String.valueOf(result.get()));
+                                .collect(Collectors.joining(","));
+        // Where the database takes an array, Hibernate 6 reads all definitions with one statement.
+        // The last one was then read before the delete. Elsewhere it is in a later statement.
+        assertThat(String.valueOf(result.get()), anyOf(is(others), is(others + ",the-last")));
     }
 
     @Test
