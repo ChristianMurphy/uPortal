@@ -527,9 +527,9 @@ the same without a deployment. Neither looks for the other old names in the tabl
 
 ### Libraries
 
-* uPortal stays on Hibernate 5.6. Its artifacts are now `hibernate-core-jakarta` and
-  `hibernate-jpamodelgen-jakarta`. A dependency of your overlay that asks for `hibernate-core`
-  puts the classes in the web application twice, so exclude it.
+* Hibernate goes from 4.3 to 6.6. The group of its artifacts is now `org.hibernate.orm`. See
+  [Hibernate 6.6](#hibernate-66). A dependency of your overlay that asks for
+  `org.hibernate:hibernate-core` puts another Hibernate in the web application, so exclude it.
 * `org.eclipse.angus:angus-mail` replaces `javax.mail:mail`. With
   `org.apereo.portal.email.protocol=smtps` it checks that the certificate of the mail server is for
   the name in `org.apereo.portal.email.host`, which the old library didn't. If the two differ, the
@@ -1276,10 +1276,8 @@ The columns and their values stay the same, on every database and in every JVM t
   it, every `Instant` column holds the JVM's local clock time.
 * `UP_DATE_DIMENSION.DD_DATE` holds the date and `UP_TIME_DIMENSION.TD_TIME` the JVM's local time
   of day, through `LocalDateColumnConverter` and `LocalTimeColumnConverter` in
-  `org.apereo.portal.dao.usertype`. The time converter relies on the same setting. Hibernate 5.6
-  binds a `DATE` without it, and the date converter is written for that. Both converters need
-  `JdbcDateTimeTypeContributor`, which uPortal-core registers through `META-INF/services`:
-  without it Hibernate 5.6 maps their columns as `TIMESTAMP`.
+  `org.apereo.portal.dao.usertype`. The time converter relies on the same setting. Hibernate
+  binds a `DATE` without it, and the date converter is written for that.
 * The quarter columns hold `--MM-dd` text, through `MonthDayColumnConverter`.
 
 ### Hibernate types
@@ -1414,7 +1412,7 @@ its type and its stored values. Change your overlay in these cases:
 
   | Where it fails | uPortal 5.17 | uPortal 6.0 |
   | --- | --- | --- |
-  | In a call to Hibernate, such as a query | `java.lang.IllegalArgumentException` | `javax.persistence.PersistenceException` |
+  | In a call to Hibernate, such as a query | `java.lang.IllegalArgumentException` | `jakarta.persistence.PersistenceException` |
   | Where Spring translates the exception, such as at the commit of a transaction | `org.springframework.dao.InvalidDataAccessApiUsageException` | `org.springframework.orm.jpa.JpaSystemException` |
 
 ## spring-modules-cache is gone; the user attribute cache uses Spring's cache API
@@ -1709,11 +1707,11 @@ the wrong type throws `IllegalArgumentException` instead. The view bean names,
 The CSV and HTML downloads format numbers and dates as before. In locales whose default calendar
 isn't Gregorian or Buddhist, such as `ar-SA` and `fa-IR`, dates are now Gregorian.
 
-## Hibernate 5.6
+## Hibernate 6.6
 
-uPortal now runs on Hibernate ORM 5.6.15 instead of 4.3.11. An existing database upgrades in
-place: no SQL needs to be run, and new rows keep the identifiers the old ones were given. For the
-second-level cache, see [Ehcache 2 is gone](#ehcache-2-is-gone).
+uPortal now runs on Hibernate ORM 6.6 instead of 4.3.11, and on version 3.1 of the JPA API. An
+existing database upgrades in place: no SQL needs to be run, and new rows keep the identifiers the
+old ones were given. For the second-level cache, see [Ehcache 2 is gone](#ehcache-2-is-gone).
 
 uPortal keeps every database on the schema and identifier generation it had under Hibernate
 4.3. The settings that do this are in `hibernate.properties` (a "freeze block"), together with
@@ -1722,40 +1720,43 @@ the dialect choice in `PortalDialectResolver`. Do not override them in your own
 
 | Setting | Why it is there |
 | --- | --- |
-| `hibernate.dialect_resolvers=org.apereo.portal.utils.PortalDialectResolver` | Keeps each database on the dialect Hibernate 4.3 chose. MySQL 8, and MariaDB reporting MySQL metadata, get `MySQL55Dialect`, where Hibernate 5.2 would pick `MySQL57Dialect` with `datetime(6)` columns, or a MariaDB dialect with sequences. PostgreSQL 10 and later get `PostgreSQL81Dialect` (as `PostgreSQL81TextClobDialect`, see below). SQL Server gets `SQLServer2005NoHoldLockDialect`: `SQLServer2005Dialect`, which doesn't use sequences, with the lock hint that Hibernate 4.3 used for the id tables (see [SQL Server: parallel inserts](#sql-server-parallel-inserts)). |
+| `hibernate.dialect_resolvers=org.apereo.portal.utils.PortalDialectResolver` | Gives each database a dialect of uPortal's own, which declares the column types and keys that Hibernate 4.3 did. See [Dialects](#dialects). |
 | `hibernate.implicit_naming_strategy=org.apereo.portal.hibernate.PortalImplicitNamingStrategy` | Join column names and the `FK_…`/`UK_…` constraint names of Hibernate 4.3 |
 | `hibernate.physical_naming_strategy=…PhysicalNamingStrategyStandardImpl` | Names are used as they are mapped |
 | `hibernate.id.optimizer.pooled.preferred=pooled` | Identifiers are allocated as before from the `UP_*_SEQ` sequences or one-row tables |
 | `hibernate.id.sequence.increment_size_mismatch_strategy=EXCEPTION` | Startup stops if a sequence's increment no longer matches its mapping. See [Sequence increments are checked at startup](#sequence-increments-are-checked-at-startup) |
+| `hibernate.type.preferred_instant_jdbc_type=TIMESTAMP` | `Instant` columns stay timestamps without a time zone. |
 
 If you customized any of the following, adapt it before you upgrade:
 
 * **Code that uses Hibernate APIs directly**, in overlays or custom portlets deployed inside the
-  portal web application: `org.hibernate.Query` is deprecated in favour of
-  `org.hibernate.query.Query`, `Session.setFlushMode(FlushMode)` in favour of
-  `setHibernateFlushMode`, and `Integrator` implementations receive a
-  `org.hibernate.boot.Metadata` instead of a `Configuration`. `HibernateConfigurationAware`
-  beans get the dialect and a `SchemaTool` from `HibernateConfiguration`; `getConfiguration()` is
-  gone.
+  portal web application. `org.hibernate.Query` is now `org.hibernate.query.Query`. The old
+  Criteria API (`org.hibernate.Criteria` and `Restrictions`) is gone, so use the Criteria API of
+  JPA. Use `setHibernateFlushMode` in place of `Session.setFlushMode(FlushMode)`. An `Integrator`
+  receives a `org.hibernate.boot.Metadata` instead of a `Configuration`.
+  `HibernateConfigurationAware` beans get the dialect and a `SchemaTool` from
+  `HibernateConfiguration`, and `getConfiguration()` is gone. Hibernate's
+  [migration guides](https://hibernate.org/orm/documentation/6.6/) list the rest.
 * **A dialect of your own that changes column types.** It no longer changes the tables in
   `tables.xml`. `TableColumnTypes` has their types for each database, the same as before. The tables
   of the JPA entities still follow the dialect.
-* **Custom dialects or `UserType`s.** User types now receive a
-  `SharedSessionContractImplementor`. uPortal no longer has Joda-Time types: see
+* **`UserType`s of your own.** The interface has a type parameter, and its methods have other
+  signatures. A JPA `AttributeConverter` is often enough. uPortal no longer has Joda-Time types: see
   [Joda-Time removed from the database mappings and the event aggregation
   API](#joda-time-removed-from-the-database-mappings-and-the-event-aggregation-api).
-* **`@Type` on a `Map` element collection.** Hibernate 4.3 applied it to the map keys as well as
-  the values. Hibernate 5 applies it to the values only. uPortal's own maps declare `@MapKeyType`
-  so that existing rows are read and written as before. An entity of your own that relies on
-  the old behaviour needs `@MapKeyType(@Type(type = "…"))` too.
-* **`hibernate.dialect.storage_engine`.** Hibernate 5's `MySQL5Dialect` creates MyISAM tables
-  unless this is set. uPortal does not use that dialect, but a dialect you configured yourself
-  might.
+* **`@Type`.** It takes a `UserType` class, no longer a name. On a `Map` it applies to the values
+  only, where Hibernate 4.3 applied it to the keys as well. For the keys, add `@MapKeyType` or a
+  converter with `attributeName = "key"`.
+* **An entity of your own with a `@GeneratedValue` without a generator.** Hibernate 6 looks for a
+  sequence or table named after the entity. Name the existing one with `@SequenceGenerator` or
+  `@TableGenerator`.
+* **A DAO of your own that calls `merge`.** If another request deleted the row of a detached entity,
+  `merge` throws an `OptimisticLockException`. Hibernate 4.3 inserted the row again.
 * **dom4j.** The portal contains `org.dom4j:dom4j` 2.2.0 in place of `dom4j:dom4j` 1.6.1. The
   packages are the same. If a library in your overlay brings the old artifact, exclude
   `dom4j:dom4j`, or `WEB-INF/lib` gets two copies of the same classes. dom4j 2 throws an
   exception when code creates an element or attribute whose name is invalid in XML. Hibernate
-  5.6 doesn't use dom4j.
+  doesn't use dom4j any more.
 * **XML files with an external DTD that dom4j reads.** `new SAXReader()` in dom4j 2 doesn't load
   an external DTD. An entity from that DTD becomes empty text, an attribute doesn't get its default
   value, and dom4j doesn't report an error. Cernunnos reads the documents of `.crn` scripts this way, and
@@ -1763,7 +1764,7 @@ If you customized any of the following, adapt it before you upgrade:
   In your files, declare the entities inside the document (`<!DOCTYPE a [<!ENTITY ...>]>`), which
   still works. Your own code can turn the DTD on again, for files that you trust:
   `reader.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", true)`.
-* **A custom dialect that overrides an exporter**, as uPortal's `MySQL5InnoDBCompressedDialect`
+* **A custom dialect that overrides an exporter**, as uPortal's `MySQLCompressedFrozenDialect`
   does: the `Exporter` methods take a third argument, a `SqlStringGenerationContext`. The
   two-argument methods still compile and throw `IllegalStateException` when called.
 * **A custom region factory.** Hibernate 5.3 replaced the cache SPI
@@ -1771,19 +1772,37 @@ If you customized any of the following, adapt it before you upgrade:
   `org.apereo.portal.cache.hibernate.InvalidatingRegionFactory`, which `persistenceContext.xml` and
   `eventPersistenceContext.xml` pass to Hibernate as an object with the portal's cache manager.
 * **A data source of your own with a pool older than JDBC 4**, such as commons-dbcp 1.2 or 1.3.
-  Hibernate 5.6 calls `Statement.isClosed()` on batched statements, and those pools fail with
+  Hibernate calls `Statement.isClosed()` on batched statements, and those pools fail with
   `IllegalAccessError`. uPortal's own data sources use the Tomcat JDBC pool and are not
   affected. The commons-dbcp 1.2.2 jar is still in the web application, because cernunnos
   declares it.
 * **Javassist.** Hibernate builds its proxies with Byte Buddy now, and the portal no longer adds
   `org.javassist:javassist`. An overlay that uses Javassist itself needs to declare it.
-* **The JPA API.** The web application contains `jakarta.persistence:jakarta.persistence-api` 3.0
+* **The JPA API.** The web application contains `jakarta.persistence:jakarta.persistence-api` 3.1
   in place of `hibernate-jpa-2.1-api`.
 * **JAXB.** The web application keeps one JAXB runtime, `com.sun.xml.bind:jaxb-impl` 4.0.
-  The build excludes the `org.glassfish.jaxb:jaxb-runtime` that Hibernate 5.6 asks for, because
+  The build excludes the `org.glassfish.jaxb:jaxb-runtime` that Hibernate declares, because
   its classes are the same ones.
 * **`hibernate.ejb.cfgfile`.** uPortal's `persistence.xml` uses the newer name,
-  `hibernate.cfg_xml_file`. Hibernate 5.6 still reads the old one and logs a deprecation warning.
+  `hibernate.cfg_xml_file`. Hibernate 6 ignores the old one, so rename it in a `persistence.xml` of
+  your own.
+
+### Dialects
+
+`PortalDialectResolver` picks the dialect, so most sites have nothing to do. The dialects are in
+`org.apereo.portal.utils.hibernate6.dialects`: `PostgreSQLFrozenDialect`, `MySQLFrozenDialect` (for
+MariaDB too), `SQLServerFrozenDialect`, `OracleFrozenDialect` and `HsqlFrozenDialect`. They are
+meant for the minimum versions in the table at the start of this page.
+
+If your own configuration sets `hibernate.dialect` for the portal's persistence units, remove the
+setting. With the name of a class that is gone, the portal doesn't start, and the log has a
+`ClassNotFoundException` with that name. Many of the old classes are gone, among them those in
+`org.apereo.portal.utils.hibernate3.dialects` and `org.apereo.portal.utils.hibernate4.dialects`,
+`org.hibernate.dialect.MySQL5InnoDBDialect` and `org.hibernate.dialect.PostgreSQL81Dialect`. With
+Hibernate's own dialects the portal looks for sequences on MariaDB and SQL Server, where uPortal has
+one-row tables.
+
+A portlet with a Hibernate of its own keeps its setting.
 
 ### Sequence increments are checked at startup
 
@@ -1823,17 +1842,18 @@ that has access to its own sequences only.
   `UnexpectedRollbackException`. In uPortal 5.17 (Hibernate 4.3) it was a
   `TransactionSystemException`. The transaction is rolled back in both cases.
 * An entity class below a cached root entity is cached only if it has neither `@Cache` nor
-  `@Cacheable`, and then it inherits the root's setting. Hibernate 5.6 ignores `@Cache` on a
-  subclass with warning HHH000482 and doesn't cache that subclass at all, where Hibernate 4.3
-  cached the whole hierarchy. uPortal's own subclasses (the DLM evaluators) no longer carry the
-  annotations. Check the entity hierarchies of your overlay for that warning.
+  `@Cacheable`, and then it inherits the root's setting. With `@Cache` on a subclass the portal
+  doesn't start, and the log has an `AnnotationException` with the name of the class. Remove the
+  annotation from the subclasses in your overlay. uPortal's own subclasses (the DLM evaluators) no
+  longer have it.
+* A query that also fetches a collection returns each entity once. Hibernate 4.3 returned it again
+  for each row of the collection.
 * A second-level cache region that isn't configured fails, at startup for most of them. See
   [A cache that isn't configured](#a-cache-that-isnt-configured).
 * `PortletLifecycleEntryImpl` is marked `@Immutable`. It was already cached read-only and has no
-  setter. Hibernate 5.6 warned about it at every start (HHH90001003).
+  setter.
 * `SearchRequestAggregationImpl` is a final class, as the other aggregation entities are.
-  Hibernate 5.6 refuses to build a lazy-loading proxy for a class with a final getter, and logged
-  HHH000305 with a stack trace at every start.
+  Hibernate can't build a lazy-loading proxy for a class with a final getter.
 * On HSQLDB, `dataInit` drops tables with `drop table if exists … CASCADE`. The schema it creates
   is the same.
 
@@ -1881,16 +1901,13 @@ of them has no effect:
 ### SQL Server: parallel inserts
 
 On SQL Server, uPortal keeps each id generator in a one-row table (`UP_…_SEQ`), as 5.17 did.
-Hibernate 5 reads that row with `with (updlock, holdlock, rowlock)`, where Hibernate 4.3 used
-`with (updlock, rowlock)`. With `holdlock`, inserts of the same entity that run at the same
+Since version 5 Hibernate reads that row with `with (updlock, holdlock, rowlock)`, where
+Hibernate 4.3 used `with (updlock, rowlock)`. With `holdlock`, inserts of the same entity that run at the same
 moment deadlock, and SQL Server ends one of them with error 1205. uPortal's
-`SQLServer2005NoHoldLockDialect` goes back to the 4.3 hint. Ids stay unique, because the second
+`SQLServerFrozenDialect` goes back to the 4.3 hint. Ids stay unique, because the second
 reader waits for the first to commit.
 
-`PortalDialectResolver` picks the dialect, so most sites have nothing to do. If your own
-configuration sets `hibernate.dialect` for the portal's persistence units to
-`org.hibernate.dialect.SQLServer2005Dialect` or a later SQL Server dialect, remove the setting or
-use `org.apereo.portal.utils.hibernate4.dialects.SQLServer2005NoHoldLockDialect`.
+A `hibernate.dialect` of your own for SQL Server loses this. See [Dialects](#dialects).
 
 ## Libraries that uPortal didn't use are gone
 
@@ -2087,9 +2104,8 @@ sign-in. Without it, old hashes remain.
 
 On PostgreSQL, uPortal stores the raw event data (`UP_RAW_EVENTS.EVENT_DATA` and
 `UP_ANALYTICS_EVENTS.EVENT_DATA`) as large objects and keeps each large object's OID in a `text`
-column. uPortal 5.17 does this, and 6.0 keeps it: `PortalDialectResolver` picks
-`PostgreSQL81TextClobDialect` for PostgreSQL 10 and later, which still declares these columns
-`text` where Hibernate 5.6.2 and later would declare them `oid`.
+column. uPortal 5.17 does this, and 6.0 keeps it: its dialect for PostgreSQL still declares these
+columns `text`, where Hibernate's own would declare them `oid`.
 
 `vacuumlo` only counts references from `oid` and `lo` columns, so it treats the data of
 every stored raw event as orphaned and deletes it: on a 5.17 test portal, `vacuumlo -n` reported
