@@ -240,7 +240,10 @@ jobs:
       # class there. In the step above it stayed on HSQLDB, so it is not skipped on any database.
       - name: Create the import test's own database on ${{ matrix.vendor }}
         if: ${{ !cancelled() }}
-        run: .github/scripts/import-test-db.sh create "${{ matrix.vendor }}" "${{ job.services.db.id }}"
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+          VENDOR: ${{ matrix.vendor }}
+        run: .github/scripts/import-test-db.sh create "$VENDOR" "$DB_CONTAINER"
       - name: Run the root-context import test on ${{ matrix.vendor }} on its own database
         if: ${{ !cancelled() }}
         env:
@@ -404,7 +407,10 @@ jobs:
       # class there. In the step above it stayed on HSQLDB, so it is not skipped on any database.
       - name: Create the import test's own database on ${{ matrix.vendor }}
         if: ${{ !cancelled() }}
-        run: .github/scripts/import-test-db.sh create "${{ matrix.vendor }}" "${{ job.services.db.id }}"
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+          VENDOR: ${{ matrix.vendor }}
+        run: .github/scripts/import-test-db.sh create "$VENDOR" "$DB_CONTAINER"
       - name: Run the root-context import test on ${{ matrix.vendor }} on its own database
         if: ${{ !cancelled() }}
         env:
