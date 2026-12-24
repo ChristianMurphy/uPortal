@@ -22,6 +22,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.io.StringReader;
@@ -41,6 +42,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
 import javax.xml.namespace.QName;
+import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.RDBMEntityGroupStore;
@@ -67,6 +69,10 @@ import org.springframework.oxm.Unmarshaller;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.support.XmlWebApplicationContext;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 /**
  * Starts the portal's root context, as {@code PortalWebAppInitializer} does, and checks that the
@@ -197,6 +203,8 @@ public class RootContextImportExportTest {
                     "INSERT INTO UP_ENTITY_TYPE VALUES (4,"
                             + " 'org.apereo.portal.portlet.om.IPortletDefinition',"
                             + " 'IPortletDefinition')");
+            // The layout store reads the 'system' user; a real portal always has it.
+            statement.execute("INSERT INTO UP_USER (USER_ID, USER_NAME) VALUES (0, 'system')");
             // VersionVerifier compares these with the productVersions of applicationContext.xml
             int id = 0;
             for (String unit : Arrays.asList("PortalDb", "RawEventsDb", "AggrEventsDb")) {
@@ -593,6 +601,80 @@ public class RootContextImportExportTest {
                 + "\"/></profile>";
     }
 
+    /**
+     * A user's layout of one tab with two columns and a portlet in each is exported, a second
+     * import swaps the two portlets between the columns, and the first file imported again puts the
+     * first order back. The columns are read as XML, so the check is which portlet is in which
+     * column, not only the order of two names in the text. The user, that user's default profile,
+     * the portlet type and the two portlets are created first.
+     */
+    @Test
+    public void aLayoutExportedFileReimports() throws Exception {
+        execute("INSERT INTO UP_USER (USER_ID, USER_NAME) VALUES (8801, 'rtlayoutuser')");
+        importData(stylesheetDescriptor("RTLayoutStructure", "classpath:/layout/structure.xsl"));
+        importData(stylesheetDescriptor("RTLayoutTheme", "classpath:/layout/theme.xsl"));
+        importData(profile("rtlayoutuser", "default", "RTLayoutStructure", "RTLayoutTheme"));
+        importData(portletType("RTLayoutPortletType", "https://example.org/rt-layout-type"));
+        importData(layoutPortlet("rt-layout-one"));
+        importData(layoutPortlet("rt-layout-two"));
+
+        importData(layout("rtlayoutuser", "rt-layout-one", "rt-layout-two"));
+        final String first = exportToFile("layout", "rtlayoutuser");
+        assertTrue(first, first.contains("RT Tab"));
+        assertEquals(
+                Arrays.asList(
+                        Collections.singletonList("rt-layout-one"),
+                        Collections.singletonList("rt-layout-two")),
+                columns(first));
+
+        // A second import swaps the two portlets between the columns.
+        importData(layout("rtlayoutuser", "rt-layout-two", "rt-layout-one"));
+        final String swapped = exportToFile("layout", "rtlayoutuser");
+        assertNotEquals(first, swapped);
+        assertEquals(
+                Arrays.asList(
+                        Collections.singletonList("rt-layout-two"),
+                        Collections.singletonList("rt-layout-one")),
+                columns(swapped));
+
+        // The first file imported again puts the first order back.
+        importData(first);
+        assertEquals(first, exportToFile("layout", "rtlayoutuser"));
+    }
+
+    private static String layoutPortlet(String fname) {
+        return "<portlet-definition"
+                + " xmlns=\"https://source.jasig.org/schemas/uportal/io/portlet-definition\""
+                + " xmlns:up=\"https://source.jasig.org/schemas/uportal\" version=\"5.0\"><title>"
+                + fname
+                + "</title><name>"
+                + fname
+                + "</name><fname>"
+                + fname
+                + "</fname><type>RTLayoutPortletType</type><timeout>5000</timeout>"
+                + "<portlet-descriptor><up:webAppName>/rt-layout</up:webAppName>"
+                + "<up:portletName>"
+                + fname
+                + "</up:portletName></portlet-descriptor></portlet-definition>";
+    }
+
+    private static String layout(
+            String username, String firstColumnPortlet, String secondColumnPortlet) {
+        return "<layout xmlns:dlm=\"http://www.uportal.org/layout/dlm\""
+                + " script=\"classpath://org/jasig/portal/io/import-layout_v3-2.crn\" username=\""
+                + username
+                + "\"><folder hidden=\"false\" immutable=\"false\" name=\"Root folder\" type=\"root\""
+                + " unremovable=\"true\"><folder hidden=\"false\" immutable=\"false\" name=\"RT Tab\""
+                + " type=\"regular\" unremovable=\"false\"><folder hidden=\"false\" immutable=\"false\""
+                + " name=\"Column\" type=\"regular\" unremovable=\"false\"><channel fname=\""
+                + firstColumnPortlet
+                + "\" unremovable=\"false\" hidden=\"false\" immutable=\"false\"/></folder><folder"
+                + " hidden=\"false\" immutable=\"false\" name=\"Column\" type=\"regular\""
+                + " unremovable=\"false\"><channel fname=\""
+                + secondColumnPortlet
+                + "\" unremovable=\"false\" hidden=\"false\" immutable=\"false\"/></folder></folder></folder></layout>";
+    }
+
     private static String permissionSet(
             String principal, String activity, String target, String permissionType) {
         return "<permission-set"
@@ -646,6 +728,51 @@ public class RootContextImportExportTest {
         assertFalse(afterB, afterB.contains(valueA));
         importData(first);
         assertEquals(first, exportToFile(typeId, dataId));
+    }
+
+    /** The fname lists of the regular column folders under the tabs, in document order. */
+    private static List<List<String>> columns(String layoutXml) throws Exception {
+        final Document document =
+                DocumentBuilderFactory.newInstance()
+                        .newDocumentBuilder()
+                        .parse(
+                                new ByteArrayInputStream(
+                                        layoutXml.getBytes(StandardCharsets.UTF_8)));
+        final List<List<String>> result = new ArrayList<>();
+        for (Element root : childFolders(document.getDocumentElement(), "root")) {
+            for (Element tab : childFolders(root, "regular")) {
+                for (Element column : childFolders(tab, "regular")) {
+                    result.add(channelFnames(column));
+                }
+            }
+        }
+        return result;
+    }
+
+    private static List<Element> childFolders(Element parent, String type) {
+        final List<Element> folders = new ArrayList<>();
+        final NodeList children = parent.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            final Node node = children.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE
+                    && node.getNodeName().equals("folder")
+                    && type.equals(((Element) node).getAttribute("type"))) {
+                folders.add((Element) node);
+            }
+        }
+        return folders;
+    }
+
+    private static List<String> channelFnames(Element column) {
+        final List<String> fnames = new ArrayList<>();
+        final NodeList children = column.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            final Node node = children.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE && node.getNodeName().equals("channel")) {
+                fnames.add(((Element) node).getAttribute("fname"));
+            }
+        }
+        return fnames;
     }
 
     private static String group(String name, String description, String members) {
