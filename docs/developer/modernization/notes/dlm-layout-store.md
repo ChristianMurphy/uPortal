@@ -82,7 +82,7 @@ The test does what the portal does at startup and in a request:
 | `profiles` | lookup, copy, update, system profiles, unknown profile name |
 | `nodeFlagsAreReadFromTheirOwnColumns` | hidden, immutable and unremovable columns, read and saved |
 | `importOfAStructureAttributeOnAFragmentNode` | a structure attribute on a fragment node is stored under its noderef |
-| `exportOfAPortletThatNoLongerExists` | the export writes the placeholder channel (`dlm/export-missing-portlet.txt`) |
+| `exportOfAPortletThatNoLongerExists` | the export leaves the portlet out (`dlm/export-missing-portlet.txt`) |
 | `fragmentOwnersOwnLayout` | an owner's view: hidden folders kept, deleted portlet left out (`dlm/fragment-owner-layout.txt`) |
 | `portletPreferencesThroughExportAndImport` | Q2 (`dlm/portlet-preferences.txt`) |
 | `newNodeIds` | channel, folder and directive ids share `UP_USER.NEXT_STRUCT_ID` |
@@ -109,9 +109,11 @@ The test does what the portal does at startup and in a request:
   loads parameters for channels only, so folders lose `dlm:origin` and every `dlm:` restriction.
   Every supported database has outer joins, but the check runs once at startup and fails quietly
   when its query fails. The test asserts it passed.
-* Smaller: the export's step that drops channels without an fname can never match, because the
-  placeholder channel of a deleted portlet has the fname `DLMStaticMissingChannel`. The export
-  writes that placeholder, and the import refuses it (`exportOfAPortletThatNoLongerExists`).
+* Smaller, and fixed since: the export's step that drops channels without an fname never matched,
+  because the placeholder channel of a deleted portlet has the fname `DLMStaticMissingChannel`. The
+  export wrote that placeholder, and the import refused it. Now the export leaves it out, and the
+  import skips it in older files (`exportWithoutADeletedPortletCanBeImported`,
+  `importOfAPlaceholderLeavesItOut`).
 
 ## Seeded faults
 
