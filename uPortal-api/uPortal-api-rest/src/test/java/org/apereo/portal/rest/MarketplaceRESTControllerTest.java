@@ -158,6 +158,16 @@ public class MarketplaceRESTControllerTest {
         verify(marketplaceRatingDAO).createOrUpdateRating(3, USER_NAME, "Good job", portlet);
     }
 
+    @Test
+    public void ratingThatIsNotANumberIsABadRequest() throws Exception {
+        visiblePortlet();
+
+        mvc.perform(post("/marketplace/john/rating/abc").with(remoteUser(USER_NAME)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(marketplaceRatingDAO);
+    }
+
     /** Such as a portlet on a fragment's tab that isn't in the marketplace for the user. */
     @Test
     public void userRatesAPortletThatTheyMayUseButNotBrowse() throws Exception {

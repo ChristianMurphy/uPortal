@@ -20,7 +20,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
-import org.apache.commons.lang.Validate;
 import org.apereo.portal.portlet.dao.IMarketplaceRatingDao;
 import org.apereo.portal.portlet.marketplace.IMarketplaceRating;
 import org.apereo.portal.portlet.marketplace.IMarketplaceService;
@@ -154,9 +153,8 @@ public class MarketplaceRESTController {
             HttpServletRequest request,
             HttpServletResponse response,
             @PathVariable String fname,
-            @PathVariable String rating,
+            @PathVariable int rating,
             @RequestParam(required = false) String review) {
-        Validate.notNull(rating, "Please supply a rating - should not be null");
         final MarketplacePortletDefinition portletDefinition = findPortlet(request, fname);
         if (portletDefinition == null) {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -164,15 +162,13 @@ public class MarketplaceRESTController {
         }
 
         marketplaceRatingDAO.createOrUpdateRating(
-                Integer.parseInt(rating), request.getRemoteUser(), review, portletDefinition);
-        return new ModelAndView(
-                "json", "rating", new MarketplaceEntryRating(Integer.parseInt(rating), review));
+                rating, request.getRemoteUser(), review, portletDefinition);
+        return new ModelAndView("json", "rating", new MarketplaceEntryRating(rating, review));
     }
 
     /**
-     * The portlet with this fname, or null when it doesn't exist or the user may not see it. A
-     * portlet on a page has its own link to the rating, so a user who may only use it, and not
-     * browse to it, may rate it too.
+     * The portlet with this fname, or null when it doesn't exist or the user may not see it. A user
+     * may rate a portlet that they may use, also when they may not browse to it.
      */
     private MarketplacePortletDefinition findPortlet(HttpServletRequest request, String fname) {
         final MarketplacePortletDefinition portletDefinition =
