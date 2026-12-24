@@ -31,8 +31,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public final class ExactGroupName {
 
-    /** No group has this ID. */
-    private static final int NONE = -1;
+    /** No group has this ID. The column is text, and PostgreSQL and Oracle compare it only so. */
+    private static final String NONE = "-1";
 
     private ExactGroupName() {}
 
@@ -40,16 +40,16 @@ public final class ExactGroupName {
      * @return the ID of the local group, or -1 if the import may create it
      * @throws IllegalArgumentException if the database takes the name for that of another group
      */
-    public static int findId(DataSource portalDb, Object entityTypeId, String name) {
-        final List<Object[]> found =
+    public static String findId(DataSource portalDb, Object entityTypeId, String name) {
+        final List<String[]> found =
                 new JdbcTemplate(portalDb)
                         .query(
                                 "SELECT GROUP_ID, GROUP_NAME FROM UP_GROUP WHERE ENTITY_TYPE_ID = ?"
                                         + " AND GROUP_NAME = ? ORDER BY GROUP_ID",
-                                (row, i) -> new Object[] {row.getInt(1), row.getString(2)},
+                                (row, i) -> new String[] {row.getString(1), row.getString(2)},
                                 Integer.valueOf(entityTypeId.toString()),
                                 name);
-        final List<Object[]> exact = exact(found, group -> (String) group[1], name);
+        final List<String[]> exact = exact(found, group -> group[1], name);
         if (exact.isEmpty() && !found.isEmpty()) {
             throw new IllegalArgumentException(
                     "The database can't tell the group '"
@@ -58,7 +58,7 @@ public final class ExactGroupName {
                             + found.get(0)[1]
                             + "', which exists. Rename one of them.");
         }
-        return exact.isEmpty() ? NONE : (Integer) exact.get(0)[0];
+        return exact.isEmpty() ? NONE : exact.get(0)[0];
     }
 
     /** The groups of every store that have this name */
