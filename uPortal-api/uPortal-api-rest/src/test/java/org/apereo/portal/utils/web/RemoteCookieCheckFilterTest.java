@@ -145,6 +145,8 @@ public class RemoteCookieCheckFilterTest {
     @Test
     public void aSessionCookieOfAnotherNameIsEnough() throws Exception {
         final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/uPortal/Login");
+        request.setContextPath("/uPortal");
+        request.setQueryString("a=b");
         request.setCookies(new Cookie("SESSION", "MTIz"));
         request.setRequestedSessionId("123");
         final MockHttpServletResponse response = new MockHttpServletResponse();
@@ -156,7 +158,6 @@ public class RemoteCookieCheckFilterTest {
         Assert.assertSame(request, chain.getRequest());
 
         // The page that the check sends the browser to
-        request.getSession().setAttribute("COOKIE_CHECK_REFERER", "/uPortal/Login?a=b");
         new RemoteCookieCheckController().verifyCookiesEnabled(request, response);
         Assert.assertEquals("/uPortal/Login?a=b", response.getRedirectedUrl());
     }
