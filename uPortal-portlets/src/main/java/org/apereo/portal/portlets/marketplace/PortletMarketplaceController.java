@@ -269,7 +269,8 @@ public class PortletMarketplaceController {
     }
 
     /**
-     * Use to save the rating of portlet
+     * Use to save the rating of portlet. Answers 404 for a portlet that doesn't exist or that the
+     * user may not see.
      *
      * @param request
      * @param response
@@ -290,6 +291,12 @@ public class PortletMarketplaceController {
         Validate.notNull(rating, "Please supply a rating - should not be null");
         Validate.notNull(portletFName, "Please supply a portlet to rate - should not be null");
 
+        final IPortletDefinition portletDefinition = findVisiblePortlet(request, portletFName);
+        if (portletDefinition == null) {
+            response.setProperty(ResourceResponse.HTTP_STATUS_CODE, "404");
+            return;
+        }
+
         // Make certain reviews are permitted before trying to save one
         final PortletPreferences prefs = request.getPreferences();
         final String enableReviewsPreferenceValue =
@@ -303,10 +310,12 @@ public class PortletMarketplaceController {
                 Integer.parseInt(rating),
                 portletRequest.getRemoteUser(),
                 review,
-                portletDefinitionDao.getPortletDefinitionByFname(portletFName));
+                portletDefinition);
     }
 
     /**
+     * Answers 404 for a portlet that doesn't exist or that the user may not see.
+     *
      * @param request
      * @param response
      * @param portletRequest
@@ -321,12 +330,38 @@ public class PortletMarketplaceController {
             Model model) {
         Validate.notNull(
                 portletFName, "Please supply a portlet to get rating for - should not be null");
+        final IPortletDefinition portletDefinition = findVisiblePortlet(request, portletFName);
+        if (portletDefinition == null) {
+            response.setProperty(ResourceResponse.HTTP_STATUS_CODE, "404");
+            return null;
+        }
+
         IMarketplaceRating tempRating =
-                marketplaceRatingDAO.getRating(
-                        portletRequest.getRemoteUser(),
-                        portletDefinitionDao.getPortletDefinitionByFname(portletFName));
+                marketplaceRatingDAO.getRating(portletRequest.getRemoteUser(), portletDefinition);
         model.addAttribute("rating", tempRating == null ? null : tempRating.getRating());
         return "json";
+    }
+
+    /**
+     * The portlet with this fname, or null when it doesn't exist or the user may not see it. Each
+     * portlet on a page has a dialog to rate it, so a user who may only use a portlet, and not
+     * browse to it, may rate it too. MarketplaceRESTController has the same rule.
+     */
+    private IPortletDefinition findVisiblePortlet(PortletRequest request, String fname) {
+        final IPortletDefinition portletDefinition =
+                portletDefinitionDao.getPortletDefinitionByFname(fname);
+        if (portletDefinition == null) {
+            return null;
+        }
+        final IAuthorizationPrincipal principal =
+                AuthorizationPrincipalHelper.principalFromUser(
+                        personManager.getPerson(portalRequestUtils.getPortletHttpRequest(request)));
+        final String id = portletDefinition.getPortletDefinitionId().getStringId();
+        return marketplaceService.mayBrowsePortlet(principal, portletDefinition)
+                        || principal.canRender(id)
+                        || principal.canManage(id)
+                ? portletDefinition
+                : null;
     }
 
     @ResourceMapping("layoutInfo")
