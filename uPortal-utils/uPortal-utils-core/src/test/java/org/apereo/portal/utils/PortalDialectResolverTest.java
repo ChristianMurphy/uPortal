@@ -16,10 +16,18 @@ package org.apereo.portal.utils;
 
 import static org.junit.Assert.assertEquals;
 
+import java.sql.DatabaseMetaData;
 import java.sql.Types;
+import java.util.Collections;
+import java.util.Map;
 import org.hibernate.LockMode;
 import org.hibernate.LockOptions;
+import org.hibernate.boot.MetadataSources;
+import org.hibernate.boot.registry.StandardServiceRegistry;
+import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
+import org.hibernate.cfg.AvailableSettings;
 import org.hibernate.dialect.Dialect;
+import org.hibernate.engine.jdbc.Size;
 import org.hibernate.engine.jdbc.dialect.internal.StandardDialectResolver;
 import org.hibernate.engine.jdbc.dialect.spi.DialectResolutionInfo;
 import org.junit.Test;
@@ -32,62 +40,35 @@ import org.junit.Test;
  */
 public class PortalDialectResolverTest {
 
+    private static final String DIALECTS = "org.apereo.portal.utils.hibernate6.dialects.";
+
     @Test
     public void hsqldb() {
-        assertDialect("org.hibernate.dialect.HSQLDialect", "HSQL Database Engine", 2, 5, null);
+        assertDialect("HsqlFrozenDialect", "HSQL Database Engine", 2, 7, null);
     }
 
     @Test
     public void postgresql() {
-        assertDialect(
-                "org.apereo.portal.utils.hibernate4.dialects.PostgreSQL81TextClobDialect",
-                "PostgreSQL",
-                16,
-                15,
-                null);
-        assertDialect(
-                "org.apereo.portal.utils.hibernate4.dialects.PostgreSQL81TextClobDialect",
-                "PostgreSQL",
-                10,
-                0,
-                null);
-        assertDialect("org.hibernate.dialect.PostgreSQL9Dialect", "PostgreSQL", 9, 6, null);
-        assertDialect("org.hibernate.dialect.PostgreSQL82Dialect", "PostgreSQL", 8, 4, null);
-        assertDialect(
-                "org.apereo.portal.utils.hibernate4.dialects.PostgreSQL81Dialect",
-                "PostgreSQL",
-                8,
-                1,
-                null);
+        assertDialect("PostgreSQLFrozenDialect", "PostgreSQL", 18, 0, null);
+        assertDialect("PostgreSQLFrozenDialect", "PostgreSQL", 16, 15, null);
+        assertDialect("PostgreSQLFrozenDialect", "PostgreSQL", 14, 0, null);
     }
 
     @Test
     public void mysqlAndMariadb() {
-        // Hibernate 4.3 chose MySQL5Dialect, which named no storage engine (InnoDB by default);
-        // MySQL55Dialect has the same types and names InnoDB, unlike Hibernate 5's MySQL5Dialect
-        assertDialect("org.hibernate.dialect.MySQL55Dialect", "MySQL", 8, 4, "MySQL Connector/J");
+        assertDialect("MySQLFrozenDialect", "MySQL", 8, 4, "MySQL Connector/J");
         // MySQL Connector/J reports MariaDB 10.x as 5.5.5-10.x
-        assertDialect(
-                "org.apereo.portal.utils.hibernate4.dialects.MySQL5InnoDBCompressedDialect",
-                "MySQL",
-                5,
-                5,
-                "MySQL Connector/J");
+        assertDialect("MySQLCompressedFrozenDialect", "MySQL", 5, 5, "MySQL Connector/J");
         // MariaDB Connector/J with useMysqlMetadata=true
-        assertDialect(
-                "org.hibernate.dialect.MySQL55Dialect", "MySQL", 11, 4, "MariaDB Connector/J");
-        assertDialect(
-                "org.hibernate.dialect.MySQL55Dialect", "MySQL", 10, 6, "MariaDB Connector/J");
+        assertDialect("MySQLFrozenDialect", "MySQL", 11, 4, "MariaDB Connector/J");
+        assertDialect("MySQLFrozenDialect", "MySQL", 10, 6, "MariaDB Connector/J");
     }
 
     @Test
     public void sqlServer() {
-        final String noHoldLock =
-                "org.apereo.portal.utils.hibernate4.dialects.SQLServer2005NoHoldLockDialect";
-        assertDialect(noHoldLock, "Microsoft SQL Server", 17, 0, null);
-        assertDialect(noHoldLock, "Microsoft SQL Server", 16, 0, null);
-        assertDialect(noHoldLock, "Microsoft SQL Server", 10, 50, null);
-        assertDialect(noHoldLock, "Microsoft SQL Server", 9, 0, null);
+        assertDialect("SQLServerFrozenDialect", "Microsoft SQL Server", 17, 0, null);
+        assertDialect("SQLServerFrozenDialect", "Microsoft SQL Server", 16, 0, null);
+        assertDialect("SQLServerFrozenDialect", "Microsoft SQL Server", 12, 0, null);
     }
 
     /**
@@ -103,7 +84,7 @@ public class PortalDialectResolverTest {
                         new LockOptions(LockMode.PESSIMISTIC_WRITE), "UP_MUTEX_SEQ"));
         assertEquals(
                 "T with (updlock, rowlock)",
-                dialect.appendLockHint(new LockOptions(LockMode.UPGRADE), "T"));
+                dialect.appendLockHint(new LockOptions(LockMode.WRITE), "T"));
         assertEquals(
                 "T with (updlock, rowlock, nowait)",
                 dialect.appendLockHint(
@@ -111,10 +92,10 @@ public class PortalDialectResolverTest {
                         "T"));
         // Unchanged from SQLServer2005Dialect
         assertEquals(
-                "T with (holdlock, rowlock)",
+                "T with (holdlock,rowlock)",
                 dialect.appendLockHint(new LockOptions(LockMode.PESSIMISTIC_READ), "T"));
         assertEquals(
-                "T with (updlock, rowlock, readpast)",
+                "T with (updlock,rowlock,readpast)",
                 dialect.appendLockHint(
                         new LockOptions(LockMode.PESSIMISTIC_WRITE)
                                 .setTimeOut(LockOptions.SKIP_LOCKED),
@@ -124,19 +105,8 @@ public class PortalDialectResolverTest {
 
     @Test
     public void oracle() {
-        assertDialect(
-                "org.apereo.portal.utils.hibernate4.dialects.Oracle12ForceClobDialect",
-                "Oracle",
-                23,
-                26,
-                null);
-        assertDialect(
-                "org.apereo.portal.utils.hibernate4.dialects.Oracle12ForceClobDialect",
-                "Oracle",
-                19,
-                0,
-                null);
-        assertDialect("org.hibernate.dialect.Oracle10gDialect", "Oracle", 11, 2, null);
+        assertDialect("OracleFrozenDialect", "Oracle", 23, 26, null);
+        assertDialect("OracleFrozenDialect", "Oracle", 19, 0, null);
     }
 
     /**
@@ -147,7 +117,20 @@ public class PortalDialectResolverTest {
     @Test
     public void postgresqlClobColumnsAreText() {
         final Dialect dialect = resolve("PostgreSQL", 16, 15, null);
-        assertEquals("text", dialect.getTypeName(Types.CLOB));
+        try (StandardServiceRegistry registry =
+                new StandardServiceRegistryBuilder()
+                        .applySetting(AvailableSettings.DIALECT, dialect)
+                        .applySetting(AvailableSettings.ALLOW_METADATA_ON_BOOT, false)
+                        .build()) {
+            assertEquals(
+                    "text",
+                    new MetadataSources(registry)
+                            .buildMetadata()
+                            .getDatabase()
+                            .getTypeConfiguration()
+                            .getDdlTypeRegistry()
+                            .getTypeName(Types.CLOB, Size.nil()));
+        }
     }
 
     private static void assertDialect(
@@ -155,7 +138,7 @@ public class PortalDialectResolverTest {
         final Dialect dialect = resolve(databaseName, major, minor, driverName);
         assertEquals(
                 databaseName + " " + major + "." + minor,
-                expected,
+                DIALECTS + expected,
                 dialect == null ? null : dialect.getClass().getName());
     }
 
@@ -175,6 +158,26 @@ public class PortalDialectResolverTest {
                     @Override
                     public int getDatabaseMinorVersion() {
                         return minor;
+                    }
+
+                    @Override
+                    public String getDatabaseVersion() {
+                        return major + "." + minor;
+                    }
+
+                    @Override
+                    public DatabaseMetaData getDatabaseMetadata() {
+                        return null;
+                    }
+
+                    @Override
+                    public String getSQLKeywords() {
+                        return "";
+                    }
+
+                    @Override
+                    public Map<String, Object> getConfigurationValues() {
+                        return Collections.emptyMap();
                     }
 
                     @Override

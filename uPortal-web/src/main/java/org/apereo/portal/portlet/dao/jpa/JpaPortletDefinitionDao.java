@@ -36,7 +36,7 @@ import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionId;
 import org.hibernate.CacheMode;
 import org.hibernate.Session;
-import org.hibernate.dialect.SQLServerDialect;
+import org.hibernate.dialect.AbstractTransactSQLDialect;
 import org.hibernate.query.NativeQuery;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,7 +77,9 @@ public class JpaPortletDefinitionDao extends BasePortalJpaDao
     @Override
     public void setConfiguration(
             String persistenceUnit, HibernateConfiguration hibernateConfiguration) {
-        this.escapeBracket = hibernateConfiguration.getDialect() instanceof SQLServerDialect;
+        // The dialect for SQL Server that uPortal uses isn't a SQLServerDialect on Hibernate 6
+        this.escapeBracket =
+                hibernateConfiguration.getDialect() instanceof AbstractTransactSQLDialect;
     }
 
     /** The LIKE pattern for {@code term} on this persistence unit's database */

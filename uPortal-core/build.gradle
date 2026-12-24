@@ -4,7 +4,7 @@ dependencies {
     api 'jakarta.annotation:jakarta.annotation-api:2.1.1'
     api "commons-lang:commons-lang:${commonsLangVersion}"
     api "org.apache.commons:commons-lang3:${commonsLang3Version}"
-    api("org.hibernate:hibernate-core-jakarta:${hibernateVersion}") {
+    api("org.hibernate.orm:hibernate-core:${hibernateVersion}") {
         // The web application already has a JAXB runtime, com.sun.xml.bind:jaxb-impl (through
         // jaxb2-basics-runtime and Pluto). Hibernate 5.6 asks for org.glassfish.jaxb:jaxb-runtime,
         // which holds the same com.sun.xml.bind classes under another name.

@@ -39,11 +39,7 @@ entity org.apereo.portal.portlet.dao.jpa.PortletTypeImpl
 entity org.apereo.portal.tenants.JpaTenant
 entity org.apereo.portal.version.dao.jpa.VersionImpl
 lossy MessageImpl[UNICODE].locale: expected Locale(sr_RS_#Latn, tag sr-Latn-RS) but was Locale(sr_RS_#Latn, tag sr-RS)
-lossy LocalAccountPersonAttributeImpl[MAX].attributes: expected the entities [e1] but was [e1, e1, e1]
-lossy LocalAccountPersonAttributeImpl[UNICODE].attributes: expected the entities [e1] but was [e1, e1]
 lossy LocalAccountPersonAttributeImpl[NULLS].attributes[0].values: expected 1 elements but was 0 []
-lossy LocalAccountPersonImpl[MAX].attributes: expected the entities [e1, e2, e3] but was [e1, e1, e1, e2, e2, e2, e3, e3, e3]
-lossy LocalAccountPersonImpl[UNICODE].attributes: expected the entities [e1, e2] but was [e1, e1, e2, e2]
 lossy PortletPreferenceImpl[NULLS].values: expected 1 elements but was 0 []
 table UP_DLM_EVALUATOR: ATTRIBUTE_MODE=i ATTRIBUTE_NAME=s ATTRIBUTE_VALUE=s DESCRIPTION=s ENTITY_VERSION=i EVALUATOR_ID=i(pk) EVALUATOR_MODE=i EVALUATOR_TYPE=s FRAGMENT_NAME=s GROUP_KEY=s GROUP_NAME=s OWNER_ID=s PAREN_TYPE=i PRECEDENCE=f PROFILE_FNAME=s
 row UP_DLM_EVALUATOR: ATTRIBUTE_MODE=-2147483648 | ATTRIBUTE_NAME="" | ATTRIBUTE_VALUE="" | DESCRIPTION=null | ENTITY_VERSION=0 | EVALUATOR_ID=#16 | EVALUATOR_MODE=null | EVALUATOR_TYPE="AttributeEvaluator" | FRAGMENT_NAME=null | GROUP_KEY=null | GROUP_NAME=null | OWNER_ID=null | PAREN_TYPE=null | PRECEDENCE=null | PROFILE_FNAME=null
