@@ -374,10 +374,13 @@ them today.
   range query uses `endPlusOneDate` for the outer date bound, and `endPlusOneDate` where the range
   query uses `endDate` for the time bound. For an interval inside one day the outer bound then reads
   `date >= D and date < D`, which does not match any row, so minute and hour aggregations that
-  missed `intervalComplete` are never found again, and no later run closes them. The usage
-  statistics show the effect: some minute and hour rows in the login, concurrent-user and
-  portlet-execution reports are left unclosed, and a report that reads only closed rows undercounts
-  those intervals. An existing test pads the range by a day on each side, which hides it. The
+  missed `intervalComplete` are never found again, and no later run closes them. A one-minute run
+  closes only the rows it updated in that minute, so any row whose last event fell earlier in the
+  hour waits on this cleanup, with no restart needed. A row left open still appears in the login,
+  concurrent-user and portlet-execution reports, because no report filters on the closed flag. Its
+  stored duration is only the part of the interval measured at the last one-minute run, and the
+  interim name lists for logins and concurrent users are still stored on it. An existing test pads
+  the range by a day on each side, which hides it. The
   failing case is a single-day range: call `getUnclosedAggregations(start, end, MINUTE)` with `start` and `end` on
   the same date and an unclosed minute aggregation present. The query as it stands returns none of
   them, and the bounds in the order the range query uses return the aggregation.
