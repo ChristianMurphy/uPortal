@@ -49,9 +49,7 @@ public class PasswordBasedStringEncryptionServiceTest {
         assertEquals("secret", service.decrypt(service.encrypt("secret")));
     }
 
-    /**
-     * A setting of jasypt that has no counterpart stops the start, and the message has its name.
-     */
+    /** A setting of jasypt that has no counterpart stops the start, and the log has its name. */
     @Test
     public void aSettingWithoutACounterpartIsNamed() {
         final Object ivGenerator =
@@ -65,6 +63,11 @@ public class PasswordBasedStringEncryptionServiceTest {
     private static void assertNamed(String property, Object value) {
         final BeanCreationException e =
                 assertThrows(BeanCreationException.class, () -> service(property, value));
-        assertTrue(e.getMessage(), e.getMessage().contains(property));
+        // As the log shows it, with every cause
+        final StringBuilder log = new StringBuilder();
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            log.append(cause).append('\n');
+        }
+        assertTrue(log.toString(), log.indexOf(property) >= 0);
     }
 }

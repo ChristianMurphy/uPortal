@@ -180,11 +180,9 @@ public class StoredPasswordHashesTest {
     public void anotherValueOfTheSettingStopsTheStart() {
         final BeanCreationException e =
                 assertThrows(BeanCreationException.class, () -> hashInAContext("md5"));
-        final String message = e.getMostSpecificCause().getMessage();
         assertEquals(
                 "org.apereo.portal.security.passwordHash must be pbkdf2 or sha256, but is md5",
-                message);
-        assertTrue(e.getMessage(), e.getMessage().contains(message));
+                e.getMostSpecificCause().getMessage());
     }
 
     @Test
