@@ -3012,8 +3012,10 @@ an unknown one. Each address answers as it does for any other unknown `fname`. T
 
 ## Rating a portlet needs a sign-in
 
-In 5.17 a guest could rate a portlet through the REST API. The rating was stored under the name of the
-guest user, so all guests together had one rating for each portlet. Now
+In 5.17 a guest could rate a portlet, in the Marketplace portlet and through the REST API. The rating was
+stored under the name of the guest user, so all guests together had one rating for each portlet.
+The Marketplace portlet now asks a guest to sign in, in place of the form. If you have your own copy of
+`jsp/Marketplace/portlet/entry.jsp`, take over the test of `canRate`. In the REST API,
 `POST /api/marketplace/{fname}/rating/{rating}` answers 401 for a guest, and
 `GET /api/marketplace/{fname}/getRating` answers `{"rating":null}`. A guest still sees the average.
 

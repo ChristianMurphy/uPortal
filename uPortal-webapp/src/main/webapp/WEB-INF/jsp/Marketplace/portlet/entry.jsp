@@ -495,6 +495,8 @@
             <div class="col-12">
                 <div class="marketplace_user_rating">
                     <h4><spring:message code="rate.this.portlet" text="Rate this portlet"/></h4>
+                    <c:choose>
+                    <c:when test="${canRate}">
                     <div id="${n}marketplace_rating_instructions" class="form-text"></div>
                     <form id="${n}save_rating_form">
                         <fieldset class="rating">
@@ -576,6 +578,11 @@
                             </button>
                         </div>
                     </form>
+                    </c:when>
+                    <c:otherwise>
+                    <p><spring:message code="rating.sign.in"/></p>
+                    </c:otherwise>
+                    </c:choose>
                     <div class="clearfix"></div>
                 </div>
 
@@ -1040,7 +1047,7 @@
             htmlEscape="false" javaScriptEscape="true" />');
         }
 
-        <c:if test="${enableReviews}">
+        <c:if test="${enableReviews and canRate}">
         // Optional Reviews feature...
         var updateCharactersRemaining = function() {
             var textArea = $('#${n}marketplace_user_review_input');

@@ -238,13 +238,18 @@ public class PortletMarketplaceController {
 
         MarketplacePortletDefinition mpDefinition =
                 marketplaceService.getOrCreateMarketplacePortletDefinition(result);
+        final boolean guest = user.isGuest();
         IMarketplaceRating tempRatingImpl =
-                marketplaceRatingDAO.getRating(
-                        portletRequest.getRemoteUser(),
-                        portletDefinitionDao.getPortletDefinitionByFname(result.getFName()));
+                guest
+                        ? null
+                        : marketplaceRatingDAO.getRating(
+                                portletRequest.getRemoteUser(),
+                                portletDefinitionDao.getPortletDefinitionByFname(
+                                        result.getFName()));
         final MarketplaceEntry marketplaceEntry = new MarketplaceEntry(mpDefinition, user);
         marketplaceEntry.setPersonalizer(personalizer);
         model.addAttribute("marketplaceRating", tempRatingImpl);
+        model.addAttribute("canRate", !guest);
         model.addAttribute("reviewMaxLength", IMarketplaceRating.REVIEW_MAX_LENGTH);
         model.addAttribute("marketplaceEntry", marketplaceEntry);
         model.addAttribute("shortURL", mpDefinition.getShortURL());
@@ -270,7 +275,7 @@ public class PortletMarketplaceController {
 
     /**
      * Use to save the rating of portlet. Answers 404 for a portlet that doesn't exist or that the
-     * user may not see.
+     * user may not see, and 401 to a guest.
      *
      * @param request
      * @param response
@@ -294,6 +299,11 @@ public class PortletMarketplaceController {
         final IPortletDefinition portletDefinition = findVisiblePortlet(request, portletFName);
         if (portletDefinition == null) {
             response.setProperty(ResourceResponse.HTTP_STATUS_CODE, "404");
+            return;
+        }
+
+        if (isGuest(request)) {
+            response.setProperty(ResourceResponse.HTTP_STATUS_CODE, "401");
             return;
         }
 
@@ -336,8 +346,12 @@ public class PortletMarketplaceController {
             return null;
         }
 
+        // All guests have the same few user names, so a rating under one isn't this guest's own
         IMarketplaceRating tempRating =
-                marketplaceRatingDAO.getRating(portletRequest.getRemoteUser(), portletDefinition);
+                isGuest(request)
+                        ? null
+                        : marketplaceRatingDAO.getRating(
+                                portletRequest.getRemoteUser(), portletDefinition);
         model.addAttribute("rating", tempRating == null ? null : tempRating.getRating());
         return "json";
     }
@@ -354,14 +368,22 @@ public class PortletMarketplaceController {
             return null;
         }
         final IAuthorizationPrincipal principal =
-                AuthorizationPrincipalHelper.principalFromUser(
-                        personManager.getPerson(portalRequestUtils.getPortletHttpRequest(request)));
+                AuthorizationPrincipalHelper.principalFromUser(personOf(request));
         final String id = portletDefinition.getPortletDefinitionId().getStringId();
         return marketplaceService.mayBrowsePortlet(principal, portletDefinition)
                         || principal.canRender(id)
                         || principal.canManage(id)
                 ? portletDefinition
                 : null;
+    }
+
+    private boolean isGuest(PortletRequest request) {
+        final IPerson person = personOf(request);
+        return person == null || person.isGuest();
+    }
+
+    private IPerson personOf(PortletRequest request) {
+        return personManager.getPerson(portalRequestUtils.getPortletHttpRequest(request));
     }
 
     @ResourceMapping("layoutInfo")

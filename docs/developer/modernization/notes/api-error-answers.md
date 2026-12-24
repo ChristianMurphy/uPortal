@@ -18,7 +18,10 @@ didn't check for null. They now answer 4xx. `UPGRADING-6.0.md` has the table.
   ratings too. A rating that isn't a number answers 400.
 * A guest may not rate a portlet (owner, 2026-12-24). `POST` answers 401, and `getRating` has no rating for a
   guest. A portlet that the guest may not see still answers 404, so the answer doesn't show that it exists.
-  `IPerson.isGuest()` decides, because a site can have more than one guest user name.
+  `IPerson.isGuest()` decides, because a site can have more than one guest user name. The Marketplace portlet
+  has the same rule, and shows a guest a line to sign in where the form was. An administrator who acts as the
+  user `guest` isn't a guest for `isGuest()`, because that session is signed in, and can store a rating
+  under that name.
 
 ## `/api/preferences` (MOD-I326)
 
