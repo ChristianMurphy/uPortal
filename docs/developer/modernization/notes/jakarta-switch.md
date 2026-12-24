@@ -103,6 +103,57 @@ path. `uPortal-utils-core` now has an empty one. Spring then reads its own list 
 did. `SqlErrorCodesTest` fails without the file on Spring 6.2. On Spring 5.3 it passes either way. The
 trial ran on HSQLDB and PostgreSQL only, and there the SQL state is enough.
 
+Run 51475084690 at `dcf428e` has the file, and all five databases pass.
+
+Other code that goes by the kind of exception, from reading it:
+
+* `JdbcAuthDao` ignores a `DataIntegrityViolationException` when two servers create the JGroups token at
+  once. `DuplicateKeyException` is a subclass of it.
+* `DataSourceSchemaExport` treats every exception alike, except for a failed `drop constraint`, which it
+  only logs. `HibernateDbLoader` stops at a `NonTransientDataAccessResourceException` and collects the others.
+  With the file, both get the types they got on Spring 5.3 for each code in Spring's list.
+* `UserAccountHelper`, `PortletListRESTController` and `PortletEntityRegistryImpl` catch exceptions of JPA
+  calls. Hibernate sorts those itself, and the file has no part in it.
+
+## A portal with uPortal-start's branch
+
+uPortal `1a286da43`, uPortal-start `202b341`, Tomcat 10.1.63, JDK 21, HSQLDB, Chromium 1243 with about
+4 GB of memory available:
+
+| Step | Result |
+| --- | --- |
+| `portalInit` | passes, with the 14 other WARs transformed |
+| `tests/ux/admin` and `tests/ux/auth` | 143 passed, without retries |
+| `tests/api` | 93 passed, without retries |
+| `tests/ux/smoke`, `portlets`, `skin` and `i18n` | 403 passed, 9 skipped, without retries |
+| `dataExport` of every type | passes. The layout that failed in the trial isn't a failure any more |
+| `dataImport` of that export | 1 file fails, as on `javax` (below) |
+
+The file that fails is the layout of a test user. `layout-json-impersonation.spec.ts` gives the user a
+portlet and then deletes the portlet. The export writes the placeholder `DLMStaticMissingChannel` for it,
+and the import refuses that name. `notes/dlm-layout-store.md` describes this. I exported and imported such
+a layout in a temporary test on `refactor/before-jakarta` and on this branch. Both refuse it with the same message.
+
+After that import, a second export differs in 10 files, for two reasons. Both are in code that this
+branch only renamed, and I left them alone:
+
+* 7 portlet definitions lost the users who may subscribe to them. The export writes them as `<user>`,
+  and `PortletDefinitionImporterExporter` reads only the `<group>` elements (MOD-I155).
+* The 3 stylesheet descriptors have the default value of each property as its description. When an
+  import updates a descriptor, `StylesheetDescriptorImpl` line 320 copies `getDefaultValue()` into the
+  description.
+
+## Not tested here
+
+* Two servers, CAS, the HTTP replay, the query budgets and the migration equivalence. uPortal-start's
+  workflows cover them.
+* Redis sessions, LDAP and SMTP against real servers.
+* A running portal on a database other than HSQLDB. DB integration run 51475084690 ran uPortal's own tests on
+  the five others.
+* One seeded fault for each SpotBugs rule in the table above.
+
+CI run 51475083863 at `dcf428e` passed on JDK 21 and 25, with SpotBugs in the JDK 21 job.
+
 ## Proposed LOG rows
 
 | ID | Row |
@@ -111,3 +162,4 @@ trial ran on HSQLDB and PostgreSQL only, and there the SQL state is enough.
 | MOD-I? | The Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. |
 | MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_JSP_PRINT`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
 | MOD-I? | Since Spring 6, `JdbcTemplate` reads the vendors' error codes only if `sql-error-codes.xml` is at the root of the class path. Without it, uPortal doesn't start on an empty SQL Server database. **Done**: uPortal has an empty file. |
+| MOD-I? | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). Not related to Jakarta. Open. |
