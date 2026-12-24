@@ -14,6 +14,8 @@
  */
 package org.apereo.portal.session.redis;
 
+import static org.apereo.portal.session.PortalSessionConstants.REDIS_STORE_TYPE;
+import static org.apereo.portal.session.PortalSessionConstants.SESSION_STORE_TYPE_SYSTEM_PROPERTY_NAME;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
@@ -22,10 +24,15 @@ import static org.junit.Assert.assertTrue;
 import java.time.Duration;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.context.annotation.ConfigurationClassPostProcessor;
 import org.springframework.data.redis.connection.RedisClusterConfiguration;
 import org.springframework.data.redis.connection.RedisNode;
 import org.springframework.data.redis.connection.RedisSentinelConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /** The connection factory carries the org.apereo.portal.session.redis.* settings (MOD-D22). */
@@ -44,6 +51,22 @@ public class RedisSessionConfigTest {
 
     private LettuceConnectionFactory factory() {
         return (LettuceConnectionFactory) this.config.redisConnectionFactory();
+    }
+
+    /** Only this repository publishes the events for a session that ends. */
+    @Test
+    public void sessionsAreInTheRepositoryWithSessionEvents() {
+        final DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+        final ConfigurationClassPostProcessor configuration = new ConfigurationClassPostProcessor();
+        configuration.setEnvironment(
+                new MockEnvironment()
+                        .withProperty(SESSION_STORE_TYPE_SYSTEM_PROPERTY_NAME, REDIS_STORE_TYPE));
+        beans.registerBeanDefinition(
+                "redisSessionConfig", new RootBeanDefinition(RedisSessionConfig.class));
+
+        configuration.postProcessBeanDefinitionRegistry(beans);
+
+        assertEquals(RedisIndexedSessionRepository.class, beans.getType("sessionRepository"));
     }
 
     @Test
