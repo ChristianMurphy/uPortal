@@ -18,7 +18,8 @@ import java.sql.Types;
 import org.hibernate.LockMode;
 import org.hibernate.LockOptions;
 import org.hibernate.boot.model.TypeContributions;
-import org.hibernate.community.dialect.SQLServer2005Dialect;
+import org.hibernate.community.dialect.SQLServerLegacyDialect;
+import org.hibernate.dialect.DatabaseVersion;
 import org.hibernate.dialect.unique.UniqueDelegate;
 import org.hibernate.service.ServiceRegistry;
 
@@ -35,9 +36,13 @@ import org.hibernate.service.ServiceRegistry;
  * until the first transaction commits and then reads the value it wrote, so no insert fails and ids
  * stay unique.
  */
-public class SQLServerFrozenDialect extends SQLServer2005Dialect {
+public class SQLServerFrozenDialect extends SQLServerLegacyDialect {
 
     private final UniqueDelegate uniqueKeys = new FrozenSchema.UniqueKeys(this);
+
+    public SQLServerFrozenDialect() {
+        super(DatabaseVersion.make(9)); // SQL Server 2005, which has no sequences
+    }
 
     @Override
     protected void registerColumnTypes(
