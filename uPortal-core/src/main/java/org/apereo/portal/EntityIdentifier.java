@@ -73,12 +73,15 @@ public class EntityIdentifier implements Serializable {
     }
 
     /**
+     * Uses the name of the type. The hash of a Class differs from one run of the portal to the
+     * next, and the order of a group's members in a HashSet would too.
+     *
      * @see java.lang.Object#hashCode()
      */
     @Override
     public int hashCode() {
         return new HashCodeBuilder(INITIAL_NON_ZERO_ODD_NUMBER, MULTIPLIER_NON_ZERO_ODD_NUMBER)
-                .append(this.type)
+                .append(this.type == null ? null : this.type.getName())
                 .append(this.key)
                 .toHashCode();
     }
