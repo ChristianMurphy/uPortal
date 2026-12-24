@@ -358,6 +358,24 @@ and `/api/v4-3/dlm/layout.json`, are unchanged.
 A dot in the last part of the path is now part of the value. `/api/v5-0/people/john.smith`
 looks up the user `john.smith`. uPortal 5.17 cut the name at the dot and looked up `john`.
 
+### Views of your own controllers under `/api`
+
+`mvcServletContext.xml` no longer has a `ContentNegotiatingViewResolver`. uPortal's own answers don't
+need it. A controller of your own under `/api` that returns a view finds it through the resolvers in
+`mvcContext.xml`:
+
+* The view names `json` and `jsonView` work as before. They always answer in JSON. A path that ends in
+  `.xml` used to get an attempt at XML.
+* A method that returns an object, without a view name and without `@ResponseBody`, used to answer in
+  JSON, such as `{"account": {...}}` for an `Account`. Now the portal looks for a JSP with the name of
+  the path and answers 404. Return a `ResponseEntity`, or add `@ResponseBody`. Then the answer is the
+  object without the name around it.
+* A view name that uPortal doesn't have, such as `return "accounts"`, also got JSON by default. Use
+  `json`.
+
+If your overlay replaces `mvcServletContext.xml`, take over the bean `permissionEvaluator`.
+`EntitiesRESTController` asks it for each entity.
+
 ### Sessions stored in Redis
 
 * Sessions that Spring Session stored in Redis are lost at the upgrade, so everyone is signed out

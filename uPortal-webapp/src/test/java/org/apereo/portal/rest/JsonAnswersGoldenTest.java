@@ -96,27 +96,18 @@ import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
-import org.springframework.aop.framework.ProxyFactory;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
-import org.springframework.beans.factory.xml.XmlBeanDefinitionReader;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.PermissionEvaluator;
-import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.authentication.TestingAuthenticationToken;
-import org.springframework.security.authorization.method.AuthorizationManagerAfterMethodInterceptor;
-import org.springframework.security.authorization.method.PostAuthorizeAuthorizationManager;
-import org.springframework.security.authorization.method.PostFilterAuthorizationMethodInterceptor;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.servlet.view.ContentNegotiatingViewResolver;
 import org.xml.sax.InputSource;
 
 /**
@@ -462,7 +453,8 @@ public class JsonAnswersGoldenTest {
         when(evaluator.hasPermission(any(), eq(group), eq("VIEW"))).thenReturn(true);
         final EntitiesRESTController controller = new EntitiesRESTController();
         controller.setGroupListHelper(helper);
-        final MockMvc mvc = mvc(withMethodSecurity(controller, evaluator));
+        controller.setPermissionEvaluator(evaluator);
+        final MockMvc mvc = mvc(controller);
 
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken("jdoe", null));
@@ -484,24 +476,6 @@ public class JsonAnswersGoldenTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
-    }
-
-    /** The controller with the annotations that mvcServletContext.xml turns on. */
-    private static Object withMethodSecurity(Object controller, PermissionEvaluator evaluator) {
-        final DefaultMethodSecurityExpressionHandler expressions =
-                new DefaultMethodSecurityExpressionHandler();
-        expressions.setPermissionEvaluator(evaluator);
-        final PostAuthorizeAuthorizationManager postAuthorize =
-                new PostAuthorizeAuthorizationManager();
-        postAuthorize.setExpressionHandler(expressions);
-        final PostFilterAuthorizationMethodInterceptor postFilter =
-                new PostFilterAuthorizationMethodInterceptor();
-        postFilter.setExpressionHandler(expressions);
-        final ProxyFactory proxy = new ProxyFactory(controller);
-        proxy.setProxyTargetClass(true);
-        proxy.addAdvisor(AuthorizationManagerAfterMethodInterceptor.postAuthorize(postAuthorize));
-        proxy.addAdvisor(postFilter);
-        return proxy.getProxy();
     }
 
     private static PersonLookupHelperImpl lookupHelper() {
@@ -563,17 +537,8 @@ public class JsonAnswersGoldenTest {
         return (T) constructor.newInstance(arguments);
     }
 
-    /** The controller behind the view resolver of the servlet for {@code /api}. */
     private static MockMvc mvc(Object controller) {
-        final DefaultListableBeanFactory beanFactory = new DefaultListableBeanFactory();
-        new XmlBeanDefinitionReader(beanFactory)
-                .loadBeanDefinitions(
-                        new ClassPathResource("properties/contexts/servlet/mvcServletContext.xml"));
-        final String resolver = ContentNegotiatingViewResolver.class.getName() + "#0";
-        return MockMvcBuilders.standaloneSetup(controller)
-                .setViewResolvers(
-                        beanFactory.getBean(resolver, ContentNegotiatingViewResolver.class))
-                .build();
+        return MockMvcBuilders.standaloneSetup(controller).build();
     }
 
     private void record(MockMvc mvc, String situation, MockHttpServletRequestBuilder builder)
