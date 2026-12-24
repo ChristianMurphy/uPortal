@@ -11,6 +11,12 @@
 # in place of the merge. Upstream's commits have GitHub's committer, so a commit made on
 # github.com at the head of a range with a merge of upstream fails this check too.
 #
+# Prototype only: a topic takes in the integration branch with a merge (branches.sh has its name).
+# Commits that the integration branch has were checked when they landed, so they may come in that
+# way. This doesn't hold for a range that the integration branch has itself, such as a push to it:
+# there a merged topic would look as if it had landed. If the checkout doesn't have the integration
+# branch, no commit is left out, and the check says so when it fails for a merged commit.
+#
 # Usage: check-commit-messages.sh <revision range>    e.g. origin/master..HEAD
 set -euo pipefail
 
@@ -41,15 +47,28 @@ while IFS=$'\t' read -r sha subject; do
   fi
 done < <(git log --no-merges --first-parent "${since_args[@]}" --format='%H%x09%s' "${range[@]}")
 
-own=$(git log -1 --first-parent --format=%ce "${range[@]}")
-if [ -n "$own" ]; then
+newest=$(git log -1 --first-parent --format=%H "${range[@]}")
+if [ -n "$newest" ]; then
+  own=$(git log -1 --format=%ce "$newest")
+  # shellcheck source=.github/scripts/branches.sh
+  . "$(dirname "${BASH_SOURCE[0]}")/branches.sh"
+  landed=()
+  integration=$(integration_ref) || integration=
+  if [ -n "$integration" ] && ! git merge-base --is-ancestor "$newest" "$integration"; then
+    landed=(--not "$integration")
+  fi
+  merged=0
   while IFS=$'\t' read -r sha email subject; do
     [ "$email" = "$own" ] || continue
-    bad=$((bad + 1))
+    merged=$((merged + 1))
     echo "::error title=Commit ${sha:0:9}::${subject} -- one of this fork's commits came in through a merge, so its message was not checked (replay it in place of the merge)"
   done < <(comm -13 \
     <(git log --no-merges --first-parent "${since_args[@]}" --format='%H%x09%ce%x09%s' "${range[@]}" | sort) \
-    <(git log --no-merges "${since_args[@]}" --format='%H%x09%ce%x09%s' "${range[@]}" | sort))
+    <(git log --no-merges "${since_args[@]}" --format='%H%x09%ce%x09%s' "${range[@]}" "${landed[@]}" | sort))
+  if [ "$merged" -gt 0 ] && [ -z "$integration" ]; then
+    echo "::error title=Integration branch missing::This checkout doesn't have origin/$INTEGRATION_BRANCH, so the check can't tell which merged commits have landed already. Fetch it: git fetch origin $INTEGRATION_BRANCH:refs/remotes/origin/$INTEGRATION_BRANCH"
+  fi
+  bad=$((bad + merged))
 fi
 
 echo "Checked ${checked} commit(s); ${bad} with problems."
