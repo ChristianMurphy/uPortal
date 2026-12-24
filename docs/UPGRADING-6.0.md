@@ -2371,7 +2371,8 @@ The redirect is the filter `signOutDuringRenderFilter` in uPortal's `web.xml`, m
 canonicalization and the render. If your overlay replaces `web.xml`, add the filter there too.
 
 If the browser already has the first part of the page when the session ends, a redirect is no longer
-possible. The page can then still break off in the middle, as before.
+possible. The page then ends without the portlets that had not finished, instead of breaking off in
+the middle.
 
 With sessions in Redis (`uPortal-session`), each request loads the session separately, so a
 sign-out that arrives on another request or server isn't seen while this one runs, and the
