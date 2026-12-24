@@ -257,12 +257,15 @@ allprojects {
             }
         }
     }
-    // FindSecBugs 1.14.0 knows these sinks and sources of the Servlet API under javax.servlet only.
+    // FindSecBugs 1.14.0 knows these sinks and sources of Jakarta EE under their javax names only.
     // The files are its own, with the Jakarta names (config/spotbugs/jakarta/README.md).
     def findsecbugsJakarta = rootProject.file('config/spotbugs/jakarta')
     def findsecbugsJakartaSinks = [
             FileDisclosureDetector                 : 'requestdispatcher-file-disclosure.txt|REQUESTDISPATCHER_FILE_DISCLOSURE',
             HttpResponseSplittingDetector          : 'response-splitting.txt|HTTP_RESPONSE_SPLITTING',
+            ScriptInjectionDetector                : 'el.txt|EL_INJECTION',
+            SmtpHeaderInjectionDetector            : 'smtp.txt|SMTP_HEADER_INJECTION',
+            SqlInjectionDetector                   : 'sql-jpa.txt|SQL_INJECTION_JPA',
             TrustBoundaryViolationAttributeDetector: 'trust-boundary-violation-attribute.txt|TRUST_BOUNDARY_VIOLATION',
             TrustBoundaryViolationValueDetector    : 'trust-boundary-violation-value.txt|TRUST_BOUNDARY_VIOLATION',
             XssServletDetector                     : 'xss-servlet.txt|XSS_SERVLET',
