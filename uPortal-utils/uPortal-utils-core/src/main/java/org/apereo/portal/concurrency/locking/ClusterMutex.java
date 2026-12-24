@@ -82,7 +82,7 @@ public class ClusterMutex implements Serializable {
         Validate.notNull(name, "name");
 
         this.id = -1;
-        this.entityVersion = 0;
+        this.entityVersion = -1;
         this.name = name;
     }
 
