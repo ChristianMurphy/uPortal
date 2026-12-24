@@ -50,6 +50,9 @@ The slow pages are those of the one request that asks, and of its user's other p
 * A new person's first sign-in during the outage stored the same rows as another's while the directory answered.
   That person gets the page without the fragment for the group from LDAP, and an open page has it about a
   minute after the directory is back. A tab that they added meanwhile stays.
+* A JGroups cluster of two servers ran with 60 users on each, and a directory that can go silent for each
+  server separately. When it was silent for both, and then for one, each server noticed by itself and had it back by
+  itself. The other server kept all attributes. There were no errors.
 * Groups and permitted portlets of three users were the same as with the pause turned off.
 
 ## Limits
@@ -58,7 +61,7 @@ The slow pages are those of the one request that asks, and of its user's other p
 * If only one person's question is slow, and nobody else asks the source in that time, it is left out for 10
   seconds.
 * The pause is for sources of attributes. SmartLDAP and Grouper don't have it.
-* Each server of a cluster finds out by itself. A portal with several servers wasn't tested.
+* Each server of a cluster finds out by itself, and its first request waits for the timeout.
 * A request keeps its database connection while its portlets wait for the source.
   `OpenEntityManagerInViewFilter` holds the `EntityManager`, and Spring's `HibernateJpaVendorAdapter` tells
   Hibernate to keep the connection from the first query to the end, which stays as it was.
