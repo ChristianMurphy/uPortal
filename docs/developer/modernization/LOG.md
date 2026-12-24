@@ -3266,6 +3266,8 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I766 | Person attributes | When the cached attributes of a person expire, each portlet of a page that needs them reads the directory at the same moment. One read would be enough. Seen in a load test with 200 users. | Open, low. A Caffeine loading cache, or a lock per person, would share the read. |
 | MOD-I767 | Export | `dataExport` stopped with a NullPointerException at the permission set of a deleted group, and at the set of a user who isn't on the list of exported users. | **Fixed** in landing 42: the export writes a warning and no file for such a set. A group from Grouper or another outside source can be missing while that source is away. The export still stops there, and the message has the key of the group. |
 | MOD-I768 | Export | `export-group_membership.crn` still marks a group that it skips with a `cancel` attribute, which nothing reads. | Open, low. |
+| MOD-I769 | Sessions | With sessions in Redis, a user who saved a portlet's settings saw the old ones until the next sign-in, and a second save in the same session removed what the first one had stored. | **Fixed** in landing 42: the portal sets the session attribute again when it removes an entry. |
+| MOD-I770 | Sessions | With sessions in Redis, a change to the layout can answer 500 while another page of the same user loads. In a test with 20 new tabs and three page loads in the background, 8 of the 20 requests failed. Tomcat's own sessions had no failures. | Open. |
 
 ## Open questions
 
