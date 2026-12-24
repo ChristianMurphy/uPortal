@@ -225,8 +225,8 @@ the methods, drop the dialect annotations, and use `<tx:annotation-driven/>`. Te
 `RDBMPermissionImpl` (843 lines) and `RDBMEntityGroupStore` (1,718 lines) run raw JDBC through
 `RDBMServices.getConnection()`, outside Spring's transactions. `RDBMServices.commit` catches every
 exception and only logs it. A caller does not see a failed commit. Moving these onto
-`JdbcTemplate` (or `JdbcClient`, Spring 6.1) and the caller's transaction keeps the same SQL and
-lets a failed commit reach the caller. Use `JdbcTemplate.batchUpdate` for the insert loops, because `JdbcClient` has no
+`JdbcTemplate` (or `JdbcClient`, Spring 6.1) and the caller's transaction keeps the same SQL, and
+the caller then sees a failed commit. Use `JdbcTemplate.batchUpdate` for the insert loops, because `JdbcClient` has no
 batch call. Recheck the timing of the permission cache marker, which today is set outside the
 transaction. This is not tied to a Hibernate step. Moving them to JPA instead would add cache
 regions and mapping risk for no gain, and they should stay as SQL. Effort M each.
