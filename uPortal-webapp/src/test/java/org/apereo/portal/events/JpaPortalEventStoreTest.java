@@ -15,8 +15,10 @@
 package org.apereo.portal.events;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import com.google.common.base.Function;
 import com.google.common.collect.ImmutableList;
@@ -24,6 +26,7 @@ import com.google.common.collect.ImmutableMap;
 import com.google.common.collect.ImmutableSet;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
@@ -32,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import javax.portlet.PortletMode;
 import javax.portlet.WindowState;
 import javax.xml.namespace.QName;
@@ -53,6 +57,88 @@ import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 @ContextConfiguration(locations = "classpath:jpaRawEventsTestApplicationContext.xml")
 public class JpaPortalEventStoreTest extends BaseRawEventsJpaDaoTest {
     @Autowired private IPortalEventDao portalEventDao;
+
+    /**
+     * Twelve events with a flush and clear of the session after every fifth: a stop, an event whose
+     * handler fails and the end of the results each leave the right events for the next run.
+     */
+    @Test
+    public void readsStoredEventsOnce() throws Exception {
+        final List<PortalEvent> stored = generateEvents();
+        final Instant start = Instant.ofEpochMilli(stored.get(0).getTimestamp() - 1);
+        final Instant end = Instant.now().plus(1, ChronoUnit.DAYS);
+        final List<Long> times =
+                stored.stream().map(PortalEvent::getTimestamp).collect(Collectors.toList());
+        executeInTransaction(
+                () -> {
+                    portalEventDao.storePortalEvents(stored);
+                    return null;
+                });
+        try {
+            final List<Long> read = new ArrayList<>();
+            execute(
+                    () -> {
+                        portalEventDao.getPortalEvents(
+                                start,
+                                end,
+                                new FunctionWithoutResult<PortalEvent>() {
+                                    @Override
+                                    protected void applyWithoutResult(PortalEvent event) {
+                                        read.add(event.getTimestamp());
+                                    }
+                                });
+                        return null;
+                    });
+            assertEquals(times, read);
+
+            final List<Long> first = new ArrayList<>();
+            assertFalse(
+                    execute(
+                            () ->
+                                    portalEventDao.aggregatePortalEvents(
+                                            start,
+                                            end,
+                                            -1,
+                                            event -> {
+                                                if (first.size() == 7) {
+                                                    return false;
+                                                }
+                                                first.add(event.getTimestamp());
+                                                return true;
+                                            })));
+            assertEquals(times.subList(0, 7), first);
+
+            final List<Long> second = new ArrayList<>();
+            assertTrue(
+                    execute(
+                            () ->
+                                    portalEventDao.aggregatePortalEvents(
+                                            start,
+                                            end,
+                                            -1,
+                                            event -> {
+                                                second.add(event.getTimestamp());
+                                                if (second.size() == 2) {
+                                                    throw new IllegalStateException("expected");
+                                                }
+                                                return true;
+                                            })));
+            assertEquals(times.subList(7, 12), second);
+
+            assertTrue(
+                    execute(
+                            () ->
+                                    portalEventDao.aggregatePortalEvents(
+                                            start,
+                                            end,
+                                            -1,
+                                            event -> {
+                                                throw new AssertionError("read again: " + event);
+                                            })));
+        } finally {
+            execute(() -> portalEventDao.deletePortalEventsBefore(end));
+        }
+    }
 
     @Ignore // Breaks on move to Gradle
     @Test

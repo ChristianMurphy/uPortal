@@ -153,10 +153,10 @@
     <Match><Class name="org.apereo.portal.events.aggr.tabs.AggregatedTabMappingImpl_"/><Field name="id"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.events.aggr.tabs.AggregatedTabMappingImpl_"/><Field name="tabName"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.events.handlers.QueueingEventHandler"/><Method name="setBatchSize"/><Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/></Match>
-    <Match><Class name="org.apereo.portal.events.handlers.db.JpaPortalEventStore"/><Method name="aggregatePortalEvents"/><Bug pattern="SQL_INJECTION_HIBERNATE"/></Match>
+    <Match><Class name="org.apereo.portal.events.handlers.db.JpaPortalEventStore"/><Method name="aggregatePortalEvents"/><Bug pattern="SQL_INJECTION_JPA"/></Match>
     <Match><Class name="org.apereo.portal.events.handlers.db.JpaPortalEventStore"/><Method name="deletePortalEventsBefore"/><Bug pattern="SQL_INJECTION_JPA"/></Match>
     <Match><Class name="org.apereo.portal.events.handlers.db.JpaPortalEventStore"/><Method name="getAnalyticsEvents"/><Bug pattern="SQL_INJECTION_JPA"/></Match>
-    <Match><Class name="org.apereo.portal.events.handlers.db.JpaPortalEventStore"/><Method name="getPortalEvents"/><Bug pattern="SQL_INJECTION_HIBERNATE"/></Match>
+    <Match><Class name="org.apereo.portal.events.handlers.db.JpaPortalEventStore"/><Method name="getPortalEvents"/><Bug pattern="SQL_INJECTION_JPA"/></Match>
     <Match><Class name="org.apereo.portal.events.handlers.db.PersistentAnalyticsEvent_"/><Field name="eventData"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.events.handlers.db.PersistentAnalyticsEvent_"/><Field name="eventSessionId"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.events.handlers.db.PersistentAnalyticsEvent_"/><Field name="eventType"/><Bug pattern="UUF_UNUSED_PUBLIC_OR_PROTECTED_FIELD"/></Match>
