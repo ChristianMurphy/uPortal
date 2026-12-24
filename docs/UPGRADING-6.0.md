@@ -1825,6 +1825,11 @@ artifact, declare the `jdk18on` one, or the web application has the classes twic
 `uPortal-soffit-core` and `uPortal-security-core` no longer bring Bouncy Castle. A soffit whose own code
 uses it declares it in its own build.
 
+`uPortal-soffit-core` and `uPortal-soffit-renderer` bring Jackson 2.22.3 at runtime. They brought the
+2.12.7 that `jjwt-jackson` asks for. A soffit that sets its own Jackson 2 version, or gets one from
+Spring Boot's Maven parent or dependency management plugin, keeps that version. A Gradle build
+without them takes the higher version, so set yours with `strictly` if you need an older one.
+
 ## Timestamps are stored in UTC
 
 uPortal 5.17 stored some timestamp columns as the clock time of the portal server's JVM. The value

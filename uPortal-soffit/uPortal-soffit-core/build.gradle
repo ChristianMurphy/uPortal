@@ -3,7 +3,9 @@ description = "Apereo uPortal Soffit Core"
 dependencies {
     api "io.jsonwebtoken:jjwt-api:${jjwtVersion}"
     api 'jakarta.annotation:jakarta.annotation-api:2.1.1'
-    runtimeOnly "io.jsonwebtoken:jjwt-impl:${jjwtVersion}",
+    // jjwt-jackson asks for an old Jackson, which a soffit outside the portal would get
+    runtimeOnly "com.fasterxml.jackson.core:jackson-databind:${jacksonVersion}",
+            "io.jsonwebtoken:jjwt-impl:${jjwtVersion}",
             "io.jsonwebtoken:jjwt-jackson:${jjwtVersion}"
     api "org.apache.commons:commons-lang3:${commonsLang3Version}"
     api "org.slf4j:slf4j-api:${slf4jVersion}"
