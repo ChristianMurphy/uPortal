@@ -225,7 +225,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     private LayoutCachingService layoutCachingService;
 
     @Autowired
-    @Qualifier("transient")
+    @Qualifier("persistence")
     private IPortletEntityDao portletEntityDao;
 
     @Autowired private IPortletEntityRegistry portletEntityRegistry;
@@ -1864,6 +1864,25 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertTrue(all, all.contains("entity n12 color=[red, blue]"));
         assertTrue(all, all.contains("entity u10l1n10 size=[big]"));
         verify("dlm/portlet-preferences.txt", lines);
+    }
+
+    /**
+     * A user stored preferences in a portlet opened by its address, which isn't in the layout. The
+     * export has no place for them, so it leaves them out, and the import doesn't delete them.
+     */
+    @Test
+    public void preferencesOfAPortletThatIsNotInTheLayoutStay() {
+        importAll();
+        final IPerson zoe = person("fixture-zoe", ZOE);
+        entity("n12", new PortletPreferenceImpl("color", false, "red"));
+        entity("ctf.90", new PortletPreferenceImpl("feed", false, "news"));
+
+        final org.dom4j.Element exported = store.exportLayout(zoe, profile(zoe));
+        assertEquals(1, exported.selectNodes("preferences/entry").size());
+
+        store.importLayout(exported);
+        final List<String> after = entityLines();
+        assertTrue(after.toString(), after.contains("entity ctf.90 feed=[news]"));
     }
 
     /** Ids for new nodes come from UP_USER.NEXT_STRUCT_ID, one counter for every kind */
