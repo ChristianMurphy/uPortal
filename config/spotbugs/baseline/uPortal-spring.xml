@@ -22,7 +22,6 @@
     <Match><Class name="org.apereo.portal.spring.security.preauth.PortalPreAuthenticatedProcessingFilter"/><Method name="logForLoginPath"/><Bug pattern="CRLF_INJECTION_LOGS"/></Match>
     <Match><Class name="org.apereo.portal.spring.security.preauth.PortalPreAuthenticatedProcessingFilter"/><Method name="logForLogoutPath"/><Bug pattern="CRLF_INJECTION_LOGS"/></Match>
     <Match><Class name="org.apereo.portal.spring.security.preauth.PortalPreAuthenticatedProcessingFilter"/><Method name="logForNonLoginOrLogoutPath"/><Bug pattern="CRLF_INJECTION_LOGS"/></Match>
-    <Match><Class name="org.apereo.portal.spring.tx.DialectAwareTransactionInterceptor"/><Field name="wrappedTransactionAttributeSource"/><Bug pattern="SE_BAD_FIELD_STORE"/></Match>
     <Match><Class name="org.apereo.portal.spring.web.client.interceptors.BasicAuthInterceptor"/><Field name="id"/><Bug pattern="IS2_INCONSISTENT_SYNC"/></Match>
     <Match><Class name="org.apereo.portal.spring.web.client.interceptors.BasicAuthInterceptor"/><Field name="propertyResolver"/><Bug pattern="IS2_INCONSISTENT_SYNC"/></Match>
     <Match><Class name="org.apereo.portal.spring.web.client.interceptors.ZeroLeggedOAuthInterceptor"/><Field name="id"/><Bug pattern="IS2_INCONSISTENT_SYNC"/></Match>

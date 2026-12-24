@@ -41,6 +41,8 @@ import org.apereo.portal.portlet.om.IPortletPreference;
 import org.apereo.portal.portlet.om.IPortletType;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.test.BasePortalJpaDaoTest;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -73,6 +75,39 @@ public class JpaPortletDaoTest extends BasePortalJpaDaoTest {
                         return null;
                     }
                 });
+    }
+
+    /** On PostgreSQL these reads used to open a transaction, and so took a connection each */
+    @Test
+    public void testReadsOpenNoTransaction() throws Exception {
+        final Statistics statistics =
+                getEntityManager()
+                        .getEntityManagerFactory()
+                        .unwrap(SessionFactory.class)
+                        .getStatistics();
+        statistics.setStatisticsEnabled(true);
+        try {
+            statistics.clear();
+            execute(
+                    () -> {
+                        final IPortletDefinitionId id = PortletDefinitionIdImpl.create(1);
+                        jpaPortletDefinitionDao.getPortletDefinition(id);
+                        jpaPortletDefinitionDao.getPortletDefinition("1");
+                        jpaPortletDefinitionDao.getPortletDefinitionByFname("fname");
+                        jpaPortletDefinitionDao.getPortletDefinitionByName("name");
+                        jpaPortletDefinitionDao.searchForPortlets(
+                                "name", IPortletDefinitionDao.SearchMatch.CONTAINS);
+                        jpaPortletDefinitionDao.getPortletDefinitions();
+                        jpaPortletEntityDao.getPortletEntity(new PortletEntityIdImpl(1));
+                        jpaPortletEntityDao.getPortletEntity("chanSub1", 1);
+                        jpaPortletEntityDao.getPortletEntities(id);
+                        jpaPortletEntityDao.getPortletEntitiesForUser(1);
+                        return null;
+                    });
+            assertEquals(0, statistics.getTransactionCount());
+        } finally {
+            statistics.setStatisticsEnabled(false);
+        }
     }
 
     @Test
