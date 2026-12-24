@@ -3258,6 +3258,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I758 | Users | A deleted user's ratings, profile choice, portlet lists and the permissions on the user were not deleted. | **Fixed** in landing 40. A name such as `local.14` can also be the key of a group. The portal keeps the permissions on it and logs a warning. |
 | MOD-I759 | Marketplace | The job that averages the ratings only updates portlets that have a rating. When the last rating of a portlet is deleted with its user, the portlet keeps the old average and count. | Open, low. |
 | MOD-I760 | Layout | After a tab was renamed, `layout.json` had the old name until the next sign-in, although the page showed the new one. By the code, a rename back to the old name in the same session wasn't stored either, because the portal compared it with the old name in the session's layout. | **Fixed** in landing 40. |
+| MOD-I761 | Groups | If SmartLDAP's first tree of groups couldn't be built, each look-up of a group built it again. While the directory didn't answer, each sign-in waited for several timeouts. | **Fixed** in landing 40: after a failure the store waits 10 seconds before the next try (`groupsTreeFailurePauseSeconds`), and a request doesn't wait for it. |
 
 ## Open questions
 

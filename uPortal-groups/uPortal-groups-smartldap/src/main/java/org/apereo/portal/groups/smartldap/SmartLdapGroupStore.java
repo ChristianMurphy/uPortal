@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.LongSupplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.concurrent.ConcurrentException;
 import org.apache.commons.lang3.concurrent.LazyInitializer;
@@ -140,6 +141,39 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
 
     /** Timestamp (milliseconds) of the last tree refresh. */
     private volatile long lastTreeRefreshTime = 0;
+
+    /**
+     * How long, in seconds, after a build that fails and leaves no tree before another request may
+     * start a build. Without it, a directory that never answers makes every request wait for a
+     * fresh build and its timeout. Zero or less turns the pause off.
+     */
+    private volatile long groupsTreeFailurePauseSeconds = 10; // default
+
+    public void setGroupsTreeFailurePauseSeconds(long groupsTreeFailurePauseSeconds) {
+        this.groupsTreeFailurePauseSeconds = groupsTreeFailurePauseSeconds;
+    }
+
+    /** Monotonic clock, as a field so a test can control the pause without really waiting. */
+    private volatile LongSupplier nanoTime = System::nanoTime;
+
+    /* package-private, for testing */ void setNanoTime(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+    }
+
+    // These four are guarded by 'this'.
+    /** A build worker is running now, so no other may start. */
+    private boolean treeBuilding;
+
+    /** At least one build has finished, so the next build with no tree is no longer the first. */
+    private boolean treeAttempted;
+
+    /** When a new build may start after a failure that left no tree ({@link #nanoTime} reading). */
+    private long retryTreeAtNanos;
+
+    /**
+     * The worker of the first build, so callers that arrive while it runs wait for that same one.
+     */
+    private Thread firstBuildWorker;
 
     // Cernunnos tech...
     private final ScriptRunner runner = new ScriptRunner();
@@ -621,8 +655,9 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     private boolean isTreeRefreshRequired() {
 
         if (groupsTree == null) {
-            // Of course we need it
-            return true;
+            // No tree yet. Build on the first use. After a build that left no tree, wait out the
+            // pause before another build, and never while one is already running.
+            return noTreeAttemptAllowed();
         }
 
         if (groupsTreeRefreshIntervalSeconds <= 0) {
@@ -640,51 +675,118 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     }
 
     /**
-     * Verifies that the collection of groups needs rebuilding and, if so, spawns a new worker
-     * <code>Thread</code> for that purpose.
+     * Whether a caller with no tree should go to {@link #refreshTree}. The failure pause lives
+     * here.
      */
-    private synchronized void refreshTree() {
+    private synchronized boolean noTreeAttemptAllowed() {
+        if (!treeAttempted) {
+            // The first build has not finished. The caller either starts it or waits for the one
+            // already running; either way it goes to refreshTree.
+            return true;
+        }
+        if (treeBuilding) {
+            // A background retry is running; one build at a time, even past the pause.
+            return false;
+        }
+        // The first build failed and left no tree; wait out the pause before another.
+        return nanoTime.getAsLong() - retryTreeAtNanos >= 0;
+    }
+
+    /** Rebuilds the groups tree in a worker thread when one is due. */
+    private void refreshTree() {
+        // Decide and start or pick up the worker under the lock, then join it without the lock, so
+        // the worker can take the lock to store its result. The first build makes its callers wait;
+        // a later one runs in the background.
+        final Thread toJoin = startOrJoinFirstBuild();
+        if (toJoin != null) {
+            try {
+                log.info("Joining the SmartLdap Refresh Worker Thread");
+                toJoin.join();
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException(ie);
+            }
+        }
+    }
+
+    /**
+     * Returns the worker to wait for, or null to go on without the tree. While the first build runs
+     * every caller gets that same worker, so they all have the tree when it finishes, or share its
+     * one timeout when it fails. A build after a failed first one runs in the background.
+     */
+    private synchronized Thread startOrJoinFirstBuild() {
+
+        // The first build is running: wait for that same one rather than start another.
+        if (!treeAttempted && treeBuilding && firstBuildWorker != null) {
+            return firstBuildWorker;
+        }
 
         if (!isTreeRefreshRequired()) {
-            // The groupsTree was already re-built while
-            // we were waiting to enter this method.
-            return;
+            // The groupsTree was already re-built, or a worker is already building, or the pause
+            // after a failure has not passed.
+            return null;
         }
 
         log.info("Refreshing groups tree for SmartLdap");
 
-        // We must join the builder thread if
-        // we don't have an existing groupsTree.
-        final boolean doJoin = groupsTree == null;
+        final boolean noTree = groupsTree == null;
+        // The first build with no tree makes its callers wait; a build after a failed first one, or
+        // a refresh of an existing tree, runs in the background.
+        final boolean firstBuild = noTree && !treeAttempted;
 
-        // In most cases, re-build the tree in a separate thread;  the current
-        // request can proceed with the newly-expired groupsTree.
-        Thread refresh =
+        final Thread refresh =
                 new Thread("SmartLdap Refresh Worker") {
                     @Override
                     public void run() {
-                        // Replace the old with the new...
+                        GroupsTree built = null;
                         try {
-                            groupsTree = buildGroupsTree();
+                            built = buildGroupsTree();
                         } catch (Throwable t) {
                             log.error("SmartLdapGroupStore failed to build the groups tree", t);
+                        } finally {
+                            // Clear the markers whatever happened, an Error included, or no build
+                            // would ever start again.
+                            finishRefresh(built, noTree);
                         }
                     }
                 };
         refresh.setDaemon(true);
+        // The markers are set after the start: if the thread can't start, a later request can try
+        // again. The worker needs the lock to finish, so it can't clear them before they are set.
         refresh.start();
-        if (doJoin) {
-            try {
-                log.info("Joining the SmartLdap Refresh Worker Thread");
-                refresh.join();
-            } catch (InterruptedException ie) {
-                throw new RuntimeException(ie);
-            }
+        if (noTree) {
+            treeBuilding = true;
+        }
+        if (firstBuild) {
+            firstBuildWorker = refresh;
         }
 
-        // Even if the refresh thread failed, don't try
-        // again for another groupsTreeRefreshIntervalSeconds.
-        lastTreeRefreshTime = System.currentTimeMillis();
+        if (!noTree) {
+            // An existing tree is refreshed in the background, as before: never join, and keep the
+            // refresh interval ticking from now.
+            lastTreeRefreshTime = System.currentTimeMillis();
+            return null;
+        }
+        return firstBuild ? refresh : null;
+    }
+
+    /** Stores a build's result and, on a failure with no tree, starts the pause. */
+    private synchronized void finishRefresh(GroupsTree built, boolean noTree) {
+        if (built != null) {
+            groupsTree = built;
+        }
+        if (noTree) {
+            // Even if the build failed, don't try again for another
+            // groupsTreeRefreshIntervalSeconds.
+            lastTreeRefreshTime = System.currentTimeMillis();
+            if (built == null) {
+                retryTreeAtNanos =
+                        nanoTime.getAsLong() + (groupsTreeFailurePauseSeconds * 1_000_000_000L);
+            }
+            treeAttempted = true;
+            treeBuilding = false;
+            firstBuildWorker = null;
+        }
     }
 
     private String getContainingFolder(final String groupName) {
