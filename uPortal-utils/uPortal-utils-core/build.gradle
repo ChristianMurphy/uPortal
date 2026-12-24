@@ -48,6 +48,8 @@ dependencies {
     api "org.springframework.webflow:spring-webflow:${springWebflowVersion}"
     api "org.slf4j:slf4j-api:${slf4jVersion}"
     constraints {
+        // spring-ldap-core asks for an older one than the rest of Spring
+        runtimeOnly "io.micrometer:micrometer-core:${micrometerVersion}"
         // For the Microsoft Graph source of person-directory, which asks for an older one
         runtimeOnly "com.squareup.okio:okio:${okioVersion}"
     }
