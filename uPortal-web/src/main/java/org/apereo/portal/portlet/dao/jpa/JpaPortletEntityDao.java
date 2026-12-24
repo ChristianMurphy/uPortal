@@ -145,6 +145,9 @@ public class JpaPortletEntityDao extends BasePortalJpaDao implements IPortletEnt
         final EntityManager entityManager = this.getEntityManager();
         if (entityManager.contains(portletEntity)) {
             persistentPortletEntity = portletEntity;
+        } else if (this.getPortletEntity(portletEntity.getPortletEntityId()) == null) {
+            // Another request deleted it, and a merge would fail
+            return;
         } else {
             persistentPortletEntity = entityManager.merge(portletEntity);
         }

@@ -466,6 +466,45 @@ public class JpaPortletDaoTest extends BasePortalJpaDaoTest {
                 });
     }
 
+    /** Another request, or another server, can delete the entity that this one still holds. */
+    @Test
+    public void deletingADeletedEntityDoesNothing() throws Exception {
+        final IPortletEntity portletEntity =
+                execute(
+                        () -> {
+                            final IPortletDefinition definition =
+                                    jpaPortletDefinitionDao.savePortletDefinition(
+                                            new PortletDefinitionImpl(
+                                                    jpaChannelTypeDao.createPortletType(
+                                                            "BaseType", "foobar"),
+                                                    "fname1",
+                                                    "Portlet 1",
+                                                    "Portlet 1 Title",
+                                                    "/context1",
+                                                    "portlet1",
+                                                    false));
+                            return jpaPortletEntityDao.createPortletEntity(
+                                    definition.getPortletDefinitionId(), "chan1", 1);
+                        });
+        execute(
+                () -> {
+                    jpaPortletEntityDao.deletePortletEntity(
+                            jpaPortletEntityDao.getPortletEntity(
+                                    portletEntity.getPortletEntityId()));
+                    return null;
+                });
+
+        execute(
+                () -> {
+                    jpaPortletEntityDao.deletePortletEntity(portletEntity);
+                    return null;
+                });
+
+        assertEquals(
+                Collections.emptySet(),
+                execute(() -> jpaPortletEntityDao.getPortletEntitiesForUser(1)));
+    }
+
     public static class Util {
         public static <T> Set<T> unmodifiableSet(T... o) {
             return Collections.unmodifiableSet(new HashSet<T>(Arrays.asList(o)));
