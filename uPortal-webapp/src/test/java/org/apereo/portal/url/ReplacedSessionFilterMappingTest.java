@@ -46,6 +46,37 @@ public class ReplacedSessionFilterMappingTest {
 
     @Test
     public void runsRightAfterExceptionLoggingAndBeforeTheRest() throws Exception {
+        final List<String> order = filterMappingOrder();
+
+        final int at = order.indexOf("replacedSessionFilter");
+        assertTrue("replacedSessionFilter is mapped", at > 0);
+        assertEquals("ExceptionLoggingFilter", order.get(at - 1));
+        assertTrue("corsFilter comes first", order.indexOf("corsFilter") < at);
+        for (String earlier : order.subList(0, at)) {
+            assertTrue(earlier + " runs before replacedSessionFilter", BEFORE.contains(earlier));
+        }
+    }
+
+    /**
+     * SignOutDuringRenderFilter must run directly before urlCanonicalizingFilter, so it wraps both
+     * the canonicalization and the render of a portal page, and after ExceptionLoggingFilter, so a
+     * sign-out it handles isn't logged as an error and a real failure still is (MOD-I553).
+     */
+    @Test
+    public void signOutDuringRenderRunsJustBeforeUrlCanonicalizing() throws Exception {
+        final List<String> order = filterMappingOrder();
+
+        final int at = order.indexOf("signOutDuringRenderFilter");
+        assertTrue("signOutDuringRenderFilter is mapped", at > 0);
+        assertEquals(
+                "runs directly before urlCanonicalizingFilter",
+                "urlCanonicalizingFilter",
+                order.get(at + 1));
+        assertTrue(
+                "runs inside ExceptionLoggingFilter", order.indexOf("ExceptionLoggingFilter") < at);
+    }
+
+    private static List<String> filterMappingOrder() throws Exception {
         final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
         final Document webXml =
@@ -56,13 +87,6 @@ public class ReplacedSessionFilterMappingTest {
             final Element mapping = (Element) mappings.item(i);
             order.add(mapping.getElementsByTagName("filter-name").item(0).getTextContent().trim());
         }
-
-        final int at = order.indexOf("replacedSessionFilter");
-        assertTrue("replacedSessionFilter is mapped", at > 0);
-        assertEquals("ExceptionLoggingFilter", order.get(at - 1));
-        assertTrue("corsFilter comes first", order.indexOf("corsFilter") < at);
-        for (String earlier : order.subList(0, at)) {
-            assertTrue(earlier + " runs before replacedSessionFilter", BEFORE.contains(earlier));
-        }
+        return order;
     }
 }

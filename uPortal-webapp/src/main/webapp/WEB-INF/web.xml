@@ -193,6 +193,11 @@
     </filter>
 
     <filter>
+        <filter-name>signOutDuringRenderFilter</filter-name>
+        <filter-class>org.apereo.portal.web.SignOutDuringRenderFilter</filter-class>
+    </filter>
+
+    <filter>
         <filter-name>threadNamingRequestFilter</filter-name>
         <filter-class>org.springframework.web.filter.DelegatingFilterProxy</filter-class>
     </filter>
@@ -320,6 +325,15 @@
     <filter-mapping>
         <filter-name>apiTrailingSlashFilter</filter-name>
         <url-pattern>/api/*</url-pattern>
+    </filter-mapping>
+
+    <!-- Directly before urlCanonicalizingFilter, so it wraps both the canonicalization and the
+         render of a portal page: a page request whose own session signs out while it runs is sent
+         to the portal home instead of answering 500 (MOD-I553).  Inside ExceptionLoggingFilter, so
+         a handled sign-out isn't logged as an error and any other failure is still logged once. -->
+    <filter-mapping>
+        <filter-name>signOutDuringRenderFilter</filter-name>
+        <servlet-name>RenderingDispatcherServlet</servlet-name>
     </filter-mapping>
 
     <filter-mapping>

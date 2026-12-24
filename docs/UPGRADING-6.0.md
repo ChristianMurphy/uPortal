@@ -2358,6 +2358,22 @@ starts a guest session as in 5.x, so the race can still happen there. Setting
 The check is the filter `replacedSessionFilter` in uPortal's `web.xml`, right after
 `ExceptionLoggingFilter`. If your overlay replaces `web.xml`, add the filter there too.
 
+## A sign-out while a page is being served no longer answers 500
+
+A sign-out in one tab ends the session its other tabs share. A page request already running
+on that session used to answer 500 once the layout was gone, either while its URL was
+canonicalized or while the theme rendered it. It now goes to the portal home, where a request
+made just after the sign-out goes. A GET and a POST are both redirected; after a POST the
+browser then loads the home page with a GET.
+
+The redirect is the filter `signOutDuringRenderFilter` in uPortal's `web.xml`, mapped on
+`RenderingDispatcherServlet` directly before `urlCanonicalizingFilter`, so it wraps both the
+canonicalization and the render. If your overlay replaces `web.xml`, add the filter there too.
+
+With sessions in Redis (`uPortal-session`), each request loads the session separately, so a
+sign-out that arrives on another request or server isn't seen while this one runs, and the
+page there still answers 500.
+
 ## Spring Security uses the defaults of version 6
 
 uPortal runs Spring Security 6 with its defaults. Check these
