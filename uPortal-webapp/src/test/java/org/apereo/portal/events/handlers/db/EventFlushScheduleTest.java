@@ -15,83 +15,222 @@
 package org.apereo.portal.events.handlers.db;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
-import java.io.InputStream;
 import java.time.Duration;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import javax.xml.parsers.DocumentBuilderFactory;
+import java.time.Instant;
+import java.util.Map;
+import java.util.Set;
 import org.junit.Test;
-import org.w3c.dom.Document;
-import org.w3c.dom.Element;
-import org.w3c.dom.NodeList;
+import org.mockito.ArgumentCaptor;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ImportResource;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.type.MethodMetadata;
+import org.springframework.core.type.classreading.CachingMetadataReaderFactory;
+import org.springframework.core.type.classreading.MetadataReaderFactory;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
+import org.springframework.scheduling.config.IntervalTask;
+import org.springframework.scheduling.config.ScheduledTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 
 /**
- * The portal event queue is flushed to the database from the moment uPortal starts. The aggregator
- * reads only events newer than the last one it aggregated, so on a cluster an event that a node
- * stores after another node's aggregator passed its time is never aggregated: holding the flush
- * back with the other scheduled tasks (120 s) lost the events of every node's first minutes.
+ * The portal event queue is flushed from the moment uPortal starts, so a node's first events are
+ * aggregated rather than lost (see {@link ScheduledEventFlusher}); and uPortalTaskScheduler must
+ * have a thread for every task that runs on it, so one slow task does not hold up the others.
  */
 public class EventFlushScheduleTest {
 
-    private static final String CONTEXT = "/properties/contexts/schedulerContext.xml";
-    private static final String TASK_NS = "http://www.springframework.org/schema/task";
-    private static final String BEANS_NS = "http://www.springframework.org/schema/beans";
+    private static final String FLUSH_SCHEDULER = "uPortalEventFlushScheduler";
+    private static final long FLUSH_PERIOD_MILLIS = 997L;
 
-    /** A property placeholder with a default: ${name:default} */
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{[^:}]+:([^}]+)}");
-
-    private static Document context() throws Exception {
-        final DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-        factory.setNamespaceAware(true);
-        try (InputStream in = EventFlushScheduleTest.class.getResourceAsStream(CONTEXT)) {
-            assertNotNull(CONTEXT + " is not on the test classpath", in);
-            return factory.newDocumentBuilder().parse(in);
-        }
+    /** ScheduledEventFlusher starts the flush at once, on its own ~1s period. */
+    @Test
+    public void flushStartsAtOnce() {
+        final Instant start = scheduledStart("PT0S");
+        assertTrue("the flush must start at once", withinSeconds(start, Instant.now(), 5));
     }
 
-    /** The scheduler that runs portalEventDaoQueuingEventHandler.flush */
-    private static Element flushScheduler(Document context) {
-        final NodeList tasks = context.getElementsByTagNameNS(TASK_NS, "scheduled");
-        for (int i = 0; i < tasks.getLength(); i++) {
-            final Element task = (Element) tasks.item(i);
-            if ("portalEventDaoQueuingEventHandler".equals(task.getAttribute("ref"))
-                    && "flush".equals(task.getAttribute("method"))) {
-                final String scheduler = ((Element) task.getParentNode()).getAttribute("scheduler");
-                final NodeList beans = context.getElementsByTagNameNS(BEANS_NS, "bean");
-                for (int j = 0; j < beans.getLength(); j++) {
-                    final Element bean = (Element) beans.item(j);
-                    if (scheduler.equals(bean.getAttribute("id"))) {
-                        return bean;
+    /** A non-zero flushInitialDelay delays the first flush by that much. */
+    @Test
+    public void flushHonorsItsInitialDelay() {
+        final Instant start = scheduledStart("PT120S");
+        assertTrue(
+                "a 120s flushInitialDelay must delay the first flush",
+                withinSeconds(start, Instant.now().plusSeconds(120), 5));
+    }
+
+    /**
+     * Runs ScheduledEventFlusher against a mock scheduler and returns the first-run time it asked.
+     */
+    private Instant scheduledStart(String initialDelay) {
+        final TaskScheduler scheduler = mock(TaskScheduler.class);
+        final PortalEventDaoQueuingEventHandler handler =
+                mock(PortalEventDaoQueuingEventHandler.class);
+        new ScheduledEventFlusher(scheduler, handler, initialDelay).schedule();
+        final ArgumentCaptor<Instant> startTime = ArgumentCaptor.forClass(Instant.class);
+        final ArgumentCaptor<Duration> period = ArgumentCaptor.forClass(Duration.class);
+        verify(scheduler)
+                .scheduleWithFixedDelay(any(Runnable.class), startTime.capture(), period.capture());
+        assertEquals(FLUSH_PERIOD_MILLIS, period.getValue().toMillis());
+        return startTime.getValue();
+    }
+
+    private static boolean withinSeconds(Instant actual, Instant expected, long tolerance) {
+        return Math.abs(Duration.between(expected, actual).toSeconds()) <= tolerance;
+    }
+
+    /**
+     * Every task that runs on uPortalTaskScheduler needs a thread of its own, so the default pool
+     * size must be at least their number: the task:scheduled on that scheduler, plus the @Scheduled
+     * methods that do not name the flush scheduler. The flush is left out, on its own scheduler.
+     */
+    @Test
+    public void poolSizeCoversEveryTaskOnTheMainScheduler() throws Exception {
+        try (AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext(Config.class)) {
+            int onMainScheduler = 0;
+            for (String name : context.getBeanNamesForType(ScheduledTaskHolder.class)) {
+                for (ScheduledTask scheduled :
+                        context.getBean(name, ScheduledTaskHolder.class).getScheduledTasks()) {
+                    if (scheduled.getTask() instanceof IntervalTask) {
+                        onMainScheduler++; // the task:scheduled entries on uPortalTaskScheduler
                     }
                 }
-                throw new AssertionError("No bean " + scheduler + " in " + CONTEXT);
             }
+            onMainScheduler += annotatedOnMainScheduler(); // @Scheduled methods, the flush aside
+
+            final int poolSize =
+                    context.getBean("uPortalTaskScheduler", ThreadPoolTaskScheduler.class)
+                            .getScheduledThreadPoolExecutor()
+                            .getCorePoolSize();
+            assertTrue(
+                    "uPortalTaskScheduler poolSize "
+                            + poolSize
+                            + " is below the "
+                            + onMainScheduler
+                            + " tasks that run on it; raise the default in portal.properties",
+                    poolSize >= onMainScheduler);
         }
-        throw new AssertionError(
-                "No scheduled portalEventDaoQueuingEventHandler.flush in " + CONTEXT);
     }
 
-    /** The scheduler's initialDelay, with a placeholder resolved to its default */
-    private static Duration initialDelay(Element scheduler) {
-        final NodeList properties = scheduler.getElementsByTagNameNS(BEANS_NS, "property");
-        for (int i = 0; i < properties.getLength(); i++) {
-            final Element property = (Element) properties.item(i);
-            if ("initialDelay".equals(property.getAttribute("name"))) {
-                String value = property.getAttribute("value");
-                final Matcher m = PLACEHOLDER.matcher(value);
-                if (m.matches()) {
-                    value = m.group(1);
+    /**
+     * @Scheduled methods in the portal whose scheduler is not the flush scheduler.
+     */
+    private int annotatedOnMainScheduler() throws Exception {
+        final PathMatchingResourcePatternResolver resolver =
+                new PathMatchingResourcePatternResolver();
+        final MetadataReaderFactory readers = new CachingMetadataReaderFactory(resolver);
+        int count = 0;
+        for (Resource resource : resolver.getResources("classpath*:org/apereo/portal/**/*.class")) {
+            if (!resource.isReadable()) {
+                continue;
+            }
+            final Set<MethodMetadata> methods =
+                    readers.getMetadataReader(resource)
+                            .getAnnotationMetadata()
+                            .getAnnotatedMethods(Scheduled.class.getName());
+            for (MethodMetadata method : methods) {
+                final Map<String, Object> attributes =
+                        method.getAnnotationAttributes(Scheduled.class.getName());
+                final Object scheduler = attributes == null ? null : attributes.get("scheduler");
+                if (!FLUSH_SCHEDULER.equals(scheduler)) {
+                    count++;
                 }
-                return Duration.parse(value);
             }
         }
-        return Duration.ZERO;
+        return count;
     }
 
-    @Test
-    public void eventsAreFlushedFromTheStart() throws Exception {
-        assertEquals(Duration.ZERO, initialDelay(flushScheduler(context())));
+    // No @Configuration: the component scan in applicationContext.xml would find this class in the
+    // other tests, and load schedulerContext.xml twice
+    @ImportResource("classpath:properties/contexts/schedulerContext.xml")
+    static class Config {
+        @Bean
+        static PropertySourcesPlaceholderConfigurer properties() {
+            final PropertySourcesPlaceholderConfigurer configurer =
+                    new PropertySourcesPlaceholderConfigurer();
+            configurer.setLocation(new ClassPathResource("properties/portal.properties"));
+            return configurer;
+        }
+
+        // The ten task:scheduled targets, by the names schedulerContext.xml refers to
+        @Bean
+        Targets cacheManager() {
+            return new Targets();
+        }
+
+        @Bean
+        Targets cacheHealthReporterService() {
+            return new Targets();
+        }
+
+        @Bean
+        Targets portalSearchIndexer() {
+            return new Targets();
+        }
+
+        @Bean
+        Targets portletCookieService() {
+            return new Targets();
+        }
+
+        @Bean
+        Targets portletRatingAggregator() {
+            return new Targets();
+        }
+
+        @Bean
+        Targets portalEventAggregationManager() {
+            return new Targets();
+        }
+
+        @Bean
+        Targets portletMaintenanceScheduler() {
+            return new Targets();
+        }
+
+        @Bean
+        IPortalEventDao portalEventDao() {
+            return mock(IPortalEventDao.class);
+        }
+
+        // The real handler, which ScheduledEventFlusher (defined in schedulerContext.xml) flushes
+        @Bean
+        PortalEventDaoQueuingEventHandler portalEventDaoQueuingEventHandler() {
+            return new PortalEventDaoQueuingEventHandler();
+        }
+    }
+
+    /** A bean that answers every method schedulerContext.xml calls on a task target. */
+    public static class Targets {
+        public void cleanUp() {}
+
+        public void generateReports() {}
+
+        public void updateIndex() {}
+
+        public void purgeExpiredCookies() {}
+
+        public void aggregatePortletRatings() {}
+
+        public void aggregateRawEvents() {}
+
+        public void populateDimensions() {}
+
+        public void purgeEventSessions() {}
+
+        public void purgeRawEvents() {}
+
+        public void updateLifecycleStatus() {}
     }
 }

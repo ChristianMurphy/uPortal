@@ -59,9 +59,6 @@
     <Match><Class name="org.apereo.portal.utils.cache.resource.TemplatesBuilder"/><Method name="loadResource"/><Bug pattern="XXE_DTD_TRANSFORM_FACTORY"/></Match>
     <Match><Class name="org.apereo.portal.utils.cache.resource.TemplatesBuilder"/><Method name="loadResource"/><Bug pattern="XXE_XSLT_TRANSFORM_FACTORY"/></Match>
     <Match><Class name="org.apereo.portal.utils.jsp.Util"/><Method name="isValidUrl"/><Bug pattern="URLCONNECTION_SSRF_FD"/></Match>
-    <Match><Class name="org.apereo.portal.utils.threading.DelegatingThreadPoolTaskScheduler"/><Field name="executorService"/><Bug pattern="SE_BAD_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.utils.threading.DelegatingThreadPoolTaskScheduler"/><Method name="setInitialDelay"/><Bug pattern="AT_NONATOMIC_64BIT_PRIMITIVE"/></Match>
-    <Match><Class name="org.apereo.portal.utils.threading.DelegatingThreadPoolTaskScheduler$DelegatingForwardingScheduledFuture"/><Method name="compareTo"/><Bug pattern="EQ_COMPARETO_USE_OBJECT_EQUALS"/></Match>
     <Match><Class name="org.apereo.portal.utils.threading.QualityOfServiceBlockingQueue"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.utils.threading.QualityOfServiceBlockingQueue"/><Method name="offer"/><Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/></Match>
     <Match><Class name="org.apereo.portal.utils.threading.QualityOfServiceBlockingQueue"/><Method name="waitOnCondition"/><Bug pattern="WA_AWAIT_NOT_IN_LOOP"/></Match>

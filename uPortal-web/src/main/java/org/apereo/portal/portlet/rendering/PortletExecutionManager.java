@@ -287,7 +287,7 @@ public class PortletExecutionManager
         hungWorkers.offer(portletExecutionWorker);
     }
 
-    @Scheduled(fixedRate = 1000)
+    @Scheduled(fixedRate = 1000, initialDelay = 120000)
     public void cleanupHungWorkers() {
         if (this.hungWorkers.isEmpty()) {
             return;

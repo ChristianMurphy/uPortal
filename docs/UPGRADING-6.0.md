@@ -410,6 +410,38 @@ declares `RequiredAnnotationBeanPostProcessor`.
 * `PortalRootPersonAttributeDao` takes its delegate in the constructor.
   `setDelegatePersonAttributeDao` is gone.
 
+## The background task scheduler uses Spring's own pool
+
+`DelegatingThreadPoolTaskScheduler`, a public class in `org.apereo.portal.utils.threading`, is
+removed, along with `ThreadNamingRunnable` in the same package, which only that scheduler used. The
+`uPortalTaskScheduler` and `uPortalEventFlushScheduler` beans in `schedulerContext.xml`
+are now `org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler`.
+
+A scheduled task now runs on the scheduler's own pool. It is no longer handed to
+`uPortalTaskExecutor`, which now serves `@Async` methods alone. Set
+`org.apereo.portal.task.sched.threadPool.poolSize` to at least the number of scheduled tasks,
+including any your deployment adds, or a slow task blocks the others. The default is now 12. A site
+that set this to a smaller number in its own properties keeps that number after the upgrade, so
+remove your setting or raise it to at least the number of scheduled tasks. The pool sizes of
+`uPortalTaskExecutor` stay as they were and are larger than `@Async` alone needs.
+
+The start delay is set on each task now, not once on the scheduler. The built-in tasks keep a 120
+second delay, set with `initial-delay` on each one. Before, the delay was 120 seconds plus one
+period. A built-in task now starts one period earlier than it did. If your overlay adds a
+`task:scheduled` task, set its `initial-delay`. The TinCan example in `tincanAPIContext.xml` shows
+it.
+
+A fixed-delay task counts its delay from when the task finishes, so a task does not start again while
+its previous run is still going. Before, the scheduler handed the task to another pool and counted
+the delay from the hand-off. The clustered tasks take a cluster lock, so this changes only how often
+they try the lock, not whether they run.
+
+The event queue flush still uses a separate scheduler, `uPortalEventFlushScheduler` in
+`schedulerContext.xml`, and starts at once. A `ScheduledEventFlusher` bean there runs it on that
+scheduler in place of the former `task:scheduled` entry. Its setting
+`org.apereo.portal.events.handlers.db.PortalEventDaoQueuingEventHandler.flushInitialDelay` (default
+`PT0S`) is unchanged.
+
 ## The portal uses Jakarta EE
 
 uPortal's own classes, and the libraries in its web application, use the `jakarta` packages in place
@@ -1164,7 +1196,6 @@ properties to `java.time.Duration` or `TemporalAmount`.
 | --- | --- |
 | `ClusterLockServiceImpl` | `setUpdateLockRate`, `setMaximumLockDuration`, `setDbLockTimeout` take `java.time.Duration` |
 | `JpaClusterLockDao` | `setAbandonedLockAge` takes `java.time.Duration` |
-| `DelegatingThreadPoolTaskScheduler` | `setInitialDelay` takes `java.time.Duration` |
 | `PortalRawEventsAggregatorImpl` | `setAggregationDelay` takes `java.time.temporal.TemporalAmount` |
 | `PortalEventDimensionPopulatorImpl` | `setDimensionBuffer` takes `TemporalAmount` |
 | `PortalEventPurgerImpl` | `setPurgeDelay` takes `TemporalAmount` |
