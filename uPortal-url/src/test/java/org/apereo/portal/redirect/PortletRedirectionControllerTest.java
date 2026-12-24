@@ -82,6 +82,13 @@ public class PortletRedirectionControllerTest {
     }
 
     @Test
+    public void slashAfterTheServiceKeyChangesNothing() throws Exception {
+        mvc.perform(get("/s/person/").servletPath("/s"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("https://example.org/find?username="));
+    }
+
+    @Test
     public void portletThatTheUserMayNotSeeIsNotFound() throws Exception {
         mvc.perform(get("/s/hidden").servletPath("/s")).andExpect(status().isNotFound());
     }

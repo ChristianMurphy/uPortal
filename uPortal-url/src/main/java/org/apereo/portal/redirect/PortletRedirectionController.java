@@ -76,7 +76,7 @@ public class PortletRedirectionController {
         this.services = services;
     }
 
-    @RequestMapping(value = {"{serviceKey}/*/**", "{serviceKey}"})
+    @RequestMapping(value = {"{serviceKey}/*/**", "{serviceKey}", "{serviceKey}/"})
     public void redirectExtra(
             HttpServletRequest request,
             HttpServletResponse response,
