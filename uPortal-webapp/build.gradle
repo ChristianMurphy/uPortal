@@ -99,11 +99,6 @@ dependencies {
     testImplementation "org.apache.tomcat.embed:tomcat-embed-core:${tomcatEmbedVersion}"
     testImplementation "${servletApiDependency}"
     testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"
-    // The originals, for CopiedResourceServerClassesTest only
-    testImplementation("org.jasig.resourceserver:resource-server-utils:${resourceServerVersion}") {
-        exclude group: 'org.springframework'
-        exclude group: 'org.slf4j'
-    }
 
     runtimeOnly "ch.qos.logback:logback-classic:${logbackVersion}"
     runtimeOnly "org.aspectj:aspectjweaver:${aspectjVersion}"

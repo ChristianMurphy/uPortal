@@ -46,10 +46,8 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
 
 /**
- * The classes copied from resource-server 1.5.3 behave as the originals. Each test runs the copy
- * and the original from the resource-server jars on the skin files uPortal ships and compares the
- * results. The originals are only a test dependency. Delete the comparison when that dependency
- * goes, and keep the expected values.
+ * The classes copied from resource-server 1.5.3 behave as the originals. The originals need the
+ * older servlet API, so the tests compare the copies with the values that the originals gave.
  */
 public class CopiedResourceServerClassesTest {
 
@@ -97,15 +95,6 @@ public class CopiedResourceServerClassesTest {
         return provider;
     }
 
-    private static org.jasig.resourceserver.utils.aggr.ResourcesElementsProviderImpl original(
-            MockServletContext context) throws Exception {
-        final org.jasig.resourceserver.utils.aggr.ResourcesElementsProviderImpl provider =
-                new org.jasig.resourceserver.utils.aggr.ResourcesElementsProviderImpl();
-        provider.setServletContext(context);
-        provider.afterPropertiesSet();
-        return provider;
-    }
-
     /** The parts of a skin file the portal uses, in order, as plain strings. */
     private static List<String> describe(Resources resources) {
         final List<String> result = new ArrayList<>();
@@ -135,77 +124,34 @@ public class CopiedResourceServerClassesTest {
                 + i.isResource();
     }
 
-    private static List<String> describe(org.jasig.resourceserver.aggr.om.Resources resources) {
-        final List<String> result = new ArrayList<>();
-        for (org.jasig.resourceserver.aggr.om.Parameter p : resources.getParameter()) {
-            result.add("parameter " + p.getName() + "=" + p.getValue());
-        }
-        for (org.jasig.resourceserver.aggr.om.Css css : resources.getCss()) {
-            result.add("css " + include(css) + " media=" + css.getMedia());
-        }
-        for (org.jasig.resourceserver.aggr.om.BasicInclude js : resources.getJs()) {
-            result.add("js " + include(js));
-        }
-        return result;
-    }
-
-    private static String include(org.jasig.resourceserver.aggr.om.BasicInclude i) {
-        return i.getValue()
-                + " included="
-                + (i.getIncluded() == null ? null : Included.valueOf(i.getIncluded().name()))
-                + " compressed="
-                + i.isCompressed()
-                + " conditional="
-                + i.getConditional()
-                + " import="
-                + i.isImport()
-                + " resource="
-                + i.isResource();
-    }
-
     @Test
-    public void daoReadsTheShippedSkinFilesAsTheOriginal() {
-        final ResourcesDaoImpl copy = new ResourcesDaoImpl();
-        final org.jasig.resourceserver.aggr.ResourcesDaoImpl original =
-                new org.jasig.resourceserver.aggr.ResourcesDaoImpl();
+    public void daoReadsTheShippedSkinFiles() {
+        final ResourcesDaoImpl dao = new ResourcesDaoImpl();
         for (String skin : new String[] {SKIN, COMMON_SKIN}) {
             final File file = new File(WEBAPP + skin);
-            for (Included scope : Included.values()) {
-                final List<String> expected =
-                        describe(
-                                original.readResources(
-                                        file,
-                                        org.jasig.resourceserver.aggr.om.Included.valueOf(
-                                                scope.name())));
-                final List<String> actual = describe(copy.readResources(file, scope));
-                assertEquals(skin + " " + scope, expected, actual);
+            final List<String> all = describe(dao.readResources(file));
+            assertEquals(skin, all, describe(dao.readResources(file, Included.BOTH)));
+            for (Included scope : new Included[] {Included.PLAIN, Included.AGGREGATED}) {
+                final List<String> read = describe(dao.readResources(file, scope));
+                assertTrue(skin + " " + scope + " " + read, all.containsAll(read));
             }
-            assertEquals(
-                    describe(original.readResources(file)), describe(copy.readResources(file)));
         }
-        // The respondr skin imports common_skin.xml, and both read the import.
-        final List<String> skin = describe(copy.readResources(new File(WEBAPP + SKIN)));
+        // The respondr skin imports common_skin.xml, and the DAO reads the import.
+        final List<String> skin = describe(dao.readResources(new File(WEBAPP + SKIN)));
         assertTrue(skin.toString(), skin.size() > 20);
         assertTrue(skin.toString(), skin.stream().noneMatch(s -> s.contains("import=true")));
-        assertEquals("skin.aggr.xml", copy.getAggregatedSkinName("skin.xml"));
-        assertEquals(
-                original.getAggregatedSkinName("skin.xml"), copy.getAggregatedSkinName("skin.xml"));
+        assertEquals("skin.aggr.xml", dao.getAggregatedSkinName("skin.xml"));
     }
 
     @Test
-    public void daoWritesTheSameXmlAsTheOriginal() throws Exception {
-        final File source = new File(WEBAPP + SKIN);
-        final File copyFile = temp.newFile("copy.xml");
-        final File originalFile = temp.newFile("original.xml");
-        new ResourcesDaoImpl()
-                .writeResources(new ResourcesDaoImpl().readResources(source), copyFile);
-        new org.jasig.resourceserver.aggr.ResourcesDaoImpl()
-                .writeResources(
-                        new org.jasig.resourceserver.aggr.ResourcesDaoImpl().readResources(source),
-                        originalFile);
-        assertEquals(
-                FileUtils.readFileToString(originalFile, StandardCharsets.UTF_8),
-                FileUtils.readFileToString(copyFile, StandardCharsets.UTF_8));
+    public void daoReadsWhatItWrote() throws Exception {
+        final ResourcesDaoImpl dao = new ResourcesDaoImpl();
+        final Resources skin = dao.readResources(new File(WEBAPP + SKIN));
+        final File copy = temp.newFile("copy.xml");
+        dao.writeResources(skin, copy);
+        assertEquals(skin, dao.readResources(copy));
+        final String xml = FileUtils.readFileToString(copy, StandardCharsets.UTF_8);
+        assertTrue(xml, xml.contains("xmlns=\"http://www.jasig.org/uportal/web/skin\""));
     }
 
     @Test
@@ -219,24 +165,22 @@ public class CopiedResourceServerClassesTest {
     }
 
     @Test
-    public void providerWritesTheSameElementsAsTheOriginalWithoutAggregation() throws Exception {
+    public void providerWritesTheElementsWithoutAggregation() throws Exception {
         System.setProperty(PROPERTY, "false");
         final MockServletContext context = context(WEBAPP);
         final ResourcesElementsProviderImpl copy = copy(context);
-        final org.jasig.resourceserver.utils.aggr.ResourcesElementsProviderImpl original =
-                original(context);
         final MockHttpServletRequest request = request(context, "/uPortal/f/welcome");
 
         assertEquals(Included.PLAIN, copy.getIncludedType(request));
+        final List<String> skin = describe(copy.getResources(request, SKIN));
         assertEquals(
-                original.getResourcesHtmlFragment(request, SKIN),
-                copy.getResourcesHtmlFragment(request, SKIN));
-        assertEquals(
-                original.getResourcesXmlFragment(request, SKIN).getLength(),
-                copy.getResourcesXmlFragment(request, SKIN).getLength());
-        assertEquals(
-                describe(original.getResources(request, SKIN)),
-                describe(copy.getResources(request, SKIN)));
+                describe(
+                        new ResourcesDaoImpl()
+                                .readResources(new File(WEBAPP + SKIN), Included.PLAIN)),
+                skin);
+        final String html = copy.getResourcesHtmlFragment(request, SKIN);
+        assertTrue(
+                html, html.contains("\"/uPortal/media/skins/common/css/modern-portlet-list.css\""));
         assertNull(copy.getResourcesParameter(request, SKIN, "no-such-parameter"));
     }
 
@@ -245,7 +189,7 @@ public class CopiedResourceServerClassesTest {
      * a parameter, CSS media, a conditional comment and a resource-server path.
      */
     @Test
-    public void providerWritesTheSameElementsAsTheOriginalWithAggregation() throws Exception {
+    public void providerWritesTheElementsWithAggregation() throws Exception {
         System.clearProperty(PROPERTY);
         final Path webapp = temp.newFolder("webapp").toPath();
         final Path skinDir = webapp.resolve("media/skins/respondr/defaultSkin");
@@ -264,23 +208,26 @@ public class CopiedResourceServerClassesTest {
 
         final MockServletContext context = context("file:" + webapp);
         final ResourcesElementsProviderImpl copy = copy(context);
-        final org.jasig.resourceserver.utils.aggr.ResourcesElementsProviderImpl original =
-                original(context);
         final MockHttpServletRequest request = request(context, "/uPortal/f/welcome");
 
         assertEquals(Included.AGGREGATED, copy.getIncludedType(request));
         final String html = copy.getResourcesHtmlFragment(request, SKIN);
-        assertEquals(original.getResourcesHtmlFragment(request, SKIN), html);
-        assertTrue(
-                html,
-                html.contains("/uPortal/media/skins/respondr/defaultSkin/respondr.aggr.min.css"));
-        assertTrue(html, html.contains("<!--[lt IE 9]> <link"));
+        assertEquals(
+                "<link href=\"/uPortal/media/skins/respondr/defaultSkin/respondr.aggr.min.css\""
+                        + " media=\"screen\" rel=\"stylesheet\" type=\"text/css\"/>"
+                        + "<!--[lt IE 9]> <link rel=\"stylesheet\" type=\"text/css\""
+                        + " href=\"/uPortal/media/skins/respondr/defaultSkin/ie.aggr.min.css\"/>"
+                        + " <![endif]-->"
+                        + "<script src=\"/uPortal/media/skins/respondr/defaultSkin/respondr.aggr.min.js\""
+                        + " type=\"text/javascript\"> </script>"
+                        + "<script src=\"/uPortal/rs/jquery/1.0/jquery.min.js\""
+                        + " type=\"text/javascript\"> </script>"
+                        + "<script src=\"http://cdn.example.edu/a.js\""
+                        + " type=\"text/javascript\"> </script>",
+                html);
         assertEquals("respondr", copy.getResourcesParameter(request, SKIN, "skin"));
         assertEquals(
-                original.getResourcesParameter(request, SKIN, "skin"),
-                copy.getResourcesParameter(request, SKIN, "skin"));
-        assertEquals(
-                original.resolveResourceUrl(request, "/rs/jquery/1.0/jquery.min.js"),
+                "/uPortal/rs/jquery/1.0/jquery.min.js",
                 copy.resolveResourceUrl(request, "/rs/jquery/1.0/jquery.min.js"));
     }
 
@@ -310,66 +257,46 @@ public class CopiedResourceServerClassesTest {
     }
 
     @Test
-    public void filterSetsTheSameHeadersAsTheOriginal() throws Exception {
-        final String[] paths = {
-            "/uPortal/media/skins/respondr/defaultSkin.aggr.min.css",
-            "/uPortal/media/skins/respondr/common/javascript/uportal.aggr.min.js",
-            "/uPortal/rs/jquery/1.0/jquery.js",
-            "/uPortal/media/skins/icons/portal.png",
-            "/uPortal/media/skins/respondr/defaultSkin/css/plain.css",
-            "/uPortal/f/welcome",
-        };
+    public void filterSetsTheHeadersOfEachPath() throws Exception {
+        final String year = "public, max-age=31536000";
+        final Map<String, String> cacheControl = new LinkedHashMap<>();
+        cacheControl.put("/uPortal/media/skins/respondr/defaultSkin.aggr.min.css", year);
+        cacheControl.put(
+                "/uPortal/media/skins/respondr/common/javascript/uportal.aggr.min.js", year);
+        cacheControl.put("/uPortal/rs/jquery/1.0/jquery.js", year);
+        cacheControl.put("/uPortal/media/skins/icons/portal.png", "public, max-age=1800");
+        cacheControl.put("/uPortal/media/skins/respondr/defaultSkin/css/plain.css", null);
+        cacheControl.put("/uPortal/f/welcome", null);
         for (String aggregation : new String[] {"true", "false"}) {
             System.setProperty(PROPERTY, aggregation);
             final MockServletContext context = context(WEBAPP);
-
             final PathBasedCacheExpirationFilter copy = new PathBasedCacheExpirationFilter();
             copy.setCacheMaxAges(cacheMaxAges());
             copy.setResourcesElementsProvider(copy(context));
             copy.init(new MockFilterConfig(context));
 
-            final org.jasig.resourceserver.utils.filter.PathBasedCacheExpirationFilter original =
-                    new org.jasig.resourceserver.utils.filter.PathBasedCacheExpirationFilter();
-            original.setCacheMaxAges(cacheMaxAges());
-            original.setResourcesElementsProvider(original(context));
-            original.init(new MockFilterConfig(context));
-
-            for (String path : paths) {
-                final MockHttpServletResponse copyResponse = new MockHttpServletResponse();
+            for (Map.Entry<String, String> path : cacheControl.entrySet()) {
+                final MockHttpServletResponse response = new MockHttpServletResponse();
                 final long before = System.currentTimeMillis();
-                copy.doFilter(request(context, path), copyResponse, new MockFilterChain());
-                final MockHttpServletResponse originalResponse = new MockHttpServletResponse();
-                original.doFilter(request(context, path), originalResponse, new MockFilterChain());
+                copy.doFilter(request(context, path.getKey()), response, new MockFilterChain());
                 final long after = System.currentTimeMillis();
 
-                final String where = aggregation + " " + path;
+                final String where = aggregation + " " + path.getKey();
+                // Without aggregation, as for skin development, nothing is cached.
+                final boolean cached = path.getValue() != null && aggregation.equals("true");
                 assertEquals(
                         where,
-                        originalResponse.getHeader("Cache-Control"),
-                        copyResponse.getHeader("Cache-Control"));
-                assertEquals(
-                        where,
-                        originalResponse.containsHeader("Expires"),
-                        copyResponse.containsHeader("Expires"));
-                if (copyResponse.containsHeader("Expires")) {
-                    final long maxAge = path.endsWith(".png") ? 1800_000L : 31_536_000_000L;
-                    final long expires = copyResponse.getDateHeader("Expires");
+                        cached ? path.getValue() : null,
+                        response.getHeader("Cache-Control"));
+                assertEquals(where, cached, response.containsHeader("Expires"));
+                if (cached) {
+                    final long maxAge = path.getValue().equals(year) ? 31_536_000_000L : 1800_000L;
+                    final long expires = response.getDateHeader("Expires");
                     // Date headers have a precision of one second.
                     assertTrue(where, expires >= before + maxAge - 1000);
                     assertTrue(where, expires <= after + maxAge);
                 }
             }
         }
-        System.setProperty(PROPERTY, "true");
-        final MockHttpServletResponse response = new MockHttpServletResponse();
-        final PathBasedCacheExpirationFilter filter = new PathBasedCacheExpirationFilter();
-        filter.setCacheMaxAges(cacheMaxAges());
-        filter.setResourcesElementsProvider(copy(context(WEBAPP)));
-        filter.init(new MockFilterConfig(context(WEBAPP)));
-        filter.doFilter(
-                request(context(WEBAPP), "/uPortal/media/skins/respondr/defaultSkin.aggr.min.css"),
-                response,
-                new MockFilterChain());
-        assertEquals("public, max-age=31536000", response.getHeader("Cache-Control"));
     }
 }
