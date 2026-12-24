@@ -47,6 +47,10 @@ dependencies {
     api "org.springframework.webflow:spring-binding:${springWebflowVersion}"
     api "org.springframework.webflow:spring-webflow:${springWebflowVersion}"
     api "org.slf4j:slf4j-api:${slf4jVersion}"
+    constraints {
+        // For the Microsoft Graph source of person-directory, which asks for an older one
+        runtimeOnly "com.squareup.okio:okio:${okioVersion}"
+    }
     compileOnly "org.projectlombok:lombok:${lombokVersion}"
     annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
