@@ -1563,39 +1563,28 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             applicableFragmentDefinitions, locale);
             final IntegrationResult integrationResult = new IntegrationResult();
             fragmentMissing =
-                    this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale)
-                            || this.hasChangesToUndecidedFragment(
-                                    PLF, undecidedFragmentDefinitions, locale);
-            // The merge drops changes to nodes that it doesn't find. Those to a missing fragment
-            // stay in the user's own layout, in this session and in the database.
-            // It also drops them if a source of groups or attributes didn't answer, so a fragment
-            // or one of its portlets isn't there. Then a merge that would change the user's own
-            // layout counts as a missing fragment.
+                    this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale);
             ILF = ILFBuilder.constructILF(PLF, applicableLayouts, person);
-            incomplete = !failures.isEmpty();
-            // Changes to a node that the user doesn't see stay too, as long as it is in its
-            // fragment. The user sees them again when the fragment applies again, for example.
+            // Without an answer of a source, or with a deleted group in the audience, the page may
+            // lack something that the user has again later
+            incomplete = !failures.isEmpty() || !undecidedFragmentDefinitions.isEmpty();
+            // The merge drops changes to nodes that it doesn't find. Those to a missing fragment
+            // stay in the user's own layout, in this session and in the database. So do changes to
+            // a node that the user doesn't see now, as long as it is in its fragment. The user sees
+            // them again when the fragment applies again, for example.
             final Set<String> gone = HiddenNodes.getNotShown(PLF, ILF);
             final boolean hidden = this.removeHiddenNodes(gone, locale);
-            final boolean keepAll = fragmentMissing || incomplete;
-            if (hidden && !keepAll && !gone.isEmpty()) {
+            if (hidden && !fragmentMissing && !gone.isEmpty()) {
                 HiddenNodes.removeChanges(PLF.getDocumentElement(), gone);
                 integrationResult.setChangedPLF(true);
             }
-            final Document mergedPLF = keepAll || hidden ? (Document) PLF.cloneNode(true) : PLF;
+            final Document mergedPLF =
+                    fragmentMissing || hidden ? (Document) PLF.cloneNode(true) : PLF;
             this.mergePLFintoILF(
                     person,
                     mergedPLF,
                     ILF,
                     mergedPLF == PLF ? integrationResult : new IntegrationResult());
-            if (incomplete && !fragmentMissing && !mergedPLF.isEqualNode(PLF)) {
-                fragmentMissing = true;
-                logger.info(
-                        "The layout of '{}' stays as it is stored, because {} didn't answer. The"
-                                + " user can't change it until it does.",
-                        userName,
-                        failures.getSources());
-            }
             // push optimizations made during merge back into db.
             if (integrationResult.isChangedPLF() && !isReadOnly(profile)) {
                 if (logger.isDebugEnabled()) {
@@ -1623,22 +1612,6 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                 this.fragmentUtils.getFragmentDefinitionUserViews(fragments, locale)) {
             if ((userView.getLayout() == null || userView.getLayoutId() == 0)
                     && hasChanges(plf, userView, "[1-9][0-9]*")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * Whether the user's own layout names nodes of a fragment that is left out because a group of
-     * its audience isn't found. It may be found again later. The merge doesn't find any node of the
-     * fragment, so changes to a system's layout count too.
-     */
-    private boolean hasChangesToUndecidedFragment(
-            final Document plf, final List<FragmentDefinition> fragments, final Locale locale) {
-        for (final UserView userView :
-                this.fragmentUtils.getFragmentDefinitionUserViews(fragments, locale)) {
-            if (hasChanges(plf, userView, "[0-9]+")) {
                 return true;
             }
         }

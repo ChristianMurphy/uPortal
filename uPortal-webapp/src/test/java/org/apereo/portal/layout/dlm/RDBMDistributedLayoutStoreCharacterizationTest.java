@@ -706,7 +706,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
 
         answerAudience(this::missingGroup);
         final DistributedUserLayout without = signInAsZoe();
-        assertTrue(without.isFragmentMissing());
+        assertFalse(without.isFragmentMissing());
+        assertTrue("asked again soon", without.isIncomplete());
         assertEquals(
                 Arrays.asList("Welcome", "_favorite", vendor.storedString("Mine ✓ « » &")),
                 tabNames(without.getLayout()));
@@ -729,17 +730,13 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final AtomicInteger questions = new AtomicInteger();
         answerAudience(() -> questions.getAndIncrement() > 0 || missingGroup());
 
-        assertTrue(signInAsZoe().isFragmentMissing());
+        assertTrue(signInAsZoe().isIncomplete());
         assertEquals("rows after the sign-in", stored, stored(ZOE));
     }
 
-    /**
-     * Changes to the layout are refused while the group is missing, and what the merge changes for
-     * another fragment isn't stored. The session can change the layout again once the group is
-     * back.
-     */
+    /** The user can change the layout while the group is missing, and loses nothing */
     @Test
-    public void changesAreRefusedWhileAGroupOfTheAudienceIsMissing() throws Exception {
+    public void changesAreSavedWhileAGroupOfTheAudienceIsMissing() throws Exception {
         importAll();
         signInAsZoe();
         final IUserProfile profile = profile(person("fixture-zoe", ZOE));
@@ -753,16 +750,13 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         answerAudience(this::missingGroup);
         answerAudience("Welcome", () -> false);
         final DistributedLayoutManager manager = signIn(profile);
-        assertTrue(manager.isFragmentMissing());
-        assertRefused(() -> addTab(manager, "New"));
-        manager.saveUserLayout();
-        assertEquals("rows after a refused change", stored, stored(ZOE));
-
-        answerAudience(() -> true);
         assertFalse(manager.isFragmentMissing());
-        assertTrue("left Welcome", stored(ZOE).toString().contains("=u11l1"));
+        assertEquals("rows after the sign-in", stored, stored(ZOE));
         addTab(manager, "New");
         manager.saveUserLayout();
+
+        answerAudience(() -> true);
+        assertTrue("left Welcome", stored(ZOE).toString().contains("=u11l1"));
         final List<String> tabs = tabNames(signInAsZoe().getLayout());
         assertTrue(
                 tabs.toString(),
@@ -804,7 +798,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final List<String> stored = stored(NEWBIE);
 
         answerAudience(this::missingGroup);
-        assertTrue(signIn(person("newbie", NEWBIE), profile).isFragmentMissing());
+        assertFalse(signIn(person("newbie", NEWBIE), profile).isFragmentMissing());
         assertEquals(stored, stored(NEWBIE));
     }
 
@@ -1069,18 +1063,19 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertFalse(tabs.toString(), tabs.contains(vendor.storedString("Umbenannt 名前 🎉")));
         assertTrue("another fragment", tabs.contains("Welcome"));
         assertEquals("rows after the sign-in", stored, stored(ZOE));
-        assertTrue(manager.isFragmentMissing());
-        assertRefused(() -> addTab(manager, "New"));
+        assertFalse(manager.isFragmentMissing());
+        assertTrue(manager.getDistributedUserLayout().isIncomplete());
         manager.saveUserLayout();
         assertEquals("rows after a save", stored, stored(ZOE));
-
-        // The same session, once the layout is read again
         answerAudience(() -> true);
-        assertFalse(manager.isFragmentMissing());
-        assertEquals(page, outline(manager.getUserLayoutDOM()));
-        addTab(manager, "New");
-        manager.saveUserLayout();
-        assertTrue(tabNames(signInAsZoe().getLayout()).contains("New"));
+        assertEquals(page, outline(signInAsZoe().getLayout()));
+
+        answerAudience(this::failedSource);
+        change(m -> addTab(m, "New") != null);
+        answerAudience(() -> true);
+        final List<String> all = tabNames(signInAsZoe().getLayout());
+        assertTrue(all.toString(), all.contains("New"));
+        assertTrue(all.toString(), all.contains(vendor.storedString("Umbenannt 名前 🎉")));
 
         // All sources answer, and the user isn't in the audience any more
         answerAudience(() -> false);
@@ -1100,7 +1095,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         sourceFails = true;
 
         final DistributedUserLayout layout = signInAsZoe();
-        assertTrue(layout.isFragmentMissing());
+        assertTrue(layout.isIncomplete());
         assertNotEquals(page, outline(layout.getLayout()));
         assertEquals("rows after the sign-in", stored, stored(ZOE));
 
@@ -1140,7 +1135,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final IPerson zoe = person("fixture-zoe", ZOE);
         signInAttributes.set(zoe);
 
-        assertTrue(layout(zoe, profile(zoe)).isFragmentMissing());
+        assertTrue(layout(zoe, profile(zoe)).isIncomplete());
         assertEquals(stored, stored(ZOE));
 
         attributes.put("role", Collections.singletonList("staff"));
@@ -1151,9 +1146,9 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(stored, stored(ZOE));
     }
 
-    /** The change that was kept during the outage doesn't undo a later one */
+    /** The change that is kept during the outage doesn't undo a later one */
     @Test
-    public void aPortletMovedAgainAfterAnOutageStaysThere() throws Exception {
+    public void aPortletMovedAgainDuringAnOutageStaysThere() throws Exception {
         importAll();
         signInAsZoe();
         final String portlet = "u11l1n14";
@@ -1162,16 +1157,11 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         final List<String> stored = stored(ZOE);
 
         answerAudience(this::failedSource);
-        final DistributedLayoutManager open = zoesSession();
-        assertNotEquals(FIXTURE_LAST_COLUMN, open.getParentId(portlet));
-        assertRefused(() -> open.moveNode(portlet, ownColumn, null));
-        open.saveUserLayout();
+        assertNotEquals(FIXTURE_LAST_COLUMN, zoesSession().getParentId(portlet));
         assertEquals(stored, stored(ZOE));
+        change(m -> m.moveNode(portlet, ownColumn, null));
 
         answerAudience(() -> true);
-        assertFalse(open.isFragmentMissing());
-        assertTrue(open.moveNode(portlet, ownColumn, null));
-        open.saveUserLayout();
         assertEquals(ownColumn, zoesSession().getParentId(portlet));
         assertEquals("one place", 1, positionsOf(portlet));
     }
@@ -1241,7 +1231,6 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         }
     }
 
-    /** Only a user who would lose something is kept from changing the layout */
     @Test
     public void userWithoutChangesCanChangeTheLayoutWhileASourceOfGroupsFails() throws Exception {
         importAll();

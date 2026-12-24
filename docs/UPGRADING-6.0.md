@@ -2794,21 +2794,17 @@ no layout".
 In 5.17, one sign-in while LDAP or Grouper didn't answer could delete a user's changes to a fragment. The
 user wasn't in the group for the fragment then, and the portal saved the layout without the changes.
 
-Now the user signs in without the fragment, and the stored layout stays as it is. As in the section above,
-users with changes can't change their layout meanwhile, and get the answer 409. When the source is back,
-a new sign-in shows everything again. An open page does so after about a minute, in rare cases after a
-few.
+Now the user signs in without the fragment, and the stored layout keeps the changes. Users can change the
+rest of their layout meanwhile. When the source is back, a new sign-in shows everything again. If the
+source couldn't be contacted, that can take 10 seconds more. An open page shows it after about a minute, in
+rare cases after a few.
 
 The log has the warning "The source 'uPortalLdapAttributeSource' didn't answer". For user attributes that
 is the id of your bean. If a source of attributes can't be contacted, the warning comes once, and "The
 source 'uPortalLdapAttributeSource' answers again" when it is back. For other errors and for groups it
 comes at most once a minute for each source. It replaces the stack trace "Recovering From Exception" that
-Person Directory logged for each person. For each user whose layout is held back, there is
-the line "The layout of 'zoe' stays as it is stored".
-
-**If one user can never change the layout,** search the log for that second line with the user's name. The
-warning just before it has the reason. A source can fail for one person only, such as when that
-person's entry is faulty. Repair the entry. A person who isn't in the source at all is no failure.
+Person Directory logged for each person. A source can also fail for one person only, such as when that
+person's entry is faulty. Then repair the entry. A person who isn't in the source at all is no failure.
 
 Check your own configuration:
 
@@ -2831,12 +2827,6 @@ group.
 
 While the group isn't found, the portal keeps the changes that users made to the fragment. They are back
 when the group is.
-
-Until then, users with changes to that fragment can't change their own layout, as in the section above.
-Someone who once added or moved a tab counts too, because the portal stores the order of all tabs with it.
-So a deleted group with a large audience can keep many people from changing their layout. This has no time
-limit: it lasts until the group is back or you give the fragment another audience. Users can also reset
-their own layout, which drops all their changes. Everyone else can change their layout.
 
 The log has one warning for each fragment and group, "The audience of the fragment". If the group was
 deleted, import the fragment's `*.fragment-definition.xml` with another audience. Those who are in the

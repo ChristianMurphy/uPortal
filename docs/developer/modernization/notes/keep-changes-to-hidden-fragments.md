@@ -37,6 +37,20 @@ only if the directory doesn't know the person.
 
 The database doesn't say which entries are hidden. The store works it out at each read.
 
+## No refusal during an outage
+
+Before, a user with changes to a fragment got 409 for each layout change while a source of groups didn't
+answer, or while a group of the audience was deleted (MOD-I685). It protected the changes, because a merge
+would have dropped them. Now they stay without it.
+
+With kept entries the refusal would also hit too many people. Somebody who left a fragment years ago still
+has entries for it. That person couldn't change the layout in any outage, and not at all while a group of
+that fragment's audience is deleted.
+
+So the store no longer refuses in these two cases. A fragment whose owner's layout can't be read still
+leads to a 409 (MOD-D66), because the portal can't check its nodes. The second commit has this part, and
+it can be left out without the first one changing.
+
 ## Evidence
 
 * `RDBMDistributedLayoutStoreCharacterizationTest`: a user leaves two fragments and comes back, with and
@@ -44,6 +58,11 @@ The database doesn't say which entries are hidden. The store works it out at eac
   portlets, a portlet moved again, nodes that are gone one by one, an owner without a layout, a fragment for
   others that can't be loaded, one without an audience, a reset, and an export and import while the
   fragment is hidden.
+* During an outage, and with a deleted group, a user with changes adds and moves tabs and portlets. The
+  changes to the fragment are there afterward.
+* uPortal-start's `tests/directory/directory-away.spec.ts` on a portal with an LDAP server that refuses
+  connections: `addTab` answers 200 during the outage, and the student has the changes to the shared tab
+  back later. It expected 409 before.
 * The tests of an outage had an end in which the changes went once the source answered "no". Now they stay
   there.
 * In a prototype, the look-up took 0.03 to 0.14 ms of a read that takes 7 to 12 ms, with up to 203
@@ -57,7 +76,7 @@ The database doesn't say which entries are hidden. The store works it out at eac
 * Changes that were dropped before the upgrade don't come back.
 * An owner can give a new node the id of an old one after a reset (MOD-I677). The user's old change then
   applies to the new node. The entries live longer now, so that can happen later than before.
-* Tested on HSQLDB. A portal with several servers wasn't tested.
+* Tested on HSQLDB and PostgreSQL 16. A portal with several servers wasn't tested.
 
 ## A retention period (MOD-I755)
 

@@ -56,12 +56,10 @@ public class DistributedUserLayout {
     }
 
     /**
-     * @param fragmentMissing whether the user has changes to a part of the page that isn't there
-     *     now: a fragment that couldn't be read, or one that a failed source of groups keeps from
-     *     the user. They are in the user's stored layout and not in this one, so this one must not
-     *     be changed.
-     * @param incomplete whether a later read can give more, because a fragment is missing or a
-     *     source of groups didn't answer
+     * @param fragmentMissing whether the user has changes to a fragment that couldn't be read. They
+     *     are in the user's stored layout and not in this one, so this one must not be changed.
+     * @param incomplete whether a later read can give more, because a fragment is missing, a group
+     *     of its audience was deleted, or a source of groups didn't answer
      */
     public DistributedUserLayout(
             Document layout,

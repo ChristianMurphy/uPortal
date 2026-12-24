@@ -1,5 +1,10 @@
 # Keep a layout while a source of groups or attributes fails
 
+**Changed since:** `keep-changes-to-hidden-fragments.md` keeps the changes whatever the reason, so users
+can change their layout during an outage. The 409 and `isFragmentMissing` below apply only to a fragment
+whose owner's layout can't be read. The notes on failed sources, the attributes of a session and the
+caches are as described here.
+
 Branch `fix/keep-layout-while-source-fails` in both repositories, on `staging/landing-39` (15839562c1 and
 uPortal-start d269c49067). It fixes MOD-I685 and follows MOD-D66.
 
