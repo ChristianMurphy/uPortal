@@ -931,6 +931,69 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(stored, stored(ZOE));
     }
 
+    /** The change that was kept during the outage doesn't undo a later one */
+    @Test
+    public void aPortletMovedAgainAfterAnOutageStaysThere() throws Exception {
+        importAll();
+        signInAsZoe();
+        final String portlet = "u11l1n14";
+        final String ownColumn = zoesSession().getParentId("n" + structIdOf(ZOE, "CHAN_ID = 107"));
+        change(m -> m.moveNode(portlet, FIXTURE_LAST_COLUMN, null));
+        final List<String> stored = stored(ZOE);
+
+        answerAudience(this::failedSource);
+        final DistributedLayoutManager open = zoesSession();
+        assertNotEquals(FIXTURE_LAST_COLUMN, open.getParentId(portlet));
+        assertRefused(() -> open.moveNode(portlet, ownColumn, null));
+        open.saveUserLayout();
+        assertEquals(stored, stored(ZOE));
+
+        answerAudience(() -> true);
+        assertFalse(open.isFragmentMissing());
+        assertTrue(open.moveNode(portlet, ownColumn, null));
+        open.saveUserLayout();
+        assertEquals(ownColumn, zoesSession().getParentId(portlet));
+        assertEquals("one place", 1, positionsOf(portlet));
+    }
+
+    /** A file can name two places. The user's next move decides */
+    @Test
+    public void aPortletWithTwoPlacesStaysWhereItIsMoved() throws Exception {
+        importAll();
+        final String portlet = "u10l1n10";
+        final org.dom4j.Element file =
+                store.exportLayout(person("fixture-zoe", ZOE), profile(person("fixture-zoe", ZOE)));
+        final org.dom4j.Element positions =
+                (org.dom4j.Element)
+                        file.selectSingleNode(
+                                "//*[local-name()='positionSet'][../@name='Column'][../../@name[starts-with(., 'Mine')]]");
+        final org.dom4j.Element column = positions.getParent();
+        final org.dom4j.Element before =
+                (org.dom4j.Element) column.selectSingleNode("preceding-sibling::folder");
+        before.add(positions.createCopy());
+        store.importLayout(file);
+        assertEquals(2, positionsOf(portlet));
+        assertEquals(
+                "the last one counts",
+                zoesSession().getParentId("n" + structIdOf(ZOE, "CHAN_ID = 107")),
+                zoesSession().getParentId(portlet));
+
+        change(m -> m.moveNode(portlet, "u10l1s8", null));
+        assertEquals("u10l1s8", zoesSession().getParentId(portlet));
+        assertEquals("it is where the fragment has it", 0, positionsOf(portlet));
+    }
+
+    private static final String FIXTURE_LAST_COLUMN = "u10l1s15";
+
+    private int positionsOf(String nodeId) {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM UP_LAYOUT_STRUCT WHERE USER_ID = ?"
+                        + " AND TYPE = 'dlm:position' AND NAME = ?",
+                Integer.class,
+                ZOE,
+                nodeId);
+    }
+
     /** Only a user who would lose something is kept from changing the layout */
     @Test
     public void userWithoutChangesCanChangeTheLayoutWhileASourceOfGroupsFails() throws Exception {

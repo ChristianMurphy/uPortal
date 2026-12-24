@@ -650,6 +650,28 @@ public class PositionManager {
     }
 
     /**
+     * Removes each place outside of the parent that the user gave the node before. The node's last
+     * parent in the view isn't always the only one that names it. With two of them, the later one
+     * in the plf would win, and not the user's last move.
+     */
+    static void removeOtherPositions(Element plfParent, String nodeId) {
+        NodeList positions =
+                plfParent.getOwnerDocument().getElementsByTagName(Constants.ELM_POSITION);
+        // Backwards, because the list gets shorter with each position that is removed
+        for (int i = positions.getLength() - 1; i >= 0; i--) {
+            Element position = (Element) positions.item(i);
+            Node positionSet = position.getParentNode();
+            if (positionSet.getParentNode() != plfParent
+                    && position.getAttribute(Constants.ATT_NAME).equals(nodeId)) {
+                positionSet.removeChild(position);
+                if (!positionSet.hasChildNodes()) {
+                    positionSet.getParentNode().removeChild(positionSet);
+                }
+            }
+        }
+    }
+
+    /**
      * This method locates the position set element in the child list of the passed in plfParent or
      * if not found it will create one automatically and return it if the passed in create flag is
      * true.

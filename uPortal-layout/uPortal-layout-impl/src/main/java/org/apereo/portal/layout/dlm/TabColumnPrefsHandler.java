@@ -82,6 +82,8 @@ public class TabColumnPrefsHandler {
             if (plfNode != null && plfNode.getParentNode() != plfParent) {
                 plfParent.appendChild(plfNode);
             }
+            PositionManager.removeOtherPositions(
+                    plfParent, compViewNode.getAttribute(Constants.ATT_ID));
             PositionManager.updatePositionSet(compViewParent, plfParent, person);
         } else {
             // plf node
