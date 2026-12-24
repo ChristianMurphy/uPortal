@@ -28,4 +28,12 @@ public interface IUserLayoutHelper {
      * @param person
      */
     void resetUserLayout(IPersonAttributes person);
+
+    /**
+     * Reset the user layout in all profiles of the user. The profiles share one layout, so it is in
+     * use until the last of them is reset.
+     *
+     * @param person
+     */
+    void resetUserLayoutAllProfiles(IPersonAttributes person);
 }

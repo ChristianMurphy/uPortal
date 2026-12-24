@@ -80,6 +80,7 @@ public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutH
      * @param personAttributes
      */
     @BasePortalJpaDao.PortalTransactional
+    @Override
     public void resetUserLayoutAllProfiles(final IPersonAttributes personAttributes) {
         final IPerson person = PersonFactory.createRestrictedPerson();
         person.setAttributes(personAttributes.getAttributes());
