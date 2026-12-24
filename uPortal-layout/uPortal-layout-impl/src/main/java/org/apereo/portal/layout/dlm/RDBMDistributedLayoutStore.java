@@ -1277,8 +1277,9 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             applicableFragmentDefinitions, locale);
             final IntegrationResult integrationResult = new IntegrationResult();
             ILF = this.createCompositeILF(person, PLF, applicableLayouts, integrationResult);
-            // push optimizations made during merge back into db.
-            if (integrationResult.isChangedPLF()) {
+            // push optimizations made during merge back into db. Or leave them to the next change.
+            if (integrationResult.isChangedPLF()
+                    && person.getAttribute(Constants.PLF_READ_ONLY) == null) {
                 if (logger.isDebugEnabled()) {
                     logger.debug(
                             "Saving PLF for {} due to changes during merge.",

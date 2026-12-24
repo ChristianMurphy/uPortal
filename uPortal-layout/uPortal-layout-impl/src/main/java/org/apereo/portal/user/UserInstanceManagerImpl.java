@@ -32,6 +32,7 @@ import org.apereo.portal.i18n.LocaleManagerFactory;
 import org.apereo.portal.layout.IUserLayoutManager;
 import org.apereo.portal.layout.IUserLayoutStore;
 import org.apereo.portal.layout.UserLayoutManagerFactory;
+import org.apereo.portal.layout.dlm.Constants;
 import org.apereo.portal.layout.profile.IProfileMapper;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
@@ -146,6 +147,13 @@ public class UserInstanceManagerImpl implements IUserInstanceManager {
         final String userAgent = this.getUserAgent(request);
         final IUserProfile userProfile =
                 this.getUserProfile(request, person, localeManager, userAgent);
+
+        // A stored session comes back without the instance. Its person can hold the layout of the
+        // sign-in, and the next change would save that over the later ones.
+        if (userInstanceHolder != null) {
+            person.setAttribute(Constants.PLF, null);
+            person.setAttribute(Constants.PLF_READ_ONLY, Boolean.TRUE);
+        }
 
         // Create the user layout manager and user instance object
         IUserLayoutManager userLayoutManager =
