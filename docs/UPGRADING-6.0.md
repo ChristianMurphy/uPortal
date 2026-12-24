@@ -510,6 +510,14 @@ uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
   `charset=ISO-8859-1`, although their bodies were UTF-8. A client that decodes by the declared
   charset now reads non-ASCII characters correctly.
 
+If you keep your own `gradle.properties`, copy two lines from `gradle.properties.example`:
+
+* `org.gradle.jvmargs` gives the build 1 GB of memory. Without it, the build can stop with
+  `Java heap space`.
+* `tomcatSha512.<version>` holds the checksum of the Tomcat download. `tomcatInstall` stops if the
+  download doesn't match, and only warns if the line is missing. If you choose another Tomcat, add a
+  line with its version and the SHA-512 that Apache publishes.
+
 A site that fills Tomcat's `shared/lib` itself (in its own container image, say) needs these jars in it:
 
 * `uPortal-pluto-portlet-api`, `uPortal-pluto-container-api`, `uPortal-pluto-container-driver-api` and
