@@ -152,6 +152,16 @@ tasks.withType(Test).configureEach {
             systemProperty name, value
         }
     }
+    // ImportPermissionTargetsTest starts the portal's root context on a database of its own
+    // (db-integration.yml), separate from the JPA/DAO tests' uportal.test.db.*, so the main step
+    // leaves it on the in-memory HSQLDB. It also needs the schema export file (ddl).
+    ['driver', 'url', 'username', 'password', 'dialect', 'validationQuery', 'ddl'].each { String key ->
+        String name = "uportal.test.rootdb.${key}"
+        String value = providers.systemProperty(name).getOrNull()
+        if (value != null) {
+            systemProperty name, value
+        }
+    }
     ['uportal.golden.record',
      'archunit.freeze.store.default.allowStoreUpdate', 'archunit.freeze.store.default.allowStoreCreation',
      'archunit.freeze.refreeze'].each { String name ->
