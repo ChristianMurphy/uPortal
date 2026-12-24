@@ -3,8 +3,8 @@
 Branch `build/jakarta-switch` in uPortal, from `feat/uportal-6` at `5b6b741ad4`. The half in uPortal-start
 is P6-2. The trial it repeats is `notes/jakarta-trial.md` on `chore/jakarta-trial`.
 
-Changes that also work on `javax` are on `refactor/before-jakarta`, and can be merged first. This
-branch has copies of its commits.
+Changes that also work on `javax` are on `refactor/before-jakarta`, and went in with landing 36. This branch
+had copies of its commits before it took in that landing.
 
 ## Versions
 
@@ -89,7 +89,7 @@ HSQLDB, six sign-ins gave hits in 79 of the 181 caches. Some of them:
 
 The 27 warnings HHH000207 at startup are the ones `notes/hibernate56.md` counted on `javax`.
 
-## Error codes on SQL Server
+## Error codes on SQL Server (MOD-I691)
 
 DB integration run 51472941839 at `1a286da43` passed on PostgreSQL 18, MariaDB 12.3, MySQL 9.7 and Oracle 23. On
 SQL Server 2025 the layout store tests failed, because their context didn't start:
@@ -179,5 +179,4 @@ CI run 51475083863 at `dcf428e` passed on JDK 21 and 25, with SpotBugs in the JD
 | MOD-D? | CC/PP support is dropped in 6.0, because its API has no Jakarta release. Portlets get null, as they did without a CC/PP library (owner, 2026-12-24). |
 | MOD-I? | The Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. |
 | MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
-| MOD-I? | Since Spring 6, `JdbcTemplate` reads the vendors' error codes only if `sql-error-codes.xml` is at the root of the class path. Without it, uPortal doesn't start on an empty SQL Server database. **Done**: uPortal has an empty file. |
 | MOD-I? | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). Not related to Jakarta. Open. |

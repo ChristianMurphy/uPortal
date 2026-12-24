@@ -495,10 +495,6 @@ uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
 
 * Copy `gradle.properties.example` to `gradle.properties` again and put your own values back. A copy
   with `tomcatVersion=9` or older stops the build with a message.
-* Take over `org.gradle.jvmargs` from the example. Gradle's default heap of 512 MB is too small for the
-  build.
-* `tomcatInstall` compares the Tomcat download with `tomcatSha512.<version>` in `gradle.properties`. If
-  you choose another Tomcat version, add its line. Without the line the build only warns.
 * If you have your own `conf/server.xml` or a `META-INF/context.xml`, take out `disableURLRewriting`,
   which Tomcat 10 doesn't know. To keep session ids out of URLs, set
   `<tracking-mode>COOKIE</tracking-mode>` in the web application's `web.xml`.
