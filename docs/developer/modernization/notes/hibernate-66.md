@@ -101,6 +101,11 @@ merged together. After the version alone, tests of the cached portlet lifecycle 
 * **Plans.** `hibernate.criteria.copy_tree=false` keeps the plans of the Criteria queries in the cache.
 * **Goldens.** Hibernate 6 returns an account once, where 5.6 returned it again for each attribute
   (MOD-I143).
+* **Average ratings on SQL Server.** 5.6 sent `avg(RATING)`, which is an integer there, so the
+  average lost its decimals. 6.6 casts the column first, and SQL Server now returns the
+  same average as HSQLDB.
+* **Constraint violations.** They arrive without a `PersistenceException` around them. The Hibernate
+  exception is a `PersistenceException` itself now, so the callers that catch one still do.
 * **`PortletDefinitionDeleteRaceTest`.** Where the database takes an array, 6.6 reads all definitions with
   one statement. The test accepts a list with the portlet that was deleted during the read. It still
   fails when the read throws.

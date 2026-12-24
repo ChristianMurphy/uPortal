@@ -1909,6 +1909,14 @@ reader waits for the first to commit.
 
 A `hibernate.dialect` of your own for SQL Server loses this. See [Dialects](#dialects).
 
+### SQL Server: average ratings keep their decimals
+
+On SQL Server, uPortal 5.17 stored the average rating of a portlet without its decimals, because
+`AVG` of an integer column is an integer there: ratings of 5, 4 and 2 gave 3. Hibernate 6 converts
+the ratings before it averages them. The same ratings now give 3.67. The stored averages
+(`AVG_RATING` in `UP_PORTLET_DEF`) change when the portal next computes them. It does that when it
+starts and then about every six hours. You don't need to do anything.
+
 ## Libraries that uPortal didn't use are gone
 
 These jars are no longer in the web application. If code in your overlay uses one, declare the

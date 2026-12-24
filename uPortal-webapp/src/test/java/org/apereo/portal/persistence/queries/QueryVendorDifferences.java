@@ -87,7 +87,7 @@ final class QueryVendorDifferences {
             // The unique key (CODE, LOCALE) rejects "Greeting" next to "greeting"
             differences.put(
                     "messageDao.createMessage(\"Greeting\", en, ...) next to \"greeting\"",
-                    Arrays.asList("throws jakarta.persistence.PersistenceException"));
+                    Arrays.asList("throws org.hibernate.exception.ConstraintViolationException"));
             differences.put(
                     "messageDao.getMessage(\"GREETING\", en)",
                     Arrays.asList("MessageImpl{code=\"greeting\", locale=en, value=\"Hello\"}"));
@@ -137,10 +137,6 @@ final class QueryVendorDifferences {
                         Arrays.asList("\"rating=3.6667 (Double), usersRated=3 (Long)\""));
                 break;
             case SQLSERVER:
-                // AVG of an integer column is an integer
-                differences.put(
-                        "after aggregateMarketplaceRating: weather",
-                        Arrays.asList("\"rating=3 (Double), usersRated=3 (Long)\""));
                 // The varchar column holds "Zo\u00eb's ??? Portlet" (see storedString), which
                 // the nvarchar parameter no longer equals
                 differences.put(
