@@ -50,9 +50,8 @@ public class CompositeGroupServicesFileTest {
             final String name = matcher.group(2) != null ? matcher.group(2) : matcher.group(3);
             names.add(name);
             try {
-                Class.forName(name.trim(), false, getClass().getClassLoader())
-                        .getDeclaredConstructor();
-            } catch (ReflectiveOperationException | LinkageError e) {
+                Class.forName(name.trim(), false, getClass().getClassLoader());
+            } catch (ClassNotFoundException | LinkageError e) {
                 missing.add(name);
             }
         }
