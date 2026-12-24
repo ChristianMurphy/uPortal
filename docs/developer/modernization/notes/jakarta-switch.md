@@ -52,15 +52,14 @@ FindSecBugs 1.14.0, the newest release, lists sinks and sources by class name in
 | `REQUESTDISPATCHER_FILE_DISCLOSURE` | finds nothing |
 | `TRUST_BOUNDARY_VIOLATION` (attribute and value) | finds nothing |
 | `HTTP_RESPONSE_SPLITTING` | misses the servlet response |
-| `XSS_JSP_PRINT` | misses the JSP writer |
 | `XSS_SERVLET` | finds `PrintWriter`, misses `ServletOutputStream` and the text of `sendError` |
 | `taint-config/java-ee.txt` | what a request returns isn't known any more. This affects every rule that follows data from a request |
 
 The first sign was `AdminPageView`. SpotBugs called its suppression of
 `REQUESTDISPATCHER_FILE_DISCLOSURE` unnecessary, and it is gone. A passing run on `jakarta` says less than
 one on `javax` did. FindSecBugs reads more files of this kind from its `customconfigfile` properties.
-uPortal can give it `jakarta` copies. That is a follow-up (see the row below). I read these files, and
-haven't tried a seeded fault for each rule.
+The branch `build/findsecbugs-jakarta` gives it `jakarta` copies and has a seeded fault for each rule. It
+isn't part of the switch.
 
 ## The first run of all tests
 
@@ -143,6 +142,26 @@ branch only renamed, and I left them alone:
   import updates a descriptor, `StylesheetDescriptorImpl` line 320 copies `getDefaultValue()` into the
   description.
 
+## Admin pages by hand
+
+The browser specs don't open every step of the admin pages. I worked through these on the same portal, with
+accents and other scripts in the names. All of them worked:
+
+* **Custom groups:** a name that is too short, include and exclude lists, going back, the review, saving, and
+  the new group's page.
+* **Groups:** a new group with an empty name first, editing its details and its members, its permissions,
+  and deleting it.
+* **Permission editor:** searching and choosing a person, granting and taking back a permission. The warning
+  before administrators lose the right to everything appears, and Cancel doesn't store the change.
+* An unknown group answers 404, and an unknown draft leads back to the start.
+
+The page of a tenant's action wasn't opened, because no tenant or action is set up. The address of an admin
+page with a slash at the end answers 404. No earlier release has these addresses, and the filter for the
+slash covers only `/api`.
+
+Every error in `portal.log` after the specs came from what a spec did. Examples are a query that fails on
+purpose and a request that was still running at sign-out.
+
 ## Not tested here
 
 * Two servers, CAS, the HTTP replay, the query budgets and the migration equivalence. uPortal-start's
@@ -150,7 +169,6 @@ branch only renamed, and I left them alone:
 * Redis sessions, LDAP and SMTP against real servers.
 * A running portal on a database other than HSQLDB. DB integration run 51475084690 ran uPortal's own tests on
   the five others.
-* One seeded fault for each SpotBugs rule in the table above.
 
 CI run 51475083863 at `dcf428e` passed on JDK 21 and 25, with SpotBugs in the JDK 21 job.
 
@@ -160,6 +178,6 @@ CI run 51475083863 at `dcf428e` passed on JDK 21 and 25, with SpotBugs in the JD
 | --- | --- |
 | MOD-D? | CC/PP support is dropped in 6.0, because its API has no Jakarta release. Portlets get null, as they did without a CC/PP library (owner, 2026-12-24). |
 | MOD-I? | The Caffeine region factory works with `hibernate-core-jakarta` 5.6.15 in a running portal. |
-| MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_JSP_PRINT`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
+| MOD-I? | On `jakarta`, FindSecBugs 1.14.0 finds nothing for `REQUESTDISPATCHER_FILE_DISCLOSURE` and `TRUST_BOUNDARY_VIOLATION`, and less for `HTTP_RESPONSE_SPLITTING`, `XSS_SERVLET` and every rule that follows data from a request. **Open**, to do before 6.0 is released: give it `jakarta` copies of its files, with one seeded fault for each rule that shows the copy works. |
 | MOD-I? | Since Spring 6, `JdbcTemplate` reads the vendors' error codes only if `sql-error-codes.xml` is at the root of the class path. Without it, uPortal doesn't start on an empty SQL Server database. **Done**: uPortal has an empty file. |
 | MOD-I? | Importing a stylesheet descriptor that exists already replaces the description of each property with its default value (`StylesheetDescriptorImpl` line 320). Not related to Jakarta. Open. |

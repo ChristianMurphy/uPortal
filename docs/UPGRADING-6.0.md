@@ -495,6 +495,8 @@ uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
 
 * Copy `gradle.properties.example` to `gradle.properties` again and put your own values back. A copy
   with `tomcatVersion=9` or older stops the build with a message.
+* Take over `org.gradle.jvmargs` from the example. Gradle's default heap of 512 MB is too small for the
+  build.
 * `tomcatInstall` compares the Tomcat download with `tomcatSha512.<version>` in `gradle.properties`. If
   you choose another Tomcat version, add its line. Without the line the build only warns.
 * If you have your own `conf/server.xml` or a `META-INF/context.xml`, take out `disableURLRewriting`,
@@ -538,8 +540,8 @@ A site that fills `shared/lib` itself, such as in its own container image, repla
 Apache jars with uPortal's (`org.jasig.portal:uPortal-pluto-*` in Maven Central, the same version
 as uPortal) to get the fix. Keep only one of each pair, because Apache's and uPortal's jars hold the
 same classes. `tomcatConfig` removes the Pluto jars an earlier run put in `shared/lib` before it
-copies the new ones. `-PsharedPluto=apache` keeps Apache's jars, and uPortal-start uses them by
-default with a released uPortal 5.17, which doesn't publish uPortal's.
+copies the new ones. uPortal-start still uses Apache's jars for a released uPortal 5.17, which
+doesn't publish uPortal's. uPortal 6 needs uPortal's jars, so don't set `-PsharedPluto=apache` with it.
 
 ## Portlet WARs are transformed from javax to jakarta
 
