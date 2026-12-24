@@ -125,8 +125,14 @@ public class PermissionsListController extends AbstractPermissionsController {
         }
 
         List<Map<String, String>> result = new ArrayList<Map<String, String>>(data.length);
+        int withoutPrincipal = 0;
         for (IPermission p : data) {
             JsonEntityBean bean = getEntityBean(p.getPrincipal());
+            if (bean == null) {
+                // A group that was deleted leaves its permissions behind
+                withoutPrincipal++;
+                continue;
+            }
 
             Map<String, String> entry = new HashMap<String, String>();
             entry.put("owner", p.getOwner());
@@ -172,6 +178,12 @@ public class PermissionsListController extends AbstractPermissionsController {
             entry.put("targetName", targetName);
 
             result.add(entry);
+        }
+        if (withoutPrincipal > 0) {
+            log.debug(
+                    "Skipped "
+                            + withoutPrincipal
+                            + " permissions of people or groups that don't exist any more");
         }
 
         return result;
