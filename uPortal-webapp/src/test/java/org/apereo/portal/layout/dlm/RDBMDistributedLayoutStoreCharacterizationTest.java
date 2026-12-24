@@ -994,6 +994,33 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 nodeId);
     }
 
+    /** The new fragment has a locked tab, and the tabs of the user have to go after it */
+    @Test
+    public void ownTabsKeepTheirOrderWhenAFragmentWithALockedTabIsNew() throws Exception {
+        importAll();
+        answerAudience(() -> false);
+        signInAsZoe();
+        final DistributedLayoutManager manager = zoesSession();
+        addTab(manager, "New");
+        manager.saveUserLayout();
+        final String root = manager.getRootFolderId();
+        change(
+                m -> {
+                    final List<String> tabs = Collections.list(m.getChildIds(root));
+                    final int last = tabs.size() - 1;
+                    return m.moveNode(tabs.get(last), root, tabs.get(last - 1));
+                });
+
+        answerAudience(() -> true);
+        final String mine = vendor.storedString("Mine ✓ « » &");
+        final String locked = vendor.storedString("Zweiter Reiter Ω");
+        for (int signIn = 1; signIn <= 3; signIn++) {
+            final List<String> tabs = tabNames(signInAsZoe().getLayout());
+            tabs.retainAll(Arrays.asList("New", mine, locked));
+            assertEquals("sign-in " + signIn, Arrays.asList(locked, "New", mine), tabs);
+        }
+    }
+
     /** Only a user who would lose something is kept from changing the layout */
     @Test
     public void userWithoutChangesCanChangeTheLayoutWhileASourceOfGroupsFails() throws Exception {
