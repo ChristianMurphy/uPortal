@@ -62,7 +62,7 @@ public final class UniqueStringsSegment {
     @CollectionTable(
             name = "UP_UNIQUE_STR_SEGMENT__UIDS",
             joinColumns = @JoinColumn(name = "UNIQUE_STR_SEGMENT_ID"))
-    @Column(name = "UNIQUE_STR", nullable = false, updatable = false, length = 255)
+    @Column(name = "UNIQUE_STR", nullable = false, length = 255)
     @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     private final Set<String> uniqueStrings = new HashSet<String>();
 
