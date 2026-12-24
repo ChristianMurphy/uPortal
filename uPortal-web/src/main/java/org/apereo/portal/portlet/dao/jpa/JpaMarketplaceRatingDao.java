@@ -106,17 +106,8 @@ public class JpaMarketplaceRatingDao extends BasePortalJpaDao implements IMarket
     public IMarketplaceRating createOrUpdateRating(
             int rating, String userName, String review, IPortletDefinition portletDefinition) {
         MarketplaceRatingImpl temp = new MarketplaceRatingImpl();
-        PortletDefinitionImpl tempPortlet =
-                new PortletDefinitionImpl(
-                        portletDefinition.getType(),
-                        portletDefinition.getFName(),
-                        portletDefinition.getName(),
-                        portletDefinition.getTitle(),
-                        portletDefinition.getPortletDescriptorKey().getWebAppName(),
-                        portletDefinition.getPortletDescriptorKey().getPortletName(),
-                        portletDefinition.getPortletDescriptorKey().isFrameworkPortlet(),
-                        portletDefinition.getPortletDefinitionId());
-        MarketplaceRatingPK tempPK = new MarketplaceRatingPK(userName, tempPortlet);
+        MarketplaceRatingPK tempPK =
+                new MarketplaceRatingPK(userName, reference(portletDefinition));
         temp.setMarketplaceRatingPK(tempPK);
         temp.setRating(rating);
         temp.setReview(review);
@@ -168,17 +159,8 @@ public class JpaMarketplaceRatingDao extends BasePortalJpaDao implements IMarket
     @Override
     @PortalTransactional
     public IMarketplaceRating getRating(String userName, IPortletDefinition portletDefinition) {
-        PortletDefinitionImpl tempPortlet =
-                new PortletDefinitionImpl(
-                        portletDefinition.getType(),
-                        portletDefinition.getFName(),
-                        portletDefinition.getName(),
-                        portletDefinition.getTitle(),
-                        portletDefinition.getPortletDescriptorKey().getWebAppName(),
-                        portletDefinition.getPortletDescriptorKey().getPortletName(),
-                        portletDefinition.getPortletDescriptorKey().isFrameworkPortlet(),
-                        portletDefinition.getPortletDefinitionId());
-        MarketplaceRatingPK tempPK = new MarketplaceRatingPK(userName, tempPortlet);
+        MarketplaceRatingPK tempPK =
+                new MarketplaceRatingPK(userName, reference(portletDefinition));
         return this.getRating(tempPK);
     }
 
@@ -304,5 +286,14 @@ public class JpaMarketplaceRatingDao extends BasePortalJpaDao implements IMarket
                 }
             }
         }
+    }
+
+    /**
+     * The definition by its id, without reading it. A new object with the id of a stored definition
+     * would not do: Hibernate 6 refuses it, because it has an id but no version.
+     */
+    private PortletDefinitionImpl reference(IPortletDefinition portletDefinition) {
+        final String id = portletDefinition.getPortletDefinitionId().getStringId();
+        return this.getEntityManager().getReference(PortletDefinitionImpl.class, Long.valueOf(id));
     }
 }
