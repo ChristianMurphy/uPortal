@@ -83,8 +83,9 @@ public class PortletAdministrationHelperSaveTest {
         final IAuthorizationService authorizationService = mock(IAuthorizationService.class);
         when(authorizationService.newPrincipal("admin", IPerson.class)).thenReturn(principal);
         when(authorizationService.newPermissionManager(anyString())).thenReturn(permissions);
-        when(authorizationService.newUpdatingPermissionManager(anyString()))
-                .thenReturn(mock(IUpdatingPermissionManager.class));
+        final IUpdatingPermissionManager stored = mock(IUpdatingPermissionManager.class);
+        when(stored.getPermissions(anyString(), anyString())).thenReturn(new IPermission[0]);
+        when(authorizationService.newUpdatingPermissionManager(anyString())).thenReturn(stored);
 
         final IPortletDefinitionRegistry definitions = mock(IPortletDefinitionRegistry.class);
         when(definitions.getPortletDefinition("12")).thenReturn(definition);
