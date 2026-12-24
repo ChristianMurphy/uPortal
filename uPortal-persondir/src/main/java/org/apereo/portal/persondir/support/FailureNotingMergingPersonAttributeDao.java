@@ -14,7 +14,9 @@
  */
 package org.apereo.portal.persondir.support;
 
+import java.time.Duration;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -29,7 +31,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Merges the attributes of all sources and leaves out a source that fails, as its superclass does,
  * and also notes the failure in {@link SourceFailures}. The superclass would log it with a stack
- * trace for each person.
+ * trace for each person. A source that can't be reached is left out for everybody for a while (see
+ * {@link SourceGate}).
  *
  * @since 6.0
  */
@@ -37,10 +40,20 @@ import org.jspecify.annotations.Nullable;
 public class FailureNotingMergingPersonAttributeDao extends MergingPersonAttributeDaoImpl {
 
     private Map<IPersonAttributeDao, String> sourceNames = Collections.emptyMap();
+    private Duration pauseAfterFailure = Duration.ofSeconds(10);
+
+    // By identity: a source can have an equals() of its own
+    private final Map<IPersonAttributeDao, SourceGate> gates =
+            Collections.synchronizedMap(new IdentityHashMap<>());
 
     /** The bean names of the sources, for the log. */
     public void setSourceNames(Map<IPersonAttributeDao, String> sourceNames) {
         this.sourceNames = sourceNames;
+    }
+
+    /** How long nobody asks a source that couldn't be reached. Zero turns this off. */
+    public void setPauseAfterFailure(Duration pauseAfterFailure) {
+        this.pauseAfterFailure = pauseAfterFailure;
     }
 
     @Override
@@ -50,20 +63,46 @@ public class FailureNotingMergingPersonAttributeDao extends MergingPersonAttribu
             IPersonAttributeDao currentlyConsidering,
             Set<IPersonAttributes> resultPeople,
             IPersonAttributeDaoFilter filter) {
-        try {
-            return super.getAttributesFromDao(
-                    seed, isFirstQuery, currentlyConsidering, resultPeople, filter);
-        } catch (RuntimeException e) {
-            SourceFailures.add(nameOf(currentlyConsidering), e);
-            if (!recoverExceptions || stopOnSuccess) {
-                throw e;
+        final String name = nameOf(currentlyConsidering);
+        final SourceGate gate =
+                gates.computeIfAbsent(
+                        currentlyConsidering,
+                        source ->
+                                new SourceGate(name, pauseAfterFailure, System::nanoTime, logger));
+        try (SourceGate.Question question = gate.ask()) {
+            if (question == null) {
+                SourceFailures.repeat(Collections.singleton(name));
+                return null;
             }
-            return null;
+            try {
+                final Set<IPersonAttributes> people =
+                        super.getAttributesFromDao(
+                                seed, isFirstQuery, currentlyConsidering, resultPeople, filter);
+                question.answered();
+                return people;
+            } catch (RuntimeException e) {
+                // A search for people can be slow without the source being away
+                final boolean onePerson =
+                        getUsernameAttributeProvider().getUsernameFromQuery(seed) != null;
+                if (onePerson && question.failed(e)) {
+                    SourceFailures.repeat(Collections.singleton(name)); // The gate has logged it
+                } else {
+                    SourceFailures.add(name, e);
+                }
+                if (!recoverExceptions || stopOnSuccess) {
+                    throw e;
+                }
+                return null;
+            }
         }
     }
 
     private String nameOf(IPersonAttributeDao source) {
         final String name = sourceNames.get(source);
-        return name != null ? name : String.join(", ", source.getId());
+        if (name != null) {
+            return name;
+        }
+        final String[] ids = source.getId();
+        return ids != null ? String.join(", ", ids) : source.getClass().getSimpleName();
     }
 }

@@ -19,6 +19,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Arrays;
@@ -26,6 +28,7 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import javax.naming.CommunicationException;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
@@ -33,6 +36,7 @@ import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.apereo.services.persondir.support.SimpleUsernameAttributeProvider;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 
 public class FailureNotingMergingPersonAttributeDaoTest {
 
@@ -76,5 +80,45 @@ public class FailureNotingMergingPersonAttributeDaoTest {
             assertNull(dao.getPerson("zoe", null));
             assertTrue(failures.isEmpty());
         }
+    }
+
+    /** The answers and notes are the same as if everybody had asked it. */
+    @Test
+    public void aSourceThatCannotBeReachedIsAskedOnce() {
+        when(ldap.getPeopleWithMultivaluedAttributes(any(), any())).thenThrow(unreachable());
+
+        for (final String person : new String[] {"zoe", "amy", "zoe"}) {
+            try (SourceFailures.Recorder failures = SourceFailures.record()) {
+                final IPersonAttributes attributes = dao.getPerson(person, null);
+                assertEquals("zoe@example.org", attributes.getAttributeValue("mail"));
+                assertEquals(Collections.singleton("campusLdap"), failures.getSources());
+            }
+        }
+
+        verify(ldap, times(1)).getPeopleWithMultivaluedAttributes(any(), any());
+        verify(local, times(3)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    @Test
+    public void anErrorAboutOnePersonAndASlowSearchDoNotStopOthers() {
+        when(ldap.getPeopleWithMultivaluedAttributes(any(), any()))
+                .thenThrow(new IllegalStateException("Incorrect result size: 2"))
+                .thenThrow(unreachable())
+                .thenReturn(null);
+        dao.getPerson("two-entries", null);
+        dao.getPeople(Collections.singletonMap("sn", "a*"), null);
+
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            dao.getPerson("zoe", null);
+            assertTrue(failures.isEmpty());
+        }
+        verify(ldap, times(3)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    /** As Spring LDAP reports a refused connection and a missing answer */
+    private static RuntimeException unreachable() {
+        return new DataAccessResourceFailureException(
+                "Failed to borrow DirContext from pool.",
+                new CommunicationException("LDAP response read timed out"));
     }
 }
