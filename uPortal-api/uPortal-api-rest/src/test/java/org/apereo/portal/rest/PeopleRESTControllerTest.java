@@ -35,7 +35,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
-import org.springframework.web.servlet.ModelAndView;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 public class PeopleRESTControllerTest {
 
@@ -64,9 +65,10 @@ public class PeopleRESTControllerTest {
         searchTerms.add("doe");
 
         Mockito.when(personManager.getPerson(req)).thenReturn(null);
-        ModelAndView modelAndView = peopleRESTController.getPeople(searchTerms, req, res);
+        ResponseEntity<Map<String, ?>> answer =
+                peopleRESTController.getPeople(searchTerms, req, res);
 
-        Assert.assertEquals(null, modelAndView);
+        Assert.assertEquals(null, answer);
     }
 
     @Test
@@ -80,11 +82,11 @@ public class PeopleRESTControllerTest {
         Mockito.when(personManager.getPerson(req)).thenReturn(person);
         Mockito.when(lookupHelper.searchForPeople(Mockito.any(), Mockito.anyMap()))
                 .thenReturn(Collections.emptyList());
-        ModelAndView modelAndView = peopleRESTController.getPeople(searchTerms, req, res);
+        ResponseEntity<Map<String, ?>> answer =
+                peopleRESTController.getPeople(searchTerms, req, res);
 
-        Assert.assertEquals("json", modelAndView.getViewName());
-        List<IPersonAttributes> persons =
-                (List<IPersonAttributes>) modelAndView.getModel().get("people");
+        Assert.assertEquals(HttpStatus.OK, answer.getStatusCode());
+        List<IPersonAttributes> persons = (List<IPersonAttributes>) answer.getBody().get("people");
 
         Assert.assertTrue(persons.isEmpty());
     }
@@ -104,11 +106,11 @@ public class PeopleRESTControllerTest {
         Mockito.when(personManager.getPerson(req)).thenReturn(person);
         Mockito.when(lookupHelper.searchForPeople(Mockito.any(), Mockito.anyMap()))
                 .thenReturn(personAttributes);
-        ModelAndView modelAndView = peopleRESTController.getPeople(searchTerms, req, res);
+        ResponseEntity<Map<String, ?>> answer =
+                peopleRESTController.getPeople(searchTerms, req, res);
 
-        Assert.assertEquals("json", modelAndView.getViewName());
-        List<IPersonAttributes> persons =
-                (List<IPersonAttributes>) modelAndView.getModel().get("people");
+        Assert.assertEquals(HttpStatus.OK, answer.getStatusCode());
+        List<IPersonAttributes> persons = (List<IPersonAttributes>) answer.getBody().get("people");
 
         Assert.assertEquals(1L, persons.size());
     }
@@ -129,9 +131,9 @@ public class PeopleRESTControllerTest {
     @Test
     public void testGetPersonNull() {
         Mockito.when(personManager.getPerson(req)).thenReturn(null);
-        ModelAndView modelAndView = peopleRESTController.getPerson(USER_NAME, req, res);
+        ResponseEntity<Map<String, ?>> answer = peopleRESTController.getPerson(USER_NAME, req, res);
 
-        Assert.assertEquals(null, modelAndView);
+        Assert.assertEquals(null, answer);
     }
 
     @Test
@@ -141,10 +143,10 @@ public class PeopleRESTControllerTest {
 
         Mockito.when(personManager.getPerson(req)).thenReturn(person);
         Mockito.when(lookupHelper.findPerson(person, USER_NAME)).thenReturn(getNamedPerson());
-        ModelAndView modelAndView = peopleRESTController.getPerson(USER_NAME, req, res);
-        IPersonAttributes returnperson = (IPersonAttributes) modelAndView.getModel().get("person");
+        ResponseEntity<Map<String, ?>> answer = peopleRESTController.getPerson(USER_NAME, req, res);
+        IPersonAttributes returnperson = (IPersonAttributes) answer.getBody().get("person");
 
-        Assert.assertEquals("json", modelAndView.getViewName());
+        Assert.assertEquals(HttpStatus.OK, answer.getStatusCode());
         Assert.assertNotNull(returnperson);
         Assert.assertEquals(2L, returnperson.getAttributes().get("school").size());
     }

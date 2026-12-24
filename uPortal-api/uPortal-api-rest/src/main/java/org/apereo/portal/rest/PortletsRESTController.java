@@ -20,6 +20,7 @@ import java.io.Serializable;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -39,6 +40,7 @@ import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.portlet.registry.IPortletWindowRegistry;
 import org.apereo.portal.portlet.rendering.IPortletExecutionManager;
 import org.apereo.portal.portlets.favorites.FavoritesUtils;
+import org.apereo.portal.rest.utils.JsonAnswer;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
@@ -49,12 +51,13 @@ import org.apereo.portal.user.IUserInstanceManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.ResponseBody;
-import org.springframework.web.servlet.ModelAndView;
 
 /**
  * This controller logic is derived from {@link
@@ -102,7 +105,7 @@ public class PortletsRESTController {
      * actual level of permission required is based on the current lifecycle state of the portlet.
      */
     @GetMapping(value = "/portlets.json")
-    public ModelAndView getPortlets(HttpServletRequest request) {
+    public ResponseEntity<Map<String, ?>> getPortlets(HttpServletRequest request) {
         final boolean limitByFavoriteFlag = request.getParameter(FAVORITE_FLAG) != null;
         final boolean favoriteValueToMatch =
                 Boolean.parseBoolean(request.getParameter(FAVORITE_FLAG));
@@ -128,7 +131,7 @@ public class PortletsRESTController {
                         .filter(favoritesPredicate.and(permissionsPredicate))
                         .map(PortletTuple::new)
                         .collect(Collectors.toList());
-        return new ModelAndView("json", "portlets", results);
+        return JsonAnswer.of("portlets", results);
     }
 
     private static PortletPermissionType parsePermissionType(String value) {
@@ -169,7 +172,7 @@ public class PortletsRESTController {
      * endpoint requires only <code>IPermission.PORTAL_SUBSCRIBE</code> permission.
      */
     @GetMapping(value = "/portlet/{fname}.json")
-    public ModelAndView getPortlet(
+    public ResponseEntity<Map<String, ?>> getPortlet(
             HttpServletRequest request, HttpServletResponse response, @PathVariable String fname)
             throws Exception {
         IAuthorizationPrincipal ap = getAuthorizationPrincipal(request);
@@ -177,10 +180,9 @@ public class PortletsRESTController {
                 portletDefinitionRegistry.getPortletDefinitionByFname(fname);
         if (portletDef != null && ap.canRender(portletDef.getPortletDefinitionId().getStringId())) {
             LayoutPortlet portlet = new LayoutPortlet(portletDef);
-            return new ModelAndView("json", "portlet", portlet);
+            return JsonAnswer.of("portlet", portlet);
         } else {
-            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-            return new ModelAndView("json");
+            return JsonAnswer.of(HttpStatus.FORBIDDEN, Map.of());
         }
     }
 

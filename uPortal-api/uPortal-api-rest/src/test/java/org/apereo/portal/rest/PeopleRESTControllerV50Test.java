@@ -36,8 +36,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.web.servlet.ModelAndView;
 
 public class PeopleRESTControllerV50Test {
 
@@ -124,10 +125,11 @@ public class PeopleRESTControllerV50Test {
     @Test
     public void testGetPersonNull() {
         Mockito.when(personManager.getPerson(req)).thenReturn(null);
-        ModelAndView modelAndView = peopleRESTControllerV50.getPerson(USER_NAME, req, res);
+        ResponseEntity<Map<String, ?>> answer =
+                peopleRESTControllerV50.getPerson(USER_NAME, req, res);
 
         Assert.assertEquals(401, res.getStatus());
-        Assert.assertEquals(null, modelAndView);
+        Assert.assertEquals(null, answer);
     }
 
     @Test
@@ -137,10 +139,11 @@ public class PeopleRESTControllerV50Test {
 
         Mockito.when(personManager.getPerson(req)).thenReturn(person);
         Mockito.when(lookupHelper.findPerson(person, USER_NAME)).thenReturn(getNamedPerson());
-        ModelAndView modelAndView = peopleRESTControllerV50.getPerson(USER_NAME, req, res);
+        ResponseEntity<Map<String, ?>> answer =
+                peopleRESTControllerV50.getPerson(USER_NAME, req, res);
 
-        Assert.assertEquals("json", modelAndView.getViewName());
-        Assert.assertNotNull(modelAndView.getModel());
+        Assert.assertEquals(HttpStatus.OK, answer.getStatusCode());
+        Assert.assertNotNull(answer.getBody());
     }
 
     @Test
@@ -150,18 +153,18 @@ public class PeopleRESTControllerV50Test {
 
         Mockito.when(personManager.getPerson(req)).thenReturn(person);
         Mockito.when(lookupHelper.findPerson(person, USER_NAME)).thenReturn(getNamedPerson());
-        ModelAndView modelAndView = peopleRESTControllerV50.getMe(req, res);
+        ResponseEntity<Map<String, ?>> answer = peopleRESTControllerV50.getMe(req, res);
 
-        Assert.assertEquals("json", modelAndView.getViewName());
-        Assert.assertNotNull(modelAndView.getModel());
+        Assert.assertEquals(HttpStatus.OK, answer.getStatusCode());
+        Assert.assertNotNull(answer.getBody());
     }
 
     @Test
     public void testGetMeUnauthorized() {
         Mockito.when(personManager.getPerson(req)).thenReturn(null);
-        ModelAndView modelAndView = peopleRESTControllerV50.getMe(req, res);
+        ResponseEntity<Map<String, ?>> answer = peopleRESTControllerV50.getMe(req, res);
 
         Assert.assertEquals(401, res.getStatus());
-        Assert.assertEquals(null, modelAndView);
+        Assert.assertEquals(null, answer);
     }
 }

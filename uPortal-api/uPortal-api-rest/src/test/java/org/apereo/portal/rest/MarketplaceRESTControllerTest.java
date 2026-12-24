@@ -18,10 +18,6 @@
  */
 package org.apereo.portal.rest;
 
-import static org.hamcrest.Matchers.hasProperty;
-import static org.hamcrest.Matchers.hasSize;
-import static org.hamcrest.Matchers.is;
-import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -30,7 +26,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.google.common.collect.ImmutableSet;
@@ -38,6 +34,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import org.apereo.portal.portlet.dao.IMarketplaceRatingDao;
 import org.apereo.portal.portlet.marketplace.IMarketplaceRating;
@@ -59,12 +56,12 @@ import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import org.springframework.web.servlet.ModelAndView;
 
 public class MarketplaceRESTControllerTest {
     public static final String USER_NAME = "jdoe";
@@ -129,7 +126,7 @@ public class MarketplaceRESTControllerTest {
 
         mvc.perform(get("/marketplace/john/getRating").with(remoteUser(USER_NAME)))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("rating", nullValue()));
+                .andExpect(content().json("{\"rating\": null}"));
     }
 
     @Test
@@ -141,7 +138,7 @@ public class MarketplaceRESTControllerTest {
 
         mvc.perform(get("/marketplace/john/getRating").with(remoteUser(USER_NAME)))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("rating", hasProperty("rating", is(4))));
+                .andExpect(content().json("{\"rating\": {\"rating\": 4, \"review\": null}}"));
     }
 
     @Test
@@ -153,7 +150,8 @@ public class MarketplaceRESTControllerTest {
                                 .param("review", "Good job")
                                 .with(remoteUser(USER_NAME)))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("rating", hasProperty("rating", is(3))));
+                .andExpect(
+                        content().json("{\"rating\": {\"rating\": 3, \"review\": \"Good job\"}}"));
 
         verify(marketplaceRatingDAO).createOrUpdateRating(3, USER_NAME, "Good job", portlet);
     }
@@ -189,7 +187,7 @@ public class MarketplaceRESTControllerTest {
 
         mvc.perform(get("/v5-0/marketplace/john/ratings"))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("ratings", hasSize(1)));
+                .andExpect(content().json("{\"ratings\": [{\"rating\": 0, \"review\": null}]}"));
     }
 
     @Test
@@ -198,7 +196,7 @@ public class MarketplaceRESTControllerTest {
 
         mvc.perform(get("/v5-0/marketplace/john/ratings"))
                 .andExpect(status().isOk())
-                .andExpect(model().attribute("ratings", nullValue()));
+                .andExpect(content().json("{\"ratings\": null}"));
     }
 
     @Test
@@ -232,8 +230,9 @@ public class MarketplaceRESTControllerTest {
                                 person, Collections.emptySet()))
                 .thenReturn(null);
 
-        ModelAndView modelAndView = marketplaceRESTController.marketplaceEntriesFeed(req);
-        Assert.assertNull(modelAndView.getModel().get("portlets"));
+        ResponseEntity<Map<String, ?>> answer =
+                marketplaceRESTController.marketplaceEntriesFeed(req);
+        Assert.assertNull(answer.getBody().get("portlets"));
     }
 
     @Test
@@ -251,10 +250,11 @@ public class MarketplaceRESTControllerTest {
                         marketplaceService.browseableMarketplaceEntriesFor(
                                 person, Collections.emptySet()))
                 .thenReturn(entries);
-        ModelAndView modelAndView = marketplaceRESTController.marketplaceEntriesFeed(req);
+        ResponseEntity<Map<String, ?>> answer =
+                marketplaceRESTController.marketplaceEntriesFeed(req);
 
         Set<MarketplaceEntry> returnEntries =
-                (Set<MarketplaceEntry>) modelAndView.getModel().get("portlets");
+                (Set<MarketplaceEntry>) answer.getBody().get("portlets");
         Assert.assertEquals(1L, entries.size());
     }
 
@@ -269,10 +269,11 @@ public class MarketplaceRESTControllerTest {
                         marketplaceService.browseableMarketplaceEntriesFor(
                                 person, Collections.emptySet()))
                 .thenReturn(null);
-        ModelAndView modelAndView = marketplaceRESTController.marketplaceEntriesFeed(req);
+        ResponseEntity<Map<String, ?>> answer =
+                marketplaceRESTController.marketplaceEntriesFeed(req);
 
         Set<MarketplaceEntry> returnEntries =
-                (Set<MarketplaceEntry>) modelAndView.getModel().get("portlets");
+                (Set<MarketplaceEntry>) answer.getBody().get("portlets");
         Assert.assertNull(returnEntries);
     }
 

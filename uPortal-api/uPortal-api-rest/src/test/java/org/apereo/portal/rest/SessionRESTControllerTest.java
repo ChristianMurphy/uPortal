@@ -27,10 +27,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.web.servlet.ModelAndView;
 
 public class SessionRESTControllerTest {
 
@@ -67,12 +68,10 @@ public class SessionRESTControllerTest {
         Mockito.when(portalEventFactory.getPortalEventSessionId(req, person)).thenReturn("id");
         req.setSession(null);
 
-        ModelAndView modelAndView = sessionRESTController.isAuthenticated(req, res);
-        Map<String, Object> attributes =
-                (Map<String, Object>) modelAndView.getModel().get("person");
+        ResponseEntity<Map<String, ?>> answer = sessionRESTController.isAuthenticated(req, res);
 
-        Assert.assertEquals(404, res.getStatus());
-        Assert.assertNull(modelAndView.getModel().get("person"));
+        Assert.assertEquals(HttpStatus.NOT_FOUND, answer.getStatusCode());
+        Assert.assertNull(answer.getBody().get("person"));
     }
 
     @Test
@@ -88,9 +87,8 @@ public class SessionRESTControllerTest {
         session.setAttribute("session", "true");
         req.setSession(session);
 
-        ModelAndView modelAndView = sessionRESTController.isAuthenticated(req, res);
-        Map<String, Object> attributes =
-                (Map<String, Object>) modelAndView.getModel().get("person");
+        ResponseEntity<Map<String, ?>> answer = sessionRESTController.isAuthenticated(req, res);
+        Map<String, Object> attributes = (Map<String, Object>) answer.getBody().get("person");
         Assert.assertEquals(USER_NAME, attributes.get("userName"));
     }
 }
