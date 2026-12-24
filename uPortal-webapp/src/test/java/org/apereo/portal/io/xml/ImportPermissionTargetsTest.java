@@ -25,18 +25,22 @@ import java.io.InputStreamReader;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import javax.xml.namespace.QName;
 import javax.xml.transform.stream.StreamSource;
+import org.apereo.portal.groups.RDBMEntityGroupStore;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
@@ -279,6 +283,131 @@ public class ImportPermissionTargetsTest {
                                         + " WHERE TARGET = 'late' AND GROUP_NAME = 'Late'")) {
             assertTrue(rows.next());
             assertEquals("local." + rows.getString("GROUP_ID"), rows.getString("PRINCIPAL_KEY"));
+        }
+    }
+
+    /**
+     * MariaDB, MySQL and SQL Server find "Ring" when asked for "ring", so that is what an import
+     * sees.
+     */
+    @Test
+    public void aGroupFileChangesOnlyTheGroupWithExactlyItsName() throws Exception {
+        ignoreCase(true);
+        try {
+            importData(group("Ring", "first", "<literal>amy</literal>"));
+
+            for (String name : Arrays.asList("ring", "RING")) {
+                final Throwable refused =
+                        assertThrows(
+                                RuntimeException.class,
+                                () -> importData(group(name, "other", "<literal>bob</literal>")));
+                final String message =
+                        NestedExceptionUtils.getMostSpecificCause(refused).getMessage();
+                assertTrue(message, message.contains("'" + name + "'"));
+                assertTrue(message, message.contains("'Ring'"));
+            }
+            assertEquals(Collections.singletonList("Ring first [amy]"), groups("ring"));
+
+            importData(group("Ring", "second", "<literal>bob</literal>"));
+            assertEquals(Collections.singletonList("Ring second [bob]"), groups("ring"));
+
+            // UP_GROUP can have both, for example from the group manager
+            execute(
+                    "INSERT INTO UP_GROUP (GROUP_ID, CREATOR_ID, ENTITY_TYPE_ID, GROUP_NAME,"
+                            + " DESCRIPTION) VALUES (99001, 'system', 2, 'ring', 'low')");
+            RDBMEntityGroupStore.forgetSearches();
+            importData(group("ring", "low 2", "<literal>eve</literal>"));
+            importData(group("Ring", "third", "<literal>amy</literal>"));
+            assertEquals(Arrays.asList("Ring third [amy]", "ring low 2 [eve]"), groups("ring"));
+
+            importData(group("Outer", "outer", "<group>ring</group>"));
+            assertEquals(Collections.singletonList("Outer outer [99001]"), groups("outer"));
+            assertThrows(
+                    RuntimeException.class,
+                    () -> importData(group("Outer", "outer", "<group>RING</group>")));
+
+            assertTrue(exported("Ring").contains("<literal>amy</literal>"));
+            assertFalse(exported("Ring").contains("<literal>eve</literal>"));
+            assertTrue(exported("ring").contains("<literal>eve</literal>"));
+            assertFalse(exported("ring").contains("<literal>amy</literal>"));
+        } finally {
+            ignoreCase(false);
+        }
+    }
+
+    /** As HSQLDB, PostgreSQL and Oracle have it. */
+    @Test
+    public void groupsWhoseNamesDifferInCaseAreTwoWhereTheDatabaseSaysSo() throws Exception {
+        importData(group("Hall", "first", "<literal>amy</literal>"));
+        importData(group("hall", "second", "<literal>bob</literal>"));
+
+        assertEquals(Arrays.asList("Hall first [amy]", "hall second [bob]"), groups("hall"));
+    }
+
+    private static String group(String name, String description, String members) {
+        return "<group script=\"classpath://org/apereo/portal/io/import-group_membership_v5-0.crn\">"
+                + "<name>"
+                + name
+                + "</name><entity-type>org.apereo.portal.security.IPerson</entity-type>"
+                + "<creator>system</creator><description>"
+                + description
+                + "</description><children>"
+                + members
+                + "</children></group>";
+    }
+
+    /** The groups with this name in any case, each with its description and its members */
+    private static List<String> groups(String name) throws SQLException {
+        final List<String> groups = new ArrayList<>();
+        try (Statement statement = database.createStatement();
+                Statement inner = database.createStatement();
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT GROUP_ID, GROUP_NAME, DESCRIPTION FROM UP_GROUP"
+                                        + " WHERE LOWER(GROUP_NAME) = '"
+                                        + name
+                                        + "'")) {
+            while (rows.next()) {
+                final Set<String> members = new TreeSet<>();
+                try (ResultSet member =
+                        inner.executeQuery(
+                                "SELECT MEMBER_KEY FROM UP_GROUP_MEMBERSHIP WHERE GROUP_ID = "
+                                        + rows.getInt("GROUP_ID"))) {
+                    while (member.next()) {
+                        members.add(member.getString("MEMBER_KEY"));
+                    }
+                }
+                groups.add(
+                        rows.getString("GROUP_NAME")
+                                + " "
+                                + rows.getString("DESCRIPTION")
+                                + " "
+                                + members);
+            }
+        }
+        Collections.sort(groups);
+        return groups;
+    }
+
+    private static String exported(String name) throws Exception {
+        final File directory = PORTAL_HOME.newFolder();
+        context.getBean(IPortalDataHandlerService.class)
+                .exportData("group-membership", name, directory);
+        try (Stream<Path> files = Files.walk(directory.toPath())) {
+            final Path only = files.filter(Files::isRegularFile).findFirst().get();
+            return new String(Files.readAllBytes(only), StandardCharsets.UTF_8);
+        }
+    }
+
+    private static void ignoreCase(boolean ignore) throws SQLException {
+        execute(
+                "ALTER TABLE UP_GROUP ALTER COLUMN GROUP_NAME SET DATA TYPE "
+                        + (ignore ? "VARCHAR_IGNORECASE(255)" : "VARCHAR(255)"));
+    }
+
+    private static void execute(String sql) throws SQLException {
+        try (Statement statement = database.createStatement()) {
+            statement.execute(sql);
         }
     }
 
