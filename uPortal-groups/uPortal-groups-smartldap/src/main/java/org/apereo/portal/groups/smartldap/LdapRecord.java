@@ -27,12 +27,17 @@ public final class LdapRecord {
     // Instance Members.
     private final IEntityGroup group;
     private final List<String> keysOfChildren;
+    private final List<String> members;
 
     /*
      * Public API.
      */
 
     public LdapRecord(IEntityGroup group, List<String> keysOfChildren) {
+        this(group, keysOfChildren, keysOfChildren);
+    }
+
+    private LdapRecord(IEntityGroup group, List<String> keysOfChildren, List<String> members) {
         // Assertions.
         if (group == null) {
             String msg = "Argument 'group' cannot be null.";
@@ -54,6 +59,12 @@ public final class LdapRecord {
         // Instance Members.
         this.group = group;
         this.keysOfChildren = Collections.unmodifiableList(keysOfChildren);
+        this.members = members;
+    }
+
+    /** The same group and members, with other children, as after childGroupKeyRegex. */
+    public LdapRecord withKeysOfChildren(List<String> keysOfChildren) {
+        return new LdapRecord(group, keysOfChildren, members);
     }
 
     /**
@@ -76,6 +87,11 @@ public final class LdapRecord {
 
     public List<String> getKeysOfChildren() {
         return keysOfChildren;
+    }
+
+    /** What the directory lists as members of the group: people and groups. */
+    List<String> getMembers() {
+        return members;
     }
 
     @Override

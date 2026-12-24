@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.concurrent.ConcurrentException;
@@ -56,6 +57,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ldap.core.AttributesMapper;
 import org.springframework.ldap.core.ContextMapper;
 import org.springframework.ldap.core.ContextSource;
+import org.springframework.ldap.support.LdapEncoder;
 
 public final class SmartLdapGroupStore implements IEntityGroupStore {
 
@@ -65,6 +67,64 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     public void setMemberOfAttributeName(String memberOfAttributeName) {
         this.memberOfAttributeName = memberOfAttributeName;
     }
+
+    /** Where the groups of a person come from. */
+    enum PersonGroupsFrom {
+        /** The person attribute {@code memberOfAttributeName} lists them. */
+        MEMBER_OF,
+        /** Each group lists its members. For a directory whose people have no memberOf. */
+        MEMBERS
+    }
+
+    private PersonGroupsFrom personGroupsFrom = PersonGroupsFrom.MEMBER_OF; // default
+
+    /**
+     * @param personGroupsFrom <code>memberOf</code> or <code>members</code>
+     */
+    public void setPersonGroupsFrom(String personGroupsFrom) {
+        switch (personGroupsFrom) {
+            case "memberOf":
+                this.personGroupsFrom = PersonGroupsFrom.MEMBER_OF;
+                break;
+            case "members":
+                this.personGroupsFrom = PersonGroupsFrom.MEMBERS;
+                break;
+            default:
+                throw new IllegalArgumentException(
+                        "personGroupsFrom is '"
+                                + personGroupsFrom
+                                + "', and must be 'memberOf' or 'members'");
+        }
+    }
+
+    private String personDnAttributeName = "distinguishedName"; // default
+
+    /** The person attribute with the person's DN, for groups that list their members by DN. */
+    public void setPersonDnAttributeName(String personDnAttributeName) {
+        this.personDnAttributeName = personDnAttributeName;
+    }
+
+    private String personFilter = ""; // default
+
+    /**
+     * Finds the DN of a person without the attribute above, such as <code>(uid={0})</code>, where
+     * <code>{0}</code> stands for the user name. Without a filter, there is no such search.
+     */
+    public void setPersonFilter(String personFilter) {
+        if (StringUtils.isNotBlank(personFilter) && !personFilter.contains("{0}")) {
+            throw new IllegalArgumentException(
+                    "personFilter is '" + personFilter + "', and needs {0} for the user name");
+        }
+        this.personFilter = personFilter;
+    }
+
+    private String personBaseDn = ""; // default
+
+    public void setPersonBaseDn(String personBaseDn) {
+        this.personBaseDn = personBaseDn;
+    }
+
+    private final AtomicBoolean unknownDnLogged = new AtomicBoolean();
 
     private String baseGroupDn = null;
 
@@ -307,7 +367,10 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             getParentGroups(group.getLocalKey(), result);
         } else if (!gm.isGroup() && gm.getLeafType().equals(root.getLeafType())) {
             if ((groupsTree != null) && (groupsTree.getGroups() != null)) {
-                Object[] groupKeys = getPersonGroupMemberKeys(gm);
+                Object[] groupKeys =
+                        personGroupsFrom == PersonGroupsFrom.MEMBERS
+                                ? getKeysOfGroupsWithMember(gm)
+                                : getPersonGroupMemberKeys(gm);
                 for (Object o : groupKeys) {
                     final String key = groupsTree.getGroupKey((String) o);
                     if (key == null) {
@@ -337,6 +400,58 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             log.debug("Groups for person {} is: {}", p.getUserName(), Arrays.toString(keys));
         }
         return keys != null ? keys : new Object[] {};
+    }
+
+    /** The groups that list the person, by user name or by DN. */
+    private Object[] getKeysOfGroupsWithMember(IGroupMember gm) {
+        final String username = gm.getUnderlyingEntityIdentifier().getKey();
+        final PersonIndex index = groupsTree.getPersonIndex();
+        final Set<String> keys = new HashSet<>(index.getGroupsByName(username));
+        if (index.hasDns()) {
+            final String dn = findPersonDn(username);
+            if (dn != null) {
+                keys.addAll(index.getGroupsByDn(dn));
+            }
+        }
+        log.debug("Groups with the member {}: {}", username, keys);
+        return keys.toArray();
+    }
+
+    /** The person's DN from the attribute or the directory, or null. */
+    private String findPersonDn(String username) {
+        final IPersonAttributes person = personAttributeDao.getPerson(username, null);
+        final List<Object> values =
+                person == null ? null : person.getAttributeValues(personDnAttributeName);
+        if (values != null && values.size() == 1 && values.get(0) != null) {
+            return values.get(0).toString();
+        }
+        if (StringUtils.isBlank(personFilter)) {
+            if (unknownDnLogged.compareAndSet(false, true)) {
+                log.warn(
+                        "SmartLDAP can't tell which groups '{}' and maybe others are in. The groups"
+                                + " list their members by DN, and this person has no single value of"
+                                + " the attribute '{}'. Set personFilter"
+                                + " (ldap.smartLdap.personFilter), for example to (uid={0}).",
+                        username, personDnAttributeName);
+            }
+            return null;
+        }
+        final String filter = personFilter.replace("{0}", LdapEncoder.filterEncode(username));
+        try {
+            final List<String> dns =
+                    new SmartLdapSearch(ldapContext, pageSize).findDns(personBaseDn, filter);
+            if (dns.size() > 1) {
+                log.warn(
+                        "SmartLDAP gives no groups to '{}', because more than one entry matches {}",
+                        username,
+                        filter);
+            }
+            return dns.size() == 1 ? dns.get(0) : null;
+        } catch (RuntimeException e) {
+            // Not the same as a person without a DN
+            SourceFailures.add("SmartLdap", e);
+            return null;
+        }
     }
 
     private Set<IEntityGroup> getParentGroups(String key, Set<IEntityGroup> groups) {
@@ -603,7 +718,7 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             }
         }
         if (filteredChildren.size() < keysOfChildren.size()) {
-            result = new LdapRecord(record.getGroup(), filteredChildren);
+            result = record.withKeysOfChildren(filteredChildren);
         }
 
         return result;
@@ -943,6 +1058,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             newKeysByDn.put(DnSpelling.normalize(key), key);
         }
 
+        final PersonIndex newPersonIndex = new PersonIndex();
+
         // Do a second loop to build local indices...
         for (LdapRecord r : set) {
 
@@ -999,6 +1116,9 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                         persons.put(childKey, new EntityImpl(childKey, IPerson.class));
                     }
                 }
+            }
+            if (personGroupsFrom == PersonGroupsFrom.MEMBERS) {
+                newPersonIndex.add(g.getLocalKey(), r.getMembers());
             }
             newChildren.put(g.getLocalKey(), childrenList);
             newChildrenPersons.put(g.getLocalKey(), childrenPersonList);
@@ -1116,7 +1236,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 newChildren,
                 newChildrenPersons,
                 newKeysByUpperCaseName,
-                newKeysByDn);
+                newKeysByDn,
+                newPersonIndex);
     }
 
     /*
@@ -1155,6 +1276,7 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         private final Map<String, List<String>> personChildren;
         private final Map<String, List<String>> keysByUpperCaseName;
         private final Map<String, String> keysByDn;
+        private final PersonIndex personIndex;
 
         /*
          * Public API.
@@ -1166,7 +1288,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 Map<String, List<String>> children,
                 Map<String, List<String>> personChildren,
                 Map<String, List<String>> keysByUpperCaseName,
-                Map<String, String> keysByDn) {
+                Map<String, String> keysByDn,
+                PersonIndex personIndex) {
 
             // Assertions.
             if (groups == null) {
@@ -1197,6 +1320,11 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             this.personChildren = personChildren;
             this.keysByUpperCaseName = keysByUpperCaseName;
             this.keysByDn = keysByDn;
+            this.personIndex = personIndex;
+        }
+
+        public PersonIndex getPersonIndex() {
+            return personIndex;
         }
 
         /** The key of the group in this tree, also for another spelling of its DN, or null. */
@@ -1222,6 +1350,39 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
 
         public Map<String, List<String>> getKeysByUpperCaseName() {
             return keysByUpperCaseName;
+        }
+    }
+
+    /**
+     * The groups of each member. A user name is only compared with members that are no DN, so that
+     * nobody gets the groups of another person with a name that looks like that person's DN.
+     */
+    private static final class PersonIndex {
+
+        private final Map<String, List<String>> groupsByDn = new HashMap<>();
+        private final Map<String, List<String>> groupsByName = new HashMap<>();
+
+        void add(String groupKey, List<String> members) {
+            for (String member : members) {
+                final String dn = DnSpelling.normalizeDn(member);
+                if (dn != null) {
+                    groupsByDn.computeIfAbsent(dn, k -> new ArrayList<>(2)).add(groupKey);
+                } else {
+                    groupsByName.computeIfAbsent(member, k -> new ArrayList<>(2)).add(groupKey);
+                }
+            }
+        }
+
+        boolean hasDns() {
+            return !groupsByDn.isEmpty();
+        }
+
+        List<String> getGroupsByDn(String dn) {
+            return groupsByDn.getOrDefault(DnSpelling.normalize(dn), Collections.emptyList());
+        }
+
+        List<String> getGroupsByName(String name) {
+            return groupsByName.getOrDefault(name, Collections.emptyList());
         }
     }
 

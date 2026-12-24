@@ -25,6 +25,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.unboundid.ldap.listener.InMemoryDirectoryServer;
 import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
 import com.unboundid.ldap.listener.interceptor.InMemoryInterceptedSearchEntry;
@@ -57,6 +61,7 @@ import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.junit.After;
@@ -65,6 +70,7 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.Timeout;
 import org.mockito.MockedStatic;
+import org.slf4j.LoggerFactory;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.ldap.core.ContextMapper;
@@ -275,6 +281,163 @@ public class SmartLdapGroupStoreTest {
         build(store);
 
         assertEquals(Collections.singleton(key("staff")), memberKeys(store, "everyone"));
+    }
+
+    @Test
+    public void membersAreNotUsedUnlessTheSettingSaysSo() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff", "alice"));
+
+        assertTrue(groupsOf(store, "alice").isEmpty());
+    }
+
+    @Test
+    public void aPersonIsInTheGroupsThatListTheUserName() throws Exception {
+        final SmartLdapGroupStore store =
+                store(
+                        group("everyone", key("staff")),
+                        group("staff", "alice"),
+                        group("other", "bob"));
+        useMembers(store);
+
+        assertEquals(inGroups("staff", "everyone"), groupsOf(store, "alice"));
+        assertTrue(groupsOf(store, "ALICE").isEmpty());
+    }
+
+    @Test
+    public void aPersonIsInTheGroupsThatListTheDnOfTheAttribute() throws Exception {
+        attribute("alice", "distinguishedName", "UID=Alice, OU=People, DC=example, DC=edu");
+        final SmartLdapGroupStore store =
+                store(
+                        group("staff", personDn("alice")),
+                        group("other", "uid=alice,ou=former,dc=example,dc=edu"));
+        useMembers(store);
+
+        assertEquals(inGroups("staff"), groupsOf(store, "alice"));
+    }
+
+    @Test
+    public void aPersonIsInTheGroupsThatListTheDnFoundInTheDirectory() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff", personDn("alice")));
+        person("alice");
+        person("bob");
+        useMembers(store);
+        store.setPersonFilter("(uid={0})");
+
+        assertEquals(inGroups("staff"), groupsOf(store, "alice"));
+        assertTrue(groupsOf(store, "bob").isEmpty());
+        assertTrue(groupsOf(store, "nobody").isEmpty());
+    }
+
+    @Test
+    public void aUserNameIsNoPartOfTheFilter() throws Exception {
+        final String odd = "a*(b)\\c";
+        final SmartLdapGroupStore store =
+                store(group("staff", personDn("alice")), group("odd", personDn("odd")));
+        person("alice");
+        directory.add(
+                new Entry(
+                        personDn("odd"),
+                        new Attribute("objectClass", "person"),
+                        new Attribute("uid", odd)));
+        useMembers(store);
+        store.setPersonFilter("(uid={0})");
+
+        assertEquals(inGroups("odd"), groupsOf(store, odd));
+        for (final String name : Arrays.asList("*", "a*", "alice)(uid=*", "alice\\", "(", ")")) {
+            assertTrue(name, groupsOf(store, name).isEmpty());
+        }
+    }
+
+    @Test
+    public void aUserNameThatLooksLikeADnGivesNoGroups() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff", personDn("alice")));
+        useMembers(store);
+
+        assertTrue(groupsOf(store, personDn("alice")).isEmpty());
+    }
+
+    @Test
+    public void aFilterThatFindsTwoPeopleGivesNoGroups() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff", personDn("alice")));
+        person("alice");
+        directory.add(
+                "dn: uid=alice,dc=example,dc=edu", "objectClass: person", "uid: alice", "sn: Two");
+        useMembers(store);
+        store.setPersonFilter("(uid={0})");
+
+        assertTrue(groupsOf(store, "alice").isEmpty());
+
+        store.setPersonBaseDn("ou=people,dc=example,dc=edu");
+        assertEquals(inGroups("staff"), groupsOf(store, "alice"));
+    }
+
+    @Test
+    public void aSearchForThePersonThatFailsIsAFailureOfTheSource() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff", personDn("alice")));
+        person("alice");
+        useMembers(store);
+        store.setPersonFilter("(uid={0})");
+
+        directory.shutDown(false);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertTrue(groupsOf(store, "alice").isEmpty());
+            assertEquals(Collections.singleton("SmartLdap"), failures.getSources());
+        }
+
+        // and nothing remembers it
+        directory.startListening();
+        source.setUrl("ldap://localhost:" + directory.getListenPort());
+        source.afterPropertiesSet();
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertEquals(inGroups("staff"), groupsOf(store, "alice"));
+            assertTrue(failures.isEmpty());
+        }
+    }
+
+    @Test
+    public void aPersonWithoutADnIsLoggedOnce() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff", personDn("alice")));
+        useMembers(store);
+        final Logger logger = (Logger) LoggerFactory.getLogger(SmartLdapGroupStore.class);
+        final ListAppender<ILoggingEvent> log = new ListAppender<>();
+        log.start();
+        logger.addAppender(log);
+        try {
+            groupsOf(store, "alice");
+            groupsOf(store, "bob");
+        } finally {
+            logger.detachAppender(log);
+        }
+
+        final List<ILoggingEvent> warnings = new ArrayList<>(log.list);
+        warnings.removeIf(event -> !event.getLevel().equals(Level.WARN));
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0).getFormattedMessage().contains("ldap.smartLdap.personFilter"));
+    }
+
+    @Test
+    public void membersWorkWithShortKeysAndWithTheListOfPeople() throws Exception {
+        attribute("alice", "distinguishedName", personDn("alice"));
+        final SmartLdapGroupStore store =
+                store(group("everyone", key("staff")), group("staff", personDn("alice")));
+        store.setAttributesMapper(mapper("cn"));
+        store.setChildGroupKeyRegex("cn=(.*)," + BASE);
+        useMembers(store);
+        assertEquals(new HashSet<>(Arrays.asList("staff", "everyone")), groupsOf(store, "alice"));
+
+        store.setAttributesMapper(mapper("groupKey"));
+        store.setChildGroupKeyRegex(null);
+        store.setDisplayPersonMembers(true);
+        build(store);
+        assertEquals(inGroups("staff", "everyone"), groupsOf(store, "alice"));
+        assertTrue(store.findEntitiesForGroup(store.find(key("staff"))).hasNext());
+    }
+
+    @Test
+    public void aWrongSettingIsRefused() {
+        final SmartLdapGroupStore store = new SmartLdapGroupStore();
+        assertThrows(IllegalArgumentException.class, () -> store.setPersonGroupsFrom("member"));
+        assertThrows(IllegalArgumentException.class, () -> store.setPersonFilter("(uid=alice)"));
     }
 
     @Test
@@ -496,12 +659,47 @@ public class SmartLdapGroupStoreTest {
      */
 
     private void memberOf(String username, String... groups) {
+        attribute(username, "memberOf", groups);
+    }
+
+    private void attribute(String username, String name, String... values) {
         final Map<String, List<Object>> personAttributes = new HashMap<>();
         personAttributes.put("username", Collections.singletonList(username));
-        personAttributes.put("memberOf", Arrays.asList(groups));
+        personAttributes.put(name, Arrays.asList(values));
         final IPersonAttributes attributes = mock(IPersonAttributes.class);
         when(attributes.getAttributes()).thenReturn(personAttributes);
+        when(attributes.getAttributeValues(name)).thenReturn(personAttributes.get(name));
         when(personAttributeDao.getPerson(eq(username), any())).thenReturn(attributes);
+    }
+
+    private static void useMembers(SmartLdapGroupStore store) {
+        store.setPersonGroupsFrom("members");
+        build(store);
+    }
+
+    private static String personDn(String uid) {
+        return "uid=" + uid + ",ou=people,dc=example,dc=edu";
+    }
+
+    private void person(String uid) throws LDAPException {
+        directory.add(
+                personDn(uid), new Attribute("objectClass", "person"), new Attribute("uid", uid));
+    }
+
+    /** The keys of these groups. */
+    private Set<String> inGroups(String... names) {
+        final Set<String> keys = new HashSet<>();
+        for (final String name : names) {
+            keys.add(key(name));
+        }
+        return keys;
+    }
+
+    /** The person's groups, without the root group that all groups are in. */
+    private Set<String> groupsOf(SmartLdapGroupStore store, String username) {
+        final Set<String> keys = parentKeys(store, new EntityImpl(username, IPerson.class));
+        keys.remove(SmartLdapGroupStore.ROOT_KEY);
+        return keys;
     }
 
     private Set<String> memberKeys(SmartLdapGroupStore store, String cn) {
@@ -560,6 +758,8 @@ public class SmartLdapGroupStoreTest {
         directory = new InMemoryDirectoryServer(config);
         directory.add("dn: dc=example,dc=edu", "objectClass: domain", "dc: example");
         directory.add("dn: " + BASE, "objectClass: organizationalUnit", "ou: groups");
+        directory.add(
+                "dn: ou=people,dc=example,dc=edu", "objectClass: organizationalUnit", "ou: people");
         for (Entry group : groups) {
             directory.add(group);
         }

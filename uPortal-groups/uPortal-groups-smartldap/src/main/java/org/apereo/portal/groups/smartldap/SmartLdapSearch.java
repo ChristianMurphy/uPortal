@@ -109,6 +109,30 @@ final class SmartLdapSearch {
         }
     }
 
+    /** The DNs of the entries that match: none, one, or two when there are more than one. */
+    List<String> findDns(String baseDn, String filter) {
+        final SearchControls controls = new SearchControls();
+        controls.setSearchScope(SearchControls.SUBTREE_SCOPE);
+        controls.setReturningAttributes(new String[] {"1.1"}); // no attributes
+        final DirContext context = contextSource.getReadOnlyContext();
+        try {
+            final List<String> dns = new ArrayList<>();
+            final NamingEnumeration<SearchResult> answer = context.search(baseDn, filter, controls);
+            try {
+                while (dns.size() < 2 && answer.hasMore()) {
+                    dns.add(answer.next().getNameInNamespace());
+                }
+            } finally {
+                answer.close();
+            }
+            return dns;
+        } catch (NamingException e) {
+            throw LdapUtils.convertLdapException(e);
+        } finally {
+            LdapUtils.closeContext(context);
+        }
+    }
+
     /** A context of a pool refuses request controls, so use the one that it stands for. */
     private static DirContext unwrap(DirContext context) {
         return context instanceof DelegatingLdapContext

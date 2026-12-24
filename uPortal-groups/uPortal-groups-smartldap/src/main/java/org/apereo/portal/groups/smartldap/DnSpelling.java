@@ -42,8 +42,14 @@ final class DnSpelling {
 
     /** One spelling for the DN, or the value as it is when it isn't a DN. */
     static String normalize(String value) {
+        final String dn = normalizeDn(value);
+        return dn != null ? dn : value;
+    }
+
+    /** One spelling for the DN, or null when the value isn't a DN. */
+    static String normalizeDn(String value) {
         if (value.indexOf('=') < 0) {
-            return value;
+            return null;
         }
         try {
             final List<Rdn> rdns = new LdapName(value).getRdns();
@@ -57,7 +63,7 @@ final class DnSpelling {
             }
             return result.toString();
         } catch (InvalidNameException e) {
-            return value;
+            return null;
         }
     }
 

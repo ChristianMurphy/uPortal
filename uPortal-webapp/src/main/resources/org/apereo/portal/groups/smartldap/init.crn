@@ -22,7 +22,6 @@
     <for-each items="${groovy(smartLdapGroupStore.searchForRecords(baseGroupDn, filter))}" attribute-name="record">
         <groovy>
             <script>
-                import org.apereo.portal.groups.smartldap.LdapRecord;
                 import org.slf4j.Logger;
 
                 Logger logger = org.slf4j.LoggerFactory.getLogger("org.apereo.portal.groups.smartldap.init");
@@ -79,7 +78,7 @@
                                 newChildren.add(matcher.group(1));
                             }
                         }
-                        record = new LdapRecord(record.getGroup(), newChildren);
+                        record = record.withKeysOfChildren(newChildren);
                     }
                     GROUPS.add(record);
 
