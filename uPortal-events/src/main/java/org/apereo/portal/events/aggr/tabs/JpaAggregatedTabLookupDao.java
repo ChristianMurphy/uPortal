@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.apereo.portal.events.aggr.BaseMappingLookupDao;
 import org.apereo.portal.jpa.BaseAggrEventsJpaDao;
 import org.apereo.portal.jpa.BasePortalJpaDao;
 import org.apereo.portal.jpa.OpenEntityManager;
@@ -31,20 +32,16 @@ import org.apereo.portal.jpa.cache.EntityManagerCache;
 import org.apereo.portal.utils.Tuple;
 import org.apereo.portal.utils.cache.CacheKey;
 import org.apereo.portal.utils.cache.CacheLookup;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.TransactionStatus;
-import org.springframework.transaction.support.TransactionCallback;
 
 /** JPA dao to manage aggregated tab mappings */
 @Repository
-public class JpaAggregatedTabLookupDao extends BaseAggrEventsJpaDao
+public class JpaAggregatedTabLookupDao extends BaseMappingLookupDao
         implements AggregatedTabLookupDao {
     private static final Pattern DLM_NODE = Pattern.compile("^u(\\d+)l(\\d+)s(\\d+)$");
 
@@ -56,8 +53,6 @@ public class JpaAggregatedTabLookupDao extends BaseAggrEventsJpaDao
             "org.apereo.portal.events.aggr.tabrender.TabRenderAggregator.layoutNodeIdNameResolver";
 
     private Cache layoutNodeIdNameResolutionCache;
-
-    private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Autowired
     public void setCacheManager(CacheManager cacheManager) {
@@ -114,35 +109,23 @@ public class JpaAggregatedTabLookupDao extends BaseAggrEventsJpaDao
             return tabMapping;
         }
 
+        tabMapping = findTabMapping(fragmentName, tabName);
+        if (tabMapping == null) {
+            tabMapping =
+                    this.findOrCreateMapping(
+                            () -> findTabMapping(fragmentName, tabName),
+                            () -> new AggregatedTabMappingImpl(fragmentName, tabName));
+        }
+        this.entityManagerCache.put(BaseAggrEventsJpaDao.PERSISTENCE_UNIT_NAME, key, tabMapping);
+        return tabMapping;
+    }
+
+    private AggregatedTabMapping findTabMapping(String fragmentName, String tabName) {
         final NaturalIdQuery<AggregatedTabMappingImpl> query =
                 this.createNaturalIdQuery(AggregatedTabMappingImpl.class);
         query.using(AggregatedTabMappingImpl_.fragmentName, fragmentName);
         query.using(AggregatedTabMappingImpl_.tabName, tabName);
-        tabMapping = query.load();
-        if (tabMapping != null) {
-            this.entityManagerCache.put(
-                    BaseAggrEventsJpaDao.PERSISTENCE_UNIT_NAME, key, tabMapping);
-            return tabMapping;
-        }
-
-        return this.getTransactionOperations()
-                .execute(
-                        new TransactionCallback<AggregatedTabMapping>() {
-                            @Override
-                            public AggregatedTabMapping doInTransaction(TransactionStatus status) {
-                                final AggregatedTabMappingImpl aggregatedGroupMapping =
-                                        new AggregatedTabMappingImpl(fragmentName, tabName);
-                                getEntityManager().persist(aggregatedGroupMapping);
-
-                                logger.debug("Created {}", aggregatedGroupMapping);
-                                entityManagerCache.put(
-                                        BaseAggrEventsJpaDao.PERSISTENCE_UNIT_NAME,
-                                        key,
-                                        aggregatedGroupMapping);
-
-                                return aggregatedGroupMapping;
-                            }
-                        });
+        return query.load();
     }
 
     @Override
