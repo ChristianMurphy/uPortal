@@ -430,6 +430,14 @@ uPortal-start installs Tomcat 9.0 instead of 8.5, and these answers look differe
   `charset=ISO-8859-1`, although their bodies were UTF-8. A client that decodes by the declared
   charset now reads non-ASCII characters correctly.
 
+If you keep your own `gradle.properties`, copy two lines from `gradle.properties.example`:
+
+* `org.gradle.jvmargs` gives the build 1 GB of memory. Without it, the build can stop with
+  `Java heap space`.
+* `tomcatSha512.<version>` holds the checksum of the Tomcat download. `tomcatInstall` stops if the
+  download doesn't match, and only warns if the line is missing. If you choose another Tomcat, add a
+  line with its version and the SHA-512 that Apache publishes.
+
 ## Pluto's shared jars come from uPortal
 
 uPortal now builds Apache Pluto 2.1.0-M3 from its own copy of the sources (`uPortal-pluto`) and
