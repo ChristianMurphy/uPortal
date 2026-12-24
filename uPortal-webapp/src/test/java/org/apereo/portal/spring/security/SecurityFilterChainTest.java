@@ -38,6 +38,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.MappingMatch;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.Proxy;
@@ -74,6 +75,7 @@ import org.junit.rules.TemporaryFolder;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
 import org.springframework.context.support.GenericXmlApplicationContext;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
+import org.springframework.mock.web.MockHttpServletMapping;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
@@ -278,6 +280,24 @@ public class SecurityFilterChainTest {
         assertEquals(
                 "no-cache, no-store, max-age=0, must-revalidate",
                 response.getHeader("Cache-Control"));
+    }
+
+    /** Tomcat finds the servlet of /%61pi/groups, but Spring can't tell the servlet's part. */
+    @Test
+    public void anAddressWithAnEncodedLetterInTheServletsPartIsABadRequest() throws Exception {
+        assertEquals(400, send(apiRequest("/uPortal/%61pi/groups")).getStatus());
+        assertEquals(200, send(apiRequest("/uPortal/api/%67roups")).getStatus());
+        assertEquals(200, send(apiRequest("/uPortal/api/groups")).getStatus());
+    }
+
+    private static MockHttpServletRequest apiRequest(String address) {
+        final MockHttpServletRequest request = get("/api", null);
+        request.setRequestURI(address);
+        request.setPathInfo("/groups");
+        request.setHttpServletMapping(
+                new MockHttpServletMapping(
+                        "groups", "/api/*", "MVCDispatcherServlet", MappingMatch.PATH));
+        return request;
     }
 
     /** As in Spring Security 6, in place of the deprecated FilterSecurityInterceptor. */

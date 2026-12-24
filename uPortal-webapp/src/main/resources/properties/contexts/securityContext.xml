@@ -51,6 +51,9 @@
                        request-handler-ref="csrfTokenRequestHandler" />
     </security:http>
 
+    <bean id="httpFirewall" class="org.apereo.portal.spring.security.PortalHttpFirewall" />
+    <security:http-firewall ref="httpFirewall" />
+
     <!-- Spring Security finds this bean by its name.  A URL that its firewall refuses, such as one with
          an encoded semicolon, answers 400.  Without the bean the exception leads to the page for 500. -->
     <bean id="requestRejectedHandler"
