@@ -34,7 +34,10 @@ import org.apereo.services.persondir.support.merger.IAttributeMerger;
 import org.apereo.services.persondir.support.merger.ReplacingAttributeAdder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.aop.scope.ScopedObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 
 /**
  * This bean is the root of the User Attributes subsystem in uPortal. It provides support for
@@ -45,6 +48,10 @@ import org.springframework.beans.factory.annotation.Autowired;
  * @since 5.0
  */
 public class PortalRootPersonAttributeDao extends AbstractFlatteningPersonAttributeDao {
+
+    /** The session-scoped bean sessionAttributesOverridesMap of PersonDirectoryConfiguration. */
+    private static final String SESSION_OVERRIDES_ATTRIBUTE =
+            "scopedTarget.sessionAttributesOverridesMap";
 
     protected static final String CUSTOMARY_FIRST_NAME_ATTRIBUTE = "givenName";
     protected static final String CUSTOMARY_LAST_NAME_ATTRIBUTE = "sn";
@@ -100,11 +107,28 @@ public class PortalRootPersonAttributeDao extends AbstractFlatteningPersonAttrib
 
         // Update the overrides map
         overridesMap.put(uid, multivaluedAttributes);
+        storeOverridesMap();
     }
 
     public void removeUserAttributeOverride(String uid) {
         // Remove the uid from the overrides map
         overridesMap.remove(uid);
+        storeOverridesMap();
+    }
+
+    /**
+     * Sets the session attribute of the map again, if the map is a session-scoped bean. A session
+     * that is kept outside of the servlet container, or copied to other nodes, only gets the
+     * attributes that are set.
+     */
+    private void storeOverridesMap() {
+        if (overridesMap instanceof ScopedObject) {
+            RequestContextHolder.currentRequestAttributes()
+                    .setAttribute(
+                            SESSION_OVERRIDES_ATTRIBUTE,
+                            ((ScopedObject) overridesMap).getTargetObject(),
+                            RequestAttributes.SCOPE_SESSION);
+        }
     }
 
     /**

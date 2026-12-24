@@ -2,8 +2,11 @@ package org.apereo.portal.persondir;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.apereo.services.persondir.support.IUsernameAttributeProvider;
@@ -12,6 +15,16 @@ import org.apereo.services.persondir.support.SimpleUsernameAttributeProvider;
 import org.junit.Assert;
 import org.junit.Test;
 import org.mockito.Mockito;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Scope;
+import org.springframework.context.annotation.ScopedProxyMode;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.context.request.SessionScope;
 
 public class PortalRootPersonAttributeDaoTest extends PortalRootPersonAttributeDao {
 
@@ -101,5 +114,50 @@ public class PortalRootPersonAttributeDaoTest extends PortalRootPersonAttributeD
         Assert.assertEquals(
                 FIRST_NAME + " " + LAST_NAME,
                 result.getAttributeValue(ILocalAccountPerson.ATTR_DISPLAY_NAME));
+    }
+
+    /** A session that is stored outside of Tomcat only gets the attributes that are set. */
+    @Test
+    public void aStoredSessionGetsEachChangeOfTheOverrides() {
+        final Set<String> saved = new HashSet<>();
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setSession(
+                new MockHttpSession() {
+                    @Override
+                    public void setAttribute(String name, Object value) {
+                        super.setAttribute(name, value);
+                        saved.add(name);
+                    }
+                });
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try (AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext()) {
+            context.getBeanFactory().registerScope("session", new SessionScope());
+            context.register(SessionMap.class);
+            context.refresh();
+            portalRootPersonAttributeDao.setAttributeOverridesMap(
+                    context.getBean("sessionAttributesOverridesMap", Map.class));
+            final Set<String> overrides = Set.of("scopedTarget.sessionAttributesOverridesMap");
+
+            portalRootPersonAttributeDao.setUserAttributeOverride(USERNAME, Map.of("sn", "I"));
+            saved.clear();
+            portalRootPersonAttributeDao.setUserAttributeOverride(USERNAME, Map.of("sn", "II"));
+            Assert.assertEquals(overrides, saved);
+            saved.clear();
+            portalRootPersonAttributeDao.removeUserAttributeOverride(USERNAME);
+            Assert.assertEquals(overrides, saved);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    /** As in PersonDirectoryConfiguration */
+    @Configuration
+    static class SessionMap {
+        @Bean
+        @Scope(value = "session", proxyMode = ScopedProxyMode.TARGET_CLASS)
+        Map<?, ?> sessionAttributesOverridesMap() {
+            return new ConcurrentHashMap<>();
+        }
     }
 }
