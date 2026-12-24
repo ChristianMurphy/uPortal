@@ -19,6 +19,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.apereo.portal.portlet.dao.IMarketplaceRatingDao;
 import org.apereo.portal.portlet.marketplace.IMarketplaceRating;
@@ -27,6 +28,7 @@ import org.apereo.portal.portlet.marketplace.MarketplacePortletDefinition;
 import org.apereo.portal.portlet.om.PortletCategory;
 import org.apereo.portal.rest.layout.MarketplaceEntry;
 import org.apereo.portal.rest.layout.MarketplaceEntryRating;
+import org.apereo.portal.rest.utils.JsonAnswer;
 import org.apereo.portal.security.AuthorizationPrincipalHelper;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPerson;
@@ -34,12 +36,12 @@ import org.apereo.portal.security.IPersonManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.ModelAndView;
 
 @Controller
 public class MarketplaceRESTController {
@@ -66,7 +68,7 @@ public class MarketplaceRESTController {
     }
 
     @RequestMapping(value = "/marketplace/entries.json", method = RequestMethod.GET)
-    public ModelAndView marketplaceEntriesFeed(HttpServletRequest request) {
+    public ResponseEntity<Map<String, ?>> marketplaceEntriesFeed(HttpServletRequest request) {
         final IPerson user = personManager.getPerson(request);
 
         final Set<PortletCategory> empty =
@@ -74,11 +76,11 @@ public class MarketplaceRESTController {
         final Set<MarketplaceEntry> marketplaceEntries =
                 marketplaceService.browseableMarketplaceEntriesFor(user, empty);
 
-        return new ModelAndView("json", "portlets", marketplaceEntries);
+        return JsonAnswer.of("portlets", marketplaceEntries);
     }
 
     @RequestMapping(value = "/marketplace/entry/{fname}.json")
-    public ModelAndView marketplaceEntryFeed(
+    public ResponseEntity<Map<String, ?>> marketplaceEntryFeed(
             HttpServletRequest request, HttpServletResponse response, @PathVariable String fname) {
         final IPerson user = personManager.getPerson(request);
         final IAuthorizationPrincipal principal =
@@ -91,7 +93,7 @@ public class MarketplaceRESTController {
             MarketplaceEntry entry = new MarketplaceEntry(marketplacePortletDefinition, true, user);
             entry.setCanAdd(marketplaceService.mayAddPortlet(user, marketplacePortletDefinition));
 
-            return new ModelAndView("json", "entry", entry);
+            return JsonAnswer.of("entry", entry);
         }
 
         response.setStatus(HttpServletResponse.SC_NO_CONTENT);
@@ -102,7 +104,7 @@ public class MarketplaceRESTController {
      * @since 5.0
      */
     @RequestMapping(value = "/v5-0/marketplace/{fname}/ratings", method = RequestMethod.GET)
-    public ModelAndView getPortletRatings(
+    public ResponseEntity<Map<String, ?>> getPortletRatings(
             HttpServletRequest request, HttpServletResponse response, @PathVariable String fname) {
         final MarketplacePortletDefinition portletDefinition = findPortlet(request, fname);
         if (portletDefinition == null) {
@@ -120,16 +122,15 @@ public class MarketplaceRESTController {
                     ratingResults.add(new MarketplaceEntryRating(imr.getRating(), imr.getReview()));
                 }
 
-                return new ModelAndView("json", "ratings", ratingResults);
+                return JsonAnswer.of("ratings", ratingResults);
             }
         }
 
-        // No ratings: {"ratings": null}. addObject takes a null value, the constructor doesn't
-        return new ModelAndView("json").addObject("ratings", null);
+        return JsonAnswer.of("ratings", null);
     }
 
     @RequestMapping(value = "/marketplace/{fname}/getRating", method = RequestMethod.GET)
-    public ModelAndView getUserRating(
+    public ResponseEntity<Map<String, ?>> getUserRating(
             HttpServletRequest request, HttpServletResponse response, @PathVariable String fname) {
         final MarketplacePortletDefinition portletDefinition = findPortlet(request, fname);
         if (portletDefinition == null) {
@@ -140,16 +141,15 @@ public class MarketplaceRESTController {
         IMarketplaceRating tempRating =
                 marketplaceRatingDAO.getRating(request.getRemoteUser(), portletDefinition);
         if (tempRating != null) {
-            return new ModelAndView(
-                    "json",
+            return JsonAnswer.of(
                     "rating",
                     new MarketplaceEntryRating(tempRating.getRating(), tempRating.getReview()));
         }
-        return new ModelAndView("json").addObject("rating", null);
+        return JsonAnswer.of("rating", null);
     }
 
     @RequestMapping(value = "/marketplace/{fname}/rating/{rating}", method = RequestMethod.POST)
-    public ModelAndView saveUserRating(
+    public ResponseEntity<Map<String, ?>> saveUserRating(
             HttpServletRequest request,
             HttpServletResponse response,
             @PathVariable String fname,
@@ -163,7 +163,7 @@ public class MarketplaceRESTController {
 
         marketplaceRatingDAO.createOrUpdateRating(
                 rating, request.getRemoteUser(), review, portletDefinition);
-        return new ModelAndView("json", "rating", new MarketplaceEntryRating(rating, review));
+        return JsonAnswer.of("rating", new MarketplaceEntryRating(rating, review));
     }
 
     /**

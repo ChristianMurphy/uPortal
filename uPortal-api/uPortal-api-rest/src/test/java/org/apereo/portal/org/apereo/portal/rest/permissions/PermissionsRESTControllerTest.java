@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.permission.IPermissionActivity;
@@ -37,9 +38,9 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.web.servlet.ModelAndView;
 
 public class PermissionsRESTControllerTest {
 
@@ -65,18 +66,17 @@ public class PermissionsRESTControllerTest {
     @Test
     public void testGetOwnersNull() {
         Mockito.when(permissionOwnerDao.getAllPermissionOwners()).thenReturn(null);
-        ModelAndView modelAndView = permissionsRESTController.getOwners();
+        ResponseEntity<Map<String, ?>> answer = permissionsRESTController.getOwners();
 
-        Assert.assertNull(modelAndView.getModel().get("owners"));
+        Assert.assertNull(answer.getBody().get("owners"));
     }
 
     @Test
     public void testGetOwnersEmpty() {
         Mockito.when(permissionOwnerDao.getAllPermissionOwners())
                 .thenReturn(Collections.emptyList());
-        ModelAndView modelAndView = permissionsRESTController.getOwners();
-        List<IPermissionOwner> owners =
-                (List<IPermissionOwner>) modelAndView.getModel().get("owners");
+        ResponseEntity<Map<String, ?>> answer = permissionsRESTController.getOwners();
+        List<IPermissionOwner> owners = (List<IPermissionOwner>) answer.getBody().get("owners");
 
         Assert.assertTrue(owners.isEmpty());
     }
@@ -90,8 +90,9 @@ public class PermissionsRESTControllerTest {
         owner.setName("john doe");
 
         Mockito.when(permissionOwnerDao.getPermissionOwner(ownerParam)).thenReturn(owner);
-        ModelAndView modelAndView = permissionsRESTController.getOwners(ownerParam, res);
-        IPermissionOwner returnOwner = (IPermissionOwner) modelAndView.getModel().get("owner");
+        ResponseEntity<Map<String, ?>> answer =
+                permissionsRESTController.getOwners(ownerParam, res);
+        IPermissionOwner returnOwner = (IPermissionOwner) answer.getBody().get("owner");
 
         Assert.assertEquals(owner.getId(), returnOwner.getId());
         Assert.assertEquals(200, res.getStatus());
@@ -109,9 +110,10 @@ public class PermissionsRESTControllerTest {
         Mockito.when(permissionOwnerDao.getPermissionOwner(Long.valueOf(ownerParam)))
                 .thenReturn(owner);
 
-        ModelAndView modelAndView = permissionsRESTController.getOwners(ownerParam, res);
+        ResponseEntity<Map<String, ?>> answer =
+                permissionsRESTController.getOwners(ownerParam, res);
 
-        IPermissionOwner returnOwner = (IPermissionOwner) modelAndView.getModel().get("owner");
+        IPermissionOwner returnOwner = (IPermissionOwner) answer.getBody().get("owner");
 
         Assert.assertEquals(owner.getId(), returnOwner.getId());
         Assert.assertEquals(200, res.getStatus());
@@ -142,9 +144,9 @@ public class PermissionsRESTControllerTest {
 
         Mockito.when(permissionOwnerDao.getAllPermissionOwners())
                 .thenReturn(Collections.EMPTY_LIST);
-        ModelAndView modelAndView = permissionsRESTController.getActivities(query);
+        ResponseEntity<Map<String, ?>> answer = permissionsRESTController.getActivities(query);
         List<IPermissionActivity> activities =
-                (List<IPermissionActivity>) modelAndView.getModel().get("activities");
+                (List<IPermissionActivity>) answer.getBody().get("activities");
 
         Assert.assertTrue(activities.isEmpty());
         Assert.assertEquals(200, res.getStatus());
@@ -166,9 +168,9 @@ public class PermissionsRESTControllerTest {
         owners.add(owner);
 
         Mockito.when(permissionOwnerDao.getAllPermissionOwners()).thenReturn(owners);
-        ModelAndView modelAndView = permissionsRESTController.getActivities(query);
+        ResponseEntity<Map<String, ?>> answer = permissionsRESTController.getActivities(query);
         List<IPermissionActivity> activities =
-                (List<IPermissionActivity>) modelAndView.getModel().get("activities");
+                (List<IPermissionActivity>) answer.getBody().get("activities");
 
         Assert.assertEquals(200, res.getStatus());
     }
@@ -190,9 +192,10 @@ public class PermissionsRESTControllerTest {
         Mockito.when(targetProviderRegistry.getTargetProvider(activity.getTargetProviderKey()))
                 .thenReturn(provider);
 
-        ModelAndView modelAndView = permissionsRESTController.getTargets(activityId, query);
+        ResponseEntity<Map<String, ?>> answer =
+                permissionsRESTController.getTargets(activityId, query);
         Collection<IPermissionTarget> targets =
-                (Collection<IPermissionTarget>) modelAndView.getModel().get("targets");
+                (Collection<IPermissionTarget>) answer.getBody().get("targets");
 
         Assert.assertEquals(200, res.getStatus());
 
@@ -216,9 +219,10 @@ public class PermissionsRESTControllerTest {
         Mockito.when(targetProviderRegistry.getTargetProvider(activity.getTargetProviderKey()))
                 .thenReturn(null);
 
-        ModelAndView modelAndView = permissionsRESTController.getTargets(activityId, query);
+        ResponseEntity<Map<String, ?>> answer =
+                permissionsRESTController.getTargets(activityId, query);
         Collection<IPermissionTarget> targets =
-                (Collection<IPermissionTarget>) modelAndView.getModel().get("targets");
+                (Collection<IPermissionTarget>) answer.getBody().get("targets");
         Assert.assertTrue(targets.isEmpty());
     }
 
@@ -232,11 +236,11 @@ public class PermissionsRESTControllerTest {
                         this.authorizationService.newPrincipal(
                                 entity.getId(), entity.getEntityType().getClazz()))
                 .thenReturn(null);
-        ModelAndView modelAndView =
+        ResponseEntity<Map<String, ?>> answer =
                 permissionsRESTController.getAssignmentsForPrincipal(
                         principal, includeInherited, res);
         Collection<IPermissionTarget> targets =
-                (Collection<IPermissionTarget>) modelAndView.getModel().get("assignments");
+                (Collection<IPermissionTarget>) answer.getBody().get("assignments");
     }
 
     private JsonEntityBean buildJsonPersonEntityBean() {

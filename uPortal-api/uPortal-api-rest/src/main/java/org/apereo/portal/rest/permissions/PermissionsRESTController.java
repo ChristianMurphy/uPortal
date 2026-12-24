@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import org.apache.commons.lang.StringUtils;
@@ -33,14 +34,15 @@ import org.apereo.portal.permission.target.IPermissionTarget;
 import org.apereo.portal.permission.target.IPermissionTargetProvider;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
+import org.apereo.portal.rest.utils.JsonAnswer;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.ModelAndView;
 
 /** PermissionsRESTController provides a REST endpoing for permission owners and activities. */
 @Controller
@@ -78,16 +80,12 @@ public class PermissionsRESTController {
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping(value = "/permissions/owners.json", method = RequestMethod.GET)
-    public ModelAndView getOwners() {
+    public ResponseEntity<Map<String, ?>> getOwners() {
 
         // get a list of all currently defined permission owners
         List<IPermissionOwner> owners = permissionOwnerDao.getAllPermissionOwners();
 
-        ModelAndView mv = new ModelAndView();
-        mv.addObject("owners", owners);
-        mv.setViewName("json");
-
-        return mv;
+        return JsonAnswer.of("owners", owners);
     }
 
     /**
@@ -97,7 +95,7 @@ public class PermissionsRESTController {
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping(value = "/permissions/owners/{owner}.json", method = RequestMethod.GET)
-    public ModelAndView getOwners(
+    public ResponseEntity<Map<String, ?>> getOwners(
             @PathVariable("owner") String ownerParam, HttpServletResponse response) {
 
         IPermissionOwner owner;
@@ -111,10 +109,7 @@ public class PermissionsRESTController {
 
         // if the IPermissionOwner was found, add it to the JSON model
         if (owner != null) {
-            ModelAndView mv = new ModelAndView();
-            mv.addObject("owner", owner);
-            mv.setViewName("json");
-            return mv;
+            return JsonAnswer.of("owner", owner);
         }
 
         // otherwise return a 404 not found error code
@@ -131,7 +126,8 @@ public class PermissionsRESTController {
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping(value = "/permissions/activities.json", method = RequestMethod.GET)
-    public ModelAndView getActivities(@RequestParam(value = "q", required = false) String query) {
+    public ResponseEntity<Map<String, ?>> getActivities(
+            @RequestParam(value = "q", required = false) String query) {
 
         if (StringUtils.isNotBlank(query)) {
             query = query.toLowerCase(Locale.ROOT);
@@ -150,11 +146,7 @@ public class PermissionsRESTController {
         }
         Collections.sort(activities);
 
-        ModelAndView mv = new ModelAndView();
-        mv.addObject("activities", activities);
-        mv.setViewName("json");
-
-        return mv;
+        return JsonAnswer.of("activities", activities);
     }
 
     /**
@@ -164,7 +156,7 @@ public class PermissionsRESTController {
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping(value = "/permissions/{activity}/targets.json", method = RequestMethod.GET)
-    public ModelAndView getTargets(
+    public ResponseEntity<Map<String, ?>> getTargets(
             @PathVariable("activity") Long activityId, @RequestParam("q") String query) {
 
         IPermissionActivity activity = permissionOwnerDao.getPermissionActivity(activityId);
@@ -184,17 +176,13 @@ public class PermissionsRESTController {
                 }
             }
         }
-        ModelAndView mv = new ModelAndView();
-        mv.addObject("targets", targets);
-        mv.setViewName("json");
-
-        return mv;
+        return JsonAnswer.of("targets", targets);
     }
 
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping("/assignments/principal/{principal}.json")
-    public ModelAndView getAssignmentsForPrincipal(
+    public ResponseEntity<Map<String, ?>> getAssignmentsForPrincipal(
             @PathVariable("principal") String principal,
             @RequestParam(value = "includeInherited", required = false) boolean includeInherited,
             HttpServletResponse response) {
@@ -206,11 +194,7 @@ public class PermissionsRESTController {
         List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsForEntity(entity, includeInherited);
 
-        ModelAndView mv = new ModelAndView();
-        mv.addObject("assignments", permissions);
-        mv.setViewName("json");
-
-        return mv;
+        return JsonAnswer.of("assignments", permissions);
     }
 
     /**
@@ -222,7 +206,7 @@ public class PermissionsRESTController {
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping("/v5-5/permissions/assignments/users/{username}")
-    public ModelAndView getAssignmentsForUser(
+    public ResponseEntity<Map<String, ?>> getAssignmentsForUser(
             @PathVariable("username") String username,
             @RequestParam(value = "includeInherited", required = false, defaultValue = "false")
                     boolean includeInherited,
@@ -236,17 +220,13 @@ public class PermissionsRESTController {
         final List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsForEntity(entity, includeInherited);
 
-        final ModelAndView mv = new ModelAndView();
-        mv.addObject("assignments", permissions);
-        mv.setViewName("json");
-
-        return mv;
+        return JsonAnswer.of("assignments", permissions);
     }
 
     @PreAuthorize(
             "(#entityType == 'person' and #id == authentication.name) or hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping("/assignments/{entityType}/{id}.json")
-    public ModelAndView getAssignmentsForEntity(
+    public ResponseEntity<Map<String, ?>> getAssignmentsForEntity(
             @PathVariable("entityType") String entityType,
             @PathVariable("id") String id,
             @RequestParam(value = "includeInherited", required = false) boolean includeInherited,
@@ -259,17 +239,13 @@ public class PermissionsRESTController {
         List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsForEntity(entity, includeInherited);
 
-        ModelAndView mv = new ModelAndView();
-        mv.addObject("assignments", permissions);
-        mv.setViewName("json");
-
-        return mv;
+        return JsonAnswer.of("assignments", permissions);
     }
 
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
     @RequestMapping("/assignments/target/{target}.json")
-    public ModelAndView getAssignmentsOnTarget(
+    public ResponseEntity<Map<String, ?>> getAssignmentsOnTarget(
             @PathVariable("target") String target,
             @RequestParam(value = "includeInherited", required = false) boolean includeInherited,
             HttpServletResponse response) {
@@ -280,14 +256,10 @@ public class PermissionsRESTController {
         List<JsonPermission> permissions =
                 permissionAssignments.getAssignmentsOnTarget(target, includeInherited);
 
-        ModelAndView mv = new ModelAndView();
-        mv.addObject("assignments", permissions);
-        mv.setViewName("json");
-
-        return mv;
+        return JsonAnswer.of("assignments", permissions);
     }
 
-    private static ModelAndView notFound(HttpServletResponse response) {
+    private static ResponseEntity<Map<String, ?>> notFound(HttpServletResponse response) {
         response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         return null;
     }
