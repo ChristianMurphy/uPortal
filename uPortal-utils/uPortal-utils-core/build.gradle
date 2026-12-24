@@ -47,6 +47,10 @@ dependencies {
     api "org.springframework.webflow:spring-binding:${springWebflowVersion}"
     api "org.springframework.webflow:spring-webflow:${springWebflowVersion}"
     api "org.slf4j:slf4j-api:${slf4jVersion}"
+    constraints {
+        // spring-ldap-core asks for an older one than the rest of Spring
+        runtimeOnly "io.micrometer:micrometer-core:${micrometerVersion}"
+    }
     compileOnly "org.projectlombok:lombok:${lombokVersion}"
     annotationProcessor "org.projectlombok:lombok:${lombokVersion}"
 
