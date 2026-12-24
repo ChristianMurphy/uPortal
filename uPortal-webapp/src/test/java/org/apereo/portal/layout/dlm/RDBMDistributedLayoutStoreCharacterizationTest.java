@@ -1070,6 +1070,20 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(file, exporter.exportData("fixture-zoe").second.asXML());
     }
 
+    /** The export of a running portal has the user's latest changes, however often it is asked */
+    @Test
+    public void exporterSeesALaterChangeOfTheUser() {
+        importAll();
+        final LayoutExporter exporter = exporter();
+        final String before = exporter.exportData("fixture-zoe").second.asXML();
+
+        store.importLayout(read(before.replace("Umbenannt", "Later")));
+
+        final String after = exporter.exportData("fixture-zoe").second.asXML();
+        assertTrue(after, after.contains("Later"));
+        assertFalse(after, after.contains("Umbenannt"));
+    }
+
     private void importSystemLayoutWithATab() {
         store.importLayout(
                 read(
