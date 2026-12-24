@@ -70,7 +70,7 @@ public class QuarterDetailImpl implements QuarterDetail, Serializable {
     private final int quarterId;
 
     @SuppressWarnings("unused")
-    private QuarterDetailImpl() {
+    protected QuarterDetailImpl() {
         this.id = -1;
         this.start = null;
         this.end = null;

@@ -87,7 +87,7 @@ public final class ConcurrentUserAggregationImpl
     @Transient private ConcurrentUserAggregationDiscriminator aggregationDiscriminator;
 
     @SuppressWarnings("unused")
-    private ConcurrentUserAggregationImpl() {
+    protected ConcurrentUserAggregationImpl() {
         super();
         this.id = -1;
     }

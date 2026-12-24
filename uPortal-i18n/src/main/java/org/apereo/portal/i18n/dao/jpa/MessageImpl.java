@@ -62,7 +62,7 @@ class MessageImpl implements Message, Serializable {
 
     /** Used via reflection */
     @SuppressWarnings("unused")
-    private MessageImpl() {
+    protected MessageImpl() {
         this.code = null;
         this.locale = null;
     }

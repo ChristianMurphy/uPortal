@@ -87,7 +87,7 @@ public final class LoginAggregationImpl
     @Transient private LoginAggregationDiscriminator aggregationDiscriminator;
 
     @SuppressWarnings("unused")
-    private LoginAggregationImpl() {
+    protected LoginAggregationImpl() {
         this.id = -1;
     }
 

@@ -90,7 +90,7 @@ public final class TimeDimensionImpl implements TimeDimension, Serializable {
 
     /** no-arg needed by hibernate */
     @SuppressWarnings("unused")
-    private TimeDimensionImpl() {
+    protected TimeDimensionImpl() {
         this.id = -1;
         this.time = null;
         this.hour = -1;

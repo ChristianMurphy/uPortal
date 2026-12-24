@@ -82,7 +82,7 @@ public class PortletTypeImpl implements Serializable, IPortletType {
 
     /** Default constructor used by hibernate */
     @SuppressWarnings("unused")
-    private PortletTypeImpl() {
+    protected PortletTypeImpl() {
         this.internalId = -1;
         this.entityVersion = -1;
         this.name = null;

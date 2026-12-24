@@ -79,7 +79,7 @@ public class PersistentAnalyticsEvent implements Serializable {
 
     /** no-arg needed by hibernate */
     @SuppressWarnings("unused")
-    private PersistentAnalyticsEvent() {
+    protected PersistentAnalyticsEvent() {
         this.id = -1;
         this.eventData = null;
         this.timestamp = null;

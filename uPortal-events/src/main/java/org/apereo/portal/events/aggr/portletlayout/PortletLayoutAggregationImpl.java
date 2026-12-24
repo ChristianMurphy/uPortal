@@ -93,7 +93,7 @@ public final class PortletLayoutAggregationImpl
     @Transient private PortletLayoutAggregationDiscriminator aggregationDiscriminator;
 
     @SuppressWarnings("unused")
-    private PortletLayoutAggregationImpl() {
+    protected PortletLayoutAggregationImpl() {
         super();
         this.id = -1;
         this.aggregatedPortlet = null;

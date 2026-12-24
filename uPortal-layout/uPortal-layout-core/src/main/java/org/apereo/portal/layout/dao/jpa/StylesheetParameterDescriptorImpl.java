@@ -48,7 +48,7 @@ public class StylesheetParameterDescriptorImpl extends AbstractStylesheetDataImp
 
     // Required by hibernate for reflective creation
     @SuppressWarnings("unused")
-    private StylesheetParameterDescriptorImpl() {
+    protected StylesheetParameterDescriptorImpl() {
         this.id = -1;
         this.entityVersion = -1;
     }

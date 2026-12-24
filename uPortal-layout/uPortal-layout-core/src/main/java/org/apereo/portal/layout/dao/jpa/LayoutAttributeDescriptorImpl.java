@@ -62,7 +62,7 @@ public class LayoutAttributeDescriptorImpl extends AbstractStylesheetDataImpl
 
     // Required by hibernate for reflective creation
     @SuppressWarnings("unused")
-    private LayoutAttributeDescriptorImpl() {
+    protected LayoutAttributeDescriptorImpl() {
         this.id = -1;
         this.entityVersion = -1;
     }

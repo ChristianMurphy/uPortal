@@ -82,7 +82,7 @@ public final class SearchRequestAggregationImpl
     @Transient private SearchRequestAggregationDiscriminator aggregationDiscriminator;
 
     @SuppressWarnings("unused")
-    private SearchRequestAggregationImpl() {
+    protected SearchRequestAggregationImpl() {
         super();
         this.id = -1;
         this.searchTerm = null;

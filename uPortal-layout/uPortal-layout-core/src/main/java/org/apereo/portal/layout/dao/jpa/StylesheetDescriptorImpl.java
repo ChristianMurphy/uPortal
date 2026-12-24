@@ -132,7 +132,7 @@ public class StylesheetDescriptorImpl implements IStylesheetDescriptor {
 
     // Required for Hibernate reflection
     @SuppressWarnings("unused")
-    private StylesheetDescriptorImpl() {
+    protected StylesheetDescriptorImpl() {
         this.id = -1;
         this.entityVersion = -1;
         this.name = null;

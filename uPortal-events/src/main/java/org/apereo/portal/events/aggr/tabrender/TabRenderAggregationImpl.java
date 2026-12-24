@@ -86,7 +86,7 @@ public final class TabRenderAggregationImpl
     @Transient private TabRenderAggregationDiscriminator aggregationDiscriminator;
 
     @SuppressWarnings("unused")
-    private TabRenderAggregationImpl() {
+    protected TabRenderAggregationImpl() {
         super();
         this.id = -1;
         this.aggregatedTab = null;

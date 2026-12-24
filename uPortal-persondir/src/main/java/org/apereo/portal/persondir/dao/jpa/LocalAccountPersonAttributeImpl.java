@@ -69,7 +69,7 @@ class LocalAccountPersonAttributeImpl implements Serializable {
     private final List<String> values = new ArrayList<String>(0);
 
     @SuppressWarnings("unused")
-    private LocalAccountPersonAttributeImpl() {
+    protected LocalAccountPersonAttributeImpl() {
         this.id = -1;
         this.entityVersion = -1;
     }

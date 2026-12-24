@@ -86,7 +86,7 @@ public class AggregatedGroupConfigImpl
     private final Set<AggregatedGroupMapping> excludedGroups;
 
     @SuppressWarnings("unused")
-    private AggregatedGroupConfigImpl() {
+    protected AggregatedGroupConfigImpl() {
         this.id = -1;
         this.aggregatorType = null;
         this.includedGroups = null;

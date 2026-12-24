@@ -73,7 +73,7 @@ public final class AggregatedGroupMappingImpl implements AggregatedGroupMapping,
     @Transient private int hashCode = 0;
 
     @SuppressWarnings("unused")
-    private AggregatedGroupMappingImpl() {
+    protected AggregatedGroupMappingImpl() {
         this.id = -1;
         this.groupService = null;
         this.groupName = null;

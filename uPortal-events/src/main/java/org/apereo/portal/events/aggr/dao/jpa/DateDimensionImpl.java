@@ -101,7 +101,7 @@ public class DateDimensionImpl implements DateDimension, Serializable {
 
     /** no-arg needed by hibernate */
     @SuppressWarnings("unused")
-    private DateDimensionImpl() {
+    protected DateDimensionImpl() {
         this.id = -1;
         this.date = null;
         this.year = -1;

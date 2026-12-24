@@ -58,7 +58,7 @@ public final class AggregatedTabMappingImpl implements AggregatedTabMapping, Ser
     @Transient private int hashCode = 0;
 
     @SuppressWarnings("unused")
-    private AggregatedTabMappingImpl() {
+    protected AggregatedTabMappingImpl() {
         this.id = -1;
         this.fragmentName = null;
         this.tabName = null;
