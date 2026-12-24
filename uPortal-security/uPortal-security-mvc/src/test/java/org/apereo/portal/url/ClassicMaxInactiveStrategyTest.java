@@ -177,14 +177,16 @@ public class ClassicMaxInactiveStrategyTest {
         testSinglePermission(IPermission.PERMISSION_TYPE_GRANT, "-10", Integer.valueOf(-10));
     }
 
+    /** A session with a limit of 0 ends at once, so its user can't sign in. */
     @Test
     public void validZeroGrant() {
-        testSinglePermission(IPermission.PERMISSION_TYPE_GRANT, "0", Integer.valueOf(0));
+        testSinglePermission(IPermission.PERMISSION_TYPE_GRANT, "0", null);
     }
 
+    /** Without a GRANT, the DENY is the limit. */
     @Test
     public void validDeny() {
-        testSinglePermission(IPermission.PERMISSION_TYPE_DENY, "104", Integer.valueOf(0));
+        testSinglePermission(IPermission.PERMISSION_TYPE_DENY, "104", Integer.valueOf(104));
     }
 
     @Test
@@ -194,7 +196,7 @@ public class ClassicMaxInactiveStrategyTest {
 
     @Test
     public void validZeroDeny() {
-        testSinglePermission(IPermission.PERMISSION_TYPE_DENY, "0", Integer.valueOf(0));
+        testSinglePermission(IPermission.PERMISSION_TYPE_DENY, "0", null);
     }
 
     private void testTwoPermissions(
@@ -235,6 +237,32 @@ public class ClassicMaxInactiveStrategyTest {
                 Integer.valueOf(-100));
     }
 
+    /** A negative GRANT is unlimited, also when a limited one comes after it. */
+    @Test
+    public void valid2GrantsNegativeFirst() {
+        testTwoPermissions(
+                IPermission.PERMISSION_TYPE_GRANT,
+                "-1",
+                IPermission.PERMISSION_TYPE_GRANT,
+                "3600",
+                Integer.valueOf(-1));
+    }
+
+    @Test
+    public void validDenyLimitsNegativeAndPositiveGrant() {
+        final IPermission negative =
+                createMockPermission(null, null, IPermission.PERMISSION_TYPE_GRANT, "-1");
+        final IPermission positive =
+                createMockPermission(null, null, IPermission.PERMISSION_TYPE_GRANT, "3600");
+        final IPermission deny =
+                createMockPermission(null, null, IPermission.PERMISSION_TYPE_DENY, "7200");
+        when(authorizationService.getAllPermissionsForPrincipal(
+                        principal, IPermission.PORTAL_SYSTEM, MAX_INACTIVE_ATTR, null))
+                .thenReturn(new IPermission[] {negative, positive, deny});
+
+        assertEquals(Integer.valueOf(7200), strategy.calcMaxInactive(person));
+    }
+
     @Test
     public void valid2Denys() {
         testTwoPermissions(
@@ -242,7 +270,7 @@ public class ClassicMaxInactiveStrategyTest {
                 "10",
                 IPermission.PERMISSION_TYPE_DENY,
                 "100",
-                Integer.valueOf(0));
+                Integer.valueOf(10));
     }
 
     @Test
@@ -252,7 +280,37 @@ public class ClassicMaxInactiveStrategyTest {
                 "10",
                 IPermission.PERMISSION_TYPE_DENY,
                 "-100",
-                null);
+                Integer.valueOf(10));
+    }
+
+    @Test
+    public void validGrantZeroDeny() {
+        testTwoPermissions(
+                IPermission.PERMISSION_TYPE_GRANT,
+                "10",
+                IPermission.PERMISSION_TYPE_DENY,
+                "0",
+                Integer.valueOf(10));
+    }
+
+    @Test
+    public void zeroGrantValidDeny() {
+        testTwoPermissions(
+                IPermission.PERMISSION_TYPE_GRANT,
+                "0",
+                IPermission.PERMISSION_TYPE_DENY,
+                "3",
+                Integer.valueOf(3));
+    }
+
+    @Test
+    public void nonNumberGrantValidDeny() {
+        testTwoPermissions(
+                IPermission.PERMISSION_TYPE_GRANT,
+                "sdfsd",
+                IPermission.PERMISSION_TYPE_DENY,
+                "3",
+                Integer.valueOf(3));
     }
 
     @Test

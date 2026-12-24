@@ -1,5 +1,9 @@
 ## Next Release
 
+- users whose only `MAX_INACTIVE` permission is a `DENY` can sign in again: its value is now their session
+  limit. A `GRANT` or `DENY` of `0` also stopped users from signing in. It is now ignored, with a warning in
+  the log.
+
 ## v5.17.3
 
 - substantial frontend modernization landed in [#2915](https://github.com/uPortal-Project/uPortal/pull/2915):
