@@ -249,7 +249,8 @@ public class RequiredPropertiesTest {
                         type.getName(),
                         BeanCreationException.class,
                         () -> factoryWith(type, properties).getBean("bean"));
-        assertTrue(type.getName() + ": " + e.getMessage(), e.getMessage().contains(expected));
+        final String cause = e.getMostSpecificCause().getMessage();
+        assertTrue(type.getName() + ": " + cause, cause.contains(expected));
         assertTrue(e.getMessage(), e.getMessage().contains("'bean'"));
     }
 
