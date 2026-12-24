@@ -8,11 +8,11 @@ Define your LDAP connection settings in `uPortal.properties` or `global.properti
 
 ```properties
 # LDAP server connection settings (optional)
-# NOTE:  ldap.userName must be a fully-qualified DN
-ldap.url=
-ldap.baseDn=
-ldap.userName=
-ldap.password=
+# NOTE:  ldap.defaultLdapContext.user must be a fully-qualified DN
+ldap.defaultLdapContext.url=
+ldap.defaultLdapContext.baseDn=
+ldap.defaultLdapContext.user=
+ldap.defaultLdapContext.password=
 ```
 
 ## Step 2:  Add an LDAP Attribute source
