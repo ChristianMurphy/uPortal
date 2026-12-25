@@ -3656,6 +3656,36 @@ java.lang.ClassNotFoundException: org.apereo.portal.groups.ldap.LDAPGroupStoreFa
 The store also found people in the directory by name. Without it, the people search uses the portal's
 person attribute sources.
 
+## Desktop Device Access has the desktop browsers
+
+The PAGS group "Desktop Device Access" of uPortal-start was the wrong way round: phones were in it, and
+desktop browsers weren't. Now desktop browsers are in it, and phones aren't. A request without a `User-Agent`
+header still counts as a desktop. "Mobile Device Access" stays as it was. Of the tablets, iPads count as desktops, and
+Android tablets as mobile devices.
+
+The fault was in `PropertyInvertedRegexTester`. A PAGS group of your own with this tester turns around too. A person
+with a value that matches the pattern is now out, and a person whose values don't match is in.
+
+uPortal-start uses the group for nothing, but your data may. Export it before you upgrade, and search the files:
+
+```shell
+./gradlew dataExport -Ddir=/tmp/portal-data
+grep -rlE 'Desktop Device Access|PropertyInvertedRegexTester' /tmp/portal-data
+```
+
+Check that the export succeeded before you search. In 5.17 it stops after a type that fails, and the rest is missing.
+
+* A fragment, a permission or a portlet that names "Desktop Device Access" now reaches the desktop browsers. If you
+  set it up to work with the old behavior, use "Mobile Device Access" there.
+* For another PAGS group with this tester, `PropertyRegexTester` is the closest to the old behavior. It gives another
+  answer for people who have several values of the attribute, or none. It adds people who have a value that matches
+  the pattern and one that doesn't, and it leaves out people who have no value.
+* The group's own file and the one of "PAGS Root", which contains it, can stay as they are.
+
+Then search your portlets for `isUserInRole("Desktop Device Access")` and for the group's name in `portlet.xml`.
+
+A browser can send any `User-Agent`. Use these groups to choose what people see, not to protect something.
+
 ## Grouper
 
 When the Grouper server doesn't answer, the portal now leaves it out for 30 seconds after the first call that
