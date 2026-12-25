@@ -25,6 +25,14 @@ public final class TargetCleaner {
         Dialect d = plan.target().dialect();
         List<TableMapping> reversed = new ArrayList<>(plan.tables());
         Collections.reverse(reversed);
+        for (TableMapping m : reversed) {
+            for (ColumnMapping cm : m.columns()) {
+                if (cm.pair().target().postgresLargeObject()) {
+                    PostgresLargeObjects.unlink(
+                            target, tx, d.qualify(m.target().name()), cm.pair().target(), null, d);
+                }
+            }
+        }
         Long deleted =
                 tx.execute(
                         status -> {
@@ -45,13 +53,6 @@ public final class TargetCleaner {
                             long n = 0;
                             for (TableMapping m : reversed) {
                                 String table = d.qualify(m.target().name());
-                                for (ColumnMapping cm : m.columns()) {
-                                    if (cm.pair().target().postgresLargeObject()) {
-                                        target.execute(
-                                                PostgresLargeObjects.unlinkSql(
-                                                        table, cm.pair().target(), d));
-                                    }
-                                }
                                 n += target.update("DELETE FROM " + table);
                             }
                             return n;

@@ -14,9 +14,18 @@
  */
 package org.apereo.portal.dbmigrate.copy;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.LongConsumer;
+import java.util.stream.Collectors;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.types.ColumnType;
 import org.springframework.jdbc.core.JdbcOperations;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * SQL for PostgreSQL large objects (MOD-I24): Hibernate 4.3 writes a {@code @Lob String} as a large
@@ -24,6 +33,8 @@ import org.springframework.jdbc.core.JdbcOperations;
  * directly.
  */
 public final class PostgresLargeObjects {
+
+    private static final int UNLINK_BATCH = 1000;
 
     private PostgresLargeObjects() {}
 
@@ -68,15 +79,69 @@ public final class PostgresLargeObjects {
                 + " AS bigint) AS oid) END END)";
     }
 
-    /** Unlinks the large objects a target column references, before its rows are deleted. */
-    public static String unlinkSql(String qualifiedTable, ColumnType c, Dialect d) {
-        return "SELECT lo_unlink(m.oid) FROM pg_largeobject_metadata m WHERE m.oid IN (SELECT "
-                + oidExpression(c, d)
-                + " FROM "
-                + qualifiedTable
-                + " WHERE "
-                + d.quote(c.column().name())
-                + " IS NOT NULL)";
+    /**
+     * Unlinks the large objects a column references, before its rows are deleted. Each unlinked
+     * object holds a lock until its transaction ends, and the server has room for a few thousand
+     * (max_locks_per_transaction), so every batch is a transaction of its own.
+     *
+     * @param condition the rows to unlink for, or null for the whole table
+     */
+    static void unlink(
+            JdbcTemplate jdbc,
+            TransactionTemplate tx,
+            String qualifiedTable,
+            ColumnType c,
+            String condition,
+            Dialect d) {
+        String oids =
+                "SELECT "
+                        + oidExpression(c, d)
+                        + " FROM "
+                        + qualifiedTable
+                        + " WHERE "
+                        + d.quote(c.column().name())
+                        + " IS NOT NULL"
+                        + (condition == null ? "" : " AND " + condition);
+        TransactionTemplate batch = new TransactionTemplate(tx.getTransactionManager());
+        batch.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        JdbcTemplate reader = new JdbcTemplate(jdbc.getDataSource());
+        reader.setFetchSize(UNLINK_BATCH);
+        List<Long> found = new ArrayList<>();
+        // The transaction around the query is what makes PostgreSQL stream it
+        tx.executeWithoutResult(
+                status ->
+                        stream(
+                                reader,
+                                oids,
+                                oid -> {
+                                    found.add(oid);
+                                    if (found.size() == UNLINK_BATCH) {
+                                        batch.executeWithoutResult(s -> unlink(jdbc, found));
+                                        found.clear();
+                                    }
+                                }));
+        if (!found.isEmpty()) {
+            batch.executeWithoutResult(s -> unlink(jdbc, found));
+        }
+    }
+
+    @SuppressFBWarnings(
+            value = "SQL_INJECTION_SPRING_JDBC",
+            justification =
+                    "Table and column names come from the database's own metadata, quoted by"
+                            + " Dialect.quote and Dialect.qualify; the condition holds only the tool's own filters and numbers. No row text or"
+                            + " command-line text enters the SQL.")
+    private static void stream(JdbcTemplate reader, String oids, LongConsumer each) {
+        reader.query(oids, (RowCallbackHandler) rs -> each.accept(rs.getLong(1)));
+    }
+
+    /** Objects that no longer exist are passed over, so a clearing that stopped can go on. */
+    private static void unlink(JdbcTemplate jdbc, List<Long> oids) {
+        jdbc.query(
+                "SELECT lo_unlink(m.oid) FROM pg_largeobject_metadata m WHERE m.oid = ANY"
+                        + " (CAST(string_to_array(?, ',') AS oid[]))",
+                rs -> {},
+                oids.stream().map(String::valueOf).collect(Collectors.joining(",")));
     }
 
     public static long count(JdbcOperations jdbc, String sql) {

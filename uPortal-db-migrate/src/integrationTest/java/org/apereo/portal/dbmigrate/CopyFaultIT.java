@@ -646,6 +646,23 @@ public class CopyFaultIT {
     }
 
     @Test
+    public void clearTargetRemovesMoreLargeObjectsThanOneTransactionCanLock() throws Exception {
+        Assume.assumeTrue("large objects are PostgreSQL's", kind == Kind.POSTGRES);
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            // What a copy of raw events that stopped leaves behind
+            t.execute(
+                    "INSERT INTO up_raw_events (event_id, event_data, \"timestamp\")"
+                            + " SELECT n, CAST(lo_from_bytea(0, 'x') AS text), now()"
+                            + " FROM generate_series(1, 40000) n");
+            ToolRun run = ToolRun.run(s, t, rules(), "--clear-target");
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertEquals(30, count(t, "up_raw_events"));
+            assertEquals(30, count(t, "pg_largeobject_metadata"));
+        }
+    }
+
+    @Test
     public void aStoppedTargetServerFailsTheCopy() throws Exception {
         DbServer server = DbServer.dedicated(kind);
         try (TestDatabase s = source()) {
