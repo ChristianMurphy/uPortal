@@ -4,7 +4,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.plan.ColumnMapping;
 import org.apereo.portal.dbmigrate.plan.MigrationPlan;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
@@ -12,6 +15,7 @@ import org.apereo.portal.dbmigrate.plan.TablePart;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.schema.ForeignKey;
 import org.apereo.portal.dbmigrate.schema.Names;
+import org.apereo.portal.dbmigrate.schema.Table;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -60,9 +64,19 @@ public final class TargetCleaner {
                 }
             }
         }
+        Map<String, TableMapping> truncate = truncatable(plan, reversed);
         Long deleted =
                 tx.execute(
                         status -> {
+                            long n = 0;
+                            if (!truncate.isEmpty()) {
+                                List<String> names = new ArrayList<>();
+                                for (TableMapping m : truncate.values()) {
+                                    names.add(d.qualify(m.target().name()));
+                                    n += Math.max(0, m.targetRows());
+                                }
+                                target.execute("TRUNCATE TABLE " + String.join(", ", names));
+                            }
                             // Self-references and cycles first, or MySQL refuses row by row
                             for (TableMapping m : plan.tables()) {
                                 for (ForeignKey fk : m.deferredForeignKeys()) {
@@ -80,8 +94,10 @@ public final class TargetCleaner {
                                                     + String.join(", ", sets));
                                 }
                             }
-                            long n = 0;
                             for (TablePart p : reversed) {
+                                if (truncate.containsKey(p.table().target().key())) {
+                                    continue;
+                                }
                                 String condition = p.targetCondition(d);
                                 n +=
                                         target.update(
@@ -94,5 +110,44 @@ public final class TargetCleaner {
                             return n;
                         });
         return deleted == null ? 0 : deleted;
+    }
+
+    /**
+     * The tables to empty with one TRUNCATE, by target table key. A DELETE makes PostgreSQL look up
+     * each row in every table that references it, which reads that whole table when the foreign key
+     * has no index (UP_PERSON_ATTR), and leaves dead rows that slow the copy down. TRUNCATE names
+     * every table that references one of its tables, so a table that another one outside the copy
+     * references isn't among them. The other vendors have no TRUNCATE like it.
+     */
+    private static Map<String, TableMapping> truncatable(
+            MigrationPlan plan, List<TablePart> parts) {
+        Map<String, TableMapping> out = new TreeMap<>();
+        if (plan.target().vendor() != Vendor.POSTGRESQL || parts.isEmpty()) {
+            return out;
+        }
+        Dialect d = plan.target().dialect();
+        for (TablePart p : parts) {
+            if (p.targetCondition(d) == null) {
+                out.put(p.table().target().key(), p.table());
+            }
+        }
+        for (TableMapping m : plan.tables()) {
+            if (m.targetRows() == 0) {
+                out.put(m.target().key(), m);
+            }
+        }
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            for (Table t : plan.target().tables()) {
+                if (out.containsKey(t.key())) {
+                    continue;
+                }
+                for (ForeignKey fk : t.foreignKeys()) {
+                    changed |= out.remove(Names.key(fk.referencedTable())) != null;
+                }
+            }
+        }
+        return out;
     }
 }
