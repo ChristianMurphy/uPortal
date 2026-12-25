@@ -146,9 +146,12 @@ public class FileSystemGroupServiceTest {
         Files.write(file.toPath(), Arrays.asList(lines), UTF_8);
     }
 
-    /** The local key of a group file directly under the person type directory. */
+    /**
+     * The local key of a group file under the person type directory. On Windows, it has
+     * backslashes.
+     */
     private static String relKey(String name) {
-        return (IPERSON_TYPE + "/" + name).replace('.', '$');
+        return (IPERSON_TYPE + "/" + name).replace('.', '$').replace('/', File.separatorChar);
     }
 
     /**
