@@ -153,11 +153,11 @@ fragmentDefinitionDao.getAllFragments()   - FragmentDefinition{description="The 
 fragmentDefinitionDao.getAllFragments()   - FragmentDefinition{description="The Welcome fragment", evaluators=[], name="Welcome", ownerID="fragment-welcome", precedence=8E+1}
 fragmentDefinitionDao.getFragmentDefinition("Academics") -> FragmentDefinition{description="The Academics fragment", evaluators=[], name="Academics", ownerID="fragment-academics", precedence=20.5}
 fragmentDefinitionDao.getFragmentDefinitionByOwner("admin-lo") -> FragmentDefinition{description="The Admin fragment", evaluators=[], name="Admin", ownerID="admin-lo", precedence=1E+2}
-localAccountDao.getPerson("alice") -> LocalAccountPersonImpl{attributes=[LocalAccountPersonAttributeImpl{name="givenName", values=size 1}, LocalAccountPersonAttributeImpl{name="mail", values=size 2}, LocalAccountPersonAttributeImpl{name="mail", values=size 2}, LocalAccountPersonAttributeImpl{name="nickname", values=size 1}], lastPasswordChange=null, name="alice", password=null}
+localAccountDao.getPerson("alice") -> LocalAccountPersonImpl{attributes=[LocalAccountPersonAttributeImpl{name="givenName", values=size 1}, LocalAccountPersonAttributeImpl{name="mail", values=size 2}, LocalAccountPersonAttributeImpl{name="nickname", values=size 1}], lastPasswordChange=null, name="alice", password=null}
 localAccountDao.getPerson("ALICE") -> null
 localAccountDao.getAllAccounts() -> ArrayList of 3
 localAccountDao.getAllAccounts()   - LocalAccountPersonImpl{attributes=[LocalAccountPersonAttributeImpl{name="givenName", values=size 1}, LocalAccountPersonAttributeImpl{name="mail", values=size 1}], lastPasswordChange=null, name="bob", password=null}
-localAccountDao.getAllAccounts()   - LocalAccountPersonImpl{attributes=[LocalAccountPersonAttributeImpl{name="givenName", values=size 1}, LocalAccountPersonAttributeImpl{name="mail", values=size 2}, LocalAccountPersonAttributeImpl{name="mail", values=size 2}, LocalAccountPersonAttributeImpl{name="nickname", values=size 1}], lastPasswordChange=null, name="alice", password=null}
+localAccountDao.getAllAccounts()   - LocalAccountPersonImpl{attributes=[LocalAccountPersonAttributeImpl{name="givenName", values=size 1}, LocalAccountPersonAttributeImpl{name="mail", values=size 2}, LocalAccountPersonAttributeImpl{name="nickname", values=size 1}], lastPasswordChange=null, name="alice", password=null}
 localAccountDao.getAllAccounts()   - LocalAccountPersonImpl{attributes=[], lastPasswordChange=null, name="nobody", password=null}
 localAccountDao.getCurrentAttributeNames() -> LinkedHashSet of 3
 localAccountDao.getCurrentAttributeNames()   - "givenName"

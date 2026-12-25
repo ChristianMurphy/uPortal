@@ -21,6 +21,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -80,6 +81,30 @@ public class JpaLocalAccountDaoImplTest extends BasePortalJpaDaoTest {
         }
         // Not "zoe.lee", which is the same name to MariaDB and MySQL, in their unique keys too
         assertFalse(this.execute(() -> localAccountDao.existsIgnoringCase("zo.lee")));
+    }
+
+    /** Reading the values in the same query would add the attribute once for each value. */
+    @Test
+    public void anAttributeWithSeveralValuesCanBeRemoved() {
+        this.execute(
+                () -> {
+                    final ILocalAccountPerson person = localAccountDao.createPerson("several");
+                    person.setAttribute("phone", "1", "2", "3");
+                    person.setAttribute("givenName", "Several");
+                    return localAccountDao.updateAccount(person);
+                });
+
+        this.executeInTransaction(
+                () -> {
+                    final ILocalAccountPerson person = localAccountDao.getPerson("several");
+                    assertEquals(Arrays.asList("1", "2", "3"), person.getAttributeValues("phone"));
+                    person.removeAttribute("phone");
+                    return localAccountDao.updateAccount(person);
+                });
+
+        assertEquals(
+                Collections.singletonMap("givenName", Arrays.asList("Several")),
+                this.execute(() -> localAccountDao.getPerson("several").getAttributes()));
     }
 
     @Test
