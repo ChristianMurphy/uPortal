@@ -3369,6 +3369,7 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I831 | Groups | The group store kept the groups of a person for a while, and a sign-in didn't clear them, so a change in the database could show only later. | **Fixed** in landing 48. |
 | MOD-I832 | Groups | With 21,500 groups, the first page of a student took about 20 s, because the portal read all groups below each audience. | **Fixed** in landing 48: it reads the groups above the person, and the page takes less than 2 s. UPGRADING lists the answers that change for groups from Grouper, from files and in a database that ignores case. |
 | MOD-I833 | Tenants | Adding a tenant failed with the data of uPortal-start. The files for a new tenant asked for a group and portlets that the data doesn't have, and CI never added a tenant. | **Fixed** in landing 48: the files need only `data/base`, and a test checks the names. CI now adds a tenant. |
+| MOD-I834 | Sign-in | On MariaDB, MySQL and SQL Server, a user who typed the name of a local account in another case was sent back to the sign-in page, although the password was right. The database finds the account, and then two sources named the person differently. uPortal 5.17 has the same fault. | **Fixed** in landing 48 for the local sign-in: the session has the name of the account. Open: with `REMOTE_USER` in another case the sign-in still fails, and a sign-in through CAS in another case has no test. |
 
 ## Open questions
 
