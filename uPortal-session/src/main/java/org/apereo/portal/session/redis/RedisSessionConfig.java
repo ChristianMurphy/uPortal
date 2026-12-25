@@ -30,6 +30,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisSentinelConfiguration;
 import org.springframework.data.redis.connection.jedis.JedisConnectionFactory;
 import org.springframework.session.data.redis.RedisOperationsSessionRepository;
+import org.springframework.session.data.redis.config.ConfigureRedisAction;
 import org.springframework.session.data.redis.config.annotation.web.http.EnableRedisHttpSession;
 
 @Configuration
@@ -67,6 +68,9 @@ public class RedisSessionConfig {
     @Value("${org.apereo.portal.session.redis.timeout:#{null}}")
     private Integer redisTimeout;
 
+    @Value("${org.apereo.portal.session.redis.skipconfigcommand:false}")
+    private boolean redisSkipConfigCommand;
+
     /**
      * The session filter takes this one, because it is the primary bean of its type. Declared as a
      * {@code SessionRepository<?>}, Spring wouldn't match it to the type that the filter asks for.
@@ -93,6 +97,14 @@ public class RedisSessionConfig {
         }
         this.setAdditionalProperties(result);
         return result;
+    }
+
+    /** Spring Session takes this one instead of its own, which only sends CONFIG. */
+    @Bean
+    public ConfigureRedisAction configureRedisAction() {
+        return this.redisSkipConfigCommand
+                ? KeyspaceNotifications.skipped()
+                : new KeyspaceNotifications();
     }
 
     private JedisConnectionFactory createBaseClusterConnectionFactory() {
