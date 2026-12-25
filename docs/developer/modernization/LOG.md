@@ -3331,6 +3331,7 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I805 | Tomcat | The response wrappers of Spring Session 3.5, Spring Security 6.5 and Spring Web 6.2 override only `sendRedirect(String)`. A call of the forms that Servlet 6.1 added goes past them. | Open until Spring 7. uPortal calls only the old form, and new code does the same. |
 | MOD-I806 | Layout | After "Reset My Layout", a user with two profiles has two separate layouts. A tab added in one doesn't show in the other. The spec "resets the layout for every profile of the user" fails on a database where it ran before. | Open. Tomcat 10.1 and 11 give the same result. |
 | MOD-I807 | Groups | When a person is removed from a Grouper group, an open session could still open the group's portlet by its address for 182 to 363 s in two runs with the default caches. | **Kept**: the caches decide this. After a new sign-in of the person it ends at once, in older sessions too. A nightly test in uPortal-start shows that it ends. |
+| MOD-I808 | Tomcat | On Tomcat 11, the page for a 500 lost its charset. When a controller throws, Spring clears the content type, and the charset goes with it since Servlet 6.1. The comparison with 5.17 (HTTP replay) found it. | **Fixed** in landing 46: `web.xml` gives `.html` files the type `text/html;charset=UTF-8`. The comparison no longer counts the order of the attributes of a cookie, nor how a cookie is deleted. An empty 403 of the permission groups API has no content type now. |
 
 ## Open questions
 
