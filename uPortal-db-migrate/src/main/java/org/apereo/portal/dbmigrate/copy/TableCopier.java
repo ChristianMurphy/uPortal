@@ -8,6 +8,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
+import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.plan.ColumnMapping;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
 import org.apereo.portal.dbmigrate.plan.TablePart;
@@ -222,10 +223,16 @@ public final class TableCopier {
             }
         }
         JdbcTemplate jdbc = new JdbcTemplate(target);
-        if (skipForeignKeys) {
+        if (targetDialect.vendor() == Vendor.POSTGRESQL) {
+            ItemWriter<Object[]> load =
+                    PostgresCopyWriter.supports(m)
+                            ? new PostgresCopyWriter(m, targetDialect, jdbc, insert)
+                            : insert;
             return chunk -> {
-                PostgresForeignKeys.skip(jdbc);
-                insert.write(chunk);
+                if (skipForeignKeys) {
+                    PostgresForeignKeys.skip(jdbc);
+                }
+                load.write(chunk);
             };
         }
         if (on == null) {
