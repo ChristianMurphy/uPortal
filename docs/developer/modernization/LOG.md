@@ -3341,6 +3341,8 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I815 | Layout | Reading a layout attribute that a node doesn't have added an unsaved node to the user's preferences. With `hibernate.cache.query_cache_layout=auto`, the next page of that session ended with an error 500. The first staging run of landing 47 found it. | **Fixed** in landing 47. |
 | MOD-I816 | Import and export | On Windows, the permissions of a group with a colon in its key, such as a Grouper group, couldn't be exported. | **Fixed** in landing 47. |
 | MOD-I817 | Test | The G-index job did not report that every fourth sign-in of its workload failed. | **Fixed** in landing 47: the limit holds for each step of a visit. |
+| MOD-I818 | Persistence | A cached collection could keep an element that another request had just removed. After a portlet parameter was deleted, the list of all portlets failed until the cache entry expired, up to 6 hours later. The full browser suite showed it once. | **Fixed** in landing 47: the 18 cached collections with `NONSTRICT_READ_WRITE` use `READ_WRITE`, and `CachedCollectionRaceTest` runs the race for each cached collection. See `notes/cache-races.md` for the cases that are left. |
+| MOD-I819 | Persistence | A portal cookie with portlet cookies could be read from the cache only, so the cookies of portlets were lost for a returning browser after a restart. | **Fixed** in landing 47: a new portal cookie starts with version 0. |
 
 ## Open questions
 
