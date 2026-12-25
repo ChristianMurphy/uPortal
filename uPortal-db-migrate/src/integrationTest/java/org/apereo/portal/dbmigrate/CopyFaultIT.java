@@ -650,9 +650,33 @@ public class CopyFaultIT {
             assertEquals(5, resumed.table("UP_THING_TYPE").keptRows);
             assertEquals(ALL_COUNTERS, resumed.table("UP_SEQUENCE").copiedRows);
             // ... and with --clear-target starts over
-            ToolRun clean = ToolRun.run(s, t, rules(), "--clear-target");
+            ToolRun clean =
+                    ToolRun.run(s, t, rules(), "--clear-target", "--discard-target-changes");
             assertEquals(clean.toString(), DbMigrate.OK, clean.status);
             assertEquals(ALL_COUNTERS, count(t, "UP_SEQUENCE"));
+        }
+    }
+
+    @Test
+    public void aFinishedCopyIsKeptAndCanBeASource() throws Exception {
+        try (TestDatabase s = source();
+                TestDatabase t = target();
+                TestDatabase next = DbServer.shared(Kind.HSQLDB).create("fnext")) {
+            assertEquals(DbMigrate.OK, ToolRun.run(s, t, rules()).status);
+            t.execute("UPDATE UP_THING SET TITLE = 'changed' WHERE THING_ID = 9");
+            for (String how : new String[] {"--resume", "--clear-target"}) {
+                ToolRun again = ToolRun.run(s, t, rules(), how);
+                assertEquals(again.toString(), DbMigrate.PLAN_ERROR, again.status);
+                assertTrue(again.output, again.output.contains("has finished"));
+                assertEquals(1, count(t, "UP_THING WHERE TITLE = 'changed'"));
+            }
+            try (Connection c = next.connect()) {
+                Fixture.createSchema(c, Vendor.HSQLDB);
+            }
+            ToolRun copy = ToolRun.run(t, next, rules());
+            assertEquals(copy.toString(), DbMigrate.OK, copy.status);
+            assertEquals(1, count(next, "UP_THING WHERE TITLE = 'changed'"));
+            assertEquals("its own record", 1, count(next, "UP_DB_MIGRATE"));
         }
     }
 
@@ -681,6 +705,7 @@ public class CopyFaultIT {
             try (TestDatabase s = source();
                     TestDatabase t = target()) {
                 assertEquals(DbMigrate.OK, ToolRun.run(s, t, rules()).status);
+                t.execute("UPDATE UP_DB_MIGRATE SET FINISHED_AT = NULL");
                 // --clear-target unlinks the objects in batches first, and was killed there
                 t.execute(
                         "SELECT lo_unlink(CAST(event_data AS oid)) FROM up_raw_events"
@@ -701,13 +726,13 @@ public class CopyFaultIT {
                 TestDatabase t = target()) {
             assertEquals(DbMigrate.OK, ToolRun.run(s, t, rules()).status);
             long before = t.scalar(files);
-            ToolRun run = ToolRun.run(s, t, rules(), "--clear-target");
+            ToolRun run = ToolRun.run(s, t, rules(), "--clear-target", "--discard-target-changes");
             assertEquals(run.toString(), DbMigrate.OK, run.status);
             assertNotEquals("a large table would take hours row by row", before, t.scalar(files));
             assertEquals(57, run.report.clearedRows);
             // A site's own table, which the copy leaves alone
             t.execute("CREATE TABLE my_things (thing_id bigint REFERENCES up_thing)");
-            run = ToolRun.run(s, t, rules(), "--clear-target");
+            run = ToolRun.run(s, t, rules(), "--clear-target", "--discard-target-changes");
             assertEquals(run.toString(), DbMigrate.OK, run.status);
             assertEquals(57, run.report.clearedRows);
         }
@@ -762,7 +787,13 @@ public class CopyFaultIT {
             }
             ToolRun recent = ToolRun.run(s, t, rules(), "--raw-events", "recent");
             assertEquals(recent.toString(), DbMigrate.OK, recent.status);
-            assertTrue(recent.output, recent.output.contains("--raw-events-before " + before));
+            assertEquals(
+                    1,
+                    t.scalar(
+                            "SELECT COUNT(*) FROM UP_DB_MIGRATE WHERE FINISHED_AT IS NOT NULL AND"
+                                    + " RAW_EVENTS_FROM = '"
+                                    + before
+                                    + "'"));
             assertEquals(13, count(t, "UP_RAW_EVENTS"));
             assertEquals(0, t.scalar("SELECT COUNT(*) FROM UP_RAW_EVENTS WHERE EVENT_ID = 2001"));
 
@@ -792,8 +823,6 @@ public class CopyFaultIT {
                                 rules(),
                                 "--raw-events",
                                 "older",
-                                "--raw-events-before",
-                                before,
                                 "--part-rows",
                                 "6",
                                 options[0]);
@@ -894,7 +923,8 @@ public class CopyFaultIT {
             } else {
                 assertFailedClosed(run);
             }
-            ToolRun clean = ToolRun.run(s, t, rules(), "--clear-target");
+            ToolRun clean =
+                    ToolRun.run(s, t, rules(), "--clear-target", "--discard-target-changes");
             assertEquals(clean.toString(), DbMigrate.OK, clean.status);
         }
     }
@@ -1065,6 +1095,7 @@ public class CopyFaultIT {
             assertNotEquals(output, 0, process.get().exitValue());
             assertFalse(output, output.contains("SUCCESS"));
             assertFalse(output, output.contains("Verified"));
+            assertEquals(1, count(t, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
             ToolRun clean =
                     ToolRun.run(
                             concat(

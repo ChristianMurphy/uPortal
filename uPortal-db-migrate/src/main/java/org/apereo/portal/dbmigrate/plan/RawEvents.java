@@ -35,7 +35,7 @@ import org.springframework.jdbc.core.JdbcOperations;
  * <p>The aggregator reads the events from the date of the last one it counted on, and nothing in
  * the portal reads the ones before it. The first run copies the events from that date on, with
  * everything else, while both portals are off. The second one copies the rest while 6.0 runs. It
- * has to be given the date that the first one printed: had the 5.17 portal run in between, its
+ * uses the date that the first one recorded in the target: had the 5.17 portal run in between, its
  * aggregator would have moved the date, and the second run would delete and replace events of 6.0.
  */
 public final class RawEvents {
@@ -59,10 +59,11 @@ public final class RawEvents {
     /**
      * Limits the raw events of the plan; the filters apply to every later read and count.
      *
-     * @param before for {@link Selection#OLDER}, the date the first run printed
+     * @param before for {@link Selection#OLDER}, the date where the first run split them
      * @param now the time in UTC
+     * @return the date where this run splits them; null when it copies them all
      */
-    public static void select(
+    public static LocalDateTime select(
             MigrationPlan plan,
             Selection which,
             LocalDateTime before,
@@ -71,11 +72,11 @@ public final class RawEvents {
             JdbcOperations target) {
         TableMapping m = plan.table(TABLE);
         if (which == Selection.ALL) {
-            return;
+            return null;
         }
         if (m == null) {
             plan.error("--raw-events needs " + TABLE + ", which this run doesn't copy");
-            return;
+            return null;
         }
         // Whole seconds, because a target column may not keep the fraction
         LocalDateTime counted = lastEventDate(plan.source(), "AGGREGATION", source);
@@ -83,34 +84,33 @@ public final class RawEvents {
         if (which == Selection.RECENT) {
             if (from == null) {
                 plan.warn("The source has no aggregated events, so all raw events are copied");
-                return;
+                return null;
             }
             m.sourceFilter(sourceTime(plan, m) + " >= " + literal(plan.source(), from));
             plan.warn(
                     "Raw events before "
                             + LITERAL.format(from)
                             + " (UTC) are still only in the source; once the portal runs on the"
-                            + " target, copy them with --raw-events older --raw-events-before "
-                            + from.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-            return;
+                            + " target, copy them with --raw-events older");
+            return from;
         }
         // The portal is running: its generators move on their own
         plan.generators().clear();
         plan.identityColumns().clear();
         if (from == null) {
             plan.error("The source has no aggregated events; --raw-events recent copied all");
-            return;
+            return null;
         }
         if (!from.equals(before)) {
-            // Without the source's date: pasted here, it would let the run replace events of 6.0
+            // Without the source's date: given as --raw-events-before, it would let the run replace
+            // events of 6.0
             plan.error(
-                    "--raw-events-before "
+                    "The first copy has the raw events from "
                             + LITERAL.format(before)
-                            + " isn't the date up to which the source has counted its events. Give"
-                            + " the date that the run with --raw-events recent printed. If you did,"
-                            + " the source's portal has run again since then, and the older events"
-                            + " can't be copied safely any more");
-            return;
+                            + " on, and that isn't the date up to which the source has counted its"
+                            + " events. If the date is right, the source's portal has run again"
+                            + " since then, and the older events can't be copied safely any more");
+            return null;
         }
         String sourceRange = sourceTime(plan, m) + " < " + literal(plan.source(), from);
         String targetRange = targetTime(plan, m) + " < " + literal(plan.target(), from);
@@ -127,6 +127,7 @@ public final class RawEvents {
         }
         m.sourceFilter(sourceRange);
         m.targetFilter(targetRange);
+        return from;
     }
 
     /**

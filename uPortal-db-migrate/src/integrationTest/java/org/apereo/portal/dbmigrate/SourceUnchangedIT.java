@@ -15,6 +15,7 @@
 package org.apereo.portal.dbmigrate;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
 import java.nio.charset.StandardCharsets;
@@ -95,6 +96,7 @@ public class SourceUnchangedIT {
                         ToolRun.run(reader, target, Fixture.RULES, options.toArray(new String[0]));
                 assertEquals(run.toString(), DbMigrate.OK, run.status);
                 assertEquals("source after " + options, before, contents(source));
+                assertNull("the tool's own table", schema(source).recordTable());
             }
             assertEquals(30, target.scalar("SELECT COUNT(*) FROM UP_RAW_EVENTS"));
         }

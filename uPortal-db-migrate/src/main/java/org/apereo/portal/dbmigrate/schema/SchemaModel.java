@@ -24,12 +24,16 @@ import org.apereo.portal.dbmigrate.Vendor;
 /** The tables and sequences of one schema, looked up case-insensitively. */
 public final class SchemaModel {
 
+    /** This tool's own table in a target. It isn't one of {@link #tables()}. */
+    public static final String RECORD_TABLE = "UP_DB_MIGRATE";
+
     private final Dialect dialect;
     private final String productName;
     private final String productVersion;
     private final String driver;
     private final TreeMap<String, Table> tables = new TreeMap<>();
     private final Set<String> sequences = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private String recordTable;
 
     public SchemaModel(Dialect dialect, String productName, String productVersion, String driver) {
         this.dialect = dialect;
@@ -56,6 +60,15 @@ public final class SchemaModel {
 
     public String driver() {
         return driver;
+    }
+
+    /** {@link #RECORD_TABLE} as the database spells it; null when the schema has none. */
+    public String recordTable() {
+        return recordTable;
+    }
+
+    void recordTable(String name) {
+        this.recordTable = name;
     }
 
     public SchemaModel addTable(Table t) {

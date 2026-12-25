@@ -15,6 +15,7 @@
 package org.apereo.portal.dbmigrate;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -190,10 +191,80 @@ public class HsqldbCopyTest {
 
     @Test
     public void refusesANonEmptyTargetUnlessCleared() throws Exception {
-        assertEquals(0, run());
+        try (Statement st = target.createStatement()) {
+            st.execute("INSERT INTO UP_THING_TYPE VALUES (77, 'dataInit', TRUE)");
+        }
         assertEquals(2, run());
+        assertTrue(output, output.contains("pass --clear-target"));
         assertEquals(0, run("--clear-target"));
         assertEquals(20, count(target, "UP_THING"));
+        assertEquals(5, count(target, "UP_THING_TYPE"));
+    }
+
+    /** Makes a finished copy look like one that stopped before its end. */
+    private void stoppedBeforeItsEnd() throws Exception {
+        try (Statement st = target.createStatement()) {
+            assertEquals(1, st.executeUpdate("UPDATE UP_DB_MIGRATE SET FINISHED_AT = NULL"));
+        }
+    }
+
+    @Test
+    public void aFinishedCopyIsNotRepeatedWithoutAFlag() throws Exception {
+        assertEquals(0, run());
+        try (Statement st = target.createStatement()) {
+            st.execute("UPDATE UP_THING SET TITLE = 'changed in 6.0' WHERE THING_ID = 9");
+        }
+        for (String[] how :
+                new String[][] {
+                    {},
+                    {"--resume"},
+                    {"--clear-target"},
+                    {"--clear-target", "--dry-run"},
+                    {"--clear-target", "--include", "UP_THING*"}
+                }) {
+            assertEquals(2, run(how));
+            assertTrue(output, output.contains("The copy into this target has finished"));
+            assertFalse("a flag that would not help", output.contains("pass --clear-target"));
+            assertEquals(1, count(target, "UP_THING WHERE TITLE = 'changed in 6.0'"));
+        }
+        assertEquals("only looks", 0, run("--dry-run"));
+        assertEquals(0, run("--clear-target", "--discard-target-changes"));
+        assertEquals(0, count(target, "UP_THING WHERE TITLE = 'changed in 6.0'"));
+        assertEquals("finished again", 2, run("--resume"));
+    }
+
+    @Test
+    public void onlyACopyThatPassedEveryCheckCountsAsFinished() throws Exception {
+        try (Statement st = target.createStatement()) {
+            // A constraint the plan can't check: the copy stops at it
+            st.execute("ALTER TABLE UP_RAW_EVENTS ADD CONSTRAINT CK_FAULT CHECK (EVENT_ID < 1030)");
+            assertEquals(1, run());
+            assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
+            st.execute("ALTER TABLE UP_RAW_EVENTS DROP CONSTRAINT CK_FAULT");
+            // Copied, but the verification fails: a resumed run keeps the part as it is
+            st.execute("UPDATE UP_RAW_EVENTS SET EVENT_DATA = '{}' WHERE EVENT_ID = 1010");
+        }
+        assertEquals(1, run("--resume", "--part-rows", "4"));
+        assertTrue(output, output.contains("MISMATCH"));
+        assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
+        assertEquals(0, run("--clear-target"));
+        assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NOT NULL"));
+    }
+
+    @Test
+    public void aMigratedDatabaseIsASourceWithoutTheToolsTable() throws Exception {
+        assertEquals(0, run());
+        String url = targetUrl + "_next";
+        try (Connection next = DriverManager.getConnection(url, "SA", "")) {
+            Fixture.createSchema(next, Vendor.HSQLDB);
+            assertEquals(0, run("--source-url", targetUrl, "--target-url", url));
+            assertEquals(20, count(next, "UP_THING"));
+            assertFalse(output, output.contains("UP_DB_MIGRATE"));
+            assertEquals("its own record", 1, count(next, "UP_DB_MIGRATE"));
+            try (Statement st = next.createStatement()) {
+                st.execute("SHUTDOWN");
+            }
+        }
     }
 
     @Test
@@ -306,6 +377,7 @@ public class HsqldbCopyTest {
     @Test
     public void resumeClearsAPartThatWasCutOffAndRowsOfDataInit() throws Exception {
         assertEquals(0, run());
+        stoppedBeforeItsEnd();
         try (Statement st = target.createStatement()) {
             st.execute("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID IN (1011, 1012)");
             // As many rows as the source has, but not its rows. UP_THING references them, so it is
@@ -323,7 +395,8 @@ public class HsqldbCopyTest {
     @Test
     public void resumeLoadsTheForeignKeysOfASecondPassThatWasCutOff() throws Exception {
         for (String partRows : new String[] {"100", "4"}) {
-            assertEquals(0, run("--clear-target"));
+            assertEquals(0, run("--clear-target", "--discard-target-changes"));
+            stoppedBeforeItsEnd();
             try (Statement st = target.createStatement()) {
                 st.execute("UPDATE UP_THING SET PARENT_ID = NULL WHERE THING_ID IN (3, 4)");
             }
@@ -335,6 +408,7 @@ public class HsqldbCopyTest {
     @Test
     public void resumeSetsTheSelfReferencesOfTheKeptPartsAgain() throws Exception {
         assertEquals(0, run());
+        stoppedBeforeItsEnd();
         try (Statement st = target.createStatement()) {
             // 9 to 12 are a part. Clearing it first removes every self-reference of the table
             st.execute("UPDATE UP_THING SET PARENT_ID = NULL WHERE PARENT_ID = 12");
@@ -357,6 +431,7 @@ public class HsqldbCopyTest {
     @Test
     public void resumeReportsAKeptPartWithOtherContent() throws Exception {
         assertEquals(0, run());
+        stoppedBeforeItsEnd();
         try (Statement st = target.createStatement()) {
             st.execute("UPDATE UP_RAW_EVENTS SET EVENT_DATA = '{}' WHERE EVENT_ID = 1010");
         }
