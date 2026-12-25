@@ -15,8 +15,11 @@
 package org.apereo.portal.groups.smartldap;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
+import java.util.function.Predicate;
 import org.junit.Test;
 
 public class DnSpellingTest {
@@ -53,5 +56,22 @@ public class DnSpellingTest {
         assertEquals("Staff", DnSpelling.normalize("Staff"));
         assertEquals("uportal:apps:Staff", DnSpelling.normalize("uportal:apps:Staff"));
         assertEquals("a=b,Staff", DnSpelling.normalize("a=b,Staff"));
+    }
+
+    @Test
+    public void aDnIsFoundInAnotherInAnySpelling() {
+        final Predicate<String> isInOther =
+                DnSpelling.contains("ou=Other  Groups,dc=example,dc=edu");
+        assertTrue(isInOther.test("cn=a,ou=Other  Groups,dc=example,dc=edu"));
+        assertTrue(isInOther.test("CN=A, OU=other groups, DC=Example, DC=edu"));
+        assertTrue(isInOther.test("cn=a,ou=\\4fther Groups,dc=example,dc=edu"));
+        assertFalse(isInOther.test("cn=a,ou=people,dc=example,dc=edu"));
+        assertFalse(isInOther.test("cn=other groups,ou=people,dc=example,dc=edu"));
+        assertFalse(isInOther.test("alice"));
+
+        // relative to the base of the connection, and a name with no word at the start
+        assertTrue(DnSpelling.contains("OU=groups").test("cn=a,ou=Groups,dc=example,dc=edu"));
+        assertTrue(DnSpelling.contains("ou=*").test("cn=a,OU=*,dc=example,dc=edu"));
+        assertTrue(DnSpelling.contains("").test("cn=a,dc=example,dc=edu"));
     }
 }

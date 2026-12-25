@@ -19,6 +19,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.naming.InvalidNameException;
 import javax.naming.NamingEnumeration;
@@ -38,7 +41,24 @@ import org.apache.commons.lang3.StringUtils;
         justification = "The DN is only compared with others, and no search uses it")
 final class DnSpelling {
 
+    private static final Pattern FIRST_WORD = Pattern.compile("^[^=]+= *([\\p{L}\\p{N}]+)");
+
     private DnSpelling() {}
+
+    /**
+     * Whether a DN has the other one in it, in any spelling. Most members of a group are somewhere
+     * else, and parsing the DN of each takes long, so the first word of the base sorts them out. A
+     * backslash can hide that word.
+     */
+    static Predicate<String> contains(String baseDn) {
+        final String base = normalize(baseDn);
+        final Matcher firstWord = FIRST_WORD.matcher(base);
+        final String word = firstWord.find() ? firstWord.group(1) : "";
+        return dn ->
+                dn.contains(baseDn)
+                        || (dn.indexOf('\\') >= 0 || StringUtils.containsIgnoreCase(dn, word))
+                                && normalize(dn).contains(base);
+    }
 
     /** One spelling for the DN, or the value as it is when it isn't a DN. */
     static String normalize(String value) {

@@ -16,6 +16,7 @@ package org.apereo.portal.groups.smartldap;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -41,6 +42,8 @@ import com.unboundid.ldap.sdk.Attribute;
 import com.unboundid.ldap.sdk.Control;
 import com.unboundid.ldap.sdk.Entry;
 import com.unboundid.ldap.sdk.LDAPException;
+import com.unboundid.ldap.sdk.Modification;
+import com.unboundid.ldap.sdk.ModificationType;
 import com.unboundid.ldap.sdk.ResultCode;
 import com.unboundid.ldap.sdk.SearchRequest;
 import com.unboundid.ldap.sdk.SearchResultEntry;
@@ -116,6 +119,7 @@ public class SmartLdapGroupStoreTest {
     private volatile boolean restIsMissing;
     private volatile boolean pagesAreUnknown;
     private volatile int entriesUntilDisconnect;
+    private volatile int searches;
     private GenericApplicationContext context;
     private MockedStatic<ApplicationContextLocator> applicationContext;
     private MockedStatic<EntityTypesLocator> entityTypes;
@@ -830,6 +834,85 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void memberGroupsAreReadWithAnotherSpellingOfTheDn() throws Exception {
+        final String child = "cn=child,ou=other,dc=example,dc=edu";
+        final SmartLdapGroupStore store =
+                store(group("parent", "CN=Child, OU=Other, DC=example, DC=edu"));
+        directory.add("dn: ou=other,dc=example,dc=edu", "objectClass: organizationalUnit");
+        final Entry entry = group("child");
+        entry.setDN(child);
+        entry.setAttribute("groupKey", child);
+        entry.addAttribute("memberOf", key("parent"));
+        directory.add(entry);
+        store.setResolveMemberGroups(true);
+        store.setResolveDn("ou=other,dc=example,dc=edu");
+
+        build(store);
+
+        assertEquals(Collections.singleton(child), memberKeys(store, "parent"));
+    }
+
+    @Test
+    public void memberGroupsThatWereReadAreNotAskedForAgain() throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("a"), group("z", "CN=A, OU=Groups, DC=example, DC=edu"));
+        final LdapRecord a = record(store.find(key("a")));
+        final LdapRecord z = record(store.find(key("z")), "CN=A, OU=Groups, DC=example, DC=edu");
+
+        assertFalse(
+                store.hasUndiscoveredChildrenWithinDn(
+                        z, "OU=groups,DC=example,DC=edu", new HashSet<>(Arrays.asList(a, z))));
+        assertTrue(
+                store.hasUndiscoveredChildrenWithinDn(
+                        z, "OU=groups,DC=example,DC=edu", Collections.singleton(z)));
+        assertTrue(
+                store.detectAndEliminateGroupReferences(z, Collections.singletonList(key("a")))
+                        .getKeysOfChildren()
+                        .isEmpty());
+    }
+
+    @Test
+    public void peopleAndMissingMembersUnderTheBaseDontKeepTheSearchGoing() throws Exception {
+        final SmartLdapGroupStore store =
+                store(
+                        group("a", key("b"), personDn("alice"), key("ghost")),
+                        group("b", key("a"), personDn("alice"), key("ghost")));
+        person("alice");
+        for (final String name : Arrays.asList("a", "b")) {
+            directory.modify(
+                    key(name),
+                    new Modification(
+                            ModificationType.ADD, "memberOf", key(name.equals("a") ? "b" : "a")));
+        }
+        store.setResolveMemberGroups(true);
+        store.setResolveDn("dc=example,dc=edu");
+        searches = 0;
+
+        build(store);
+
+        // one for all groups, and at most one for the members of each group
+        assertTrue("searches: " + searches, searches <= 3);
+        assertEquals(Collections.singleton(key("b")), memberKeys(store, "a"));
+    }
+
+    @Test
+    public void thePeopleOfAGroupAreListedAgainAfterARefresh() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff", "alice", "bob"));
+        store.setDisplayPersonMembers(true);
+        for (int i = 0; i < 2; i++) {
+            build(store);
+            final Set<Object> people = new HashSet<>();
+            store.findEntitiesForGroup(store.find(key("staff"))).forEachRemaining(people::add);
+            assertEquals(
+                    new HashSet<>(
+                            Arrays.asList(
+                                    new EntityImpl("alice", IPerson.class),
+                                    new EntityImpl("bob", IPerson.class))),
+                    people);
+        }
+    }
+
+    @Test
     public void aRefreshThatFailsKeepsTheGroupsFromBefore() throws Exception {
         final SmartLdapGroupStore store = store(group("staff"));
         assertNotNull(store.find(key("staff")));
@@ -958,6 +1041,10 @@ public class SmartLdapGroupStoreTest {
         return keys;
     }
 
+    private static LdapRecord record(IEntityGroup group, String... children) {
+        return new LdapRecord(group, Arrays.asList(children));
+    }
+
     private static SimpleAttributesMapper mapper(String keyAttributeName) {
         final SimpleAttributesMapper mapper = new SimpleAttributesMapper();
         mapper.setKeyAttributeName(keyAttributeName);
@@ -1029,6 +1116,7 @@ public class SmartLdapGroupStoreTest {
         @Override
         public void processSearchRequest(InMemoryInterceptedSearchRequest intercepted)
                 throws LDAPException {
+            searches++;
             final SearchRequest request = intercepted.getRequest().duplicate();
             next = 0;
             final List<String> attributes = new ArrayList<>();

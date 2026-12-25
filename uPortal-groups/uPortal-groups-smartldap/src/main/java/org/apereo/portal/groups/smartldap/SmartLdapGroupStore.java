@@ -29,6 +29,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.concurrent.ConcurrentException;
 import org.apache.commons.lang3.concurrent.LazyInitializer;
@@ -265,9 +267,6 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
     public void setDisplayPersonMembers(boolean displayPersonMembers) {
         this.displayPersonMembers = displayPersonMembers;
     }
-
-    private Map<String, IEntity> persons =
-            Collections.synchronizedMap(new HashMap<String, IEntity>());
 
     /*
      * Indexed Collections.
@@ -508,7 +507,7 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             if (list != null) {
                 // should only reach this code if its a SmartLdap managed group...
                 for (String s : list) {
-                    result.add(persons.get(s));
+                    result.add(new EntityImpl(s, IPerson.class));
                 }
             }
         }
@@ -712,8 +711,10 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
 
         List<String> keysOfChildren = record.getKeysOfChildren();
         List<String> filteredChildren = new ArrayList<>();
+        Set<String> dnsOfChain =
+                groupChain.stream().map(DnSpelling::normalize).collect(Collectors.toSet());
         for (String key : keysOfChildren) {
-            if (!groupChain.contains(key)) {
+            if (dnsOfChain.isEmpty() || !dnsOfChain.contains(DnSpelling.normalize(key))) {
                 filteredChildren.add(key);
             } else {
                 // Circular reference detected!
@@ -734,6 +735,7 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             LdapRecord record, String referenceDn, Set<LdapRecord> groupsSet) {
 
         boolean result = false; // default
+        final Predicate<String> isWithinDn = DnSpelling.contains(referenceDn);
 
         for (String childKey : record.getKeysOfChildren()) {
             log.debug(
@@ -741,11 +743,11 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                     childKey,
                     referenceDn,
                     baseGroupDn);
-            if (childKey.contains(referenceDn)) {
+            if (isWithinDn.test(childKey)) {
                 // Make sure the one we found isn't already in the groupsSet;
                 // NOTE!... this test takes advantage of the implementation of
                 // equals() on LdapRecord, which states that 2 records with the
-                // same group key are equal.
+                // same group key, or another spelling of it, are equal.
                 IEntityGroup group = new EntityGroupImpl(childKey, IPerson.class);
                 List<String> list = Collections.emptyList();
                 LdapRecord proxy = new LdapRecord(group, list);
@@ -1074,9 +1076,6 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                     childrenList.add(childGroupKey);
                 } else if (displayPersonMembers) {
                     childrenPersonList.add(childKey);
-                    if (!persons.containsKey(childKey)) {
-                        persons.put(childKey, new EntityImpl(childKey, IPerson.class));
-                    }
                 }
             }
             if (personGroupsFrom == PersonGroupsFrom.MEMBERS) {

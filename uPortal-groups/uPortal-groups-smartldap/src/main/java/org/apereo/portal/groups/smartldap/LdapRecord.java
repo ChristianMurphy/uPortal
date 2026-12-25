@@ -28,6 +28,7 @@ public final class LdapRecord {
     private final IEntityGroup group;
     private final List<String> keysOfChildren;
     private final List<String> members;
+    private final String dn;
 
     /*
      * Public API.
@@ -60,6 +61,7 @@ public final class LdapRecord {
         this.group = group;
         this.keysOfChildren = Collections.unmodifiableList(keysOfChildren);
         this.members = members;
+        this.dn = DnSpelling.normalize(group.getKey());
     }
 
     /** The same group and members, with other children, as after childGroupKeyRegex. */
@@ -69,7 +71,7 @@ public final class LdapRecord {
 
     /**
      * <strong>NOTE</strong> two instances of {@link LdapRecord} are equal if the groups they
-     * contain share the same key.
+     * contain share the same key, or if their keys are spellings of the same DN.
      */
     @Override
     public boolean equals(Object o) {
@@ -78,7 +80,7 @@ public final class LdapRecord {
         }
         LdapRecord lr = (LdapRecord) o;
         // NB:  There is code that relies on this definition of equals()
-        return lr.getGroup().getKey().equals(getGroup().getKey());
+        return lr.dn.equals(dn);
     }
 
     public IEntityGroup getGroup() {
@@ -96,6 +98,6 @@ public final class LdapRecord {
 
     @Override
     public int hashCode() {
-        return getGroup().getKey().hashCode();
+        return dn.hashCode();
     }
 }
