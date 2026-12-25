@@ -406,6 +406,7 @@ Each SmartLDAP group on your list must be there, and its DN must not contain a p
 Copy the text after `dn: ` to your list. If the command ends with
 `Size limit exceeded`, see
 [Check the size limit of your directory first](UPGRADING-6.0.md#check-the-size-limit-of-your-directory-first).
+OpenLDAP counts all pages together, so you must set `size.prtotal` there too.
 If a line starts with `dn:: ` with two colons, the DN has letters outside ASCII and is in Base64. Decode it
 with `echo "the text" | base64 -d`.
 
@@ -536,6 +537,15 @@ Last, sign in as the people whose tabs and groups you wrote down. In `/uPortal/a
 new group in place of each old one. SmartLDAP adds a group named `SmartLdap ROOT`, which is normal. Their
 tabs must be the same. They must be allowed to do the same things as before, but nothing more. Try something
 that an old group had `DENY` for.
+
+**Check these after the first load.** People can be in more groups than before, because SmartLDAP also counts
+the groups that contain their group. A group can also take access away from the people in it:
+
+* if the group, or a group that contains it, has a `DENY`
+* if a PAGS group has a `not-group-member` test for it
+
+Queries 1, 4 and 5 of the [five queries](#find-what-uses-your-old-groups) show whether you have any. If so,
+sign in as a person in each of these groups, and check that they can still do what they should.
 
 ## Where is uPortal.properties?
 

@@ -3464,9 +3464,24 @@ ldapsearch -x -LLL -E pr=500/noprompt -H "$URL" -D "$USER" -W -b "$BASE_GROUP_DN
 
 If it ends with `Size limit exceeded`, raise the limit for the portal's user. In OpenLDAP, a line like this
 does it: `limits dn.exact="cn=portal,dc=example,dc=edu" size=unlimited size.prtotal=unlimited`.
+Without `size.prtotal`, OpenLDAP counts all pages together, and the limit stays.
 
 Your portal can have more groups and members than before. In Active Directory, SmartLDAP now also reads
 the groups after the first 1000, and the members of a group with more than 1500.
+
+Check these after the first load. A person who is in a group for the first time can also lose access:
+
+* if the group, or a group that contains it, has a `DENY`
+* if a PAGS group has a `not-group-member` test for it
+
+These queries show whether you have any:
+
+```sql
+SELECT * FROM UP_PERMISSION WHERE PERMISSION_TYPE = 'DENY';
+SELECT * FROM UP_PAGS_TEST WHERE ATTRIBUTE_NAME = 'not-group-member';
+```
+
+If so, sign in as a person in each of these groups, and check that they can still do what they should.
 
 ### Names of groups in searches and files
 
