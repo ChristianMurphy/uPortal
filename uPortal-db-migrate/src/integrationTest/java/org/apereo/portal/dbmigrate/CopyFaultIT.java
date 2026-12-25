@@ -39,6 +39,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -787,8 +788,127 @@ public class CopyFaultIT {
         }
     }
 
+    /** Starts the tool's JVM and kills it at one point of the run. */
+    interface KillPoint {
+        void startAndKill(TestDatabase t, Callable<Process> start) throws Exception;
+    }
+
+    private static void kill(Process p) throws InterruptedException {
+        p.destroyForcibly(); // SIGKILL: no shutdown hook, no last words
+        assertTrue(p.waitFor(1, TimeUnit.MINUTES));
+    }
+
     @Test
-    public void aKilledJvmLeavesNoSuccessAndARerunRecovers() throws Exception {
+    public void aKilledJvmLeavesNoSuccessAndResumeRecovers() throws Exception {
+        killAndResume(
+                (t, start) -> {
+                    try (Blocker blocker = new Blocker(t)) {
+                        Process p = start.call();
+                        assertTrue("no wait for " + HELD_KEY, waitUntilHeld(t, p::isAlive));
+                        kill(p);
+                    }
+                    long partial = count(t, "UP_SEQUENCE");
+                    assertTrue(partial + " rows", partial < ALL_COUNTERS);
+                    assertEquals(1, nextValue(t, "UP_THING_SEQ"));
+                });
+    }
+
+    /** Holds a generator, so the tool waits when it positions it, with every row copied. */
+    private Connection holdGenerator(TestDatabase t) throws SQLException {
+        Connection c = t.connect();
+        c.setAutoCommit(false);
+        try (Statement st = c.createStatement()) {
+            st.execute(
+                    kind == Kind.POSTGRES
+                            ? "ALTER SEQUENCE up_thing_seq INCREMENT BY 5"
+                            : "UPDATE UP_THING_SEQ SET next_val = next_val");
+        }
+        return c;
+    }
+
+    private void waitForLock(TestDatabase t, Process p) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(3);
+        while (true) {
+            long waiting = t.server().lockWaits(t);
+            if (kind.isMySqlFamily()) {
+                waiting +=
+                        t.scalar(
+                                "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB ="
+                                        + " DATABASE() AND STATE LIKE 'Waiting for table%'");
+            }
+            if (waiting > 0) {
+                return;
+            }
+            assertTrue("the tool ended without waiting for the lock", p.isAlive());
+            assertTrue("no lock wait within 3 minutes", System.nanoTime() < deadline);
+            // INNODB_TRX is refreshed only when nobody has read it for 100 ms
+            Thread.sleep(200);
+        }
+    }
+
+    @Test
+    public void resumeRecoversFromAJvmKilledWhileItPositionsTheGenerators() throws Exception {
+        assumeLocksThatStopTheTool();
+        MigrationReport resumed =
+                killAndResume(
+                        (t, start) -> {
+                            try (Connection generator = holdGenerator(t)) {
+                                Process p = start.call();
+                                waitForLock(t, p);
+                                kill(p);
+                                generator.rollback();
+                            }
+                            assertEquals(ALL_COUNTERS, count(t, "UP_SEQUENCE"));
+                            // The server may still move the generator the tool was waiting for,
+                            // but nobody is left to move the one after it
+                            assertEquals(1, nextValue(t, "UP_THING_TYPE_SEQ"));
+                        });
+        assertEquals("every row was there", 0, resumed.totalRows());
+    }
+
+    @Test
+    public void resumeRecoversFromAJvmKilledWhileItVerifies() throws Exception {
+        assumeLocksThatStopTheTool();
+        MigrationReport resumed =
+                killAndResume(
+                        (t, start) -> {
+                            Process p;
+                            // The tool waits between the copy and the verification, while this
+                            // locks a table that only the verification still reads
+                            try (Connection table = t.connect();
+                                    Statement st = table.createStatement()) {
+                                table.setAutoCommit(false);
+                                try (Connection generator = holdGenerator(t)) {
+                                    p = start.call();
+                                    waitForLock(t, p);
+                                    st.execute(
+                                            kind == Kind.POSTGRES
+                                                    ? "LOCK TABLE up_sequence IN ACCESS EXCLUSIVE"
+                                                            + " MODE"
+                                                    : "LOCK TABLES UP_SEQUENCE WRITE");
+                                    generator.rollback();
+                                }
+                                // The generator is positioned once the tool gets this far
+                                while (nextValue(t, "UP_THING_SEQ") == 1) {
+                                    assertTrue("the tool ended early", p.isAlive());
+                                    Thread.sleep(20);
+                                }
+                                waitForLock(t, p);
+                                kill(p);
+                                table.rollback();
+                            }
+                        });
+        assertEquals("every row was there", 0, resumed.totalRows());
+    }
+
+    private void assumeLocksThatStopTheTool() {
+        Assume.assumeTrue(
+                "the locks are written for these servers",
+                kind == Kind.POSTGRES || kind.isMySqlFamily());
+    }
+
+    /** Copies in a JVM of its own that is killed, then resumes; returns the second run's report. */
+    private MigrationReport killAndResume(KillPoint point) throws Exception {
         Path dir = Files.createTempDirectory("dbmig-kill");
         String url = "jdbc:hsqldb:file:" + dir.resolve("src") + ";hsqldb.lock_file=false";
         try (TestDatabase t = target()) {
@@ -826,24 +946,21 @@ public class CopyFaultIT {
             cmd.add("--rules");
             cmd.add(rulesFile.toString());
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            Process p;
-            Thread pump;
-            try (Blocker blocker = new Blocker(t)) {
-                p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
-                pump = pump(p.getInputStream(), out);
-                boolean held = waitUntilHeld(t, p::isAlive);
-                assertTrue("the copy ended without waiting for " + HELD_KEY + ":\n" + out, held);
-                p.destroyForcibly(); // SIGKILL: no shutdown hook, no last words
-                assertTrue(p.waitFor(1, TimeUnit.MINUTES));
-            }
-            pump.join(10_000);
+            AtomicReference<Process> process = new AtomicReference<>();
+            AtomicReference<Thread> pump = new AtomicReference<>();
+            point.startAndKill(
+                    t,
+                    () -> {
+                        Process p = new ProcessBuilder(cmd).redirectErrorStream(true).start();
+                        process.set(p);
+                        pump.set(pump(p.getInputStream(), out));
+                        return p;
+                    });
+            pump.get().join(10_000);
             String output = out.toString(StandardCharsets.UTF_8);
-            assertNotEquals(output, 0, p.exitValue());
+            assertNotEquals(output, 0, process.get().exitValue());
             assertFalse(output, output.contains("SUCCESS"));
             assertFalse(output, output.contains("Verified"));
-            long partial = count(t, "UP_SEQUENCE");
-            assertTrue(partial + " rows", partial < ALL_COUNTERS);
-            assertEquals(1, nextValue(t, "UP_THING_SEQ"));
             ToolRun clean =
                     ToolRun.run(
                             concat(
@@ -859,6 +976,11 @@ public class CopyFaultIT {
                                             "--resume"),
                                     t.args("target")));
             assertEquals(clean.toString(), DbMigrate.OK, clean.status);
+            assertEquals(ALL_COUNTERS, count(t, "UP_SEQUENCE"));
+            // max(THING_ID) = 20 + 5, and the source's own next value 26
+            assertEquals(26, nextValue(t, "UP_THING_SEQ"));
+            assertEquals(6, nextValue(t, "UP_THING_TYPE_SEQ")); // max(TYPE_ID) = 5, by 1
+            return clean.report;
         } finally {
             try (Connection c = java.sql.DriverManager.getConnection(url, "SA", "");
                     Statement st = c.createStatement()) {

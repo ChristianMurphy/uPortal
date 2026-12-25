@@ -318,6 +318,18 @@ public class HsqldbCopyTest {
     }
 
     @Test
+    public void resumeLoadsTheForeignKeysOfASecondPassThatWasCutOff() throws Exception {
+        for (String partRows : new String[] {"100", "4"}) {
+            assertEquals(0, run("--clear-target"));
+            try (Statement st = target.createStatement()) {
+                st.execute("UPDATE UP_THING SET PARENT_ID = NULL WHERE THING_ID IN (3, 4)");
+            }
+            assertEquals(0, run("--resume", "--part-rows", partRows));
+            assertEquals(0, run("--verify-only"));
+        }
+    }
+
+    @Test
     public void resumeReportsAKeptPartWithOtherContent() throws Exception {
         assertEquals(0, run());
         try (Statement st = target.createStatement()) {
