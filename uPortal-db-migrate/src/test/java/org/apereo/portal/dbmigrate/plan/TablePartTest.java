@@ -88,7 +88,9 @@ public class TablePartTest {
 
     @Test
     public void gapsInTheKeysMakeNoEmptyParts() {
-        assertEquals(3, split(2, 1, 2, 1_000_000, 1_000_001, 2_000_000).size());
+        List<TablePart> parts = split(2, 1, 2, 1_000_000, 1_000_001, 2_000_000);
+        assertEquals("[T#1, T#2, T#3]", parts.toString());
+        assertEquals(2, parts.get(2).number());
     }
 
     @Test
