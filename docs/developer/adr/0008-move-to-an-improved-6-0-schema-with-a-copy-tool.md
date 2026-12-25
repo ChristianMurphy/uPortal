@@ -78,7 +78,9 @@ adopters and tests the hard parts before the 6.0 changes go in. That version is 
   and the JDBC drivers are supplied from outside the jar.
 * uPortal-start runs it as `./gradlew dbMigrate -PsourceDbVendor=… -PtargetDbVendor=…`. Exit code 0
   means copied and verified, 1 means failure, and 2 means a plan error with nothing written.
-* Tables load in foreign key order with constraints left on, one parallel Batch step per table at
+* Tables load in foreign key order with constraints left on. PostgreSQL checks the foreign keys for
+  each row, so with the right to, the tool leaves these checks out while it inserts and runs one query
+  for each key after the copy. The schema doesn't change. There is one parallel Batch step per table at
   each level. A table with more than 250,000 rows is split by its numeric primary key, and its
   parts are copied and verified in parallel. Cycles are broken at nullable foreign keys with a second pass.
 * PostgreSQL large objects are read with `lo_get` and written with `lo_from_bytea`, and missing

@@ -98,7 +98,7 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
 
 | Copy from PostgreSQL 16 | Into PostgreSQL 18 | Into MariaDB 12.3 |
 | --- | --- | --- |
-| Everything else: copy and check | 8 minutes | 4 minutes |
+| Everything else: copy and check | 3 minutes (6 without the `GRANT` below) | 4 minutes |
 | 4 million raw events: copy and check | 4 to 5 minutes | 2 to 3 minutes |
 | 155 million raw events (30 days, calculated) | 3 hours or more | 1.5 hours or more |
 
@@ -110,16 +110,26 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
 
 1. Create the target database, deploy 6.0 for it, run `dataInit`, and start and stop the portal
    once. The portlets create their tables on the first start. None of this touches the 5.17 portal.
-2. On a PostgreSQL source with many raw events, let the tool sign in as the owner of the 5.17
+2. On a PostgreSQL target, let the tool check the foreign keys once after the copy instead of for
+   each row. A superuser may do that. For another user, a superuser gives the right on PostgreSQL 15
+   or later, and can take it back after the copy:
+
+   ```sql
+   GRANT SET ON PARAMETER session_replication_role TO uportal;
+   ```
+
+   The tool uses it only while it inserts rows, and says at the start of the copy which way it goes.
+   With triggers of your own on the portal's tables it checks each row, or they wouldn't run.
+3. On a PostgreSQL source with many raw events, let the tool sign in as the owner of the 5.17
    database. A read-only account needs a `GRANT` on each large object, one per raw event, which
    takes about 45 seconds for a million.
-3. Practice on a restored backup of the 5.17 database, on the servers you will use. Run both
+4. Practice on a restored backup of the 5.17 database, on the servers you will use. Run both
    copies below, sign in to the copied portal, and note how long each step took. Raise `--threads`
    up to the number of cores of the busier database server, as long as the copy gets faster. The
    first copy refuses a target whose portal ran after the backup was made, and one that a copy has
    finished in. In a practice run, add `--discard-target-changes` to its `-PdbMigrateArgs`. After
    the last one, make the target new: repeat step 1 in an empty database.
-4. Keep the options that worked. `./gradlew dbMigrate -PdbMigrateDryRun` checks the plan and
+5. Keep the options that worked. `./gradlew dbMigrate -PdbMigrateDryRun` checks the plan and
    counts the rows without writing anything.
 
 **On the day**

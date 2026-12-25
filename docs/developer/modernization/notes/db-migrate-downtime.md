@@ -52,6 +52,64 @@ this machine couldn't show.
   their flags while the 5.17 portal runs. The old rows would have to be compared again during the
   downtime. After the shutdown the source doesn't change any more.
 
+## The first copy, phase by phase
+
+Branch `perf/db-migrate-load`, on the same machine and data, without raw events (16.87M rows). One run
+each, and two runs of the same code differed by 10 %. All times are in seconds. Every completed run verified all tables.
+
+| Target | Copy | Verify | Largest table | Second |
+| --- | ---: | ---: | ---: | ---: |
+| PostgreSQL 18 | 416 | 62 | 206 | 153 |
+| MariaDB 12.3 | 178 | 68 | 88 | 70 |
+| SQL Server 2025 | 439 | 62 | 191 | 187 |
+
+`UP_PORTLET_EXEC_AGGR` is the largest table and `UP_SEARCH_REQ_AGGR` the second. Reading the source was never the
+limit, and planning and the generators took a few seconds.
+
+| Into PostgreSQL 18, copy only | Seconds |
+| --- | ---: |
+| Before | 416 |
+| `synchronous_commit=off`, and in all rows below | 398 |
+| Batches of 10,000 rows | 379 |
+| 8 threads on 4 cores | 375 |
+| COPY | 294 |
+| No foreign key checks for each row | 184 |
+| No foreign key checks for each row, COPY | 127 |
+| Indexes and foreign keys created after a load with COPY | 77 + 33 |
+
+| Into MariaDB 12.3, copy only | Seconds |
+| --- | ---: |
+| Before | 178 |
+| `foreign_key_checks` and `unique_checks` off, and in all rows below | 158 |
+| Batches of 10,000 rows | 142 |
+| `LOAD DATA`, batches of 10,000 rows | 145 |
+| Indexes and foreign keys created after the load | 75 + 55 |
+
+Built from this, copy and verify together:
+
+| Target | Before | After |
+| --- | ---: | ---: |
+| PostgreSQL 18, superuser | 481 | 189 |
+| PostgreSQL 18, a user without the right to leave the checks out | 481 | 346 |
+| MariaDB 12.3 (only the verification changed) | 248 | 210 |
+
+* **Foreign keys.** `session_replication_role = replica` for the transaction of each chunk. Triggers don't
+  fire then, and those check the keys. After the copy one query per key looks for rows without a
+  parent, which took 3 s for all 92.
+* **COPY**, a chunk at a time. Tables with large objects stay with INSERT.
+* **Doubles** are verified by their bytes instead of 15 digits of text, except with Oracle.
+
+Not built:
+
+* **Indexes and foreign keys after the load** would save another 20 s on PostgreSQL and 50 s on MariaDB.
+  The schema changes for the time of the copy, and a crash leaves it that way.
+* **MariaDB's session settings and `LOAD DATA`** gained no more than two runs differ. With `unique_checks`
+  off, InnoDB may miss a duplicate key. One `LOAD DATA` for a whole table took 98 s for the two largest
+  ones, but such a table can't be copied in parts or resumed.
+* **SQL Server's bulk copy** in its driver was no faster, failed when parts of a table ran in parallel, and
+  can't write identity columns. The server's process crashed during that run, for a reason not looked
+  into.
+
 ## Rehearsal of the whole path
 
 The campus with 4M raw events, from PostgreSQL 16 to 18:
@@ -126,3 +184,4 @@ The coordinator gives the numbers.
 | Data upgrade | Raw events kept the portal off for hours although 6.0 doesn't read the old ones. **Built** (`feat(db-migrate)`): `--raw-events recent`, then `older` while 6.0 runs |
 | Data upgrade | The copy tool's closed connection pool could leave a connection open until the process ended, because Spring's data source reports a login timeout of 0. On SQL Server the tests then failed to drop their databases ("currently in use"). **Fixed** (`fix(db-migrate)`). `DataSourcesTest` fails before the fix |
 | Data upgrade | Nothing told the copy tool that a copy had finished, so a repeated command could replace what people had changed in 6.0 when the portal was idle and 5.17 ran again later. **Built** (`feat(db-migrate)`): one table of the tool's own, `UP_DB_MIGRATE`, agreed by the owner. The second raw events run takes its date from it |
+| Data upgrade | Most of the time to copy into PostgreSQL went into a foreign key check for each row and into single INSERTs. **Fixed** (`perf(db-migrate)`): the keys are checked once after the copy, and rows arrive with COPY. The verification compares doubles by their bits. 189 s instead of 481 s for the campus without raw events (`notes/db-migrate-downtime.md`) |
