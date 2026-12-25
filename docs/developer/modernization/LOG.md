@@ -3338,6 +3338,9 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I812 | Sign-in | No test signed in while an LDAP directory hangs, is slow or cuts the connection, or through an encrypted connection. | **Added** in landing 47. If the directory hangs, the sign-in is refused after the wait. If it is slow, the sign-in works. Certificates that are expired, unknown or for another host are refused, and `portal.log` has the reason. The portal has no setting for StartTLS. |
 | MOD-I813 | Groups | No test used SmartLDAP groups in the admin pages, or with many people. | **Added** in landing 47, with 50,000 people and 2,102 groups. All of 300 sign-ins, 30 at a time, worked, and the slowest took 3.7 s. The page of a group with 40,000 people takes more than 85 s if `displayPersonMembers` is on. It is off by default. |
 | MOD-I814 | Build | `./gradlew tomcatStop tomcatStart` in uPortal-start didn't start Tomcat again. | **Fixed** in landing 47. |
+| MOD-I815 | Layout | Reading a layout attribute that a node doesn't have added an unsaved node to the user's preferences. With `hibernate.cache.query_cache_layout=auto`, the next page of that session ended with an error 500. The first staging run of landing 47 found it. | **Fixed** in landing 47. |
+| MOD-I816 | Import and export | On Windows, the permissions of a group with a colon in its key, such as a Grouper group, couldn't be exported. | **Fixed** in landing 47. |
+| MOD-I817 | Test | The G-index job did not report that every fourth sign-in of its workload failed. | **Fixed** in landing 47: the limit holds for each step of a visit. |
 
 ## Open questions
 
