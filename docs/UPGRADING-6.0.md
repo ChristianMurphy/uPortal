@@ -159,7 +159,13 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
 
 **Warning:** this part is only for a target that people haven't used. `--resume` and
 `-PdbMigrateClearTarget` delete every row that differs from the 5.17 database. The tool refuses a
-target with signs of a portal, but it can miss one that doesn't store events. Never add `--discard-target-changes` on the day.
+target with signs of a portal, but don't rely on that. It can miss a portal that doesn't store
+events, or keeps them in another database (`RawEventsJdbcUrl`). `-PdbMigrateClearTarget` also misses
+one when a 5.17 server was started again later.
+
+If the tool refuses and you're sure that nobody has used the target, make a new one: an empty
+database, `dataInit`, and one start and stop of 6.0, which creates the tables of the portlets. Then
+run step 2 on it. Don't add `--discard-target-changes` on the day.
 
 A copy that lost a database, or whose process was killed, never reports `SUCCESS`. Go on with it:
 
@@ -192,10 +198,10 @@ starts the second copy over and leaves everything else in 6.0 alone.
 **Going back**
 
 The copy only reads the 5.17 database. To go back, stop 6.0 and start the 5.17 portal on its old
-database again. What people changed in 6.0 is only in the new database. To try again after
-that, repeat the first copy with the command of step 2, which empties the target, because the 5.17
-database has changed. Keep the 5.17 database
-until the second copy has finished and you're sure you won't go back.
+database again. What people changed in 6.0 is only in the new database. To try again after that,
+make a new target as in the first step above and run step 2 on it. The old target would be refused
+until 5.17 has newer events than 6.0 had. Keep the 5.17 database until the second copy has finished
+and you're sure you won't go back.
 
 ## uPortal classes moved out of Spring's packages
 
