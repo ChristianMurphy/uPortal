@@ -2,9 +2,11 @@ package org.apereo.portal.dbmigrate.copy;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.apereo.portal.dbmigrate.plan.MigrationPlan;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
+import org.apereo.portal.dbmigrate.plan.TablePart;
 import org.springframework.batch.core.configuration.support.MapJobRegistry;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
@@ -26,11 +28,11 @@ import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * The copy as a Spring Batch job: one chunk-oriented step per table, grouped by foreign-key level.
- * The tables of a level run in parallel (a split over a task executor limited to {@code
- * --threads}); a level starts when the previous one has completed, so every table is loaded after
- * the tables it references, with constraints enabled. The deferred foreign keys follow, one step
- * per table.
+ * The copy as a Spring Batch job: one chunk-oriented step per table, or per part of a large table,
+ * grouped by foreign-key level. The parts of a level run in parallel (a split over a task executor
+ * limited to {@code --threads}); a level starts when the previous one has completed, so every table
+ * is loaded after the tables it references, with constraints enabled. The deferred foreign keys
+ * follow, one step per table.
  *
  * <p>The job repository is Spring Batch's JDBC repository on an in-memory H2 database: it is safe
  * for parallel steps, keeps the step metadata (counts, times, failures) that the report is built
@@ -66,8 +68,14 @@ public final class CopyJob implements AutoCloseable {
         return new JdbcTransactionManager(target);
     }
 
-    /** Builds and runs the copy job; returns its execution with every step's metadata. */
-    public JobExecution run(MigrationPlan plan, TableCopier copier, int threads) throws Exception {
+    /**
+     * Builds and runs the copy job; returns its execution with every step's metadata.
+     *
+     * @param parts the parts to copy, by table key
+     */
+    public JobExecution run(
+            MigrationPlan plan, Map<String, List<TablePart>> parts, TableCopier copier, int threads)
+            throws Exception {
         SimpleAsyncTaskExecutor parallel = new SimpleAsyncTaskExecutor("db-migrate-copy-");
         parallel.setConcurrencyLimit(threads);
         List<Flow> levels = new ArrayList<>();
@@ -75,11 +83,12 @@ public final class CopyJob implements AutoCloseable {
         for (List<String> level : plan.order().levels()) {
             List<Flow> tables = new ArrayList<>();
             for (String key : level) {
-                TableMapping m = plan.table(key);
-                tables.add(
-                        new FlowBuilder<SimpleFlow>("table:" + key)
-                                .start(copier.copyStep(m))
-                                .build());
+                for (TablePart part : parts.get(key)) {
+                    tables.add(
+                            new FlowBuilder<SimpleFlow>("table:" + part.name())
+                                    .start(copier.copyStep(part))
+                                    .build());
+                }
             }
             levels.add(
                     new FlowBuilder<SimpleFlow>("level-" + n++)

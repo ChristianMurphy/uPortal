@@ -68,6 +68,13 @@ public final class RowHasher {
         return v;
     }
 
+    /** Adds the rows of another part of the same table. */
+    public void add(RowHasher other) {
+        high += other.high;
+        low += other.low;
+        rows += other.rows;
+    }
+
     public long rows() {
         return rows;
     }
