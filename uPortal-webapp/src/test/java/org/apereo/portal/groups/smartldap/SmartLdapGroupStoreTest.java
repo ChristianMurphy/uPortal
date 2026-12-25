@@ -58,10 +58,12 @@ import javax.naming.CommunicationException;
 import javax.naming.directory.SearchControls;
 import javax.naming.ldap.LdapContext;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.groups.EntityImpl;
 import org.apereo.portal.groups.EntityTestingGroupImpl;
 import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IGroupConstants;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
@@ -735,6 +737,99 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void theNameOfAGroupIsItsKey() throws Exception {
+        final Entry staff = group("staff");
+        staff.setAttribute("description", "Everybody who works here");
+        final SmartLdapGroupStore store = store(staff, group("other"));
+
+        assertEquals(key("staff"), store.find(key("staff")).getName());
+        assertEquals("Everybody who works here", store.find(key("staff")).getDescription());
+        assertEquals("other (from the directory)", store.find(key("other")).getDescription());
+    }
+
+    @Test
+    public void aSearchFindsAGroupByItsDnAndByItsName() throws Exception {
+        final SmartLdapGroupStore store = store(group("staff"), group("other"));
+
+        for (final IGroupConstants.SearchMethod method : IGroupConstants.SearchMethod.values()) {
+            for (final String query :
+                    Arrays.asList(
+                            "staff", key("staff"), "CN=Staff, OU=Groups, DC=example, DC=edu")) {
+                assertEquals(
+                        method + " " + query,
+                        Collections.singletonList(key("staff")),
+                        search(store, query, method));
+            }
+        }
+        // a part of the DN would find every group
+        assertTrue(search(store, "ou=groups", IGroupConstants.SearchMethod.CONTAINS_CI).isEmpty());
+    }
+
+    @Test
+    public void theDnSaysWhichOfTwoGroupsWithOneNameIsMeant() throws Exception {
+        final Entry second = group("second");
+        second.setAttribute("cn", "staff");
+        // and a third whose name is the DN of the first
+        final Entry third = group("third");
+        third.setAttribute("cn", key("staff"));
+        final SmartLdapGroupStore store = store(group("staff"), second, third);
+
+        assertEquals(2, search(store, "staff", IGroupConstants.SearchMethod.DISCRETE).size());
+        assertEquals(
+                Collections.singletonList(key("staff")),
+                search(store, key("staff"), IGroupConstants.SearchMethod.DISCRETE));
+    }
+
+    @Test
+    public void groupsInFoldersKeepTheirPlace() throws Exception {
+        final Entry math = group("app:science:math");
+        math.setAttribute("groupKey", "app:science:math");
+        final Entry physics = group("app:science:physics");
+        physics.setAttribute("groupKey", "app:science:physics");
+        final SmartLdapGroupStore store = store(math, physics);
+
+        for (final String name : Arrays.asList("app:science:math", "app:science:physics")) {
+            assertEquals(name, store.find(name).getName());
+            assertEquals(
+                    new HashSet<>(
+                            Arrays.asList("app:science", "app", SmartLdapGroupStore.ROOT_KEY)),
+                    parentKeys(store, store.find(name)));
+        }
+        assertEquals(
+                new HashSet<>(Arrays.asList("app:science:math", "app:science:physics")),
+                new HashSet<>(Arrays.asList(store.findMemberGroupKeys(store.find("app:science")))));
+    }
+
+    @Test
+    public void aGroupThatIsAlsoAFolderKeepsTheGroupsInIt() throws Exception {
+        final Entry science = group("app:science");
+        science.setAttribute("groupKey", "app:science");
+        final Entry math = group("app:science:math");
+        math.setAttribute("groupKey", "app:science:math");
+        final SmartLdapGroupStore store = store(science, math);
+
+        assertEquals(
+                Collections.singletonList("app:science:math"),
+                Arrays.asList(store.findMemberGroupKeys(store.find("app:science"))));
+        assertTrue(parentKeys(store, store.find("app:science:math")).contains("app:science"));
+    }
+
+    @Test
+    public void aColonInADnIsNoFolder() throws Exception {
+        final Entry staff = group("staff");
+        staff.setDN("cn=staff,ou=a:b," + BASE);
+        staff.setAttribute("groupKey", "cn=staff,ou=a:b," + BASE);
+        final SmartLdapGroupStore store = store();
+        directory.add("dn: ou=a:b," + BASE, "objectClass: organizationalUnit");
+        directory.add(staff);
+        build(store);
+
+        assertEquals(
+                Collections.singletonList("cn=staff,ou=a:b," + BASE),
+                Arrays.asList(store.findMemberGroupKeys(store.find(SmartLdapGroupStore.ROOT_KEY))));
+    }
+
+    @Test
     public void aRefreshThatFailsKeepsTheGroupsFromBefore() throws Exception {
         final SmartLdapGroupStore store = store(group("staff"));
         assertNotNull(store.find(key("staff")));
@@ -852,6 +947,15 @@ public class SmartLdapGroupStoreTest {
                 new Attribute("objectClass", "uportalGroup"),
                 new Attribute("cn", "odd"),
                 new Attribute("groupKey", oddKey));
+    }
+
+    private static List<String> search(
+            SmartLdapGroupStore store, String query, IGroupConstants.SearchMethod method) {
+        final List<String> keys = new ArrayList<>();
+        for (final EntityIdentifier found : store.searchForGroups(query, method, IPerson.class)) {
+            keys.add(found.getKey());
+        }
+        return keys;
     }
 
     private static SimpleAttributesMapper mapper(String keyAttributeName) {

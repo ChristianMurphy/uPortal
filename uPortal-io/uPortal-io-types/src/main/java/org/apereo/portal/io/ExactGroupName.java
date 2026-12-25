@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
@@ -33,6 +34,9 @@ public final class ExactGroupName {
 
     /** No group has this ID. The column is text, and PostgreSQL and Oracle compare it only so. */
     private static final String NONE = "-1";
+
+    /** How the keys of the groups in the portal's database start */
+    private static final String LOCAL = "local.";
 
     private ExactGroupName() {}
 
@@ -61,12 +65,37 @@ public final class ExactGroupName {
         return exact.isEmpty() ? NONE : exact.get(0)[0];
     }
 
-    /** The groups of every store that have this name */
+    /**
+     * The groups of every store that have this name. If there are none, the groups that another
+     * store than the local one finds by it, such as SmartLDAP by the cn.
+     */
     public static EntityIdentifier[] search(String name, Class<?> leafType) {
+        return Arrays.stream(searchWithAnyCase(name, leafType))
+                .filter(group -> !group.getKey().startsWith(LOCAL) || name.equals(nameOf(group)))
+                .toArray(EntityIdentifier[]::new);
+    }
+
+    /** As {@link #search}, but it leaves it to the database whether a local group has the name. */
+    static EntityIdentifier[] searchWithAnyCase(String name, Class<?> leafType) {
         final EntityIdentifier[] found =
                 GroupService.searchForGroups(name, IGroupConstants.SearchMethod.DISCRETE, leafType);
-        return exact(Arrays.asList(found), ExactGroupName::nameOf, name)
-                .toArray(new EntityIdentifier[0]);
+        final List<EntityIdentifier> exact =
+                exact(Arrays.asList(found), ExactGroupName::nameOf, name);
+        return exact.isEmpty() ? found : exact.toArray(new EntityIdentifier[0]);
+    }
+
+    /** Several groups have the name, or none has it and several are found by it. */
+    static RuntimeException ambiguous(String name, EntityIdentifier[] found) {
+        return new IllegalArgumentException(
+                "Several groups match '"
+                        + name
+                        + "': "
+                        + Arrays.stream(found)
+                                .map(EntityIdentifier::getKey)
+                                .sorted()
+                                .collect(Collectors.joining(" and "))
+                        + ". Rename one of them. For a group from an LDAP directory, write its"
+                        + " whole DN in the file instead.");
     }
 
     private static String nameOf(EntityIdentifier found) {

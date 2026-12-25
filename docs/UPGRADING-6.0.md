@@ -3448,6 +3448,14 @@ does it: `limits dn.exact="cn=portal,dc=example,dc=edu" size=unlimited size.prto
 Your portal can have more groups and members than before. In Active Directory, SmartLDAP now also reads
 the groups after the first 1000, and the members of a group with more than 1500.
 
+### Names of groups in searches and files
+
+As in 5.17, the name of a SmartLDAP group in the portal is its distinguished name (DN), such as
+`cn=staff,ou=groups,dc=example,dc=edu`. Permissions and memberships that you exported from 5.17 have this name,
+and 6.0 imports them. An import and a search also find the group by its `cn`, here `staff`, or by the attribute
+that you set in `ldap.smartLdap.groupNameAttributeName`. If several groups have the same `cn`, an import of
+permissions or memberships stops and lists them. Write the DN in the file then.
+
 ### Settings in uPortal.properties
 
 You can set SmartLDAP up in `uPortal.properties` now. `portal.properties` describes the settings. If your

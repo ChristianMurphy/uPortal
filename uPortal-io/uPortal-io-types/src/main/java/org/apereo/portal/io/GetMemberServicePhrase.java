@@ -91,8 +91,7 @@ public class GetMemberServicePhrase implements Phrase {
                     }
                     break;
                 } else if (eis.length > 1) {
-                    String msg = "Ambiguous member name:  " + memberValue;
-                    throw new RuntimeException(msg);
+                    throw ExactGroupName.ambiguous(memberValue, eis);
                 }
             }
 

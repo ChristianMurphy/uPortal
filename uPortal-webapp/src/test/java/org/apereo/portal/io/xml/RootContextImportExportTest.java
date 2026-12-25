@@ -24,6 +24,8 @@ import static org.junit.Assume.assumeTrue;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.unboundid.ldap.listener.InMemoryDirectoryServer;
+import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -41,14 +43,22 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
+import javax.naming.Name;
 import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
+import org.apereo.portal.groups.ComponentGroupServiceDescriptor;
+import org.apereo.portal.groups.IComponentGroupService;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.RDBMEntityGroupStore;
+import org.apereo.portal.groups.ReferenceIndividualGroupServiceFactory;
+import org.apereo.portal.groups.smartldap.SmartLdapEntitySearcher;
+import org.apereo.portal.groups.smartldap.SmartLdapEntityStore;
+import org.apereo.portal.groups.smartldap.SmartLdapGroupStore;
 import org.apereo.portal.io.PropertiesFilesIsIncludedUser;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
@@ -69,8 +79,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.core.NestedExceptionUtils;
+import org.springframework.ldap.core.support.LdapContextSource;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.oxm.Unmarshaller;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.support.XmlWebApplicationContext;
@@ -868,6 +881,181 @@ public class RootContextImportExportTest {
             }
         }
         return fnames;
+    }
+
+    private static final String GROUPS_DN = "ou=groups,dc=example,dc=edu";
+
+    /** A directory with these groups, each given by its DN, as the service "smartldap" */
+    private static InMemoryDirectoryServer startSmartLdap(String... dns) throws Exception {
+        final InMemoryDirectoryServerConfig config =
+                new InMemoryDirectoryServerConfig("dc=example,dc=edu");
+        config.setSchema(null);
+        config.addAdditionalBindCredentials("cn=portal", "portal");
+        final InMemoryDirectoryServer directory = new InMemoryDirectoryServer(config);
+        directory.add("dn: dc=example,dc=edu", "objectClass: domain", "dc: example");
+        directory.add("dn: " + GROUPS_DN, "objectClass: organizationalUnit", "ou: groups");
+        directory.add("dn: ou=old," + GROUPS_DN, "objectClass: organizationalUnit", "ou: old");
+        for (String dn : dns) {
+            directory.add("dn: " + dn, "objectClass: groupOfNames");
+        }
+        directory.startListening();
+        final LdapContextSource source = new LdapContextSource();
+        source.setUrl("ldap://localhost:" + directory.getListenPort());
+        source.setBase("dc=example,dc=edu");
+        source.setUserDn("cn=portal");
+        source.setPassword("portal");
+        source.afterPropertiesSet();
+
+        final SmartLdapGroupStore store = context.getBean(SmartLdapGroupStore.class);
+        store.setLdapContext(source);
+        store.setBaseGroupDn("ou=groups");
+        store.setFilter("(objectClass=groupOfNames)");
+        store.setGroupsTreeFailurePauseSeconds(0);
+        ReflectionTestUtils.setField(store, "groupsTree", null);
+        ReflectionTestUtils.setField(store, "treeAttempted", false);
+
+        // As the service in compositeGroupServices.xml that a site uncomments
+        final ComponentGroupServiceDescriptor descriptor = new ComponentGroupServiceDescriptor();
+        descriptor.setName("smartldap");
+        descriptor.setEntityStoreFactoryName(SmartLdapEntityStore.Factory.class.getName());
+        descriptor.setGroupStoreFactoryName(SmartLdapGroupStore.Factory.class.getName());
+        descriptor.setEntitySearcherFactoryName(SmartLdapEntitySearcher.Factory.class.getName());
+        final IComponentGroupService service =
+                new ReferenceIndividualGroupServiceFactory().newGroupService(descriptor);
+        final Name name = GroupService.parseServiceName("smartldap");
+        service.setServiceName(name);
+        componentServices().put(name, service);
+        return directory;
+    }
+
+    private static void stopSmartLdap(InMemoryDirectoryServer directory) throws Exception {
+        componentServices().remove(GroupService.parseServiceName("smartldap"));
+        directory.shutDown(true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<Name, Object> componentServices() {
+        return ReflectionTestUtils.invokeMethod(
+                AopTestUtils.<Object>getUltimateTargetObject(
+                        GroupService.getCompositeGroupService()),
+                "getComponentServices");
+    }
+
+    private static String denied(String group, String activity) {
+        return "<permission-set"
+                + " script=\"classpath://org/apereo/portal/io/import-permission_set_v5-0.crn\">"
+                + "<owner>UP_SYSTEM</owner>"
+                + "<principal-type>org.apereo.portal.groups.IEntityGroup</principal-type>"
+                + "<principal><group>"
+                + group
+                + "</group></principal><activity>"
+                + activity
+                + "</activity><target permission-type=\"DENY\"><group>"
+                + group
+                + "</group></target></permission-set>";
+    }
+
+    /** The principals and targets with this activity */
+    private static Set<String> principalsAndTargets(String activity) throws SQLException {
+        final Set<String> keys = new TreeSet<>();
+        try (Statement statement = database.createStatement();
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT PRINCIPAL_KEY, TARGET FROM UP_PERMISSION WHERE ACTIVITY = '"
+                                        + activity
+                                        + "'")) {
+            while (rows.next()) {
+                keys.add(rows.getString(1));
+                keys.add(rows.getString(2));
+            }
+        }
+        return keys;
+    }
+
+    @Test
+    public void aSmartLdapGroupComesBackFromItsExport() throws Exception {
+        final String dn = "cn=staff\\, old,ou=old," + GROUPS_DN;
+        final InMemoryDirectoryServer directory =
+                startSmartLdap(dn, "cn=other," + GROUPS_DN, "cn=staff\\, new," + GROUPS_DN);
+        try {
+            importData(denied(dn, "ROUND_TRIP"));
+            importData(group("HoldsLdap", "holds", "<group>" + dn + "</group>"));
+            final Set<String> key = Collections.singleton("smartldap." + dn);
+            assertEquals(key, principalsAndTargets("ROUND_TRIP"));
+            assertEquals(
+                    Collections.singletonList("HoldsLdap holds [" + dn + "]"), groups("holdsldap"));
+
+            final String permission =
+                    exportToFile(
+                            "permission-set",
+                            "UP_SYSTEM|" + GROUP + "|smartldap." + dn + "|ROUND_TRIP|3");
+            final String membership = exported("HoldsLdap");
+            assertTrue(permission, permission.contains("<group>" + dn + "</group>"));
+            assertTrue(membership, membership.contains("<group>" + dn + "</group>"));
+            execute("DELETE FROM UP_PERMISSION WHERE ACTIVITY = 'ROUND_TRIP'");
+
+            importData(permission);
+            importData(membership.replace("HoldsLdap", "HoldsAgain"));
+
+            assertEquals(key, principalsAndTargets("ROUND_TRIP"));
+            assertEquals(
+                    Collections.singletonList("HoldsAgain holds [" + dn + "]"),
+                    groups("holdsagain"));
+        } finally {
+            stopSmartLdap(directory);
+        }
+    }
+
+    /** As files that people wrote for 5.17 */
+    @Test
+    public void aFileCanHaveTheCnOfASmartLdapGroup() throws Exception {
+        final String dn = "cn=chemists," + GROUPS_DN;
+        final InMemoryDirectoryServer directory = startSmartLdap(dn, "cn=other," + GROUPS_DN);
+        try {
+            importData(denied("chemists", "BY_CN"));
+            importData(group("HoldsCn", "holds", "<group>chemists</group>"));
+
+            assertEquals(Collections.singleton("smartldap." + dn), principalsAndTargets("BY_CN"));
+            assertEquals(
+                    Collections.singletonList("HoldsCn holds [" + dn + "]"), groups("holdscn"));
+
+            // A group with exactly this name comes first
+            importData(group("chemists", "local", ""));
+            importData(denied("chemists", "BY_NAME"));
+            final Set<String> local = principalsAndTargets("BY_NAME");
+            assertEquals(1, local.size());
+            assertTrue(local.toString(), local.iterator().next().startsWith("local."));
+        } finally {
+            stopSmartLdap(directory);
+        }
+    }
+
+    @Test
+    public void aCnOfTwoSmartLdapGroupsStopsTheImport() throws Exception {
+        final String one = "cn=staff," + GROUPS_DN;
+        final String two = "cn=staff,ou=old," + GROUPS_DN;
+        final InMemoryDirectoryServer directory = startSmartLdap(one, two);
+        try {
+            for (String file :
+                    Arrays.asList(
+                            denied("staff", "TWO"),
+                            group("HoldsTwo", "holds", "<group>staff</group>"))) {
+                final String message =
+                        NestedExceptionUtils.getMostSpecificCause(
+                                        assertThrows(
+                                                RuntimeException.class, () -> importData(file)))
+                                .getMessage();
+                assertTrue(message, message.contains("smartldap." + one));
+                assertTrue(message, message.contains("smartldap." + two));
+                assertTrue(message, message.contains("write its whole DN"));
+            }
+            assertTrue(principalsAndTargets("TWO").isEmpty());
+
+            importData(denied(two, "TWO"));
+            assertEquals(Collections.singleton("smartldap." + two), principalsAndTargets("TWO"));
+        } finally {
+            stopSmartLdap(directory);
+        }
     }
 
     private static String group(String name, String description, String members) {

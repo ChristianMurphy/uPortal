@@ -15,7 +15,6 @@
 package org.apereo.portal.io;
 
 import org.apereo.portal.EntityIdentifier;
-import org.apereo.portal.groups.IGroupConstants;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
@@ -74,9 +73,7 @@ public class GroupKeyOrLiteralPhrase implements Phrase {
                 Class[] types = new Class[] {IPerson.class, IPortletDefinition.class};
 
                 for (Class c : types) {
-                    EntityIdentifier[] eis =
-                            GroupService.searchForGroups(
-                                    e.getText(), IGroupConstants.SearchMethod.DISCRETE, c);
+                    EntityIdentifier[] eis = ExactGroupName.searchWithAnyCase(e.getText(), c);
                     switch (eis.length) {
                         case 1:
                             // This is good -- what we hope for...
@@ -86,8 +83,7 @@ public class GroupKeyOrLiteralPhrase implements Phrase {
                             // This is ok -- try the next type...
                             continue;
                         default:
-                            String msg2 = "Ambiguous group name:  " + e.getText();
-                            throw new RuntimeException(msg2);
+                            throw ExactGroupName.ambiguous(e.getText(), eis);
                     }
                 }
 

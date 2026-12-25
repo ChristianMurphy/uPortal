@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -613,6 +614,17 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             return new EntityIdentifier[0];
         }
 
+        // The key of a group is also its name. It says exactly which group is meant, and the name
+        // attribute may not.
+        final Set<EntityIdentifier> result = new LinkedHashSet<>();
+        final String keyOfQuery = groupsTree.getGroupKey(query);
+        if (keyOfQuery != null) {
+            result.add(new EntityIdentifier(keyOfQuery, IEntityGroup.class));
+            if (method == SearchMethod.DISCRETE || method == SearchMethod.DISCRETE_CI) {
+                return result.toArray(new EntityIdentifier[0]);
+            }
+        }
+
         // We need to escape regex special characters that appear in the query string...
         final String[][] specials =
                 new String[][] {
@@ -660,19 +672,13 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 throw new GroupsException(msg);
         }
 
-        List<EntityIdentifier> result = new ArrayList<>();
-        if (groupsTree != null) {
-            for (Map.Entry<String, List<String>> y :
-                    groupsTree.getKeysByUpperCaseName().entrySet()) {
-                if (y.getKey().matches(regex)) {
-                    List<String> keys = y.getValue();
-                    for (String k : keys) {
-                        result.add(new EntityIdentifier(k, IEntityGroup.class));
-                    }
+        for (Map.Entry<String, List<String>> y : groupsTree.getKeysByUpperCaseName().entrySet()) {
+            if (y.getKey().matches(regex)) {
+                List<String> keys = y.getValue();
+                for (String k : keys) {
+                    result.add(new EntityIdentifier(k, IEntityGroup.class));
                 }
             }
-        } else if (log.isDebugEnabled()) {
-            log.debug("Unable to find groups for query: [{}]", query);
         }
 
         return result.toArray(new EntityIdentifier[result.size()]);
@@ -952,8 +958,6 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 Collections.synchronizedMap(new HashMap<String, List<String>>());
         Map<String, List<String>> newChildrenPersons =
                 Collections.synchronizedMap(new HashMap<String, List<String>>());
-        Map<String, IEntityGroup> newFolders =
-                Collections.synchronizedMap(new HashMap<String, IEntityGroup>());
 
         // Gather IEntityGroup objects from LDAP...
         RuntimeRequestResponse req = new RuntimeRequestResponse();
@@ -1010,50 +1014,6 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             log.debug("Adding LDAP group {}", g.getLocalKey());
             newGroups.put(g.getLocalKey(), g);
         }
-
-        // Process each group in order to create the groups that will represent the Grouper's
-        // folders
-        // and maintain the consistency regarding the membership.
-        for (String groupKey : newGroups.keySet()) {
-            String currentPath = groupKey;
-
-            // The group that represents the grouper folder is created.
-            final IEntityGroup folderGroup = new EntityTestingGroupImpl(currentPath, IPerson.class);
-            folderGroup.setCreatorID("System");
-            folderGroup.setName(currentPath);
-            folderGroup.setDescription("Grouper Folder");
-            newFolders.put(currentPath, folderGroup);
-
-            String containingFolder = this.getContainingFolder(currentPath);
-            while (!containingFolder.isEmpty()) {
-                // Adds the containing folder as a parent of this current path
-                List<String> parentsList = newParents.get(currentPath);
-                if (parentsList == null) {
-                    parentsList = Collections.synchronizedList(new ArrayList<String>());
-                    newParents.put(currentPath, parentsList);
-                }
-                parentsList.add(containingFolder);
-
-                // Adds the current path as a child of the containing folder.
-                List<String> childrenList = newChildren.get(containingFolder);
-                if (childrenList == null) {
-                    childrenList = Collections.synchronizedList(new ArrayList<String>());
-                    newChildren.put(containingFolder, childrenList);
-                }
-                childrenList.add(currentPath);
-
-                // The remaining prefix of the group has already been processed.
-                if (newFolders.containsKey(containingFolder)) {
-                    break;
-                }
-                currentPath = containingFolder;
-
-                containingFolder = this.getContainingFolder(currentPath);
-            }
-        }
-
-        // The new groups are added to the original ones.
-        newGroups.putAll(newFolders);
 
         final Map<String, String> newKeysByDn = new HashMap<>();
         for (String key : newGroups.keySet()) {
@@ -1134,6 +1094,24 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                 newKeysByUpperCaseName.put(g.getName().toUpperCase(Locale.ROOT), groupsWithMyName);
             }
             groupsWithMyName.add(g.getLocalKey());
+
+            // The name attribute is for searches. It isn't unique, so the group's name is its key.
+            g.setName(g.getLocalKey());
+        }
+
+        // The key can say in which Grouper folder a group is. init.crn made the folders.
+        for (String key : newGroups.keySet()) {
+            final String folder = getContainingFolder(key);
+            if (!newGroups.containsKey(folder)) {
+                continue;
+            }
+            final List<String> parentsList =
+                    newParents.computeIfAbsent(
+                            key, k -> Collections.synchronizedList(new ArrayList<String>()));
+            if (!parentsList.contains(folder)) {
+                parentsList.add(folder);
+                newChildren.get(folder).add(key);
+            }
         }
 
         /*

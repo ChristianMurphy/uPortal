@@ -97,8 +97,7 @@ public class GetMemberKeyPhrase implements Phrase {
                     result = g.getLocalKey();
                     break;
                 } else if (eis.length > 1) {
-                    String msg = "Ambiguous member name:  " + memberValue;
-                    throw new RuntimeException(msg);
+                    throw ExactGroupName.ambiguous(memberValue, eis);
                 }
             }
 
