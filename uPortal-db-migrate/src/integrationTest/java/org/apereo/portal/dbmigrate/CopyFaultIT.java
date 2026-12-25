@@ -671,6 +671,25 @@ public class CopyFaultIT {
     }
 
     @Test
+    public void resumeRecoversFromAClearingThatLeftRowsWithoutTheirLargeObjects() throws Exception {
+        Assume.assumeTrue("large objects are PostgreSQL's", kind == Kind.POSTGRES);
+        for (String partRows : new String[] {"6", "1000"}) {
+            try (TestDatabase s = source();
+                    TestDatabase t = target()) {
+                assertEquals(DbMigrate.OK, ToolRun.run(s, t, rules()).status);
+                // --clear-target unlinks the objects in batches first, and was killed there
+                t.execute(
+                        "SELECT lo_unlink(CAST(event_data AS oid)) FROM up_raw_events"
+                                + " WHERE event_id <= 1009");
+                ToolRun run = ToolRun.run(s, t, rules(), "--resume", "--part-rows", partRows);
+                assertEquals(run.toString(), DbMigrate.OK, run.status);
+                assertEquals(30, count(t, "up_raw_events"));
+                assertEquals(30, count(t, "pg_largeobject_metadata"));
+            }
+        }
+    }
+
+    @Test
     public void clearTargetTruncatesOnPostgresUnlessAnotherTableRefersToTheRows() throws Exception {
         Assume.assumeTrue("the others delete the rows", kind == Kind.POSTGRES);
         String files = "SELECT pg_relation_filenode('up_thing_type')";
