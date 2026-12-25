@@ -157,13 +157,14 @@ public class HsqldbRawEventsTest {
         assertEquals(0, run("--raw-events=recent", "--verify-only"));
 
         newEvent(5001);
-        target.execute("ALTER SEQUENCE UP_RAW_EVENTS_SEQ RESTART WITH 7001");
+        // Lower than the first run would set it for that event, so that any change shows
+        target.execute("ALTER SEQUENCE UP_RAW_EVENTS_SEQ RESTART WITH 4001");
         assertEquals(0, run("--raw-events=older"));
         assertEquals(31, count("1 = 1"));
         assertEquals(20, count("EVENT_ID <= 1020"));
         assertEquals(0, run("--raw-events=older", "--verify-only"));
         // The portal moves its generators itself
-        assertEquals("7001", nextRawEventId());
+        assertEquals("4001", nextRawEventId());
     }
 
     private String nextRawEventId() {
@@ -382,7 +383,17 @@ public class HsqldbRawEventsTest {
     public void withoutAnAggregatedEventTheFirstRunCopiesAll() {
         source.update("DELETE FROM UP_EVENT_AGGR_STATUS");
         assertEquals(0, run("--raw-events=recent"));
+        assertTrue(output, output.contains("so all raw events are copied"));
         assertEquals(30, count("1 = 1"));
         assertEquals(2, run("--raw-events=older"));
+        assertTrue(output, output.contains("--raw-events recent copied all"));
+    }
+
+    @Test
+    public void aRunWithoutTheRawEventsCannotSplitThem() {
+        assertEquals(2, run("--raw-events=recent", "--exclude=UP_RAW_EVENTS"));
+        assertTrue(output, output.contains("which this run doesn't copy"));
+        assertEquals(
+                0, target.queryForObject("SELECT COUNT(*) FROM UP_THING", Long.class).longValue());
     }
 }
