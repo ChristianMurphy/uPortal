@@ -90,6 +90,12 @@ dependencies {
         exclude group: 'org.opensaml', module: 'opensaml'
     }
     testImplementation "org.eclipse.angus:angus-mail:${angusMailVersion}"
+    // The mail server of PasswordLinkMailTest
+    testImplementation("com.icegreen:greenmail:${greenmailVersion}") {
+        // The same classes as angus-mail and jakarta.mail-api
+        exclude group: 'org.eclipse.angus', module: 'jakarta.mail'
+    }
+    testImplementation "org.jsoup:jsoup:${jsoupVersion}"
     testImplementation "com.unboundid:unboundid-ldapsdk:${unboundidLdapSdkVersion}"
     testImplementation "com.tngtech.archunit:archunit-junit4:${archunitVersion}"
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
