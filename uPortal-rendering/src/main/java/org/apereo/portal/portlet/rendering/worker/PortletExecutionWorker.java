@@ -199,6 +199,9 @@ abstract class PortletExecutionWorker<V> implements IPortletExecutionWorker<V> {
             } catch (Exception e) {
                 doPostExecution(e);
                 throw e;
+            } catch (Error e) {
+                doPostExecution(new ExecutionException(e));
+                throw e;
             } finally {
                 executionComplete();
             }

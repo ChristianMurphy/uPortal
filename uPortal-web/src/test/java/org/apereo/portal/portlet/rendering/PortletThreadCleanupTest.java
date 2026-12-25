@@ -108,6 +108,20 @@ public class PortletThreadCleanupTest {
         assertClean();
     }
 
+    @Test
+    public void aPortletWithAnErrorLeavesNothingBehind() throws Exception {
+        final IPortletWindowId broken =
+                portal.portlet(
+                        "broken",
+                        (request, response) -> {
+                            throw new NoClassDefFoundError("broken");
+                        });
+
+        render(broken);
+
+        assertClean();
+    }
+
     private RequestAttributes render(IPortletWindowId windowId) throws Exception {
         LocaleContextHolder.setLocale(Locale.FRENCH);
         final PortletExecutionFixture.Page page = portal.new Page();
