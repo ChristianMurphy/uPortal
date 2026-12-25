@@ -115,7 +115,9 @@ public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutH
 
         final IUserProfile profile =
                 userLayoutStore.getUserProfileByFname(person, DEFAULT_LAYOUT_FNAME);
-        resetUserLayoutForProfileByName(person, profile);
+        // The profiles share one layout, and it would come back from one that still has it. Only
+        // this column: the profiles of the list have 0 for a stylesheet that isn't set
+        getJdbcTemplate().update("UPDATE UP_USER_PROFILE SET LAYOUT_ID=0 WHERE USER_ID=?", uid);
 
         resetStylesheetUserPreferencesForProfile(person, profile);
     }

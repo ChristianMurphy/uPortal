@@ -427,6 +427,10 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                 //        int layoutId=profile.getLayoutId();
                                 // but for now:
                                 int layoutId = getLayoutID(userId, profile.getProfileId());
+                                if (layoutId != 0) {
+                                    // The profile may have had none, see getLayoutID
+                                    profile.setLayoutId(layoutId);
+                                }
 
                                 // First time, grab the default layout for this user
                                 if (layoutId == 0) {
@@ -1313,12 +1317,11 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
 
                                             if (firstLayout) {
                                                 sql =
-                                                        "UPDATE UP_USER_PROFILE SET LAYOUT_ID=1 WHERE USER_ID=? AND PROFILE_ID=?";
+                                                        "UPDATE UP_USER_PROFILE SET LAYOUT_ID=1 WHERE USER_ID=?";
                                                 pstmt = con.prepareStatement(sql);
                                                 try {
                                                     pstmt.clearParameters();
                                                     pstmt.setInt(1, userId);
-                                                    pstmt.setInt(2, profileId);
                                                     logger.debug(sql);
                                                     pstmt.executeUpdate();
                                                 } finally {
@@ -1481,21 +1484,27 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
     }
 
     /**
-     * Returns the current layout ID for the user and profile. If the profile doesn't exist or the
-     * layout_id field is null 0 is returned.
+     * Returns the current layout ID for the user and profile. A user has one layout for all
+     * profiles, so if this one names none, the layout of another profile counts. The first save
+     * used to write the ID only into its own profile, and the first save of another profile then
+     * replaced the user's layout. If no profile has a layout, 0 is returned.
      *
      * @param userId The userId for the profile
      * @param profileId The profileId for the profile
-     * @return The layout_id field or 0 if it does not exist or is null
+     * @return The ID of the user's layout or 0 if there is none
      */
     private int getLayoutID(final int userId, final int profileId) {
         return jdbcOperations.execute(
                 (ConnectionCallback<Integer>)
                         con -> {
                             String query =
-                                    "SELECT LAYOUT_ID "
-                                            + "FROM UP_USER_PROFILE "
-                                            + "WHERE USER_ID=? AND PROFILE_ID=?";
+                                    "SELECT UUP.LAYOUT_ID "
+                                            + "FROM UP_USER_PROFILE UUP "
+                                            + "WHERE UUP.USER_ID=? AND UUP.LAYOUT_ID<>0 "
+                                            + "AND (UUP.PROFILE_ID=? OR EXISTS "
+                                            + "(SELECT 1 FROM UP_USER_LAYOUT UUL "
+                                            + "WHERE UUL.USER_ID=UUP.USER_ID AND UUL.LAYOUT_ID=UUP.LAYOUT_ID)) "
+                                            + "ORDER BY CASE WHEN UUP.PROFILE_ID=? THEN 0 ELSE 1 END, UUP.PROFILE_ID";
 
                             int layoutId = 0;
                             PreparedStatement pstmt = con.prepareStatement(query);
@@ -1508,14 +1517,11 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
 
                             pstmt.setInt(1, userId);
                             pstmt.setInt(2, profileId);
+                            pstmt.setInt(3, profileId);
                             try {
                                 ResultSet rs = pstmt.executeQuery();
                                 if (rs.next()) {
                                     layoutId = rs.getInt(1);
-
-                                    if (rs.wasNull()) {
-                                        layoutId = 0;
-                                    }
                                 }
                             } finally {
                                 pstmt.close();
