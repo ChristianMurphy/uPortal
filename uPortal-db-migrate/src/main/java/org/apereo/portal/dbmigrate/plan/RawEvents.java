@@ -47,6 +47,7 @@ public final class RawEvents {
 
     public static final String TABLE = "UP_RAW_EVENTS";
 
+    private static final String ID = "EVENT_ID";
     private static final String STATUS_TABLE = "UP_EVENT_AGGR_STATUS";
     private static final DateTimeFormatter LITERAL =
             DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss");
@@ -99,14 +100,14 @@ public final class RawEvents {
             return;
         }
         if (!from.equals(before)) {
+            // Without the source's date: pasted here, it would let the run replace events of 6.0
             plan.error(
-                    "The source has counted events up to "
-                            + LITERAL.format(from)
-                            + " (UTC), not up to --raw-events-before "
+                    "--raw-events-before "
                             + LITERAL.format(before)
-                            + ". Give the date that the run with --raw-events recent printed. If"
-                            + " you did, the source's portal has run again since, and this run"
-                            + " could replace events of the portal on the target");
+                            + " isn't the date up to which the source has counted its events. Give"
+                            + " the date that the run with --raw-events recent printed. If you did,"
+                            + " the source's portal has run again since then, and the older events"
+                            + " can't be copied safely any more");
             return;
         }
         String sourceRange = sourceTime(plan, m) + " < " + literal(plan.source(), from);
@@ -151,31 +152,98 @@ public final class RawEvents {
     }
 
     /**
-     * Fails the plan when a portal has run on the target since the source stopped. Resuming the
-     * first copy there would replace what people changed with the source's rows.
+     * Fails the plan when the target has counted or stored events after the source's last ones: a
+     * portal has run there. The first copy, resumed or started over, would replace what people
+     * changed with the source's rows. A source whose portal ran again later passes.
      */
-    public static void refuseUsedTarget(
-            MigrationPlan plan, JdbcOperations source, JdbcOperations target) {
+    public static void refuseNewerTarget(
+            MigrationPlan plan, String advice, JdbcOperations source, JdbcOperations target) {
         LocalDateTime sourceDate = lastEventDate(plan.source(), "AGGREGATION", source);
         LocalDateTime targetDate = lastEventDate(plan.target(), "AGGREGATION", target);
-        String what = "counted events up to ";
         // The aggregator starts two minutes after the portal; a sign-in is stored at once
-        if (!isNewer(targetDate, sourceDate) && plan.table(TABLE) != null) {
+        if (!isNewer(targetDate, sourceDate)) {
             sourceDate = newestEvent(plan.source(), source);
             targetDate = newestEvent(plan.target(), target);
-            what = "stored raw events up to ";
         }
         if (isNewer(targetDate, sourceDate)) {
             plan.error(
-                    "A portal has run on the target after the source stopped: it "
-                            + what
+                    "A portal has run on the target: its last event is of "
                             + LITERAL.format(targetDate)
-                            + " (UTC), and the source's end at "
-                            + (sourceDate == null ? "none" : LITERAL.format(sourceDate))
-                            + ". --resume would replace what changed there since. To copy the rest"
-                            + " of the raw events, add --raw-events older. If nobody has used the"
-                            + " target yet, start over with --clear-target");
+                            + " (UTC), the source's "
+                            + (sourceDate == null ? "none" : "of " + LITERAL.format(sourceDate))
+                            + ". This run would delete what people changed there. "
+                            + advice);
         }
+    }
+
+    /**
+     * Fails the plan when the newest raw event that this run could delete from the target isn't one
+     * of the source's: then a portal on the target wrote it. This needs no clock, so it holds after
+     * the source's portal has run again.
+     *
+     * @param before only events before it, or null for all of them
+     */
+    public static void refuseEventsOfTheTarget(
+            MigrationPlan plan,
+            LocalDateTime before,
+            String advice,
+            JdbcOperations source,
+            JdbcOperations target) {
+        TableMapping m = plan.table(TABLE);
+        if (m == null) {
+            return;
+        }
+        String condition =
+                before == null
+                        ? null
+                        : targetTime(plan, m) + " < " + literal(plan.target(), before);
+        Dialect td = plan.target().dialect();
+        LocalDateTime time = newest(td, m.target(), time(m.target()), condition, target);
+        if (time == null) {
+            return;
+        }
+        String newest =
+                "SELECT MAX("
+                        + td.quote(m.target().column(ID).name())
+                        + ") FROM "
+                        + td.qualify(m.target().name())
+                        + " WHERE "
+                        + targetTime(plan, m)
+                        + " = (SELECT MAX("
+                        + targetTime(plan, m)
+                        + ") FROM "
+                        + td.qualify(m.target().name())
+                        + (condition == null ? "" : " WHERE " + condition)
+                        + ")";
+        long id = number(target, newest);
+        LocalDateTime sourceTime =
+                newest(
+                        plan.source().dialect(),
+                        m.source(),
+                        time(m.source()),
+                        plan.source().dialect().quote(m.source().column(ID).name()) + " = " + id,
+                        source);
+        if (sourceTime == null
+                || Duration.between(sourceTime, time).abs().compareTo(Duration.ofSeconds(1)) > 0) {
+            plan.error(
+                    "The target has raw events that aren't the source's, such as "
+                            + id
+                            + " of "
+                            + LITERAL.format(time)
+                            + " (UTC): a portal has run there. This run would delete them. "
+                            + advice);
+        }
+    }
+
+    @SuppressFBWarnings(
+            value = "SQL_INJECTION_SPRING_JDBC",
+            justification =
+                    "Table and column names come from the database's own metadata, quoted by"
+                            + " Dialect.quote and Dialect.qualify; the only value is a date that"
+                            + " was parsed and is formatted here.")
+    private static long number(JdbcOperations jdbc, String sql) {
+        Long n = jdbc.queryForObject(sql, Long.class);
+        return n == null ? 0 : n;
     }
 
     /** By more than a second, because the target may keep fewer digits, and round them. */
@@ -234,7 +302,8 @@ public final class RawEvents {
             justification =
                     "Table and column names come from the database's own metadata, quoted by"
                             + " Dialect.quote and Dialect.qualify; the condition compares with a"
-                            + " constant. No row text or command-line text enters the SQL.")
+                            + " constant, a number or a date that was parsed. No row text or"
+                            + " command-line text enters the SQL.")
     private static LocalDateTime newest(
             Dialect d, Table t, Column time, String condition, JdbcOperations jdbc) {
         return jdbc.queryForObject(
