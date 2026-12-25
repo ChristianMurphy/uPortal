@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import org.apereo.portal.dbmigrate.plan.RawEvents;
 
 /** Everything a run is configured with; filled by {@link DbMigrateCli}. */
 public final class MigrationOptions {
@@ -38,13 +39,14 @@ public final class MigrationOptions {
     }
 
     /** The table {@code --skip-raw-events} leaves out (portal event history, MOD-D11). */
-    public static final String RAW_EVENTS_TABLE = "UP_RAW_EVENTS";
+    public static final String RAW_EVENTS_TABLE = RawEvents.TABLE;
 
     private ConnectionSpec source;
     private ConnectionSpec target;
     private final List<String> includes = new ArrayList<>();
     private final List<String> excludes = new ArrayList<>();
     private boolean skipRawEvents;
+    private RawEvents.Selection rawEvents = RawEvents.Selection.ALL;
     private int batchSize = 1000;
     private int fetchSize;
     private int threads = 4;
@@ -92,6 +94,16 @@ public final class MigrationOptions {
 
     public MigrationOptions skipRawEvents(boolean v) {
         this.skipRawEvents = v;
+        return this;
+    }
+
+    /** All raw events, or one side of the split between two runs. */
+    public RawEvents.Selection rawEvents() {
+        return rawEvents;
+    }
+
+    public MigrationOptions rawEvents(RawEvents.Selection v) {
+        this.rawEvents = v;
         return this;
     }
 

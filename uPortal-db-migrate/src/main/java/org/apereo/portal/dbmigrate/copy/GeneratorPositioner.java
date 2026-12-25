@@ -2,8 +2,10 @@ package org.apereo.portal.dbmigrate.copy;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.apereo.portal.dbmigrate.plan.ColumnMapping;
 import org.apereo.portal.dbmigrate.plan.GeneratorTarget;
 import org.apereo.portal.dbmigrate.plan.MigrationPlan;
+import org.apereo.portal.dbmigrate.plan.TableMapping;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.schema.Dialect.GeneratorState;
 import org.apereo.portal.dbmigrate.schema.Table;
@@ -98,15 +100,7 @@ public final class GeneratorPositioner {
             r.origin = g.origin();
             try {
                 targetTx.executeWithoutResult(
-                        status ->
-                                position(
-                                        g,
-                                        r,
-                                        plan.source().dialect(),
-                                        source,
-                                        plan.target().dialect(),
-                                        target,
-                                        apply));
+                        status -> position(plan, g, r, source, target, apply));
             } catch (DataAccessException | ArithmeticException e) {
                 r.ok = false;
                 r.message = DataSources.describe(e);
@@ -117,13 +111,14 @@ public final class GeneratorPositioner {
     }
 
     private static void position(
+            MigrationPlan plan,
             GeneratorTarget g,
             Result r,
-            Dialect sd,
             JdbcOperations source,
-            Dialect td,
             JdbcOperations target,
             boolean apply) {
+        Dialect sd = plan.source().dialect();
+        Dialect td = plan.target().dialect();
         if (g.sourceName() != null) {
             GeneratorState s =
                     g.sourceStorage() == GeneratorTarget.Storage.SEQUENCE
@@ -145,6 +140,10 @@ public final class GeneratorPositioner {
         for (GeneratorTarget.Served s : g.served()) {
             r.served.add(s.toString());
             Long max = maxId(td, target, s.table(), s.column());
+            Long left = leftInSource(plan, source, s);
+            if (left != null && (max == null || left > max)) {
+                max = left;
+            }
             if (max != null && (r.maxId == null || max > r.maxId)) {
                 r.maxId = max;
             }
@@ -195,6 +194,25 @@ public final class GeneratorPositioner {
         }
         return td.readSequenceTable(
                 target, g.targetTable(), g.targetTable().columns().get(0).name());
+    }
+
+    /**
+     * The highest id in the source of a table that this run copies only in part. The other rows may
+     * follow later (--raw-events older), and the portal must not have used their ids by then.
+     */
+    private static Long leftInSource(
+            MigrationPlan plan, JdbcOperations source, GeneratorTarget.Served served) {
+        for (TableMapping m : plan.tables()) {
+            if (m.sourceFilter() == null || !m.target().key().equals(served.table().key())) {
+                continue;
+            }
+            for (ColumnMapping c : m.sourcedColumns()) {
+                if (c.target().name().equals(served.column()) && c.transform() == null) {
+                    return maxId(plan.source().dialect(), source, m.source(), c.source().name());
+                }
+            }
+        }
+        return null;
     }
 
     static Long maxId(Dialect d, JdbcOperations jdbc, Table table, String column) {

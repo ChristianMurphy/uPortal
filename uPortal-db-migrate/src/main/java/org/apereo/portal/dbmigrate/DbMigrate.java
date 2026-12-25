@@ -37,6 +37,7 @@ import org.apereo.portal.dbmigrate.copy.TargetCleaner;
 import org.apereo.portal.dbmigrate.plan.ColumnMapping;
 import org.apereo.portal.dbmigrate.plan.MigrationPlan;
 import org.apereo.portal.dbmigrate.plan.Planner;
+import org.apereo.portal.dbmigrate.plan.RawEvents;
 import org.apereo.portal.dbmigrate.plan.SchemaProfile;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
 import org.apereo.portal.dbmigrate.plan.TablePart;
@@ -202,10 +203,17 @@ public final class DbMigrate {
         describe(report.target, options.target(), target);
 
         MigrationPlan plan =
-                new Planner(sourceProfile, targetProfile, rules, options.includes())
+                new Planner(
+                                sourceProfile,
+                                targetProfile,
+                                rules,
+                                options.rawEvents() == RawEvents.Selection.OLDER
+                                        ? List.of(RawEvents.TABLE)
+                                        : options.includes())
                         .plan(source, target);
         JdbcTemplate sourceJdbc = new JdbcTemplate(sourceDs);
         JdbcTemplate targetJdbc = new JdbcTemplate(targetDs);
+        RawEvents.select(plan, options.rawEvents(), sourceJdbc, targetJdbc);
         PlatformTransactionManager targetTransactions = CopyJob.transactions(targetDs);
         TransactionTemplate targetTx = new TransactionTemplate(targetTransactions);
         checkWithDatabases(plan, rules, sourceJdbc, targetJdbc);
@@ -294,7 +302,7 @@ public final class DbMigrate {
             m.sourceRows(
                     count(s, sd.qualify(m.source().name()), m.sourceFilter())
                             + m.addedRows().size());
-            m.targetRows(count(t, td.qualify(m.target().name()), null));
+            m.targetRows(count(t, td.qualify(m.target().name()), m.targetFilter()));
             if (m.targetRows() > 0
                     && options.mode() == MigrationOptions.Mode.COPY
                     && !options.clearTarget()
@@ -372,7 +380,9 @@ public final class DbMigrate {
                 if (st.postgresLargeObject()) {
                     long dangling =
                             PostgresLargeObjects.count(
-                                    s, PostgresLargeObjects.countDanglingSql(table, st, sd));
+                                    s,
+                                    PostgresLargeObjects.countDanglingSql(
+                                            table, st, m.sourceFilter(), sd));
                     if (dangling > 0) {
                         String what =
                                 dangling
@@ -416,6 +426,9 @@ public final class DbMigrate {
                 }
             }
             if (!filters.isEmpty()) {
+                if (m.sourceFilter() != null) {
+                    filters.add(0, "(" + m.sourceFilter() + ")");
+                }
                 m.sourceFilter(String.join(" AND ", filters));
             }
         }
@@ -737,6 +750,7 @@ public final class DbMigrate {
         m.put("resume", options.resume());
         m.put("verify", options.verify());
         m.put("skipRawEvents", options.skipRawEvents());
+        m.put("rawEvents", options.rawEvents().name());
         m.put("includes", options.includes());
         m.put("excludes", options.excludes());
         m.put("sourceProfile", options.sourceProfile());

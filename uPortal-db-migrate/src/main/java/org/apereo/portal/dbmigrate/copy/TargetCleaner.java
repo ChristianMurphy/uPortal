@@ -132,7 +132,8 @@ public final class TargetCleaner {
             }
         }
         for (TableMapping m : plan.tables()) {
-            if (m.targetRows() == 0) {
+            // With a filter, 0 counts only the rows of this run; the portal has others there
+            if (m.targetRows() == 0 && m.targetFilter() == null) {
                 out.put(m.target().key(), m);
             }
         }
