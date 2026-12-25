@@ -52,7 +52,9 @@ import org.apereo.portal.dbmigrate.schema.Table;
 import org.apereo.portal.dbmigrate.types.ColumnType;
 import org.apereo.portal.dbmigrate.verify.TableVerifier;
 import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.ExitStatus;
 import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.core.step.StepExecution;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -245,7 +247,8 @@ public final class DbMigrate {
                                 targetTransactions,
                                 job.repository(),
                                 options.batchSize(),
-                                options.fetchSize());
+                                options.fetchSize(),
+                                progress(parts));
                 JobExecution execution = job.run(plan, toCopy, copier, options.threads());
                 copyReport(plan, toCopy, execution);
             }
@@ -433,6 +436,31 @@ public final class DbMigrate {
 
     // ------------------------------------------------------------------ copy
 
+    /** Logs each part when it is copied, because a large copy runs for minutes or hours. */
+    private StepExecutionListener progress(Map<String, List<TablePart>> parts) {
+        Map<String, TablePart> byStep = new HashMap<>();
+        parts.values().forEach(t -> t.forEach(p -> byStep.put(TableCopier.copyStepName(p), p)));
+        return new StepExecutionListener() {
+            @Override
+            public ExitStatus afterStep(StepExecution step) {
+                TablePart p = byStep.get(step.getStepName());
+                int of = parts.get(p.table().key()).size();
+                log(
+                        String.format(
+                                Locale.ROOT,
+                                "%s %-34s %,12d rows in %,.1f s%s",
+                                step.getStatus() == BatchStatus.COMPLETED ? "Copied" : "FAILED",
+                                p.table().source().name(),
+                                step.getWriteCount(),
+                                Duration.between(step.getStartTime(), LocalDateTime.now())
+                                                .toMillis()
+                                        / 1000.0,
+                                of == 1 ? "" : ", part " + (p.number() + 1) + " of " + of));
+                return null;
+            }
+        };
+    }
+
     /** Fills the report from the job's step executions. */
     private void copyReport(
             MigrationPlan plan, Map<String, List<TablePart>> parts, JobExecution execution) {
@@ -474,14 +502,6 @@ public final class DbMigrate {
                 entry.verify = "SKIPPED";
                 continue;
             }
-            log(
-                    String.format(
-                            Locale.ROOT,
-                            "Copied %-34s %,12d rows in %,.1f s (%d commits)",
-                            m.source().name(),
-                            entry.copiedRows,
-                            entry.copyMillis / 1000.0,
-                            entry.batchCommits));
             StepExecution deferred = steps.get(TableCopier.deferredStepName(m));
             if (deferred != null) {
                 entry.deferredRows = deferred.getWriteCount();

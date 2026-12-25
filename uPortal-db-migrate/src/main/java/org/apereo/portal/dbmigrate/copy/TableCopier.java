@@ -16,6 +16,7 @@ import org.apereo.portal.dbmigrate.schema.ForeignKey;
 import org.apereo.portal.dbmigrate.schema.Names;
 import org.apereo.portal.dbmigrate.types.ColumnType.Family;
 import org.apereo.portal.dbmigrate.types.ValueCodec;
+import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
@@ -43,7 +44,11 @@ public final class TableCopier {
     private final JobRepository jobRepository;
     private final int batchSize;
     private final int fetchSize;
+    private final StepExecutionListener listener;
 
+    /**
+     * @param listener told about each part's step, on the thread that copies it
+     */
     public TableCopier(
             DataSource source,
             Dialect sourceDialect,
@@ -52,7 +57,8 @@ public final class TableCopier {
             PlatformTransactionManager targetTransactions,
             JobRepository jobRepository,
             int batchSize,
-            int fetchSize) {
+            int fetchSize,
+            StepExecutionListener listener) {
         this.source = source;
         this.sourceDialect = sourceDialect;
         this.target = target;
@@ -61,6 +67,7 @@ public final class TableCopier {
         this.jobRepository = jobRepository;
         this.batchSize = batchSize;
         this.fetchSize = fetchSize;
+        this.listener = listener;
     }
 
     /** The source query of a part: the sourced columns, in mapping order. */
@@ -240,6 +247,7 @@ public final class TableCopier {
                 .processor(processor(m))
                 .writer(writer(m))
                 .transactionManager(targetTransactions)
+                .listener(listener)
                 .build();
     }
 

@@ -30,6 +30,7 @@ import javax.sql.DataSource;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.junit.Test;
+import org.springframework.batch.core.listener.StepExecutionListener;
 import org.springframework.batch.infrastructure.item.ExecutionContext;
 import org.springframework.batch.infrastructure.item.database.JdbcCursorItemReader;
 import org.springframework.jdbc.datasource.AbstractDataSource;
@@ -96,7 +97,8 @@ public class TableCopierReaderTest {
                                     null,
                                     null,
                                     10,
-                                    10)
+                                    10,
+                                    new StepExecutionListener() {})
                             .reader("t", sql, (rs, n) -> new Object[] {rs.getInt(1)}, added);
             reader.open(new ExecutionContext());
             List<Object> values = new ArrayList<>();
