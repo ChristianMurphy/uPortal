@@ -98,7 +98,8 @@ public class TableCopierReaderTest {
                                     null,
                                     10,
                                     10,
-                                    new StepExecutionListener() {})
+                                    new StepExecutionListener() {},
+                                    false)
                             .reader("t", sql, (rs, n) -> new Object[] {rs.getInt(1)}, added);
             reader.open(new ExecutionContext());
             List<Object> values = new ArrayList<>();
