@@ -107,8 +107,8 @@ Still to build: the 6.0 generator profile, splitting and merging tables, and the
 ### Confirmation
 
 A required check, G-migrate, runs in uPortal-start's Integration workflow. It fills 5.17
-databases on old servers, copies each into a current server with `dbMigrate`, verifies the copy,
-and for some pairs runs the whole Playwright suite on the copied portal. Each push runs a small set of
+databases on old servers. `dbMigrate` copies each into a current server and verifies the copy. For
+some pairs the whole Playwright suite then runs on the copied portal. Each push runs a small set of
 pairs, and the nightly set includes each source version, each target and each pair of vendors.
 When the 6.0 schema exists, G-migrate also requires the copied schema to equal a fresh 6.0 install,
 row counts and hashes to match after the documented transforms, and one insert per entity to
