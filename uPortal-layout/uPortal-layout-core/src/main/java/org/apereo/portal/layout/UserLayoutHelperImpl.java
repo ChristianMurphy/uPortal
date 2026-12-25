@@ -14,7 +14,7 @@
  */
 package org.apereo.portal.layout;
 
-import java.util.Hashtable;
+import java.util.Collection;
 import java.util.Objects;
 import javax.sql.DataSource;
 import org.apereo.portal.IUserIdentityStore;
@@ -105,17 +105,7 @@ public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutH
         int uid = userIdentityStore.getPortalUID(person, false);
         person.setID(uid);
 
-        /*
-         * A layout save locks all of the user's profile rows in one statement
-         * (RDBMUserLayoutStore). Lock them the same way before updating them one at a time, in
-         * the map's order: taking them in another order than the save could deadlock with it.
-         */
-        Objects.requireNonNull(getJdbcTemplate(), "No DataSource for the profile lock")
-                .update(LOCK_USER_PROFILES, uid);
-
-        final Hashtable<Integer, UserProfile> map = userLayoutStore.getUserProfileList(person);
-        for (UserProfile profile : map.values()) {
-            resetUserLayoutForProfileByName(person, profile);
+        for (UserProfile profile : resetSharedLayout(person)) {
             resetStylesheetUserPreferencesForProfile(person, profile);
         }
         purgeCachedLayoutAfterCommit(personAttributes.getName());
@@ -141,8 +131,7 @@ public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutH
 
         final IUserProfile profile =
                 userLayoutStore.getUserProfileByFname(person, DEFAULT_LAYOUT_FNAME);
-        resetUserLayoutForProfileByName(person, profile);
-
+        resetSharedLayout(person);
         resetStylesheetUserPreferencesForProfile(person, profile);
         purgeCachedLayoutAfterCommit(personAttributes.getName());
     }
@@ -166,6 +155,24 @@ public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutH
         } else {
             usernameTaggedCacheEntryPurger.purgeTaggedCacheEntries(userName);
         }
+    }
+
+    /** Takes the layout from all profiles of the user, which share it, and returns them. */
+    private Collection<UserProfile> resetSharedLayout(IPerson person) {
+        /*
+         * A layout save locks all of the user's profile rows in one statement
+         * (RDBMUserLayoutStore). Lock them the same way before updating them one at a time, in
+         * the map's order: taking them in another order than the save could deadlock with it.
+         */
+        Objects.requireNonNull(getJdbcTemplate(), "No DataSource for the profile lock")
+                .update(LOCK_USER_PROFILES, person.getID());
+
+        final Collection<UserProfile> profiles =
+                userLayoutStore.getUserProfileList(person).values();
+        for (UserProfile profile : profiles) {
+            resetUserLayoutForProfileByName(person, profile);
+        }
+        return profiles;
     }
 
     private void resetUserLayoutForProfileByName(IPerson person, IUserProfile profile) {

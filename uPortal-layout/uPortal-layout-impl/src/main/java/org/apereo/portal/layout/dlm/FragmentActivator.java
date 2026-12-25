@@ -353,9 +353,10 @@ public class FragmentActivator {
             // The owner's own profile, also if it has no stylesheets. The layout doesn't need them,
             // and the owner doesn't have a layout under the system's profile.
             view.setProfileId(profile.getProfileId());
-            view.setLayoutId(profile.getLayoutId());
 
             layout = userLayoutStore.getFragmentLayout(owner, profile);
+            // The read gives the profile the id of the layout, if another profile had it
+            view.setLayoutId(profile.getLayoutId());
             if (RDBMUserLayoutStore.isSystemLayout(layout)) {
                 // Not the id of the owner's layout: users can have changes to the nodes of that one
                 view.setLayoutId(0);

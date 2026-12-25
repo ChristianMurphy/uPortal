@@ -62,7 +62,10 @@ public class UserLayoutHelperImplTest {
                 .thenReturn(mock(IUserProfile.class));
         purger = mock(UsernameTaggedCacheEntryPurger.class);
 
+        when(userLayoutStore.getUserProfileList(any(IPerson.class))).thenReturn(new Hashtable<>());
+
         helper = new UserLayoutHelperImpl();
+        helper.setJdbcTemplate(mock(JdbcTemplate.class));
         helper.setUserIdentityStore(userIdentityStore);
         helper.setUserLayoutStore(userLayoutStore);
         helper.setStylesheetDescriptorDao(mock(IStylesheetDescriptorDao.class));

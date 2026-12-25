@@ -31,6 +31,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -241,6 +242,31 @@ public class RDBMUserLayoutStoreConcurrencyTest {
         assertStoredLayout("B");
         assertFirstLayoutRecorded();
         assertSavedUnderReadCommitted();
+    }
+
+    /** The layout of another profile counts only for a profile that has none. */
+    @Test
+    public void testProfileWithALayoutOfItsOwnKeepsIt() {
+        jdbcTemplate.update(
+                "INSERT INTO UP_USER_PROFILE (USER_ID, PROFILE_ID, LAYOUT_ID) VALUES (?, 2, 2)",
+                USER_ID);
+        jdbcTemplate.update(
+                "INSERT INTO UP_USER_LAYOUT (LAYOUT_ID, USER_ID, LAYOUT_TITLE, INIT_STRUCT_ID)"
+                        + " VALUES (2, ?, 'default layout', 1)",
+                USER_ID);
+        final IUserProfile other = mock(IUserProfile.class);
+        when(other.getProfileId()).thenReturn(2);
+
+        store.setUserLayout(person, other, layout("B"), false);
+        store.setUserLayout(person, profile, layout("A"), false);
+
+        assertEquals(
+                Arrays.asList("A", "B"),
+                jdbcTemplate.queryForList(
+                        "SELECT STRUCT_PARM_VAL FROM UP_LAYOUT_PARAM WHERE USER_ID=?"
+                                + " ORDER BY LAYOUT_ID",
+                        String.class,
+                        USER_ID));
     }
 
     /**

@@ -2786,6 +2786,37 @@ that placed it. In 5.17 the save also dropped every node after it in the same fo
 portlets in that column, and the user's position directives there. Now only the deleted portlet's
 node is dropped. Layouts that already lost nodes this way don't get them back.
 
+## All profiles of a user have the user's layout
+
+A user has one layout, also with several profiles, such as one for desktops and one for phones. uPortal 5
+stored it only for the profile in which the user changed something first. Another profile that the user had
+opened before showed the site's default layout. A change made there replaced the user's layout, and the tabs in it
+were lost. The same happened after Reset My Layout.
+
+Now every profile shows the user's layout, and that includes profiles that uPortal 5 left without it. You don't
+have to do anything. A user who only saw the default layout on the phone sees their own tabs there after the
+upgrade. Layouts that were already replaced can't be brought back.
+
+* **A layout that was reset in uPortal 5 can come back.** Reset My Layout in 5.17 took the layout only from
+  the "default" profile. If the user had another profile with the layout and didn't change anything after the
+  reset, the "default" profile has the old layout again. In the database, a profile that never got the
+  layout looks the same, so uPortal can't tell them apart. This query finds the users with either:
+
+  ```sql
+  SELECT U.USER_NAME FROM UP_USER U, UP_USER_PROFILE P, UP_USER_PROFILE O
+  WHERE P.USER_ID = U.USER_ID AND P.PROFILE_FNAME = 'default' AND COALESCE(P.LAYOUT_ID, 0) = 0
+  AND O.USER_ID = U.USER_ID AND O.LAYOUT_ID <> 0;
+  ```
+
+  Check the owners of fragments before the first start, because everybody in the audience sees their layout.
+  To keep a reset, set `LAYOUT_ID` to 0 in all profiles of that user. Reset My Layout in 6.0 does that.
+* **Sessions that are open side by side still replace each other's changes**, also with different
+  profiles. The layout of the later save stays.
+
+`IUserLayoutHelper.resetUserLayout`, which your own code or flow may call, resets the layout for every
+profile now, because they share it. It still deletes the theme and structure preferences of the "default" profile
+alone.
+
 ## Portlets moved out of a removed column
 
 A user can move a fragment's portlet to another column and later remove the column that it came
