@@ -119,8 +119,7 @@ public final class TargetCleaner {
      * every table that references one of its tables, so a table that another one outside the copy
      * references isn't among them. The other vendors have no TRUNCATE like it.
      */
-    private static Map<String, TableMapping> truncatable(
-            MigrationPlan plan, List<TablePart> parts) {
+    static Map<String, TableMapping> truncatable(MigrationPlan plan, List<TablePart> parts) {
         Map<String, TableMapping> out = new TreeMap<>();
         if (plan.target().vendor() != Vendor.POSTGRESQL || parts.isEmpty()) {
             return out;
