@@ -32,6 +32,7 @@ import org.apereo.portal.dbmigrate.copy.CopyJob;
 import org.apereo.portal.dbmigrate.copy.DataSources;
 import org.apereo.portal.dbmigrate.copy.GeneratorPositioner;
 import org.apereo.portal.dbmigrate.copy.MigrationRecord;
+import org.apereo.portal.dbmigrate.copy.PostgresForeignKeys;
 import org.apereo.portal.dbmigrate.copy.PostgresLargeObjects;
 import org.apereo.portal.dbmigrate.copy.ResumedCopy;
 import org.apereo.portal.dbmigrate.copy.TableCopier;
@@ -275,6 +276,16 @@ public final class DbMigrate {
                 toCopy = resumed.remaining();
                 report.clearedRows = resumed.clearedRows();
             }
+            boolean skipForeignKeys = PostgresForeignKeys.canSkip(plan, targetJdbc, targetTx);
+            if (target.vendor() == Vendor.POSTGRESQL) {
+                log(
+                        skipForeignKeys
+                                ? "Foreign keys are checked after the copy, all rows at once"
+                                : "Foreign keys are checked for each row, which takes about twice"
+                                        + " as long as after the copy. That needs a superuser, or"
+                                        + " GRANT SET ON PARAMETER session_replication_role, and"
+                                        + " tables without triggers");
+            }
             try (CopyJob job = new CopyJob()) {
                 TableCopier copier =
                         new TableCopier(
@@ -286,9 +297,13 @@ public final class DbMigrate {
                                 job.repository(),
                                 options.batchSize(),
                                 options.fetchSize(),
-                                progress(parts, hold));
+                                progress(parts, hold),
+                                skipForeignKeys);
                 JobExecution execution = job.run(plan, toCopy, copier, options.threads());
                 copyReport(plan, toCopy, execution);
+            }
+            if (report.success()) {
+                checkForeignKeys(plan, targetJdbc);
             }
             report.copyMillis = (System.nanoTime() - start) / 1_000_000;
             if (!report.success()) {
@@ -719,6 +734,18 @@ public final class DbMigrate {
                 }
             } else if (!m.deferredForeignKeys().isEmpty()) {
                 entry.error = "deferred foreign keys not loaded: an earlier step failed";
+                entry.verify = "SKIPPED";
+            }
+        }
+    }
+
+    private void checkForeignKeys(MigrationPlan plan, JdbcTemplate target) {
+        Map<TableMapping, String> violations = PostgresForeignKeys.violations(plan, target);
+        int i = 0;
+        for (TableMapping m : plan.tables()) {
+            MigrationReport.TableEntry entry = report.tables.get(i++);
+            if (violations.containsKey(m)) {
+                entry.error = violations.get(m);
                 entry.verify = "SKIPPED";
             }
         }

@@ -45,9 +45,11 @@ public final class TableCopier {
     private final int batchSize;
     private final int fetchSize;
     private final StepExecutionListener listener;
+    private final boolean skipForeignKeys;
 
     /**
      * @param listener told about each part's step, on the thread that copies it
+     * @param skipForeignKeys see {@link PostgresForeignKeys#canSkip}
      */
     public TableCopier(
             DataSource source,
@@ -58,7 +60,8 @@ public final class TableCopier {
             JobRepository jobRepository,
             int batchSize,
             int fetchSize,
-            StepExecutionListener listener) {
+            StepExecutionListener listener,
+            boolean skipForeignKeys) {
         this.source = source;
         this.sourceDialect = sourceDialect;
         this.target = target;
@@ -68,6 +71,7 @@ public final class TableCopier {
         this.batchSize = batchSize;
         this.fetchSize = fetchSize;
         this.listener = listener;
+        this.skipForeignKeys = skipForeignKeys;
     }
 
     /** The source query of a part: the sourced columns, in mapping order. */
@@ -217,6 +221,13 @@ public final class TableCopier {
                 on = targetDialect.identityInsertSql(m.target(), true);
             }
         }
+        JdbcTemplate jdbc = new JdbcTemplate(target);
+        if (skipForeignKeys) {
+            return chunk -> {
+                PostgresForeignKeys.skip(jdbc);
+                insert.write(chunk);
+            };
+        }
         if (on == null) {
             return insert;
         }
@@ -224,7 +235,6 @@ public final class TableCopier {
         // which the chunk transaction binds, so JdbcTemplate runs on that same connection
         String identityOn = on;
         String identityOff = targetDialect.identityInsertSql(m.target(), false);
-        JdbcTemplate jdbc = new JdbcTemplate(target);
         return chunk -> {
             jdbc.execute(identityOn);
             insert.write(chunk);

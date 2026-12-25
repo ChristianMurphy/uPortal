@@ -692,6 +692,76 @@ public class CopyFaultIT {
     }
 
     @Test
+    public void aRowWithoutItsParentFailsTheCopyAndNamesItsTable() throws Exception {
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            // The source has the key as well, so the plan trusts it
+            s.execute(
+                    "SET DATABASE REFERENTIAL INTEGRITY FALSE",
+                    "UPDATE UP_THING SET TYPE_ID = 99 WHERE THING_ID = 7",
+                    "SET DATABASE REFERENTIAL INTEGRITY TRUE");
+            for (String[] how : new String[][] {{}, {"--resume"}}) {
+                ToolRun run = ToolRun.run(s, t, rules(), how);
+                assertFailedClosed(run);
+                assertEquals(run.toString(), DbMigrate.FAILED, run.status);
+                assertNotNull(run.toString(), run.table("UP_THING").error);
+                assertEquals(1, count(t, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
+                assertEquals("generators must not move", 1, nextValue(t, "UP_THING_SEQ"));
+            }
+        }
+    }
+
+    @Test
+    public void postgresLeavesTheForeignKeyChecksOutOnlyWithTheRightTo() throws Exception {
+        Assume.assumeTrue("the others check them cheaply", kind == Kind.POSTGRES);
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            ToolRun run = ToolRun.run(s, t, rules());
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertTrue(run.output, run.output.contains("checked after the copy"));
+        }
+        String user = "plain_" + System.nanoTime();
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            t.execute(
+                    "CREATE USER " + user + " PASSWORD 'x'",
+                    "GRANT ALL ON SCHEMA public TO " + user,
+                    "DO $$ DECLARE r record; BEGIN FOR r IN SELECT oid, relkind FROM pg_class WHERE"
+                            + " relnamespace = 'public'::regnamespace AND relkind IN ('r', 'S')"
+                            + " LOOP EXECUTE format('ALTER %s %s OWNER TO "
+                            + user
+                            + "', CASE r.relkind WHEN 'r' THEN 'TABLE' ELSE 'SEQUENCE' END,"
+                            + " r.oid::regclass); END LOOP; END $$");
+            try {
+                ToolRun run =
+                        ToolRun.run(s, t, rules(), "--target-user", user, "--target-password", "x");
+                assertEquals(run.toString(), DbMigrate.OK, run.status);
+                assertTrue(run.output, run.output.contains("checked for each row"));
+            } finally {
+                t.execute("REASSIGN OWNED BY " + user + " TO CURRENT_USER");
+                t.execute("DROP OWNED BY " + user, "DROP USER " + user);
+            }
+        }
+    }
+
+    @Test
+    public void aSitesTriggerStillFiresOnPostgres() throws Exception {
+        Assume.assumeTrue("only there could it be left out", kind == Kind.POSTGRES);
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            t.execute(
+                    "CREATE TABLE my_audit (thing_id bigint)",
+                    "CREATE FUNCTION my_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN"
+                            + " INSERT INTO my_audit VALUES (NEW.thing_id); RETURN NEW; END $$",
+                    "CREATE TRIGGER my_audit AFTER INSERT ON up_thing FOR EACH ROW EXECUTE"
+                            + " FUNCTION my_audit()");
+            ToolRun run = ToolRun.run(s, t, rules());
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertEquals(20, count(t, "my_audit"));
+        }
+    }
+
+    @Test
     public void ofTwoRunsThatStartAtOnceOneGoesOn() throws Exception {
         try (TestDatabase t = target();
                 HikariDataSource pool = new HikariDataSource()) {
