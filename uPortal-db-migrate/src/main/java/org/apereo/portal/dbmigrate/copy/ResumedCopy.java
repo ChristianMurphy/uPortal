@@ -21,12 +21,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.apereo.portal.dbmigrate.plan.ColumnMapping;
 import org.apereo.portal.dbmigrate.plan.MigrationPlan;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
 import org.apereo.portal.dbmigrate.plan.TablePart;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.schema.ForeignKey;
 import org.apereo.portal.dbmigrate.schema.Names;
+import org.apereo.portal.dbmigrate.types.ColumnType;
 import org.apereo.portal.dbmigrate.verify.TableVerifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -77,7 +79,9 @@ public final class ResumedCopy {
                                         target,
                                         td.qualify(m.target().name()),
                                         p.targetCondition(td));
-                if (rows > 0 && !parentCleared && isCopied(p, rows, verifier, source, sd)) {
+                if (rows > 0
+                        && !parentCleared
+                        && isCopied(p, rows, verifier, source, target, sd, td)) {
                     kept += rows;
                     continue;
                 }
@@ -95,8 +99,29 @@ public final class ResumedCopy {
     }
 
     private static boolean isCopied(
-            TablePart p, long targetRows, TableVerifier verifier, JdbcTemplate source, Dialect sd) {
+            TablePart p,
+            long targetRows,
+            TableVerifier verifier,
+            JdbcTemplate source,
+            JdbcTemplate target,
+            Dialect sd,
+            Dialect td) {
         TableMapping m = p.table();
+        // A clearing that was killed can have removed large objects and left their rows
+        for (ColumnMapping c : m.columns()) {
+            ColumnType type = c.pair().target();
+            if (type.postgresLargeObject()
+                    && PostgresLargeObjects.count(
+                                    target,
+                                    PostgresLargeObjects.countDanglingSql(
+                                            td.qualify(m.target().name()),
+                                            type,
+                                            p.targetCondition(td),
+                                            td))
+                            > 0) {
+                return false;
+            }
+        }
         long sourceRows =
                 p.isWhole()
                         ? m.sourceRows()
