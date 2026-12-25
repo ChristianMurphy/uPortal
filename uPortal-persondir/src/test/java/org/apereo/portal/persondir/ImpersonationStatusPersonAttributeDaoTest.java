@@ -16,10 +16,14 @@ package org.apereo.portal.persondir;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +32,7 @@ import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.security.IdentitySwapperManager;
 import org.apereo.portal.url.IPortalRequestUtils;
+import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.apereo.services.persondir.support.IUsernameAttributeProvider;
 import org.junit.Before;
@@ -35,6 +40,8 @@ import org.junit.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 public class ImpersonationStatusPersonAttributeDaoTest {
 
@@ -96,5 +103,39 @@ public class ImpersonationStatusPersonAttributeDaoTest {
         assertTrue(arg1.containsKey("impersonating"));
         List<Object> attrs = arg1.get("impersonating");
         assertEquals(attrs.get(0), "true");
+    }
+
+    /** For example at the end of a session, or in a background job */
+    @Test
+    public void thereIsNoStatusWithoutARequest() {
+        when(portalRequestUtils.getCurrentPortalRequest())
+                .thenThrow(new IllegalStateException("No request"));
+
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertNull(
+                    impersonationStatusPersonAttributeDao.getPeopleWithMultivaluedAttributes(
+                            query, null));
+            // What follows from the answer is cached only if there are none
+            assertEquals(Collections.emptySet(), failures.getSources());
+        }
+    }
+
+    @Test
+    public void aFaultInARequestCountsAsAFailedSource() {
+        final IllegalStateException fault = new IllegalStateException("Broken request");
+        when(portalRequestUtils.getCurrentPortalRequest()).thenThrow(fault);
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(httpServletRequest));
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertSame(
+                    fault,
+                    assertThrows(
+                            IllegalStateException.class,
+                            () ->
+                                    impersonationStatusPersonAttributeDao
+                                            .getPeopleWithMultivaluedAttributes(query, null)));
+            assertEquals(Collections.singleton("impersonating"), failures.getSources());
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
     }
 }

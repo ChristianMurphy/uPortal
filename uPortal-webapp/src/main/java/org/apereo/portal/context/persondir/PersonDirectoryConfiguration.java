@@ -203,6 +203,9 @@ public class PersonDirectoryConfiguration {
         final List<IPersonAttributeDao> daos = new ArrayList<>();
         daos.add(getRequestAttributesDao());
         daos.add(getCachingPersonAttributeDao());
+        // Last, so that no other source can set it. Not in the cached part, which has one entry for
+        // each user, whoever asks
+        daos.add(getImpersonationStatusPersonAttributeDao());
         result.setPersonAttributeDaos(daos);
         return result;
     }
@@ -276,7 +279,6 @@ public class PersonDirectoryConfiguration {
     @Bean(name = "innerMergedPersonAttributeDaoList")
     public List<IPersonAttributeDao> getInnerMergedPersonAttributeDaoList() {
         final List<IPersonAttributeDao> result = new ArrayList<>();
-        result.add(getImpersonationStatusPersonAttributeDao());
         result.add(getUPortalAccountUserSource());
         result.add(getUPortalJdbcUserSource());
         return result;

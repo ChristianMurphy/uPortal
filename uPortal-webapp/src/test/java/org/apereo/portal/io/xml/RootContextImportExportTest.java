@@ -17,6 +17,7 @@ package org.apereo.portal.io.xml;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
@@ -69,7 +70,12 @@ import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPerson;
+import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.IdentitySwapperManagerImpl;
+import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.services.GroupService;
+import org.apereo.portal.services.IAuthenticationListener;
+import org.apereo.services.persondir.IPersonAttributeDao;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.ClassRule;
@@ -78,14 +84,19 @@ import org.junit.rules.TemporaryFolder;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.ldap.core.support.LdapContextSource;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.oxm.Unmarshaller;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.context.support.XmlWebApplicationContext;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -1150,5 +1161,108 @@ public class RootContextImportExportTest {
     private static void importData(String xml) {
         context.getBean(IPortalDataHandlerService.class)
                 .importData(new StreamSource(new StringReader(xml), "test.xml"));
+    }
+
+    /** Binds a request of the user, or of an administrator who impersonates the user. */
+    private static void startRequest(String username, boolean impersonated) {
+        final IPerson user = PersonFactory.createPerson();
+        user.setUserName(username);
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.getSession().setAttribute(IPersonManager.PERSON_SESSION_KEY, user);
+        if (impersonated) {
+            request.getSession()
+                    .setAttribute(
+                            IdentitySwapperManagerImpl.class.getName() + ".SWAP_ORIGINAL_UID",
+                            "admin");
+        }
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+    }
+
+    private static Object impersonating(String username) {
+        return context.getBean("personAttributeDao", IPersonAttributeDao.class)
+                .getPerson(username, null)
+                .getAttributeValue("impersonating");
+    }
+
+    private static void createUser(String name) {
+        importData(
+                "<user xmlns=\"https://source.jasig.org/schemas/uportal/io/user\" version=\"4.0\""
+                        + " username=\""
+                        + name
+                        + "\"><attribute><name>givenName</name><value>"
+                        + name
+                        + "</value></attribute></user>");
+    }
+
+    /** The other attributes are cached for each user, whoever asks. This one can't be. */
+    @Test
+    public void theImpersonationStatusIsTheOneOfTheRequest() {
+        createUser("ira");
+        try {
+            assertNull("no request", impersonating("ira"));
+            startRequest("ira", true);
+            assertEquals("true", impersonating("ira"));
+            startRequest("jill", false);
+            assertNull("another user's request", impersonating("ira"));
+            startRequest("ira", false);
+            assertEquals("false", impersonating("ira"));
+            startRequest("ira", true);
+            assertEquals("true", impersonating("ira"));
+            RequestContextHolder.resetRequestAttributes();
+            assertNull("no request", impersonating("ira"));
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+    }
+
+    @Test
+    public void aPersonReadOutsideARequestIsCached() {
+        createUser("kay");
+        final CacheManager caches = context.getBean(CacheManager.class);
+        final String name = "org.apereo.services.persondir.USER_INFO.merged";
+        caches.getCache(name).clear();
+        caches.getCache(name + ".incomplete").clear();
+
+        assertNull(impersonating("kay"));
+
+        assertEquals(1, entries(caches.getCache(name)));
+        assertEquals(0, entries(caches.getCache(name + ".incomplete")));
+    }
+
+    private static int entries(Cache cache) {
+        return ((com.github.benmanes.caffeine.cache.Cache<?, ?>) cache.getNativeCache())
+                .asMap()
+                .size();
+    }
+
+    @Test
+    public void aPagsGroupCanTestTheImpersonationStatus() {
+        createUser("lou");
+        importData(
+                "<pags-group script=\"classpath://org/jasig/portal/io/import-pags-group_v4-1.crn\">"
+                        + "<name>Impersonated</name><description>d</description><selection-test>"
+                        + "<test-group><test><attribute-name>impersonating</attribute-name>"
+                        + "<tester-class>org.apereo.portal.groups.pags.testers.StringEqualsTester"
+                        + "</tester-class><test-value>true</test-value></test></test-group>"
+                        + "</selection-test></pags-group>");
+        context.getBean(CacheManager.class)
+                .getCacheNames()
+                .forEach(name -> context.getBean(CacheManager.class).getCache(name).clear());
+        try {
+            for (boolean impersonated : new boolean[] {true, false, true}) {
+                startRequest("lou", impersonated);
+                final IPerson lou = PersonFactory.createPerson();
+                lou.setUserName("lou");
+                context.getBeansOfType(IAuthenticationListener.class)
+                        .values()
+                        .forEach(listener -> listener.userAuthenticated(lou));
+                assertEquals(
+                        impersonated,
+                        GroupService.getEntity("lou", IPerson.class).getParentGroups().stream()
+                                .anyMatch(group -> group.getName().equals("Impersonated")));
+            }
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
     }
 }

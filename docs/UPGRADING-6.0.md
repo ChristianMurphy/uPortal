@@ -1448,6 +1448,14 @@ If your overlay defines its own caching person attribute DAO:
 * The `cacheKeyAttributes`, `nullResultsObject`, `getQueries()` and `getMisses()` members are not
   carried over. Cache hit and miss counts are on the Cache Manager page.
 
+**The attribute `impersonating` is no longer cached.** It says whether an administrator is signed in as the
+user. The cache has one entry for each user, so the user's own session could get the answer of an
+administrator's session, or none. The bean `impersonationStatusPersonAttributeDao` moved from
+`innerMergedPersonAttributeDaoList` to `requestAttributeMergingDao`. If your overlay defines one of these
+two beans, change it in the same way: take the source out of the first, and add it as the last source of
+the second. PAGS groups that test the attribute still keep their answer for each user until the next
+sign-in or until it expires.
+
 ## The request attribute classes moved into uPortal
 
 uPortal's request attribute filter and the beans behind it now use uPortal's own copies of five
