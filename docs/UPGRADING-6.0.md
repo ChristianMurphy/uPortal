@@ -164,7 +164,7 @@ compares only events and dates, and `-PdbMigrateClearTarget` can then delete wha
 
 The portal doesn't use the table, and a later copy from this database leaves it out.
 
-Run only one copy at a time, because a second one stops the first from finishing.
+Run only one copy at a time. When a second one starts, the first stops before its next table.
 
 **If the first copy stops (6.0 not started yet)**
 
@@ -178,7 +178,8 @@ database, `dataInit`, and one start and stop of 6.0, which creates the tables of
 the old database, `dataInit` would leave `UP_DB_MIGRATE`. Then run step 2 on the new target. Don't
 add `--discard-target-changes` on the day.
 
-A copy that lost a database, or whose process was killed, never reports `SUCCESS`. Go on with it:
+A copy that lost a database, or whose process was killed, never reports `SUCCESS`. Make sure first
+that its process has ended, and not only its terminal. Then go on with it:
 
 ```sh
 ./gradlew dbMigrate -PsourceDbVendor=postgres-16 -PtargetDbVendor=postgres-18 \

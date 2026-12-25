@@ -102,7 +102,8 @@ everything the run had to do has passed, which with `--no-verify` leaves out the
 
 * Planning can take minutes. Before a run writes its row, it locks the table's rows and reads them
   again, and it stops when another run has changed them. It sets `FINISHED_AT` only on a row with its
-  own `RUN_ID`.
+  own `RUN_ID`. It checks for that row in each transaction that deletes, before each part it copies and
+  before the generators, so a run that someone took for dead stops soon after another one starts.
 * `COPIED_TABLES` is the number of tables and a hash of their names. A run with other tables can't go on
   with an unfinished copy, because finishing it would hide that the other tables are incomplete.
 * A finished copy is one that people may have used. So `--verify-only` doesn't report `SUCCESS` for
