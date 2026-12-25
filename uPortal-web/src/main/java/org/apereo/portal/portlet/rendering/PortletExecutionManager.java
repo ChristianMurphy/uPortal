@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.portlet.Event;
 import org.apache.commons.lang3.StringUtils;
@@ -112,6 +113,9 @@ public class PortletExecutionManager
                             return new AtomicInteger();
                         }
                     });
+
+    /** Portlets that were late once, and get no more extended timeouts. */
+    private final Set<IPortletDescriptorKey> timedOut = ConcurrentHashMap.newKeySet();
 
     private boolean ignoreTimeouts = false;
     private int extendedTimeoutExecutions = 5;
@@ -375,6 +379,7 @@ public class PortletExecutionManager
         try {
             portletActionExecutionWorker.get(timeout);
         } catch (Exception e) {
+            endExtendedTimeout(portletWindowId, request, e);
             // put the exception into the error map for the session
             final Map<IPortletWindowId, Exception> portletFailureMap = getPortletErrorMap(request);
             portletFailureMap.put(portletWindowId, e);
@@ -506,6 +511,7 @@ public class PortletExecutionManager
         try {
             eventWorker.get(timeout);
         } catch (Exception e) {
+            endExtendedTimeout(portletWindowId, request, e);
             // put the exception into the error map for the session
             // TODO event error handling?
             final IPortletWindow portletWindow =
@@ -596,6 +602,7 @@ public class PortletExecutionManager
         try {
             resourceWorker.get(timeout);
         } catch (Exception e) {
+            endExtendedTimeout(portletWindowId, request, e);
             // Log the exception but not this thread's stacktrace. The portlet worker has already
             // logged its stack trace
             this.logger.error(
@@ -665,6 +672,7 @@ public class PortletExecutionManager
                 final String output = tracker.getOutput(timeout);
                 return output == null ? "" : output;
             } catch (Exception e) {
+                endExtendedTimeout(portletWindowId, request, e);
                 logger.error("failed to render header output for " + portletWindowId, e);
                 return "";
             }
@@ -694,6 +702,7 @@ public class PortletExecutionManager
                             request.getSession());
             return output == null ? "" : output;
         } catch (Exception e) {
+            endExtendedTimeout(portletWindowId, request, e);
             final IPortletFailureExecutionWorker failureWorker =
                     this.portletWorkerFactory.createFailureWorker(
                             request, response, portletWindowId, e);
@@ -800,7 +809,8 @@ public class PortletExecutionManager
      * This method handles portlets that are slow to warm up. The default config multiplies the
      * portlet's configured timeout by 20 the first 5 times it executes. The key is the portlet
      * descriptor so even if you have the same portlet (web proxy for example) published 20 times
-     * only the first 5 renders of ANY WPP will get the extra time.
+     * only the first 5 renders of ANY WPP will get the extra time. The first timeout ends the extra
+     * time early: such a portlet is stuck, not slow to warm up.
      *
      * @param portletDefinition
      * @param request
@@ -814,7 +824,8 @@ public class PortletExecutionManager
         final AtomicInteger counter = this.executionCount.get(portletDescriptorKey);
         final int executionCount = counter.get();
 
-        if (executionCount > extendedTimeoutExecutions) {
+        if (executionCount >= extendedTimeoutExecutions
+                || timedOut.contains(portletDescriptorKey)) {
             return timeout;
         }
 
@@ -828,6 +839,14 @@ public class PortletExecutionManager
                             executionCount));
         }
         return timeout * extendedTimeoutMultiplier;
+    }
+
+    /** Requests that already wait for the portlet keep the timeout they started with. */
+    private void endExtendedTimeout(
+            IPortletWindowId portletWindowId, HttpServletRequest request, Exception e) {
+        if (e instanceof TimeoutException) {
+            timedOut.add(getPortletDefinition(portletWindowId, request).getPortletDescriptorKey());
+        }
     }
 
     protected long getPortletActionTimeout(
@@ -941,7 +960,12 @@ public class PortletExecutionManager
         final IPortletRenderExecutionWorker tracker =
                 getRenderedPortletBodyWorker(portletWindowId, request, response);
         final long timeout = getPortletRenderTimeout(portletWindowId, request);
-        return tracker.get(timeout);
+        try {
+            return tracker.get(timeout);
+        } catch (TimeoutException e) {
+            endExtendedTimeout(portletWindowId, request, e);
+            throw e;
+        }
     }
 
     /**

@@ -14,13 +14,17 @@
  */
 package org.apereo.portal.portlet.rendering;
 
+import static org.apereo.portal.portlet.rendering.PortletExecutionFixture.PATIENCE_SECONDS;
 import static org.apereo.portal.portlet.rendering.PortletExecutionFixture.TIMEOUT;
+import static org.apereo.portal.portlet.rendering.PortletExecutionFixture.until;
 import static org.apereo.portal.portlet.rendering.PortletExecutionFixture.waitFor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -30,7 +34,9 @@ import static org.mockito.Mockito.when;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.apache.pluto.container.PortletWindow;
@@ -42,6 +48,7 @@ import org.apereo.portal.portlet.om.IPortletEntityId;
 import org.apereo.portal.portlet.om.IPortletWindow;
 import org.apereo.portal.portlet.om.IPortletWindowId;
 import org.apereo.portal.portlet.om.PortletLifecycleState;
+import org.apereo.portal.portlet.rendering.worker.IPortletExecutionWorker;
 import org.apereo.portal.portlets.error.MaintenanceModeException;
 import org.apereo.portal.portlets.error.PortletErrorController;
 import org.junit.After;
@@ -152,18 +159,141 @@ public class PortletFailureIsolationTest {
 
     @Test
     public void aPortletHasMoreTimeForItsFirstExecutions() throws Exception {
-        portal.manager.setExtendedTimeoutExecutions(1);
-        portal.manager.setExtendedTimeoutMultiplier(20);
+        extendTimeouts(2);
 
-        final int timeout = portal.definition(news).getTimeout();
-        assertEquals(20 * timeout, portal.manager.getPortletRenderTimeout(news, null));
-        assertEquals("the news", portal.new Page(news).content(news));
-        assertEquals("the news", portal.new Page(news).content(news));
+        for (int execution = 0; execution < 2; execution++) {
+            assertTrue(hasExtendedTimeout(news));
+            assertEquals("the news", portal.new Page(news).content(news));
+        }
 
-        assertEquals(timeout, portal.manager.getPortletRenderTimeout(news, null));
+        assertFalse(hasExtendedTimeout(news));
         assertEquals(
                 Collections.singletonList(2),
                 List.copyOf(portal.manager.getPortletExecutionCounts().values()));
+    }
+
+    /** The extra time is for a slow start. A portlet that needs even more is stuck. */
+    @Test
+    public void aTimeoutEndsTheExtraTime() throws Exception {
+        extendTimeouts(5);
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+
+        endsTheExtraTime("content", late -> portal.new Page(late).content(late));
+        endsTheExtraTime("title", late -> portal.new Page(late).title(late));
+        endsTheExtraTime(
+                "head",
+                late -> {
+                    writesHeaders(late);
+                    final CountDownLatch answer = portal.latch();
+                    doAnswer(invocation -> waitFor(answer))
+                            .when(portal.renderer)
+                            .doRenderHeader(eq(late), any(), any(), any());
+                    portal.manager.getPortletHeadOutput(late, request, response);
+                });
+        endsTheExtraTime("action", late -> portal.manager.doPortletAction(late, request, response));
+        endsTheExtraTime(
+                "resource", late -> portal.manager.doPortletServeResource(late, request, response));
+        endsTheExtraTime(
+                "event",
+                late -> {
+                    final IPortletExecutionWorker<Long> worker =
+                            mock(IPortletExecutionWorker.class);
+                    when(worker.isComplete()).thenReturn(true);
+                    when(worker.get(anyLong())).thenThrow(new TimeoutException());
+                    portal.manager.waitForEventWorker(request, null, worker, late);
+                });
+
+        assertTrue("other portlets keep it", hasExtendedTimeout(news));
+    }
+
+    private interface Execution {
+        void run(IPortletWindowId windowId) throws Exception;
+    }
+
+    private void endsTheExtraTime(String kind, Execution execution) throws Exception {
+        final CountDownLatch answer = portal.latch();
+        final IPortletWindowId late =
+                portal.portletThatIsLate(kind, (request, response) -> waitFor(answer));
+        assertTrue(kind, hasExtendedTimeout(late));
+        execution.run(late);
+        assertFalse(kind, hasExtendedTimeout(late));
+    }
+
+    @Test
+    public void aFailureDoesntEndTheExtraTime() throws Exception {
+        extendTimeouts(5);
+        final IPortletWindowId broken =
+                portal.portlet(
+                        "broken",
+                        (request, response) -> {
+                            throw new TimeoutException("of its backend");
+                        });
+
+        assertEquals("failed: ExecutionException", portal.new Page(broken).content(broken));
+
+        assertTrue(hasExtendedTimeout(broken));
+    }
+
+    /** A user who leaves the page says nothing about the portlet. */
+    @Test
+    public void aPortletThatNobodyWaitsForKeepsTheExtraTime() throws Exception {
+        extendTimeouts(5);
+        final CountDownLatch answer = portal.latch();
+        final CountDownLatch started = new CountDownLatch(1);
+        final IPortletWindowId starting =
+                portal.portlet(
+                        "starting",
+                        (request, response) -> {
+                            started.countDown();
+                            return waitFor(answer);
+                        });
+        final PortletExecutionFixture.Page page = portal.new Page(starting);
+        assertTrue(started.await(PATIENCE_SECONDS, TimeUnit.SECONDS));
+
+        page.end();
+
+        assertTrue(hasExtendedTimeout(starting));
+    }
+
+    /** The end of the extra time is for later requests. */
+    @Test
+    public void aRequestThatWaitsKeepsTheExtraTime() throws Exception {
+        extendTimeouts(5);
+        portal.manager.setExtendedTimeoutMultiplier(PATIENCE_SECONDS * 1000 / TIMEOUT);
+        final CountDownLatch answer = portal.latch();
+        final IPortletWindowId late =
+                portal.portletThatIsLate("late", (request, response) -> waitFor(answer));
+        final PortletExecutionFixture.Page first = portal.new Page(late);
+        final FutureTask<String> content = new FutureTask<>(() -> first.content(late));
+        final Thread user = new Thread(content);
+        user.start();
+        until("the first user waits", () -> user.getState() == Thread.State.TIMED_WAITING);
+
+        portal.manager.setExtendedTimeoutMultiplier(2);
+        assertEquals("failed: TimeoutException", portal.new Page(late).content(late));
+        assertFalse(hasExtendedTimeout(late));
+
+        assertFalse(content.isDone());
+        answer.countDown();
+        assertEquals("waited", content.get(PATIENCE_SECONDS, TimeUnit.SECONDS));
+    }
+
+    private void extendTimeouts(int executions) {
+        portal.manager.setExtendedTimeoutExecutions(executions);
+        portal.manager.setExtendedTimeoutMultiplier(2);
+    }
+
+    private boolean hasExtendedTimeout(IPortletWindowId windowId) {
+        final long timeout = portal.manager.getPortletRenderTimeout(windowId, null);
+        if (timeout == portal.definition(windowId).getTimeout()) {
+            return false;
+        }
+        assertEquals(
+                portal.manager.getExtendedTimeoutMultiplier()
+                        * portal.definition(windowId).getTimeout(),
+                timeout);
+        return true;
     }
 
     @Test
