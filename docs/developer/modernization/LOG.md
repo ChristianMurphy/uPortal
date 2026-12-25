@@ -2602,6 +2602,13 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 * **Work:** landing 43. A new test checks that `compositeGroupServices.xml` names only classes that
   exist, also in its comments.
 
+### MOD-D71: portlets get 5 times their timeout after a start
+
+After a start, a portlet gets a multiple of its timeout for its first executions. The default goes from 20 to 5.
+A stuck portlet with a timeout of 5 seconds then holds up a page for 25 seconds and not 100. In a test with 1 CPU
+and 40 users at once, the slowest portlet needed 2.6 times its timeout. That test had no outside systems, so a
+portlet that calls one when it starts can need more. Its site gives it a longer timeout or sets the old value.
+
 ## Issues
 
 | ID | Area | Issue | Impact / plan |
@@ -3294,7 +3301,7 @@ Production sites are expected to set `authMode=cas` (or their own SSO). uPortal'
 | MOD-I786 | API | With personalization on, a GET to `/api` whose answer was text but not JSON came back empty, such as the XML export under `/api/entity`. JSON from Spring's message converters isn't personalized, although the docs said so. | **Fixed** in landing 43: such answers are sent as they are. The docs now say that only the layout JSON is personalized. |
 | MOD-I787 | Security | The `sec.anti.click.jacking.*` settings have no effect, because Spring Security sends `X-Frame-Options: DENY` after them. It also sends `Strict-Transport-Security` for a year on HTTPS with `sec.hsts.enabled=false`. 5.17 has the same defaults. | The headers stay. The comments and the setup guide are corrected in landing 43. |
 | MOD-I788 | Security | With `sec.hsts.maxage.seconds=0` the header began with "null" and browsers ignored it. A site had no way to withdraw the header. | **Fixed** in landing 43. |
-| MOD-I789 | Portlets | Each portlet has 20 times its timeout for its first six executions after a start, one more than the setting says. A portlet that is stuck from the start holds up a page for 100 s with a timeout of 5 s. | The first timeout now ends the extra time of that portlet, and 5 means 5. Requests that arrive together, before the first timeout, still wait the full time. In a test with 1 CPU and 40 users at once, the slowest portlet needed 2.6 times its timeout. Whether the default of 20 becomes lower is open. |
+| MOD-I789 | Portlets | Each portlet has 20 times its timeout for its first six executions after a start, one more than the setting says. A portlet that is stuck from the start holds up a page for 100 s with a timeout of 5 s. | The first timeout now ends the extra time of that portlet, and 5 means 5. Requests that arrive together, before the first timeout, still wait the full time. In a test with 1 CPU and 40 users at once, the slowest portlet needed 2.6 times its timeout. The default is now 5 times the timeout (MOD-D71). |
 | MOD-I790 | Portlets | With `worker.threadPool.queueSize` above 0, a portlet that times out while it waits for a thread isn't canceled. It runs after its request has ended. The default is 0. | Open. |
 | MOD-I791 | Portlets | An `Error` in the portal's own worker code skips the clean-up of the thread. A portlet can't cause it on Tomcat. | Fixed. The clean-up runs after an `Error` too. |
 | MOD-I792 | Groups | While Grouper accepts connections and doesn't answer, people can't sign in. The portal waits up to 90 s for each group of a person, one after the other. The next sign-in waits as long again. A sign-in took more than 400 s, and 0.6 s without Grouper. | Open. The portal is to stop asking for a short time after a failure. |

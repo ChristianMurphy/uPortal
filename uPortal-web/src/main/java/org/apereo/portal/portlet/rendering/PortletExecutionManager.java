@@ -119,7 +119,7 @@ public class PortletExecutionManager
 
     private boolean ignoreTimeouts = false;
     private int extendedTimeoutExecutions = 5;
-    private long extendedTimeoutMultiplier = 20;
+    private long extendedTimeoutMultiplier = 5;
     private int maxEventIterations = 100;
     private IPersonalizer personalizer;
     private IPersonManager personManager;
@@ -166,7 +166,7 @@ public class PortletExecutionManager
     }
 
     @Override
-    @Value("${org.apereo.portal.portlet.extendedTimeoutMultiplier:20}")
+    @Value("${org.apereo.portal.portlet.extendedTimeoutMultiplier:5}")
     public void setExtendedTimeoutMultiplier(long extendedTimeoutMultiplier) {
         this.extendedTimeoutMultiplier = extendedTimeoutMultiplier;
     }

@@ -2188,17 +2188,20 @@ An overlay with its own `securityContext.xml` has no limits until it copies the 
 `casConnectionFactory` and the properties `URLConnectionFactory` and `proxyRetriever` of the ticket
 validator. The older ClearPass support (`PasswordCachingCasAssertionSecurityContext`) has no limits.
 
-## A portlet that is stuck after a restart gets its extra time once
+## Portlets get less extra time after a restart
 
-After a restart, a portlet gets 20 times its timeout for its first executions, because it can be slow to
-start. A portlet whose backend was down had that time too: with a timeout of 5 seconds, each of its first
-6 requests waited 100 seconds. Now the first execution that times out ends the extra time of its portlet
-until the next restart, and later requests wait for the normal timeout. Requests that already wait for the
-portlet at that moment keep the extra time.
+After a restart, a portlet gets a multiple of its timeout for its first executions, because it can be slow to
+start. A portlet whose backend was down had that time too. The multiple was 20, so with a timeout of 5 seconds
+each of its first 6 requests waited 100 seconds. It is now 5, which makes that 25 seconds. The first execution
+that times out also ends the extra time of its portlet until the next restart, and later requests wait for the
+normal timeout. Requests that already wait for the portlet at that moment keep the extra time.
 
 `org.apereo.portal.portlet.extendedTimeoutExecutions` now means what it says: `5` is 5 executions and not 6,
-and `0` switches the extra time off. `org.apereo.portal.portlet.extendedTimeoutMultiplier` is unchanged. A
-portlet that needs more than 20 times its timeout to start needs a longer timeout in its definition.
+and `0` switches the extra time off.
+
+If a portlet shows an error after a restart because it calls a slow system when it starts, give it a
+longer timeout in its definition. For the old extra time for all portlets, set
+`org.apereo.portal.portlet.extendedTimeoutMultiplier=20` in `uPortal.properties`.
 
 ## uPortal-start signs users in locally; CAS is opt-in
 
