@@ -84,20 +84,30 @@ public abstract class GroupMemberImpl implements IGroupMember {
     public Set<IEntityGroup> getParentGroups() throws GroupsException {
 
         final EntityIdentifier cacheKey = getUnderlyingEntityIdentifier();
-        Element element = parentGroupsCache.get(cacheKey);
-
-        if (element == null) {
-            final Set<IEntityGroup> groups = buildParentGroupsSet();
-            element = new Element(cacheKey, groups);
-            parentGroupsCache.put(element);
-        }
-
-        @SuppressWarnings("unchecked")
-        final Set<IEntityGroup> result = (Set<IEntityGroup>) element.getObjectValue();
-        return result;
+        final Element cached = parentGroupsCache.get(cacheKey);
+        return cached == null ? askForParentGroups(cacheKey) : groupsIn(cached);
     }
 
-    private synchronized Set<IEntityGroup> buildParentGroupsSet() throws GroupsException {
+    /**
+     * All guests share one member. The requests that waited here take the answer of the one before
+     * them.
+     */
+    private synchronized Set<IEntityGroup> askForParentGroups(EntityIdentifier cacheKey) {
+        final Element cached = parentGroupsCache.get(cacheKey);
+        if (cached != null) {
+            return groupsIn(cached);
+        }
+        final Set<IEntityGroup> groups = buildParentGroupsSet();
+        parentGroupsCache.put(new Element(cacheKey, groups));
+        return groups;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Set<IEntityGroup> groupsIn(Element cached) {
+        return (Set<IEntityGroup>) cached.getObjectValue();
+    }
+
+    private Set<IEntityGroup> buildParentGroupsSet() throws GroupsException {
         logger.debug(
                 "Constructing containingGroups for member='{}'", getUnderlyingEntityIdentifier());
 
