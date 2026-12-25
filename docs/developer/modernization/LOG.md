@@ -2609,6 +2609,17 @@ A stuck portlet with a timeout of 5 seconds then holds up a page for 25 seconds 
 and 40 users at once, the slowest portlet needed 2.6 times its timeout. That test had no outside systems, so a
 portlet that calls one when it starts can need more. Its site gives it a longer timeout or sets the old value.
 
+### MOD-D72: run on Tomcat 11 before Spring 7
+
+* **Decision (project owner, 2026-12-25):** uPortal 6 moves to Tomcat 11 in a landing of its own,
+  before Spring 7. uPortal-start then refuses Tomcat 10.1 for uPortal 6. This replaces the Tomcat
+  version in MOD-D68.
+* **Why:** a failure then comes from Tomcat or from Spring, and we know which.
+* **Limit:** uPortal 6 isn't released with Spring 6.2 on Tomcat 11. Spring's documentation for 6.2 ends
+  at Servlet 6.0.
+* **Checked:** MOD-I60 to MOD-I62 on Tomcat 11.0.30. All bundled portlets start and draw. The
+  measurements are in `notes/tomcat-11.md`.
+
 ## Issues
 
 | ID | Area | Issue | Impact / plan |
@@ -3316,6 +3327,10 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I801 | Sign-in | The read timeout for CAS counts from one byte to the next. A CAS server that sent a byte every 3 s held a sign-in for 120 s, until it stopped. | Open. It takes a broken CAS server or proxy. |
 | MOD-I802 | Groups | No test changed an LDAP directory while the portal runs, or took it away from SmartLDAP. | **Added** in landing 45: two nightly tests against OpenLDAP. Both pass without a change to the portal. |
 | MOD-I803 | CI | The staging record of the Integration workflow didn't wait for the job "SmartLDAP groups", so a tree could count as passed when that job had failed. | **Fixed** in landing 45. |
+| MOD-I804 | Tomcat | On Tomcat 11, a request parameter that can't be decoded was logged as an error of the portal with a stack trace, and `layout.json` answered 500. | **Fixed** in landing 46: `RequestParametersFilter` reads the parameters first, and Tomcat answers 400, or 413 for an upload over the limit. Tomcat 10.1 dropped such parameters. |
+| MOD-I805 | Tomcat | The response wrappers of Spring Session 3.5, Spring Security 6.5 and Spring Web 6.2 override only `sendRedirect(String)`. A call of the forms that Servlet 6.1 added goes past them. | Open until Spring 7. uPortal calls only the old form, and new code does the same. |
+| MOD-I806 | Layout | After "Reset My Layout", a user with two profiles has two separate layouts. A tab added in one doesn't show in the other. The spec "resets the layout for every profile of the user" fails on a database where it ran before. | Open. Tomcat 10.1 and 11 give the same result. |
+| MOD-I807 | Groups | When a person is removed from a Grouper group, an open session could still open the group's portlet by its address for 182 to 363 s in two runs with the default caches. | **Kept**: the caches decide this. After a new sign-in of the person it ends at once, in older sessions too. A nightly test in uPortal-start shows that it ends. |
 
 ## Open questions
 
