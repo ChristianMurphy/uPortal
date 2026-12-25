@@ -20,9 +20,12 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Level;
@@ -51,6 +54,8 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import javax.naming.CommunicationException;
+import javax.naming.directory.SearchControls;
 import javax.naming.ldap.LdapContext;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apereo.portal.EntityTypes;
@@ -73,11 +78,15 @@ import org.mockito.MockedStatic;
 import org.slf4j.LoggerFactory;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.ldap.core.AttributesMapper;
 import org.springframework.ldap.core.ContextMapper;
+import org.springframework.ldap.core.ContextSource;
 import org.springframework.ldap.core.DirContextOperations;
+import org.springframework.ldap.core.LdapTemplate;
 import org.springframework.ldap.core.support.LdapContextSource;
 import org.springframework.ldap.pool2.factory.PoolConfig;
 import org.springframework.ldap.pool2.factory.PooledContextSource;
+import org.springframework.ldap.pool2.validation.DefaultDirContextValidator;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -104,6 +113,7 @@ public class SmartLdapGroupStoreTest {
     private volatile int membersPerAnswer;
     private volatile boolean restIsMissing;
     private volatile boolean pagesAreUnknown;
+    private volatile int entriesUntilDisconnect;
     private GenericApplicationContext context;
     private MockedStatic<ApplicationContextLocator> applicationContext;
     private MockedStatic<EntityTypesLocator> entityTypes;
@@ -662,6 +672,69 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void aRestartOfTheDirectoryLeavesNoDeadConnectionInThePool() throws Exception {
+        final SmartLdapGroupStore store = store(group("a"), group("b"), group("c"));
+        store.setPageSize(1);
+        final PooledContextSource pool = pool(true);
+        store.setLdapContext(pool);
+        build(store);
+
+        directory.closeAllConnections(false);
+
+        build(store);
+        assertNotNull(store.find(key("c")));
+        directory.closeAllConnections(false);
+        assertTrue(canRead(pool));
+        pool.destroy();
+    }
+
+    @Test
+    public void aConnectionThatBreaksIsNotUsedAgain() throws Exception {
+        final SmartLdapGroupStore store = store(group("a"), group("b"), group("c"));
+        store.setPageSize(1);
+        final PooledContextSource pool = pool(false); // nothing else checks the connections
+        store.setLdapContext(pool);
+        build(store);
+
+        // before the search
+        directory.closeAllConnections(false);
+        assertThrows(
+                Throwable.class, () -> ReflectionTestUtils.invokeMethod(store, "buildGroupsTree"));
+        assertTrue(canRead(pool));
+
+        // in the middle of an answer
+        store.setPageSize(10);
+        entriesUntilDisconnect = 2;
+        assertThrows(
+                Throwable.class, () -> ReflectionTestUtils.invokeMethod(store, "buildGroupsTree"));
+        assertTrue(canRead(pool));
+        build(store);
+        assertEquals(0, pool.getNumActive());
+        pool.destroy();
+    }
+
+    @Test
+    public void theErrorOfTheSearchIsTheOneReported() throws Exception {
+        final LdapContext context = mock(LdapContext.class);
+        when(context.search(anyString(), anyString(), any(SearchControls.class)))
+                .thenThrow(new CommunicationException("the search"));
+        doNothing()
+                .doThrow(new CommunicationException("the controls"))
+                .when(context)
+                .setRequestControls(any());
+        final ContextSource broken = mock(ContextSource.class);
+        when(broken.getReadOnlyContext()).thenReturn(context);
+
+        final Throwable failure =
+                assertThrows(
+                        org.springframework.ldap.CommunicationException.class,
+                        () -> new SmartLdapSearch(broken, 10).search(BASE, "(cn=a)", null));
+
+        assertEquals("the search", ExceptionUtils.getRootCause(failure).getMessage());
+        verify(context).close();
+    }
+
+    @Test
     public void aRefreshThatFailsKeepsTheGroupsFromBefore() throws Exception {
         final SmartLdapGroupStore store = store(group("staff"));
         assertNotNull(store.find(key("staff")));
@@ -735,6 +808,26 @@ public class SmartLdapGroupStoreTest {
             }
         }
         return keys;
+    }
+
+    /** One connection, tested before each use if the parameter says so, as the portal does. */
+    private PooledContextSource pool(boolean testOnBorrow) {
+        final PoolConfig poolConfig = new PoolConfig();
+        poolConfig.setMaxTotal(1);
+        poolConfig.setMaxWaitMillis(100);
+        poolConfig.setTestOnBorrow(testOnBorrow);
+        final PooledContextSource pool = new PooledContextSource(poolConfig);
+        pool.setContextSource(source);
+        pool.setDirContextValidator(new DefaultDirContextValidator());
+        return pool;
+    }
+
+    /** What the search for a person's attributes does with a connection. */
+    private static boolean canRead(PooledContextSource pool) {
+        return new LdapTemplate(pool)
+                        .search(BASE, "(cn=a)", (AttributesMapper<Object>) entry -> entry)
+                        .size()
+                == 1;
     }
 
     private String key(String cn) {
@@ -862,6 +955,9 @@ public class SmartLdapGroupStoreTest {
         @Override
         public void processSearchEntry(InMemoryInterceptedSearchEntry intercepted) {
             final SearchResultEntry entry = intercepted.getSearchEntry();
+            if (entriesUntilDisconnect > 0 && --entriesUntilDisconnect == 0) {
+                directory.closeAllConnections(false);
+            }
             final Attribute members = entry.getAttribute("member");
             if (membersPerAnswer == 0 || members == null || members.size() <= membersPerAnswer) {
                 return;

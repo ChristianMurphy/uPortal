@@ -21,9 +21,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.naming.CommunicationException;
 import javax.naming.NameNotFoundException;
 import javax.naming.NamingEnumeration;
 import javax.naming.NamingException;
+import javax.naming.ServiceUnavailableException;
 import javax.naming.SizeLimitExceededException;
 import javax.naming.directory.Attribute;
 import javax.naming.directory.Attributes;
@@ -69,6 +71,11 @@ final class SmartLdapSearch {
         Object map(DirContextAdapter entry) throws NamingException;
     }
 
+    private interface Cleanup extends AutoCloseable {
+        @Override
+        void close() throws NamingException;
+    }
+
     private final ContextSource contextSource;
     private final int pageSize;
     private int read;
@@ -83,8 +90,8 @@ final class SmartLdapSearch {
 
     List<Object> search(String baseDn, String filter, EntryMapper mapper) {
         final DirContext pooledOrNot = contextSource.getReadOnlyContext();
+        final DirContext context = unwrap(pooledOrNot);
         try {
-            final DirContext context = unwrap(pooledOrNot);
             if (pageSize <= 0 || !(context instanceof LdapContext)) {
                 return readPage(context, baseDn, filter, mapper);
             }
@@ -106,6 +113,7 @@ final class SmartLdapSearch {
         } catch (IOException e) {
             throw new IllegalStateException(e); // the control is encoded in memory
         } catch (NamingException e) {
+            noticeIfBroken(context, e);
             throw LdapUtils.convertLdapException(e);
         } finally {
             LdapUtils.closeContext(pooledOrNot);
@@ -148,6 +156,21 @@ final class SmartLdapSearch {
                 e);
     }
 
+    /**
+     * The pool only sees errors of calls to the context, and reading an answer isn't one. Another
+     * call shows it that the connection is broken, so it doesn't give it to anybody else.
+     */
+    private static void noticeIfBroken(DirContext context, NamingException failure) {
+        if (failure instanceof CommunicationException
+                || failure instanceof ServiceUnavailableException) {
+            try {
+                context.getAttributes("", new String[] {"1.1"});
+            } catch (NamingException e) {
+                failure.addSuppressed(e);
+            }
+        }
+    }
+
     /** A context of a pool refuses request controls, so use the one that it stands for. */
     private static DirContext unwrap(DirContext context) {
         return context instanceof DelegatingLdapContext
@@ -159,7 +182,9 @@ final class SmartLdapSearch {
             LdapContext context, String baseDn, String filter, EntryMapper mapper)
             throws NamingException, IOException {
         final Control[] before = context.getRequestControls();
-        try {
+        // The next user of a pooled connection must not get pages. As a resource, this doesn't hide
+        // the error of a search if it fails too.
+        try (Cleanup ignored = () -> context.setRequestControls(before)) {
             final List<Object> result = new ArrayList<>();
             byte[] cookie = null;
             do {
@@ -172,9 +197,6 @@ final class SmartLdapSearch {
                 cookie = nextPage(context.getResponseControls());
             } while (cookie != null);
             return result;
-        } finally {
-            // The next user of a pooled connection must not get pages
-            context.setRequestControls(before);
         }
     }
 
@@ -197,13 +219,11 @@ final class SmartLdapSearch {
         controls.setSearchScope(SearchControls.SUBTREE_SCOPE);
         final List<SearchResult> entries = new ArrayList<>();
         final NamingEnumeration<SearchResult> answer = context.search(baseDn, filter, controls);
-        try {
+        try (Cleanup ignored = answer::close) {
             while (answer.hasMore()) {
                 entries.add(answer.next());
                 read++;
             }
-        } finally {
-            answer.close();
         }
 
         final LdapName base = new LdapName(context.getNameInNamespace());
