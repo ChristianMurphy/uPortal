@@ -333,6 +333,28 @@ public class HsqldbCopyTest {
     }
 
     @Test
+    public void resumeSetsTheSelfReferencesOfTheKeptPartsAgain() throws Exception {
+        assertEquals(0, run());
+        try (Statement st = target.createStatement()) {
+            // 9 to 12 are a part. Clearing it first removes every self-reference of the table
+            st.execute("UPDATE UP_THING SET PARENT_ID = NULL WHERE PARENT_ID = 12");
+            st.execute("DELETE FROM UP_THING WHERE THING_ID = 12");
+        }
+        assertEquals(0, run("--resume", "--part-rows", "4"));
+        String things = reported("UP_THING");
+        assertTrue(things, things.contains("\"keptRows\": 16,"));
+        assertTrue(things, things.contains("\"copiedRows\": 4,"));
+        assertTrue(things, things.contains("\"deferredForeignKeyRows\": 10,"));
+        try (Statement st = target.createStatement();
+                ResultSet rs =
+                        st.executeQuery(
+                                "SELECT COUNT(*) FROM UP_THING WHERE PARENT_ID = THING_ID + 10")) {
+            assertTrue(rs.next());
+            assertEquals(10, rs.getInt(1));
+        }
+    }
+
+    @Test
     public void resumeReportsAKeptPartWithOtherContent() throws Exception {
         assertEquals(0, run());
         try (Statement st = target.createStatement()) {
