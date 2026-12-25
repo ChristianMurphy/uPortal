@@ -329,7 +329,8 @@ public final class ValueCodec {
             case DECIMAL:
                 return ascii(plain((BigDecimal) v));
             case DOUBLE:
-                return ascii(normalizeDouble((Double) v));
+                // Its text takes most of the time to verify a table of statistics
+                return pair.exactDouble() ? bits((Double) v) : ascii(normalizeDouble((Double) v));
             case STRING:
                 {
                     String s = (String) v;
@@ -386,6 +387,11 @@ public final class ValueCodec {
             return "0";
         }
         return d.stripTrailingZeros().toPlainString();
+    }
+
+    /** The eight bytes of a double; adding 0 turns -0, which not every database keeps, into 0. */
+    private static byte[] bits(double d) {
+        return ByteBuffer.allocate(Long.BYTES).putLong(Double.doubleToLongBits(d + 0.0)).array();
     }
 
     /**

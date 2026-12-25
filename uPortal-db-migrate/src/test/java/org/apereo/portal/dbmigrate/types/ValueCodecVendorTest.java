@@ -16,6 +16,7 @@ package org.apereo.portal.dbmigrate.types;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.fail;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.schema.Column;
@@ -357,9 +359,19 @@ public class ValueCodecVendorTest {
     }
 
     @Test
-    public void notANumberAndInfinityVerifyByName() {
+    public void everyNotANumberIsTheSameAndInfinitiesDiffer() {
         ColumnType dbl = type(Vendor.POSTGRESQL, Types.DOUBLE, "float8", 17, 17);
-        ColumnPair p = ColumnPair.resolve(dbl, dbl, null);
+        ColumnPair exact = ColumnPair.resolve(dbl, dbl, null);
+        assertArrayEquals(
+                ValueCodec.normalize(Double.NaN, exact),
+                ValueCodec.normalize(Double.longBitsToDouble(0x7ff8000000000001L), exact));
+        assertFalse(
+                Arrays.equals(
+                        ValueCodec.normalize(Double.POSITIVE_INFINITY, exact),
+                        ValueCodec.normalize(Double.NEGATIVE_INFINITY, exact)));
+        // Other pairs verify them by name
+        ColumnPair p =
+                ColumnPair.resolve(type(Vendor.ORACLE, 101, "BINARY_DOUBLE", 8, null), dbl, null);
         assertArrayEquals(
                 "NaN".getBytes(StandardCharsets.US_ASCII), ValueCodec.normalize(Double.NaN, p));
         assertArrayEquals(

@@ -64,6 +64,31 @@ public class ColumnPairTest {
             type(Vendor.MARIADB, Types.VARCHAR, "VARCHAR", 100, null);
 
     @Test
+    public void doublesAreComparedBitForBitExceptWithOracle() {
+        ColumnType pg = type(Vendor.POSTGRESQL, Types.DOUBLE, "float8", 17, 17);
+        ColumnType mariadb = type(Vendor.MARIADB, Types.DOUBLE, "DOUBLE", 22, null);
+        ColumnType oracle = type(Vendor.ORACLE, Types.FLOAT, "FLOAT", 126, null);
+        ColumnType single = type(Vendor.POSTGRESQL, Types.REAL, "float4", 8, 8);
+        ColumnType number = type(Vendor.POSTGRESQL, Types.NUMERIC, "numeric", 38, 10);
+        assertTrue(pair(pg, mariadb).exactDouble());
+        assertFalse(pair(oracle, pg).exactDouble());
+        assertFalse(pair(pg, oracle).exactDouble());
+        assertFalse(pair(pg, single).exactDouble());
+        assertFalse(pair(number, pg).exactDouble());
+        assertFalse(ColumnPair.resolve(null, pg, ColumnType.Family.DOUBLE).exactDouble());
+
+        double sum = 0.1 + 0.2;
+        assertFalse(same(pair(pg, mariadb), sum, 0.3));
+        assertTrue(same(pair(pg, mariadb), sum, sum));
+        assertTrue(same(pair(pg, mariadb), 0.0, -0.0));
+        assertTrue("Oracle may not keep the last digits", same(pair(oracle, pg), sum, 0.3));
+    }
+
+    private static boolean same(ColumnPair p, double a, double b) {
+        return Arrays.equals(ValueCodec.normalize(a, p), ValueCodec.normalize(b, p));
+    }
+
+    @Test
     public void trimmingFollowsCharPaddingOnEitherSide() {
         assertFalse(pair(PG_VARCHAR, PG_VARCHAR).trimTrailingSpaces());
         assertFalse(pair(PG_VARCHAR, MARIADB_VARCHAR100).trimTrailingSpaces());

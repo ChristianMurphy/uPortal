@@ -14,9 +14,11 @@
  */
 package org.apereo.portal.dbmigrate.types;
 
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.types.ColumnType.Family;
 
 /**
@@ -223,6 +225,18 @@ public final class ColumnPair {
 
     public int fractionDigits() {
         return fractionDigits;
+    }
+
+    /**
+     * Whether both columns hold a double as it is, so that its bits are the same on both sides.
+     * Oracle's FLOAT is a decimal type.
+     */
+    public boolean exactDouble() {
+        return logical == Family.DOUBLE && isBinaryDouble(source) && isBinaryDouble(target);
+    }
+
+    private static boolean isBinaryDouble(ColumnType c) {
+        return c != null && c.vendor() != Vendor.ORACLE && c.column().jdbcType() == Types.DOUBLE;
     }
 
     public boolean sqlServerGrid() {
