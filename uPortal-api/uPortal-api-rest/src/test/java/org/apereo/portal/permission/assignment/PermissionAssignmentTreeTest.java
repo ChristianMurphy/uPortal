@@ -25,6 +25,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -93,18 +96,21 @@ public class PermissionAssignmentTreeTest {
         when(group.getName()).thenReturn(name);
         when(group.getLeafType()).thenAnswer(call -> IPerson.class);
         groupService.when(() -> GroupService.findGroup(name)).thenReturn(group);
+        final JsonEntityBean bean = new JsonEntityBean(group, EntityEnum.GROUP);
+        when(groupListHelper.getEntityForPrincipal("3." + name)).thenReturn(bean);
         final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
         when(principal.getPrincipalString()).thenReturn("3." + name);
         when(authorizationService.newPrincipal(group)).thenReturn(principal);
+        when(groupListHelper.getPrincipalForEntity(bean)).thenReturn(principal);
         return group;
     }
 
-    private void person(String userName, IEntityGroup parent) {
+    private void person(String userName, IEntityGroup... parents) {
         final IGroupMember member = mock(IGroupMember.class);
         groupService
                 .when(() -> GroupService.getGroupMember(userName, IPerson.class))
                 .thenReturn(member);
-        parentsOf(member, parent);
+        parentsOf(member, parents);
         final JsonEntityBean bean = new JsonEntityBean();
         bean.setEntityType(EntityEnum.PERSON);
         bean.setId(userName);
@@ -142,6 +148,113 @@ public class PermissionAssignmentTreeTest {
                 students.getChildren().stream()
                         .map(Assignment::getPrincipalId)
                         .collect(Collectors.toSet()));
+    }
+
+    /** Each group is in all groups above it, as a source of groups can list them. */
+    @Test
+    public void nestedGroupsHaveTheirMembersOnce() {
+        final IPermission grant = permission(IPermission.PERMISSION_TYPE_GRANT);
+        when(permissionStore.select(OWNER, "3.G05", ACTIVITY, TARGET, null))
+                .thenReturn(new IPermission[] {grant});
+        final IEntityGroup[] nested = new IEntityGroup[20];
+        for (int i = 0; i < nested.length; i++) {
+            nested[i] = group(String.format("G%02d", i));
+        }
+        for (int i = 0; i < nested.length; i++) {
+            parentsOf(nested[i], Arrays.copyOfRange(nested, i + 1, nested.length));
+        }
+        person("kim3", nested[0], nested[5]);
+
+        final List<Assignment> roots =
+                tree.getAssignments(List.of("2.kim3"), OWNER, ACTIVITY, TARGET);
+
+        final List<String> rows = new ArrayList<>();
+        addRows(roots, "nobody", rows);
+        final List<String> expected = new ArrayList<>();
+        expected.add("3.G19 INHERIT_DENY below nobody");
+        for (int i = 0; i < nested.length; i++) {
+            for (int above = i + 1; above < nested.length; above++) {
+                // All of them come first below G19
+                expected.add(
+                        String.format(
+                                "3.G%02d %s below 3.G%02d%s",
+                                i,
+                                i == 5 ? "GRANT" : "INHERIT_DENY",
+                                above,
+                                above == nested.length - 1 ? "" : ", members above"));
+            }
+        }
+        expected.add("2.kim3 INHERIT_DENY below 3.G00");
+        expected.add("2.kim3 INHERIT_DENY below 3.G05");
+        Collections.sort(expected);
+        Collections.sort(rows);
+        assertEquals(193, rows.size());
+        assertEquals(expected, rows);
+    }
+
+    private static void addRows(
+            Collection<Assignment> assignments, String above, List<String> rows) {
+        for (Assignment assignment : assignments) {
+            rows.add(
+                    assignment.getPrincipalId()
+                            + " "
+                            + assignment.getType()
+                            + " below "
+                            + above
+                            + (assignment.isMembersAbove() ? ", members above" : ""));
+            addRows(assignment.getChildren(), assignment.getPrincipalId(), rows);
+        }
+    }
+
+    /** The page sorts by name, and a source can list the groups in another order each time. */
+    @Test
+    public void theFirstPlaceOnThePageHasTheMembers() {
+        final IEntityGroup staff = group("Staff");
+        final IEntityGroup athletics = group("Athletics");
+        final IEntityGroup team = group("Team");
+        parentsOf(staff);
+        parentsOf(athletics);
+        person("kim3", team);
+        person("kim4", team);
+        final List<String> principals = Arrays.asList("3.Team", "2.kim3", "2.kim4");
+
+        for (int i = 0; i < 6; i++) {
+            if (i % 2 == 0) {
+                parentsOf(team, staff, athletics);
+            } else {
+                parentsOf(team, athletics, staff);
+            }
+            Collections.rotate(principals, i / 2);
+            final List<String> rows = new ArrayList<>();
+            addRows(tree.getAssignments(principals, OWNER, ACTIVITY, TARGET), "nobody", rows);
+
+            assertEquals(
+                    List.of(
+                            "3.Athletics INHERIT_DENY below nobody",
+                            "3.Team INHERIT_DENY below 3.Athletics",
+                            "2.kim3 INHERIT_DENY below 3.Team",
+                            "2.kim4 INHERIT_DENY below 3.Team",
+                            "3.Staff INHERIT_DENY below nobody",
+                            "3.Team INHERIT_DENY below 3.Staff, members above"),
+                    rows);
+        }
+    }
+
+    /** The person directory gives the names. Without it the page still shows the assignments. */
+    @Test
+    public void peopleWithoutANameComeLast() {
+        person("kim3");
+        person("kim4");
+        person("kim5");
+        groupListHelper.getEntityForPrincipal("2.kim3").setName(null);
+        groupListHelper.getEntityForPrincipal("2.kim4").setName(null);
+
+        final List<Assignment> roots =
+                tree.getAssignments(List.of("2.kim4", "2.kim3", "2.kim5"), OWNER, ACTIVITY, TARGET);
+
+        assertEquals(
+                List.of("2.kim5", "2.kim3", "2.kim4"),
+                roots.stream().map(Assignment::getPrincipalId).collect(Collectors.toList()));
     }
 
     @Test

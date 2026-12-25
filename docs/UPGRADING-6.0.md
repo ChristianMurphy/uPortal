@@ -3264,6 +3264,9 @@ These things work differently:
 * The answer to that question lists the targets of the permission that was asked for. The portlet listed
   every permission of the person or group. A link leads to all of them.
 * The permission editor has a Save button. The portlet stored each choice at once.
+* In the permission editor a group is still below each group that it is in, but only the first place on the
+  page has its members. The other ones say "Members are listed above". `/api/permissionAssignmentMap` and
+  `/api/updatePermission` answer the same way, with `"membersAbove": true` at the other places.
 * The list of assignments has one field that filters by principal and target, and 50 rows on a page.
 
 The flow `WEB-INF/flows/permissions-administration/` and the context
