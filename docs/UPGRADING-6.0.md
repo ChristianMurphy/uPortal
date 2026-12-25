@@ -623,21 +623,38 @@ uPortal-start installs Tomcat 11 for uPortal 6 instead of 8.5. For your site:
 
 If you have your own `server.xml`, `web.xml` or code in the portal, look for these:
 
+* **An HTTPS connector needs `<SSLHostConfig>`.** Tomcat 8.5 also took the certificate from attributes of
+  the `<Connector>`, such as `keystoreFile` and `keystorePass`. Tomcat 11 only warns about them, and the port
+  doesn't open. The other ports work, so check HTTPS after the update. Move them into the connector:
+
+  ```xml
+  <SSLHostConfig>
+    <Certificate certificateKeystoreFile="conf/portal.p12" certificateKeystorePassword="…" />
+  </SSLHostConfig>
+  ```
+
+  The protocols `Http11AprProtocol` and `AjpAprProtocol` are gone. Use `HTTP/1.1` and `AJP/1.3`.
+* **`JDBCRealm` is gone**, and Tomcat doesn't start with it. Use `DataSourceRealm`.
 * **Bad parameters are refused.** A request with a parameter that can't be decoded as UTF-8 gets 400.
   Tomcat 8.5 dropped the parameter and went on. The user sees a white page that says "HTTP Status 400"
   and "Bad Request", without the look of the portal and without a stack trace. The portal's log has no
   error. Tomcat has no setting to bring the old way back, so correct the links on your other pages:
   `?q=caf%E9` is the old Latin-1 code of "café", and has to be `?q=caf%C3%A9`. This includes `/Login`, when
   CAS sends the user back with a bad extra parameter. The user then opens the portal again without it.
-* **A form with too many fields is refused** with the same page, where Tomcat 8.5 cut it off. An upload
-  over the limit in `web.xml` gets 413.
+* **A form with too many fields is refused** with the same page, where Tomcat 8.5 cut it off. A form of
+  more than 2 MB, such as a long page in an editor, gets 413, where Tomcat 8.5 dropped all its fields.
+  `maxPostSize` on the connector sets this limit. An upload over the limit in `web.xml` gets 413, too.
+* **Add `requestParametersFilter`** if your overlay replaces uPortal's `web.xml`. Its place is after
+  `CharacterEncodingFilter` and before `CAS Authentication Filter`. Without it, a bad parameter writes a
+  stack trace to the log, and `layout.json` answers 500.
 * **Set `maxParameterCount`** on your connector, because the default is now 1000 and not 10000.
   uPortal-start's `server.xml` sets 10000. The largest form is that of a portlet in Portlet
   Administration, with up to four fields for each group or person that may use the portlet and about 20
   more. The permission editor sends one for each. So 10000 is enough for about 2400 groups on one
   portlet, and 1000 for about 240. If you have more, raise the number.
 * **Remove `FailedRequestFilter`** from your `web.xml` files. Tomcat 11 doesn't have it, and a web
-  application that names it doesn't start.
+  application that names it doesn't start. The same happens with Tomcat's `HttpHeaderSecurityFilter` if it
+  has the parameter `xssProtectionEnabled`. Take the parameter out.
 * **Quotes are part of a cookie's value.** `name="a"` has the value `"a"`, with its quotes. The portal's
   own cookies have none, and that includes those that a browser still has from uPortal 5: it keeps
   `org.apereo.portal.PORTLET_COOKIE`, and an old session cookie counts as no session. If a proxy or another
