@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import net.sf.ehcache.Cache;
 import net.sf.ehcache.CacheManager;
 import net.sf.ehcache.config.Configuration;
+import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
@@ -48,12 +49,14 @@ import org.junit.rules.Timeout;
 import org.mockito.MockMakers;
 import org.mockito.MockedStatic;
 import org.springframework.context.ApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** Many requests ask for the groups of one member at the same time, as all guests do. */
 public class WaitForParentGroupsTest {
 
     private static final int REQUESTS = 10;
     private static final String PARENTS = "org.apereo.portal.groups.GroupMemberImpl.parentGroups";
+    private static final String STORED = "stored groups";
     private static final String CHILDREN = "org.apereo.portal.groups.EntityGroupImpl.children";
 
     @Rule public final Timeout perTest = Timeout.seconds(60);
@@ -62,6 +65,7 @@ public class WaitForParentGroupsTest {
     private final AtomicInteger questions = new AtomicInteger();
     private final CountDownLatch asked = new CountDownLatch(1);
     private final CountDownLatch answer = new CountDownLatch(1);
+    private final List<Thread> threads = new ArrayList<>();
     private IEntityGroup before;
     private IEntityGroup after;
     private IEntity guest;
@@ -74,7 +78,7 @@ public class WaitForParentGroupsTest {
     @Before
     public void setUp() throws Exception {
         caches = CacheManager.newInstance(new Configuration().name("WaitForParentGroupsTest"));
-        for (String name : Arrays.asList(PARENTS, CHILDREN)) {
+        for (String name : Arrays.asList(PARENTS, CHILDREN, STORED)) {
             caches.addCache(new Cache(name, 100, false, false, 300, 300));
         }
         final EntityTypes types = mock(EntityTypes.class);
@@ -95,6 +99,10 @@ public class WaitForParentGroupsTest {
     @After
     public void tearDown() throws Exception {
         answer.countDown();
+        // The guard is static, and the next test looks at what is left there
+        for (Thread thread : threads) {
+            thread.join();
+        }
         typesLocator.destroy();
         contextLocator.destroy();
         caches.shutdown();
@@ -134,6 +142,7 @@ public class WaitForParentGroupsTest {
             final Thread thread = new Thread(request);
             thread.setDaemon(true);
             thread.start();
+            threads.add(thread);
             requests.add(request);
             if (i == 0) {
                 asked.await();
@@ -160,6 +169,18 @@ public class WaitForParentGroupsTest {
         assertEquals(1, questions.get());
     }
 
+    @Test
+    public void afterASignInTheOnesThatWaitedAskAgain() throws Exception {
+        theSourceIsSlow();
+        final List<FutureTask<Set<IEntityGroup>>> requests = askTogether();
+        signIn(guest);
+        answer.countDown();
+        for (FutureTask<Set<IEntityGroup>> request : requests.subList(1, REQUESTS)) {
+            assertEquals(Collections.singleton(after), request.get());
+        }
+        assertEquals("one more question for all of them", 2, questions.get());
+    }
+
     /** The next one asks for itself and for the others. */
     @Test
     public void anErrorIsOnlyForTheOneThatAsked() throws Exception {
@@ -180,6 +201,61 @@ public class WaitForParentGroupsTest {
             assertEquals(Collections.singleton(after), request.get());
         }
         assertEquals(2, questions.get());
+    }
+
+    private void signIn(IEntity member) {
+        final EntityIdentifier key = member.getUnderlyingEntityIdentifier();
+        ParentGroupsCacheGuard.forget(key, () -> caches.getCache(PARENTS).remove(key));
+    }
+
+    /** Also with a request under way. */
+    @Test
+    public void afterASignInTheGroupsAreReadAgain() throws Exception {
+        theSourceIsSlow();
+        final List<FutureTask<Set<IEntityGroup>>> requests = askTogether();
+        final LocalGroupsCacheAuthenticationListener listener =
+                new LocalGroupsCacheAuthenticationListener();
+        listener.setParentGroupsCache(caches.getCache(PARENTS));
+        listener.setChildrenCache(caches.getCache(CHILDREN));
+        listener.setStoredGroupsCache(caches.getCache(STORED));
+        final IPerson person = mock(IPerson.class);
+        when(person.getEntityIdentifier()).thenReturn(guest.getUnderlyingEntityIdentifier());
+
+        listener.userAuthenticated(person);
+        // The new session has a member of its own
+        final IEntity signedIn = new EntityImpl("guest", IPerson.class);
+        assertEquals(Collections.singleton(after), ask(signedIn));
+        answer.countDown();
+
+        for (FutureTask<Set<IEntityGroup>> request : requests.subList(1, REQUESTS)) {
+            assertEquals(Collections.singleton(after), request.get());
+        }
+        assertEquals(Collections.singleton(after), ask(signedIn));
+        assertEquals(2, questions.get());
+    }
+
+    @Test
+    public void aSignInOfAnotherPersonDoesntCount() throws Exception {
+        theSourceIsSlow();
+        final List<FutureTask<Set<IEntityGroup>>> requests = askTogether();
+        signIn(alice);
+        answer.countDown();
+        for (FutureTask<Set<IEntityGroup>> request : requests) {
+            assertEquals(Collections.singleton(before), request.get());
+        }
+        assertEquals(1, questions.get());
+    }
+
+    @Test
+    public void nothingIsLeftOfARead() {
+        when(groupService.findParentGroups(alice))
+                .thenThrow(new GroupsException("away"))
+                .thenReturn(Collections.emptyIterator());
+        assertThrows(GroupsException.class, () -> ask(alice));
+        assertEquals(Collections.emptySet(), ask(alice));
+        assertEquals(
+                Collections.emptySet(),
+                ReflectionTestUtils.getField(ParentGroupsCacheGuard.class, "reads"));
     }
 
     @Test
