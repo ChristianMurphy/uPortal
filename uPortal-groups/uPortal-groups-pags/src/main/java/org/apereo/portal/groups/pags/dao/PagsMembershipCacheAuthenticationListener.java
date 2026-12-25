@@ -14,11 +14,13 @@
  */
 package org.apereo.portal.groups.pags.dao;
 
+import org.apereo.portal.groups.ParentGroupsCacheGuard;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.IAuthenticationListener;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,6 +31,7 @@ import org.springframework.stereotype.Component;
  * @since 5.0
  */
 @Component
+@Order(0)
 public class PagsMembershipCacheAuthenticationListener implements IAuthenticationListener {
 
     private PagsMembershipCachePurger membershipCachePurger;
@@ -50,6 +53,7 @@ public class PagsMembershipCacheAuthenticationListener implements IAuthenticatio
          */
         final long timestamp = System.currentTimeMillis();
 
+        ParentGroupsCacheGuard.memberChanged(user.getEntityIdentifier().getKey(), () -> {});
         final int purged =
                 membershipCachePurger.purgeMemberships(user.getEntityIdentifier().getKey());
 

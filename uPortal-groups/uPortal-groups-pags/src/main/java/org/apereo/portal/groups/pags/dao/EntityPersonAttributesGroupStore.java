@@ -34,6 +34,7 @@ import org.apereo.portal.groups.IEntitySearcher;
 import org.apereo.portal.groups.IEntityStore;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.groups.ILockableEntityGroup;
+import org.apereo.portal.groups.ParentGroupsCacheGuard;
 import org.apereo.portal.groups.pags.IPersonTester;
 import org.apereo.portal.groups.pags.PagsGroup;
 import org.apereo.portal.groups.pags.TestGroup;
@@ -150,12 +151,17 @@ public class EntityPersonAttributesGroupStore
                 final String key = ((IEntityGroup) member).getLocalKey();
                 computed = groupDef.hasMember(key);
             } else {
-                // Not cached if a source of attributes didn't answer
+                // Not cached if a source of attributes didn't answer, or if the person signed in
+                final long changes = ParentGroupsCacheGuard.changes();
                 try (SourceFailures.Recorder failures = SourceFailures.record()) {
-                    computed = passesTests(groupDef, member);
-                    if (!failures.isEmpty()) {
-                        return computed;
+                    final boolean passes = passesTests(groupDef, member);
+                    if (failures.isEmpty()) {
+                        ParentGroupsCacheGuard.runIfUnchanged(
+                                member.getKey(),
+                                () -> membershipCache.put(cacheKey, passes),
+                                changes);
                     }
+                    return passes;
                 } catch (Exception ex) {
                     logger.error(
                             "Exception acquiring attributes for member "

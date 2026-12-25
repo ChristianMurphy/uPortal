@@ -32,6 +32,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.commons.lang3.Validate;
+import org.apereo.portal.security.IPerson;
+import org.apereo.portal.services.IAuthenticationListener;
 import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
@@ -42,6 +44,7 @@ import org.apereo.services.persondir.support.BasePersonImpl;
 import org.apereo.services.persondir.support.MultivaluedPersonAttributeUtils;
 import org.springframework.cache.Cache;
 import org.springframework.cache.interceptor.KeyGenerator;
+import org.springframework.core.annotation.Order;
 
 /**
  * Caches the results of a wrapped {@link IPersonAttributeDao} in a Spring {@link Cache}.
@@ -59,7 +62,9 @@ import org.springframework.cache.interceptor.KeyGenerator;
  *
  * @since 6.0
  */
-public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAttributeDao {
+@Order(-1)
+public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAttributeDao
+        implements IAuthenticationListener {
 
     /** Stored in the cache in place of a {@code null} result. */
     static final Set<IPersonAttributes> NULL_RESULTS_OBJECT =
@@ -261,6 +266,12 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
                 return Optional.empty();
             }
         }
+    }
+
+    /** Before the listeners for groups, which are made of the attributes. */
+    @Override
+    public void userAuthenticated(IPerson user) {
+        this.removeUserAttributes(user.getUserName());
     }
 
     /** Evicts the cached attributes of the user with the given uid. */

@@ -20,16 +20,18 @@ import org.apereo.portal.utils.ReadAhead;
 import org.springframework.cache.Cache;
 
 /**
- * Keeps a reader from storing parent groups that it read before a change. A reader takes the count
- * of changes before it reads, and stores what it read only if nothing changed since then that its
- * answer depends on. A change raises the count and evicts the entries in one step, after its
- * commit.
+ * Keeps a reader from storing parent groups, or an answer that they are made of or that is made of
+ * them, that it read before a change. A reader takes the count of changes before it reads, and
+ * stores what it read only if nothing changed since then that its answer depends on. A change
+ * raises the count and evicts the entries in one step, after its commit.
  *
  * <p>The guard is one for all caches of parent groups on this server. A change of a group counts
  * for every reader, and costs the others nothing but the cache entry. A sign-in counts only for the
  * readers of that person's groups. The guard doesn't cover changes on other servers.
+ *
+ * <p>Both also drop what was read ahead ({@link ReadAhead#changed()}).
  */
-final class ParentGroupsCacheGuard {
+public final class ParentGroupsCacheGuard {
 
     /** With more sign-ins than this during one read, the answer of the read isn't stored. */
     static final int MAX_MEMBERS = 10_000;
@@ -42,7 +44,7 @@ final class ParentGroupsCacheGuard {
 
     private ParentGroupsCacheGuard() {}
 
-    static synchronized long changes() {
+    public static synchronized long changes() {
         return changes;
     }
 
@@ -57,7 +59,7 @@ final class ParentGroupsCacheGuard {
     }
 
     /** For the groups of a member, which also change with a sign-in. */
-    static synchronized void runIfUnchanged(String memberKey, Runnable put, long since) {
+    public static synchronized void runIfUnchanged(String memberKey, Runnable put, long since) {
         if (LAST_BY_MEMBER.getOrDefault(memberKey, 0L) <= since) {
             runIfUnchanged(put, since);
         }
@@ -66,11 +68,11 @@ final class ParentGroupsCacheGuard {
     static synchronized void changed(Runnable evictions) {
         lastForEveryone = ++changes;
         LAST_BY_MEMBER.clear();
-        ReadAhead.changed();
         evictions.run();
+        ReadAhead.changed(); // After the evictions, because it can come from those entries
     }
 
-    static synchronized void memberChanged(String memberKey, Runnable evictions) {
+    public static synchronized void memberChanged(String memberKey, Runnable evictions) {
         LAST_BY_MEMBER.remove(memberKey);
         LAST_BY_MEMBER.put(memberKey, ++changes);
         if (LAST_BY_MEMBER.size() > MAX_MEMBERS) {
@@ -79,5 +81,6 @@ final class ParentGroupsCacheGuard {
             lastForEveryone = LAST_BY_MEMBER.remove(oldest);
         }
         evictions.run();
+        ReadAhead.changed();
     }
 }

@@ -19,6 +19,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -41,10 +42,13 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.security.IPerson;
 import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
@@ -447,5 +451,51 @@ public class CachingPersonAttributeDaoTest {
                 Collections.singleton(
                         UsernameTaggedCacheEntryPurger.createCacheEntryTag("student")),
                 ((CacheKey) key).getTags());
+    }
+
+    /** It doesn't wait for a read that is under way, and that one isn't stored. */
+    @Test
+    public void aSignInReadsTheAttributesAgain() throws Exception {
+        final CountDownLatch asked = new CountDownLatch(1);
+        final CountDownLatch answer = new CountDownLatch(1);
+        final AtomicInteger questions = new AtomicInteger();
+        doAnswer(
+                        invocation -> {
+                            final int question = questions.incrementAndGet();
+                            if (question == 1) {
+                                asked.countDown();
+                                answer.await(30, TimeUnit.SECONDS);
+                            }
+                            return Collections.singleton(
+                                    new NamedPersonImpl(
+                                            question == 1 ? "before" : "after",
+                                            Collections.emptyMap()));
+                        })
+                .when(delegate)
+                .getPeopleWithMultivaluedAttributes(any(), any());
+        final Future<Set<IPersonAttributes>> old =
+                threads.submit(
+                        () -> dao.getPeopleWithMultivaluedAttributes(seed("student"), filter));
+        assertTrue(asked.await(30, TimeUnit.SECONDS));
+        final IPerson student = mock(IPerson.class);
+        when(student.getUserName()).thenReturn("student");
+        purger.purgeCacheEntries(UsernameTaggedCacheEntryPurger.createCacheEntryTag("student"));
+        dao.userAuthenticated(student);
+
+        final Future<Set<IPersonAttributes>> signIn =
+                threads.submit(
+                        () -> dao.getPeopleWithMultivaluedAttributes(seed("student"), filter));
+        try {
+            assertEquals("after", signIn.get(25, TimeUnit.SECONDS).iterator().next().getName());
+        } finally {
+            answer.countDown();
+        }
+        old.get();
+        assertEquals(
+                "after",
+                dao.getPeopleWithMultivaluedAttributes(seed("student"), filter)
+                        .iterator()
+                        .next()
+                        .getName());
     }
 }

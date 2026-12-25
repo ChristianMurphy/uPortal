@@ -14,25 +14,34 @@
  */
 package org.apereo.portal.groups;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.ReadAhead;
+import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
 import org.springframework.cache.Cache;
+import org.springframework.cache.concurrent.ConcurrentMapCache;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.support.GenericApplicationContext;
 
@@ -105,6 +114,49 @@ public class SignInDuringAReadOfGroupsTest {
                                 ParentGroupsCacheGuard.memberChanged("other" + i, () -> {});
                             }
                         }));
+    }
+
+    @Test
+    public void groupsReadAheadDuringASignInAreNotKept() {
+        assertReadAgainAfter(evictions -> ParentGroupsCacheGuard.memberChanged("ahead", evictions));
+    }
+
+    @Test
+    public void groupsReadAheadDuringAChangeAreNotKept() {
+        assertReadAgainAfter(ParentGroupsCacheGuard::changed);
+    }
+
+    private void assertReadAgainAfter(Consumer<Runnable> change) {
+        final AtomicInteger reads = new AtomicInteger();
+        duringTheRead = reads::incrementAndGet;
+        final IGroupMember member = new EntityImpl("ahead", IPerson.class);
+        try (ReadAhead ahead = ReadAhead.of(List.of("ahead"))) {
+            change.accept(member::getParentGroups);
+            member.getParentGroups();
+        }
+        assertEquals(2, reads.get());
+    }
+
+    @Test
+    public void theGroupsGoInOneStepWithTheCount() {
+        final AtomicBoolean inOneStep = new AtomicBoolean();
+        final Cache parentGroups =
+                new ConcurrentMapCache("parentGroups") {
+                    @Override
+                    public void evict(Object key) {
+                        inOneStep.set(Thread.holdsLock(ParentGroupsCacheGuard.class));
+                        super.evict(key);
+                    }
+                };
+        parentGroups.put(
+                new EntityImpl("amy", IPerson.class).getUnderlyingEntityIdentifier(),
+                Collections.emptySet());
+        listener.setParentGroupsCache(
+                new SourceAwareCache(parentGroups, new ConcurrentMapCache("incomplete")));
+
+        signIn("amy");
+
+        assertTrue(inOneStep.get());
     }
 
     private void signIn(String userName) {

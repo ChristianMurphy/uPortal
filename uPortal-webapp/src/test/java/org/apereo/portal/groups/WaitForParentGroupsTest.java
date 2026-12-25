@@ -15,6 +15,7 @@
 package org.apereo.portal.groups;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -26,6 +27,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -179,6 +181,65 @@ public class WaitForParentGroupsTest {
             assertEquals(Collections.singleton(after), request.get().groups());
         }
         assertEquals("one more question for all of them", 2, questions.get());
+    }
+
+    /** The next one asks for itself and for the others. */
+    @Test
+    public void anErrorIsOnlyForTheOneThatAsked() throws Exception {
+        when(groupService.findParentGroups(guest))
+                .thenAnswer(
+                        invocation -> {
+                            if (questions.incrementAndGet() == 1) {
+                                asked.countDown();
+                                answer.await(30, TimeUnit.SECONDS);
+                                throw new GroupsException("away");
+                            }
+                            return Collections.singleton(after).iterator();
+                        });
+        final List<FutureTask<Answer>> requests = askTogether();
+        answer.countDown();
+        assertThrows(ExecutionException.class, () -> requests.get(0).get());
+        for (FutureTask<Answer> request : requests.subList(1, REQUESTS)) {
+            assertEquals(Collections.singleton(after), request.get().groups());
+        }
+        assertEquals(2, questions.get());
+    }
+
+    /** Also with a request under way. */
+    @Test
+    public void afterASignInTheGroupsAreReadAgain() throws Exception {
+        theSourceIsSlow(false);
+        final List<FutureTask<Answer>> requests = askTogether();
+        final LocalGroupsCacheAuthenticationListener listener =
+                new LocalGroupsCacheAuthenticationListener();
+        listener.setCacheManager(
+                ApplicationContextLocator.getApplicationContext().getBean(CacheManager.class));
+        final IPerson person = mock(IPerson.class);
+        when(person.getEntityIdentifier()).thenReturn(guest.getUnderlyingEntityIdentifier());
+
+        listener.userAuthenticated(person);
+        // The new session has a member of its own
+        final IEntity signedIn = new EntityImpl("guest", IPerson.class);
+        assertEquals(Collections.singleton(after), ask(signedIn).groups());
+        answer.countDown();
+
+        for (FutureTask<Answer> request : requests.subList(1, REQUESTS)) {
+            assertEquals(Collections.singleton(after), request.get().groups());
+        }
+        assertEquals(Collections.singleton(after), ask(signedIn).groups());
+        assertEquals(2, questions.get());
+    }
+
+    @Test
+    public void aSignInOfAnotherPersonDoesntCount() throws Exception {
+        theSourceIsSlow(false);
+        final List<FutureTask<Answer>> requests = askTogether();
+        ParentGroupsCacheGuard.memberChanged(alice.getKey(), () -> {});
+        answer.countDown();
+        for (FutureTask<Answer> request : requests) {
+            assertEquals(Collections.singleton(before), request.get().groups());
+        }
+        assertEquals(1, questions.get());
     }
 
     @Test

@@ -26,6 +26,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,9 +36,12 @@ import org.springframework.stereotype.Component;
  * similar function for other strategies). This purge is necessary so they can be evaluated afresh;
  * depending on authentication parameters, there could be a different result.
  *
+ * <p>It comes after the ones with an order, because the groups are made of what those clear.
+ *
  * @since 5.0
  */
 @Component
+@Order(Ordered.LOWEST_PRECEDENCE)
 public class LocalGroupsCacheAuthenticationListener implements IAuthenticationListener {
 
     private SourceAwareCache parentGroupsCache;
@@ -88,8 +93,8 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
          * parent-to-children.  We need to flush both.
          */
         final EntityIdentifier ei = user.getEntityIdentifier();
-        forgetStoredGroups(ei);
         final Cache.ValueWrapper cached = parentGroupsCache.get(ei);
+        forgetGroups(ei);
         @SuppressWarnings("unchecked")
         final Set<IEntityGroup> parentGroups =
                 cached == null ? null : (Set<IEntityGroup>) cached.get();
@@ -99,7 +104,6 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
                 final EntityIdentifier uei = group.getUnderlyingEntityIdentifier();
                 childrenCache.evict(uei);
             }
-            parentGroupsCache.evict(ei);
             logger.debug(
                     "Purged the following local group cache entries for authenticated user '{}' in {}ms:  {}",
                     user.getUserName(),
@@ -108,14 +112,16 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
         }
     }
 
-    /**
-     * Before the parent groups, which are made of these. A read of this person's groups that is
-     * under way doesn't store its answer.
-     */
-    private void forgetStoredGroups(EntityIdentifier user) {
+    /** The stored groups first, because the parent groups are made of them. */
+    private void forgetGroups(EntityIdentifier user) {
         final Integer type =
                 EntityTypesLocator.getEntityTypes().getEntityIDFromType(user.getType());
         final String key = RDBMEntityGroupStore.parentGroupEntityCacheKey(user.getKey(), type);
-        ParentGroupsCacheGuard.memberChanged(user.getKey(), () -> storedGroupsCache.evict(key));
+        ParentGroupsCacheGuard.memberChanged(
+                user.getKey(),
+                () -> {
+                    storedGroupsCache.evict(key);
+                    parentGroupsCache.evict(user);
+                });
     }
 }

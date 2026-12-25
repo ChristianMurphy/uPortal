@@ -32,6 +32,7 @@ import org.apereo.portal.groups.GroupsException;
 import org.apereo.portal.groups.ICompositeGroupService;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
+import org.apereo.portal.groups.ParentGroupsCacheGuard;
 import org.apereo.portal.permission.IPermissionActivity;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
@@ -587,12 +588,19 @@ public class AuthorizationImpl implements IAuthorizationService {
             return cachedResult.get();
         }
 
+        final long changes = ParentGroupsCacheGuard.changes();
         try (SourceFailures.Recorder failures = SourceFailures.record()) {
             final boolean result =
                     this.computePrincipalHasPermission(principal, owner, activity, target, policy);
-            // If a source of groups didn't answer, the next check asks again
+            // If a source of groups didn't answer, or the person signed in, the next check asks
+            // again
             if (failures.isEmpty()) {
-                DecisionCacheMarker.put(this.doesPrincipalHavePermissionCache, key, marker, result);
+                ParentGroupsCacheGuard.runIfUnchanged(
+                        principal.getKey(),
+                        () ->
+                                DecisionCacheMarker.put(
+                                        this.doesPrincipalHavePermissionCache, key, marker, result),
+                        changes);
             }
             return result;
         }

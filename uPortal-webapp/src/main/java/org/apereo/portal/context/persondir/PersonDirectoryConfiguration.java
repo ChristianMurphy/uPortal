@@ -232,7 +232,7 @@ public class PersonDirectoryConfiguration {
      */
     @Bean(name = "cachingPersonAttributeDao")
     @Qualifier("uPortalInternal")
-    public IPersonAttributeDao getCachingPersonAttributeDao() {
+    public CachingPersonAttributeDao getCachingPersonAttributeDao() {
         final CachingPersonAttributeDao result = new CachingPersonAttributeDao();
         result.setUsernameAttributeProvider(getUsernameAttributeProvider());
         result.setCacheNullResults(true);
