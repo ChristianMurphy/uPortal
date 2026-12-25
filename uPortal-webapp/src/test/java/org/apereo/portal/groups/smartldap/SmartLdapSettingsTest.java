@@ -71,6 +71,7 @@ public class SmartLdapSettingsTest {
         assertEquals(500, get(store, "pageSize"));
         assertEquals(900L, get(store, "groupsTreeRefreshIntervalSeconds"));
         assertEquals(10L, get(store, "groupsTreeFailurePauseSeconds"));
+        assertEquals(10L, get(store, "personFailurePauseSeconds"));
         final Object mapper = get(store, "attributesMapper");
         assertEquals("distinguishedName", get(mapper, "keyAttributeName"));
         assertEquals("cn", get(mapper, "groupNameAttributeName"));
@@ -95,6 +96,7 @@ public class SmartLdapSettingsTest {
         properties.setProperty("ldap.smartLdap.pageSize", "7");
         properties.setProperty("ldap.smartLdap.groupsTreeRefreshIntervalSeconds", "8");
         properties.setProperty("ldap.smartLdap.groupsTreeFailurePauseSeconds", "9");
+        properties.setProperty("ldap.smartLdap.personFailurePauseSeconds", "11");
         properties.setProperty("ldap.smartLdap.keyAttributeName", "key");
         properties.setProperty("ldap.smartLdap.groupNameAttributeName", "name");
         properties.setProperty("ldap.smartLdap.membershipAttributeName", "uniqueMember");
@@ -116,6 +118,7 @@ public class SmartLdapSettingsTest {
         assertEquals(7, get(store, "pageSize"));
         assertEquals(8L, get(store, "groupsTreeRefreshIntervalSeconds"));
         assertEquals(9L, get(store, "groupsTreeFailurePauseSeconds"));
+        assertEquals(11L, get(store, "personFailurePauseSeconds"));
         final Object mapper = get(store, "attributesMapper");
         assertEquals("key", get(mapper, "keyAttributeName"));
         assertEquals("name", get(mapper, "groupNameAttributeName"));

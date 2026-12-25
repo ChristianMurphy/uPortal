@@ -3653,6 +3653,21 @@ SmartLDAP can also find a person's groups by the members that each group lists. 
 `ldap.smartLdap.personGroupsFrom=members`, and then:
 
 * If the groups name people by DN, set `ldap.smartLdap.personFilter`, such as `(uid={0})`.
+
+  When the directory can't be reached, the portal doesn't repeat this search for 10 seconds for people whose DN it
+  has found in the last 24 hours. They keep their groups. This helps when people sign in one after another. We
+  tested four sign-ins with a hanging directory. They took 251 seconds together before, and 16 seconds now. Those who
+  sign in at the moment when the directory stops still wait. So do guests and people who sign in for the first time, and
+  they don't get groups from the directory. Known people also keep their groups when only their own search has no
+  answer, such as when all connections are in use.
+
+  Somebody who is removed from the directory during the outage keeps the groups until it is back, or until 24 hours
+  after the last search that found them. Take care when you give a login to somebody else. A new owner who first signs
+  in during an outage within those 24 hours gets the groups of the previous one. Each
+  portal server remembers 10,000 people, and forgets those first who haven't been looked up for the longest time.
+
+  To change the 10 seconds, set `ldap.smartLdap.personFailurePauseSeconds`. With `0`, every search waits, and nobody
+  keeps groups this way.
 * With `posixGroup`, the members are user names. Set `ldap.smartLdap.membershipAttributeName=memberUid`.
 
 ## The older LDAP group store is removed

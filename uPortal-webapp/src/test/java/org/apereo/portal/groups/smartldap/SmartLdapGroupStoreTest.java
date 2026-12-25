@@ -48,6 +48,8 @@ import com.unboundid.ldap.sdk.ResultCode;
 import com.unboundid.ldap.sdk.SearchRequest;
 import com.unboundid.ldap.sdk.SearchResultEntry;
 import com.unboundid.ldap.sdk.controls.SimplePagedResultsControl;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -56,8 +58,15 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 import javax.naming.CommunicationException;
+import javax.naming.InterruptedNamingException;
+import javax.naming.directory.DirContext;
 import javax.naming.directory.SearchControls;
 import javax.naming.ldap.LdapContext;
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -393,6 +402,7 @@ public class SmartLdapGroupStoreTest {
         person("alice");
         useMembers(store);
         store.setPersonFilter("(uid={0})");
+        store.setPersonFailurePauseSeconds(0);
 
         directory.shutDown(false);
         try (SourceFailures.Recorder failures = SourceFailures.record()) {
@@ -407,6 +417,333 @@ public class SmartLdapGroupStoreTest {
         try (SourceFailures.Recorder failures = SourceFailures.record()) {
             assertEquals(inGroups("staff"), groupsOf(store, "alice"));
             assertTrue(failures.isEmpty());
+        }
+    }
+
+    @Test
+    public void aDirectoryThatIsAwayIsNotAskedForEachKnownPerson() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final AtomicLong seconds = new AtomicLong();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, seconds);
+        assertEquals(2, connections.connectionRequests());
+
+        connections.setDelegate(null);
+        for (String name : Arrays.asList("alice", "bob", "alice")) {
+            assertKeepsGroups(name, store);
+        }
+        assertEquals(3, connections.connectionRequests());
+
+        seconds.set(9);
+        assertKeepsGroups("bob", store);
+        assertEquals("still the pause", 3, connections.connectionRequests());
+
+        seconds.set(10);
+        assertKeepsGroups("bob", store);
+        assertEquals("one try after the pause", 4, connections.connectionRequests());
+
+        connections.setDelegate(source);
+        seconds.set(20);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertEquals(inGroups("staff"), groupsOf(store, "alice"));
+            assertTrue(failures.isEmpty());
+        }
+
+        // Two people at once again
+        final CountDownLatch release = new CountDownLatch(1);
+        connections.blockOn(release);
+        final Thread alice =
+                new Thread(() -> ReflectionTestUtils.invokeMethod(store, "findPersonDn", "alice"));
+        alice.start();
+        while (connections.connectionRequests() < 6 && alice.isAlive()) {
+            Thread.sleep(10);
+        }
+        connections.blockOn(null);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertEquals(inGroups("other"), groupsOf(store, "bob"));
+            assertTrue(failures.isEmpty());
+        }
+        assertTrue("alice is still waiting", alice.isAlive());
+        release.countDown();
+        alice.join();
+    }
+
+    @Test
+    public void aPersonWhoIsNotKnownIsSearchedDuringThePause() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, new AtomicLong());
+        directory.modify(
+                key("staff"), new Modification(ModificationType.ADD, "member", personDn("carol")));
+        person("carol");
+        build(store);
+
+        connections.setDelegate(null);
+        assertKeepsGroups("alice", store);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertTrue(groupsOf(store, "carol").isEmpty());
+            assertEquals(Collections.singleton("SmartLdap"), failures.getSources());
+        }
+
+        connections.setDelegate(source);
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertEquals(inGroups("staff"), groupsOf(store, "carol"));
+            assertTrue(failures.isEmpty());
+        }
+    }
+
+    @Test
+    public void aPersonWhoIsGoneIsNotKnownAnyMore() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, new AtomicLong());
+        directory.delete(personDn("bob"));
+        assertTrue(groupsOf(store, "bob").isEmpty());
+
+        connections.setDelegate(null);
+
+        assertTrue(groupsOf(store, "bob").isEmpty());
+    }
+
+    /** A login can get a new owner. */
+    @Test
+    public void aPersonIsKnownForADay() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final AtomicLong seconds = new AtomicLong();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, seconds);
+        connections.setDelegate(null);
+
+        // A search that fails doesn't make it longer
+        seconds.set(TimeUnit.DAYS.toSeconds(1) - 1);
+        assertKeepsGroups("alice", store);
+        seconds.set(TimeUnit.DAYS.toSeconds(1));
+        assertNoGroups("alice", store);
+        assertNoGroups("bob", store);
+
+        connections.setDelegate(source);
+        assertEquals(inGroups("staff"), groupsOf(store, "alice"));
+        connections.setDelegate(null);
+        seconds.addAndGet(TimeUnit.DAYS.toSeconds(1) - 1);
+        assertKeepsGroups("alice", store);
+    }
+
+    /** The day is over while the search waits. */
+    @Test
+    public void aPersonIsKnownForADayWhenTheSearchFails() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final AtomicLong seconds = new AtomicLong();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, seconds);
+        seconds.set(TimeUnit.DAYS.toSeconds(1) - 1);
+        connections.setDelegate(
+                failing(
+                        () -> {
+                            seconds.set(TimeUnit.DAYS.toSeconds(1));
+                            return new IllegalStateException(
+                                    new CommunicationException("read timed out"));
+                        }));
+
+        assertNoGroups("alice", store);
+    }
+
+    @Test
+    public void aSlowOldAnswerBringsNobodyBack() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final AtomicLong seconds = new AtomicLong();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, seconds);
+        final DirContext slow = mock(DirContext.class);
+        when(slow.search(anyString(), anyString(), any(SearchControls.class)))
+                .thenAnswer(
+                        call -> {
+                            final Object found =
+                                    source.getReadOnlyContext()
+                                            .search(
+                                                    call.<String>getArgument(0),
+                                                    call.<String>getArgument(1),
+                                                    call.<SearchControls>getArgument(2));
+                            seconds.set(2);
+                            directory.delete(personDn("alice"));
+                            connections.setDelegate(source);
+                            assertTrue(groupsOf(store, "alice").isEmpty());
+                            seconds.set(3);
+                            return found;
+                        });
+        final ContextSource old = mock(ContextSource.class);
+        when(old.getReadOnlyContext()).thenReturn(slow);
+        connections.setDelegate(old);
+        seconds.set(1);
+
+        assertEquals("the old answer", inGroups("staff"), groupsOf(store, "alice"));
+
+        connections.setDelegate(null);
+        assertNoGroups("alice", store);
+    }
+
+    /** The directory isn't away, but this search has no answer. */
+    @Test
+    public void aSearchWithoutAnAnswerKeepsTheGroupsToo() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, new AtomicLong());
+
+        connections.setDelegate(
+                failing(
+                        () ->
+                                new IllegalStateException(
+                                        new NoSuchElementException("Timeout waiting"))));
+        assertKeepsGroups("alice", store);
+        connections.setDelegate(
+                failing(() -> new IllegalStateException(new InterruptedNamingException())));
+        assertKeepsGroups("alice", store);
+        connections.setDelegate(
+                failing(
+                        () -> {
+                            connections.setDelegate(source);
+                            assertEquals(inGroups("other"), groupsOf(store, "bob"));
+                            return new IllegalStateException(
+                                    new CommunicationException("read timed out"));
+                        }));
+        assertKeepsGroups("alice", store);
+
+        assertEquals("no pause", inGroups("staff"), groupsOf(store, "alice"));
+        assertEquals(7, connections.connectionRequests());
+
+        store.setPersonFailurePauseSeconds(0);
+        connections.setDelegate(null);
+        assertNoGroups("alice", store);
+    }
+
+    private static ContextSource failing(Supplier<RuntimeException> failure) {
+        final ContextSource failing = mock(ContextSource.class);
+        when(failing.getReadOnlyContext())
+                .thenAnswer(
+                        call -> {
+                            throw failure.get();
+                        });
+        return failing;
+    }
+
+    @Test
+    public void aLoginInAnotherCaseIsForgottenToo() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, new AtomicLong());
+        assertEquals(inGroups("other"), groupsOf(store, "BOB"));
+
+        connections.setDelegate(null);
+        assertNoGroups("bob", store); // It could be somebody else
+
+        connections.setDelegate(source);
+        directory.delete(personDn("bob"));
+        assertTrue(groupsOf(store, "bob").isEmpty());
+        connections.setDelegate(null);
+        assertNoGroups("BOB", store);
+    }
+
+    @Test
+    public void anErrorOfTheDirectoryIsNoOutage() throws Exception {
+        final SmartLdapGroupStore store =
+                storeOfKnownPeople(new ControllableContextSource(), new AtomicLong());
+
+        store.setPersonBaseDn("ou=nowhere,dc=example,dc=edu");
+
+        assertNoGroups("alice", store);
+        assertNoGroups("bob", store);
+    }
+
+    @Test
+    public void aPersonWhoIsMovedIsKnownByTheNewDn() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, new AtomicLong());
+        directory.delete(personDn("alice"));
+        directory.add(
+                new Entry(
+                        "cn=moved,ou=people,dc=example,dc=edu",
+                        new Attribute("objectClass", "person"),
+                        new Attribute("uid", "alice")));
+        assertTrue(groupsOf(store, "alice").isEmpty());
+
+        connections.setDelegate(null);
+
+        assertNoGroups("alice", store);
+    }
+
+    @Test
+    public void thePauseCanBeSet() throws Exception {
+        final ControllableContextSource connections = new ControllableContextSource();
+        final AtomicLong seconds = new AtomicLong();
+        final SmartLdapGroupStore store = storeOfKnownPeople(connections, seconds);
+        store.setPersonFailurePauseSeconds(3);
+        connections.setDelegate(null);
+
+        assertKeepsGroups("alice", store);
+        seconds.set(2);
+        assertKeepsGroups("alice", store);
+        assertEquals(3, connections.connectionRequests());
+        seconds.set(3);
+        assertKeepsGroups("alice", store);
+        assertEquals(4, connections.connectionRequests());
+    }
+
+    @Test
+    public void onlySomePeopleAreRemembered() throws Exception {
+        final SmartLdapGroupStore store =
+                storeOfKnownPeople(new ControllableContextSource(), new AtomicLong());
+        @SuppressWarnings("unchecked")
+        final Map<String, Object> known =
+                (Map<String, Object>) ReflectionTestUtils.getField(store, "knownDns");
+        final Object someone = known.get("alice");
+        for (int i = 0; i < 10_010; i++) {
+            known.put("person" + i, someone);
+        }
+        assertEquals(10_000, known.size());
+    }
+
+    @Test
+    public void aDirectoryThatNeverAnswersIsAway() throws Exception {
+        try (ServerSocket silent = new ServerSocket(0, 50, InetAddress.getLoopbackAddress())) {
+            final LdapContextSource timed = new LdapContextSource();
+            timed.setUrl("ldap://localhost:" + silent.getLocalPort());
+            timed.setUserDn("cn=portal");
+            timed.setPassword("portal");
+            timed.setBaseEnvironmentProperties(
+                    Map.of(
+                            "com.sun.jndi.ldap.connect.timeout", "200",
+                            "com.sun.jndi.ldap.read.timeout", "200"));
+            timed.afterPropertiesSet();
+            final ControllableContextSource connections = new ControllableContextSource();
+            final SmartLdapGroupStore store = storeOfKnownPeople(connections, new AtomicLong());
+            connections.setDelegate(timed);
+
+            assertKeepsGroups("alice", store);
+            assertKeepsGroups("bob", store);
+
+            assertEquals(3, connections.connectionRequests());
+        }
+    }
+
+    /** Alice is in "staff" and bob in "other". Only the search for their DNs uses the source. */
+    private SmartLdapGroupStore storeOfKnownPeople(
+            ControllableContextSource people, AtomicLong seconds) throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("staff", personDn("alice")), group("other", personDn("bob")));
+        person("alice");
+        person("bob");
+        useMembers(store);
+        store.setPersonFilter("(uid={0})");
+        store.setNanoTime(() -> TimeUnit.SECONDS.toNanos(seconds.get()));
+        people.setDelegate(source);
+        store.setLdapContext(people);
+        assertEquals(inGroups("staff"), groupsOf(store, "alice"));
+        assertEquals(inGroups("other"), groupsOf(store, "bob"));
+        return store;
+    }
+
+    private void assertNoGroups(String name, SmartLdapGroupStore store) {
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertTrue(name, groupsOf(store, name).isEmpty());
+            assertEquals(name, Collections.singleton("SmartLdap"), failures.getSources());
+        }
+    }
+
+    private void assertKeepsGroups(String name, SmartLdapGroupStore store) {
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            assertEquals(inGroups(name.equals("alice") ? "staff" : "other"), groupsOf(store, name));
+            assertEquals(name, Collections.singleton("SmartLdap"), failures.getSources());
         }
     }
 
