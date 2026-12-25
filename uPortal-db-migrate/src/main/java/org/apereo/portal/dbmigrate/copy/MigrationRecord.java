@@ -167,10 +167,14 @@ public final class MigrationRecord {
                         if (!entries().equals(entries)) {
                             throw anotherRun("Nothing was changed.");
                         }
-                        if (copy == Copy.FIRST) {
-                            jdbc.update("DELETE FROM " + t);
-                        } else {
-                            jdbc.update("DELETE FROM " + t + " WHERE COPY_NAME = ?", copy.name());
+                        // Only the rows that were read: a row that another run has added since
+                        // stays, and the primary key refuses this run's
+                        for (Map.Entry<Copy, Entry> e : entries.entrySet()) {
+                            if (copy == Copy.FIRST || copy == e.getKey()) {
+                                jdbc.update(
+                                        "DELETE FROM " + t + " WHERE RUN_ID = ?",
+                                        e.getValue().run());
+                            }
                         }
                         jdbc.update(
                                 "INSERT INTO "
@@ -214,6 +218,24 @@ public final class MigrationRecord {
                     e);
         }
         table = name;
+    }
+
+    /**
+     * Checks that no other run has taken the copy over. In a transaction, none can until it ends.
+     *
+     * @throws IllegalStateException when another run has started since
+     */
+    public void hold(Copy copy) {
+        int rows =
+                jdbc.update(
+                        "UPDATE "
+                                + dialect.qualify(table)
+                                + " SET RUN_ID = RUN_ID WHERE COPY_NAME = ? AND RUN_ID = ?",
+                        copy.name(),
+                        run);
+        if (rows != 1) {
+            throw anotherRun("This one stopped.");
+        }
     }
 
     /**

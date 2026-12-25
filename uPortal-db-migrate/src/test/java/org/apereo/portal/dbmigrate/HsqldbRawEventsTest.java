@@ -274,6 +274,7 @@ public class HsqldbRawEventsTest {
         // A sign-in, before the aggregator has started
         newEvent(5001);
         assertRefusedAsUsed();
+        assertFalse("it would be refused", output.contains("--raw-events older"));
         // The aggregator has moved on, and the purge has taken the events
         target.update("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID = 5001");
         target.update(
@@ -392,6 +393,7 @@ public class HsqldbRawEventsTest {
             assertEquals(option, 2, run("--resume", option));
             assertTrue(output, output.contains("such as 5001 of"));
             assertTrue(output, output.contains("delete those rows there"));
+            assertTrue(output, output.contains("--raw-events-before and the date"));
             assertEquals(
                     "changed in 6.0",
                     target.queryForObject(

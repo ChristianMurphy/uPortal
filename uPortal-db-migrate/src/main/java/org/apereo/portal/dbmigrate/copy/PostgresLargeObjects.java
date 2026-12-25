@@ -94,7 +94,8 @@ public final class PostgresLargeObjects {
             String qualifiedTable,
             ColumnType c,
             String condition,
-            Dialect d) {
+            Dialect d,
+            Runnable hold) {
         String oids =
                 "SELECT "
                         + oidExpression(c, d)
@@ -118,12 +119,20 @@ public final class PostgresLargeObjects {
                                 oid -> {
                                     found.add(oid);
                                     if (found.size() == UNLINK_BATCH) {
-                                        batch.executeWithoutResult(s -> unlink(jdbc, found));
+                                        batch.executeWithoutResult(
+                                                s -> {
+                                                    hold.run();
+                                                    unlink(jdbc, found);
+                                                });
                                         found.clear();
                                     }
                                 }));
         if (!found.isEmpty()) {
-            batch.executeWithoutResult(s -> unlink(jdbc, found));
+            batch.executeWithoutResult(
+                    s -> {
+                        hold.run();
+                        unlink(jdbc, found);
+                    });
         }
     }
 

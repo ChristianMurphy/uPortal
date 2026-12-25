@@ -703,9 +703,9 @@ public class CopyFaultIT {
             ExecutorService runs = Executors.newFixedThreadPool(2);
             try {
                 // Without the table, with an empty one, and with the row of a copy that stopped
-                for (int round = 0; round < 12; round++) {
+                for (int round = 0; round < 24; round++) {
                     SchemaModel schema = SchemaReader.read(pool, null);
-                    if (round == 1) {
+                    if (round % 2 == 1) {
                         t.execute("DELETE FROM UP_DB_MIGRATE");
                     }
                     MigrationPlan plan = new MigrationPlan(schema, schema);

@@ -56,7 +56,8 @@ public final class ResumedCopy {
             TableVerifier verifier,
             JdbcTemplate source,
             JdbcTemplate target,
-            TransactionTemplate targetTx) {
+            TransactionTemplate targetTx,
+            Runnable hold) {
         ResumedCopy r = new ResumedCopy();
         Dialect sd = plan.source().dialect();
         Dialect td = plan.target().dialect();
@@ -94,7 +95,7 @@ public final class ResumedCopy {
             r.remaining.put(m.key(), todo);
             r.keptRows.put(m.key(), kept);
         }
-        r.clearedRows = TargetCleaner.clear(plan, clear, target, targetTx);
+        r.clearedRows = TargetCleaner.clear(plan, clear, target, targetTx, hold);
         return r;
     }
 

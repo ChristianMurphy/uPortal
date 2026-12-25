@@ -260,16 +260,18 @@ public final class DbMigrate {
                     m.key(), TablePart.split(m, options.partRows(), source.dialect(), sourceJdbc));
         }
         if (options.mode() == MigrationOptions.Mode.COPY) {
+            // Someone may take this run for dead and start another one
+            Runnable hold = () -> record.hold(copy);
             record.start(copy, plan, split, options.clock().instant(), targetTx);
             if (options.clearTarget()) {
                 log("Clearing " + plan.tables().size() + " target tables");
-                report.clearedRows = TargetCleaner.clear(plan, targetJdbc, targetTx);
+                report.clearedRows = TargetCleaner.clear(plan, targetJdbc, targetTx, hold);
             }
             long start = System.nanoTime();
             Map<String, List<TablePart>> toCopy = parts;
             if (options.resume()) {
                 log("Looking for what an earlier run copied");
-                ResumedCopy resumed = resume(plan, parts, sourceDs, targetDs, targetTx);
+                ResumedCopy resumed = resume(plan, parts, sourceDs, targetDs, targetTx, hold);
                 toCopy = resumed.remaining();
                 report.clearedRows = resumed.clearedRows();
             }
@@ -284,7 +286,7 @@ public final class DbMigrate {
                                 job.repository(),
                                 options.batchSize(),
                                 options.fetchSize(),
-                                progress(parts));
+                                progress(parts, hold));
                 JobExecution execution = job.run(plan, toCopy, copier, options.threads());
                 copyReport(plan, toCopy, execution);
             }
@@ -293,6 +295,7 @@ public final class DbMigrate {
                 log("The copy failed; generators are not positioned and nothing is verified.");
                 return FAILED;
             }
+            hold.run();
             log("Positioning ID generators");
             report.generators.addAll(
                     GeneratorPositioner.run(plan, sourceJdbc, targetJdbc, targetTx, true));
@@ -427,8 +430,12 @@ public final class DbMigrate {
         }
         if (options.resume()) {
             String advice =
-                    "To copy the other raw events, use --raw-events older. If nobody has used the"
-                            + " target yet, "
+                    (record.hasFirstCopy()
+                                    ? ""
+                                    : "To copy the other raw events, use --raw-events older with"
+                                            + " --raw-events-before and the date that the first"
+                                            + " copy reported. ")
+                            + "If nobody has used the target yet, "
                             + NEW_TARGET
                             + (plan.table(RawEvents.TABLE) == null
                                     ? ". This run doesn't copy UP_RAW_EVENTS: if all it holds in"
@@ -626,10 +633,15 @@ public final class DbMigrate {
     // ------------------------------------------------------------------ copy
 
     /** Logs each part when it is copied, because a large copy runs for minutes or hours. */
-    private StepExecutionListener progress(Map<String, List<TablePart>> parts) {
+    private StepExecutionListener progress(Map<String, List<TablePart>> parts, Runnable hold) {
         Map<String, TablePart> byStep = new HashMap<>();
         parts.values().forEach(t -> t.forEach(p -> byStep.put(TableCopier.copyStepName(p), p)));
         return new StepExecutionListener() {
+            @Override
+            public void beforeStep(StepExecution step) {
+                hold.run();
+            }
+
             @Override
             public ExitStatus afterStep(StepExecution step) {
                 TablePart p = byStep.get(step.getStepName());
@@ -740,7 +752,8 @@ public final class DbMigrate {
             Map<String, List<TablePart>> parts,
             HikariDataSource sourceDs,
             HikariDataSource targetDs,
-            TransactionTemplate targetTx) {
+            TransactionTemplate targetTx,
+            Runnable hold) {
         ExecutorService readers = Executors.newCachedThreadPool(daemon("db-migrate-resume-read"));
         try {
             ResumedCopy resumed =
@@ -750,7 +763,8 @@ public final class DbMigrate {
                             verifier(plan, sourceDs, targetDs, readers),
                             new JdbcTemplate(sourceDs),
                             new JdbcTemplate(targetDs),
-                            targetTx);
+                            targetTx,
+                            hold);
             int i = 0;
             long kept = 0;
             for (TableMapping m : plan.tables()) {

@@ -28,11 +28,16 @@ public final class TargetCleaner {
 
     private TargetCleaner() {}
 
-    /** Deletes the rows and returns how many were deleted. */
-    public static long clear(MigrationPlan plan, JdbcTemplate target, TransactionTemplate tx) {
+    /**
+     * Deletes the rows and returns how many were deleted.
+     *
+     * @param hold called in each transaction before it deletes; it throws to stop
+     */
+    public static long clear(
+            MigrationPlan plan, JdbcTemplate target, TransactionTemplate tx, Runnable hold) {
         List<TablePart> all = new ArrayList<>();
         plan.tables().forEach(m -> all.add(TablePart.whole(m)));
-        return clear(plan, all, target, tx);
+        return clear(plan, all, target, tx, hold);
     }
 
     /**
@@ -44,7 +49,8 @@ public final class TargetCleaner {
             MigrationPlan plan,
             List<TablePart> parts,
             JdbcTemplate target,
-            TransactionTemplate tx) {
+            TransactionTemplate tx,
+            Runnable hold) {
         Dialect d = plan.target().dialect();
         List<TablePart> reversed = new ArrayList<>(parts);
         Collections.reverse(reversed);
@@ -60,7 +66,8 @@ public final class TargetCleaner {
                             d.qualify(m.target().name()),
                             cm.pair().target(),
                             p.targetCondition(d),
-                            d);
+                            d,
+                            hold);
                 }
             }
         }
@@ -68,6 +75,7 @@ public final class TargetCleaner {
         Long deleted =
                 tx.execute(
                         status -> {
+                            hold.run();
                             long n = 0;
                             if (!truncate.isEmpty()) {
                                 List<String> names = new ArrayList<>();
