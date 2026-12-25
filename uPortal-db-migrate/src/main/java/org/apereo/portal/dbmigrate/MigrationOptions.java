@@ -15,6 +15,7 @@
 package org.apereo.portal.dbmigrate;
 
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +48,7 @@ public final class MigrationOptions {
     private final List<String> excludes = new ArrayList<>();
     private boolean skipRawEvents;
     private RawEvents.Selection rawEvents = RawEvents.Selection.ALL;
+    private LocalDateTime rawEventsBefore;
     private int batchSize = 1000;
     private int fetchSize;
     private int threads = 4;
@@ -104,6 +106,19 @@ public final class MigrationOptions {
 
     public MigrationOptions rawEvents(RawEvents.Selection v) {
         this.rawEvents = v;
+        return this;
+    }
+
+    /**
+     * Where {@link RawEvents.Selection#OLDER} ends, in UTC: the date that the run with {@link
+     * RawEvents.Selection#RECENT} printed.
+     */
+    public LocalDateTime rawEventsBefore() {
+        return rawEventsBefore;
+    }
+
+    public MigrationOptions rawEventsBefore(LocalDateTime v) {
+        this.rawEventsBefore = v;
         return this;
     }
 

@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,6 +56,8 @@ public final class DbMigrateCli {
                     "                          the portal still has to count; older: afterwards, only the",
                     "                          other raw events, while 6.0 may already run on the target",
                     "                          (default all)",
+                    "  --raw-events-before T   needed with older: where the recent ones start, as that",
+                    "                          run printed it (UTC, such as 2026-11-30T23:40:00)",
                     "  --rules FILE            extra mapping rules (repeatable; see RuleSet)",
                     "  --source-profile NAME   schema version of the source (default 5.17)",
                     "  --target-profile NAME   schema version of the target (default 6.0); a copy",
@@ -219,6 +222,9 @@ public final class DbMigrateCli {
                 case "--raw-events":
                     o.rawEvents(RawEvents.Selection.valueOf(value.toUpperCase(Locale.ROOT)));
                     break;
+                case "--raw-events-before":
+                    o.rawEventsBefore(LocalDateTime.parse(value));
+                    break;
                 case "--batch-size":
                     o.batchSize(Integer.parseInt(value));
                     break;
@@ -243,6 +249,11 @@ public final class DbMigrateCli {
         }
         if (o.rawEvents() != RawEvents.Selection.ALL && o.skipRawEvents()) {
             throw new IllegalArgumentException("--skip-raw-events excludes --raw-events");
+        }
+        if ((o.rawEvents() == RawEvents.Selection.OLDER) != (o.rawEventsBefore() != null)) {
+            throw new IllegalArgumentException(
+                    "--raw-events older and --raw-events-before go together; the run with"
+                            + " --raw-events recent printed the date");
         }
         if (o.resume() && (dryRun || verifyOnly || o.clearTarget() || !o.verify())) {
             throw new IllegalArgumentException(

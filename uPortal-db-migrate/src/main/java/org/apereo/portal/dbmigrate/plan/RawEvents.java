@@ -18,6 +18,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.schema.Column;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.schema.SchemaModel;
@@ -30,8 +31,9 @@ import org.springframework.jdbc.core.JdbcOperations;
  *
  * <p>The aggregator reads the events from the date of the last one it counted on, and nothing in
  * the portal reads the ones before it. The first run copies the events from that date on, with
- * everything else, while both portals are off. The second one copies the rest while 6.0 runs. The
- * 5.17 portal stays off, so the source, and with it the date, is the same for both.
+ * everything else, while both portals are off. The second one copies the rest while 6.0 runs. It
+ * has to be given the date that the first one printed: had the 5.17 portal run in between, its
+ * aggregator would have moved the date, and the second run would delete and replace events of 6.0.
  */
 public final class RawEvents {
 
@@ -50,9 +52,17 @@ public final class RawEvents {
 
     private RawEvents() {}
 
-    /** Limits the raw events of the plan; the filters apply to every later read and count. */
+    /**
+     * Limits the raw events of the plan; the filters apply to every later read and count.
+     *
+     * @param before for {@link Selection#OLDER}, the date the first run printed
+     */
     public static void select(
-            MigrationPlan plan, Selection which, JdbcOperations source, JdbcOperations target) {
+            MigrationPlan plan,
+            Selection which,
+            LocalDateTime before,
+            JdbcOperations source,
+            JdbcOperations target) {
         TableMapping m = plan.table(TABLE);
         if (which == Selection.ALL) {
             return;
@@ -69,12 +79,13 @@ public final class RawEvents {
                 plan.warn("The source has no aggregated events, so all raw events are copied");
                 return;
             }
-            m.sourceFilter(sourceTime(plan, m) + " >= " + literal(from));
+            m.sourceFilter(sourceTime(plan, m) + " >= " + literal(plan.source(), from));
             plan.warn(
                     "Raw events before "
                             + LITERAL.format(from)
-                            + " (UTC) are still only in the source; copy them with"
-                            + " --raw-events older once the portal runs on the target");
+                            + " (UTC) are still only in the source; once the portal runs on the"
+                            + " target, copy them with --raw-events older --raw-events-before "
+                            + from.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
             return;
         }
         // The portal is running: its generators move on their own
@@ -84,16 +95,26 @@ public final class RawEvents {
             plan.error("The source has no aggregated events; --raw-events recent copied all");
             return;
         }
-        String range = " < " + literal(from);
-        String sourceRange = sourceTime(plan, m) + range;
-        String targetRange = targetTime(plan, m) + range;
+        if (!from.equals(before)) {
+            plan.error(
+                    "The source has counted events up to "
+                            + LITERAL.format(from)
+                            + " (UTC), not up to --raw-events-before "
+                            + LITERAL.format(before)
+                            + ". Give the date that the run with --raw-events recent printed. If"
+                            + " you did, the source's portal has run again since, and this run"
+                            + " could replace events of the portal on the target");
+            return;
+        }
+        String sourceRange = sourceTime(plan, m) + " < " + literal(plan.source(), from);
+        String targetRange = targetTime(plan, m) + " < " + literal(plan.target(), from);
         // The portal deletes raw events in order of time, and would delete the oldest ones while
         // this run copies and verifies them
         LocalDateTime purged = lastEventDate(plan.target(), "PURGING", target);
         if (purged != null) {
             LocalDateTime keep = purged.truncatedTo(ChronoUnit.SECONDS).plusDays(1);
-            sourceRange += " AND " + sourceTime(plan, m) + " >= " + literal(keep);
-            targetRange += " AND " + targetTime(plan, m) + " >= " + literal(keep);
+            sourceRange += " AND " + sourceTime(plan, m) + " >= " + literal(plan.source(), keep);
+            targetRange += " AND " + targetTime(plan, m) + " >= " + literal(plan.target(), keep);
             plan.warn(
                     "Raw events before "
                             + LITERAL.format(keep)
@@ -161,8 +182,14 @@ public final class RawEvents {
         return c;
     }
 
-    private static String literal(LocalDateTime t) {
-        return "{ts '" + LITERAL.format(t) + "'}";
+    /**
+     * The database's own literal. A driver may read JDBC's {@code {ts '...'}} in the JVM's zone,
+     * where a daylight-saving change can leave the time out.
+     */
+    private static String literal(SchemaModel schema, LocalDateTime t) {
+        return schema.vendor() == Vendor.SQLSERVER
+                ? "CAST('" + t.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME) + "' AS datetime2)"
+                : "TIMESTAMP '" + LITERAL.format(t) + "'";
     }
 
     private static LocalDateTime lastEventDate(
