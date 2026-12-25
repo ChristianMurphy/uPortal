@@ -130,6 +130,35 @@ public class HibernateCacheRegionsTest {
         assertTrue("Found only these query regions: " + queryRegions, queryRegions.size() >= 20);
     }
 
+    /**
+     * A cached query result must not hold the rows of a cached collection. Hibernate 6.6 leaves
+     * columns out of them when the session already holds the collection's owner, and the next
+     * session then gets a collection with elements missing (see LocalAccountQueryCacheTest).
+     */
+    @Test
+    public void queryResultsHoldNoRowsOfCachedCollections() {
+        final Set<String> stored = new TreeSet<>();
+        for (final Map.Entry<String, String> unit : UNITS.entrySet()) {
+            final EntityManagerFactory entityManagerFactory =
+                    boot(unit.getKey(), unit.getValue(), TwoLinkedServers.singleServer());
+            try {
+                entityManagerFactory
+                        .unwrap(SessionFactoryImplementor.class)
+                        .getMappingMetamodel()
+                        .forEachCollectionDescriptor(
+                                collection -> {
+                                    if (collection.hasCache()
+                                            && !collection.useShallowQueryCacheLayout()) {
+                                        stored.add(collection.getRole());
+                                    }
+                                });
+            } finally {
+                entityManagerFactory.close();
+            }
+        }
+        assertEquals("Collections stored in query results", new TreeSet<String>(), stored);
+    }
+
     @Test
     public void aUnitDoesNotStartWithoutOneOfItsRegions() {
         final String region = "org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.parameters";
