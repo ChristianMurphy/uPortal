@@ -90,16 +90,18 @@ public abstract class GroupMemberImpl implements IGroupMember {
 
     /**
      * All guests share one member. The requests that waited here take the answer of the one before
-     * them.
+     * them. They ask again if a sign-in kept that answer out of the cache.
      */
     private synchronized Set<IEntityGroup> askForParentGroups(EntityIdentifier cacheKey) {
         final Element cached = parentGroupsCache.get(cacheKey);
         if (cached != null) {
             return groupsIn(cached);
         }
-        final Set<IEntityGroup> groups = buildParentGroupsSet();
-        parentGroupsCache.put(new Element(cacheKey, groups));
-        return groups;
+        try (ParentGroupsCacheGuard.Read read = ParentGroupsCacheGuard.read(cacheKey)) {
+            final Set<IEntityGroup> groups = buildParentGroupsSet();
+            read.store(() -> parentGroupsCache.put(new Element(cacheKey, groups)));
+            return groups;
+        }
     }
 
     @SuppressWarnings("unchecked")
