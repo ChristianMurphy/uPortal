@@ -96,7 +96,7 @@ class StylesheetUserPreferencesImpl implements IStylesheetUserPreferences {
     @CollectionTable(
             name = "UP_SS_USER_PREF_OUTPUT_PROP",
             joinColumns = @JoinColumn(name = "SS_USER_PREF_ID", nullable = false))
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private final Map<String, String> outputProperties = new LinkedHashMap<String, String>(0);
 

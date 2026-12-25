@@ -84,7 +84,7 @@ class PermissionOwnerImpl implements IPermissionOwner, Serializable {
             cascade = {CascadeType.ALL},
             orphanRemoval = true)
     @JoinColumn(name = "OWNER_ID")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Set<IPermissionActivity> activities = new HashSet<IPermissionActivity>();
 

@@ -120,7 +120,7 @@ public class PersonAttributesGroupDefinitionImpl implements IPersonAttributesGro
                             .class) // Auto-serialization of interface references works;
     // deserialization doesn't (besides we have
     // some extra work to do)
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     private Set<IPersonAttributesGroupTestGroupDefinition> testGroups =
             new HashSet<IPersonAttributesGroupTestGroupDefinition>(0);
 

@@ -180,7 +180,7 @@ public class PortletDefinitionImpl implements IPortletDefinition {
             fetch = FetchType.EAGER,
             orphanRemoval = true)
     @JoinColumn(name = "PORTLET_DEF_ID", nullable = false)
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.SELECT) // FM JOIN does BAD things to collections that support duplicates
     @OrderBy("ENTRY_DATE ASC, ENTRY_ID ASC")
     private List<IPortletLifecycleEntry> lifecycleEntries = new ArrayList<>();
@@ -196,7 +196,7 @@ public class PortletDefinitionImpl implements IPortletDefinition {
             orphanRemoval = true)
     @JoinColumn(name = "PORTLET_DEF_ID", nullable = false)
     @MapKey(name = "name")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Map<String, IPortletDefinitionParameter> parameters = new LinkedHashMap<>();
 

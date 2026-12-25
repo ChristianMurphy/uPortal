@@ -1,29 +1,29 @@
-collection org.apereo.portal.dao.portletlist.jpa.PortletList.items cache=org.apereo.portal.dao.portletlist.jpa.PortletList.items/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.dao.portletlist.jpa.PortletList.items cache=org.apereo.portal.dao.portletlist.jpa.PortletList.items/CollectionReadWriteAccess
 collection org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl.members cache=org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl.members/CollectionReadWriteAccess
-collection org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl.testGroups cache=org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl.testGroups/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl.testGroups cache=org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupDefinitionImpl.testGroups/CollectionReadWriteAccess
 collection org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupTestGroupDefinitionImpl.tests cache=org.apereo.portal.groups.pags.dao.jpa.PersonAttributesGroupTestGroupDefinitionImpl.tests/CollectionReadWriteAccess
-collection org.apereo.portal.layout.dao.jpa.LayoutAttributeDescriptorImpl.targetElementNames cache=org.apereo.portal.layout.dao.jpa.LayoutAttributeDescriptorImpl.targetElementNames/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.layout.dao.jpa.LayoutAttributeDescriptorImpl.targetElementNames cache=org.apereo.portal.layout.dao.jpa.LayoutAttributeDescriptorImpl.targetElementNames/CollectionReadWriteAccess
 collection org.apereo.portal.layout.dao.jpa.LayoutNodeAttributesImpl.attributes cache=org.apereo.portal.layout.dao.jpa.LayoutNodeAttributesImpl.attributes/CollectionReadWriteAccess
-collection org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.layoutAttributes cache=org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.layoutAttributes/CollectionNonStrictReadWriteAccess
-collection org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.outputProperties cache=org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.outputProperties/CollectionNonStrictReadWriteAccess
-collection org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.stylesheetParameters cache=org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.stylesheetParameters/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.layoutAttributes cache=org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.layoutAttributes/CollectionReadWriteAccess
+collection org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.outputProperties cache=org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.outputProperties/CollectionReadWriteAccess
+collection org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.stylesheetParameters cache=org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.stylesheetParameters/CollectionReadWriteAccess
 collection org.apereo.portal.layout.dao.jpa.StylesheetDescriptorImpl.stylesheetUserPreferences cache=none
 collection org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.layoutAttributes cache=org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.layoutAttributes/CollectionReadWriteAccess
-collection org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.outputProperties cache=org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.outputProperties/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.outputProperties cache=org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.outputProperties/CollectionReadWriteAccess
 collection org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.parameters cache=org.apereo.portal.layout.dao.jpa.StylesheetUserPreferencesImpl.parameters/CollectionReadWriteAccess
-collection org.apereo.portal.layout.dlm.providers.EvaluatorGroup.evaluators cache=org.apereo.portal.layout.dlm.providers.EvaluatorGroup.evaluators/CollectionNonStrictReadWriteAccess
-collection org.apereo.portal.permission.dao.jpa.PermissionOwnerImpl.activities cache=org.apereo.portal.permission.dao.jpa.PermissionOwnerImpl.activities/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.layout.dlm.providers.EvaluatorGroup.evaluators cache=org.apereo.portal.layout.dlm.providers.EvaluatorGroup.evaluators/CollectionReadWriteAccess
+collection org.apereo.portal.permission.dao.jpa.PermissionOwnerImpl.activities cache=org.apereo.portal.permission.dao.jpa.PermissionOwnerImpl.activities/CollectionReadWriteAccess
 collection org.apereo.portal.persondir.dao.jpa.LocalAccountPersonAttributeImpl.values cache=org.apereo.portal.persondir.dao.jpa.LocalAccountPersonAttributeImpl.values/CollectionReadWriteAccess
 collection org.apereo.portal.persondir.dao.jpa.LocalAccountPersonImpl.attributes cache=org.apereo.portal.persondir.dao.jpa.LocalAccountPersonImpl.attributes/CollectionReadWriteAccess
-collection org.apereo.portal.portlet.dao.jpa.PortalCookieImpl.portletCookies cache=org.apereo.portal.portlet.dao.jpa.PortalCookieImpl.portletCookies/CollectionNonStrictReadWriteAccess
-collection org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries cache=org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.portlet.dao.jpa.PortalCookieImpl.portletCookies cache=org.apereo.portal.portlet.dao.jpa.PortalCookieImpl.portletCookies/CollectionReadWriteAccess
+collection org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries cache=org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.lifecycleEntries/CollectionReadWriteAccess
 collection org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.localizations cache=org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.localizations/CollectionReadWriteAccess
-collection org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.parameters cache=org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.parameters/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.parameters cache=org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.parameters/CollectionReadWriteAccess
 collection org.apereo.portal.portlet.dao.jpa.PortletDefinitionImpl.portletEntities cache=none
-collection org.apereo.portal.portlet.dao.jpa.PortletEntityImpl.windowStates cache=org.apereo.portal.portlet.dao.jpa.PortletEntityImpl.windowStates/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.portlet.dao.jpa.PortletEntityImpl.windowStates cache=org.apereo.portal.portlet.dao.jpa.PortletEntityImpl.windowStates/CollectionReadWriteAccess
 collection org.apereo.portal.portlet.dao.jpa.PortletPreferenceImpl.values cache=org.apereo.portal.portlet.dao.jpa.PortletPreferenceImpl.values/CollectionReadWriteAccess
 collection org.apereo.portal.portlet.dao.jpa.PortletPreferencesImpl.portletPreferences cache=org.apereo.portal.portlet.dao.jpa.PortletPreferencesImpl.portletPreferences/CollectionReadWriteAccess
-collection org.apereo.portal.tenants.JpaTenant.attributes cache=org.apereo.portal.tenants.JpaTenant.attributes/CollectionNonStrictReadWriteAccess
+collection org.apereo.portal.tenants.JpaTenant.attributes cache=org.apereo.portal.tenants.JpaTenant.attributes/CollectionReadWriteAccess
 entity org.apereo.portal.concurrency.locking.ClusterMutex root=org.apereo.portal.concurrency.locking.ClusterMutex cache=none naturalIdCache=org.apereo.portal.concurrency.locking.ClusterMutex-NaturalId/NaturalIdReadWriteAccess versioned=true mutable=true id=sequence-style(UP_MUTEX_SEQ initial=1 increment=1 optimizer=NoopOptimizer)
 entity org.apereo.portal.dao.portletlist.jpa.PortletList root=org.apereo.portal.dao.portletlist.jpa.PortletList cache=org.apereo.portal.dao.portletlist.jpa.PortletList/EntityNonStrictReadWriteAccess naturalIdCache=none versioned=false mutable=true id=UUIDGenerator
 entity org.apereo.portal.dao.portletlist.jpa.PortletListItem root=org.apereo.portal.dao.portletlist.jpa.PortletListItem cache=org.apereo.portal.dao.portletlist.jpa.PortletListItem/EntityNonStrictReadWriteAccess naturalIdCache=none versioned=false mutable=true id=UUIDGenerator

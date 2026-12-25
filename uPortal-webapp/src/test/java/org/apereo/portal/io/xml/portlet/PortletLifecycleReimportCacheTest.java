@@ -244,8 +244,13 @@ public class PortletLifecycleReimportCacheTest extends BasePortalJpaDaoTest {
     private void cacheCollection(CollectionPersister collection, long ownerId, Object entry) {
         final CollectionDataAccess access = collection.getCacheAccessStrategy();
         final Object key = access.generateCacheKey(ownerId, collection, sessionFactory, null);
+        // The change on this node left an entry that refuses an older one
+        sessionFactory.getCache().evictCollectionData(collection.getRole(), ownerId);
         try (Session session = sessionFactory.openSession()) {
-            access.putFromLoad((SharedSessionContractImplementor) session, key, entry, null);
+            assertTrue(
+                    "the old entry is in the cache",
+                    access.putFromLoad(
+                            (SharedSessionContractImplementor) session, key, entry, null));
         }
     }
 

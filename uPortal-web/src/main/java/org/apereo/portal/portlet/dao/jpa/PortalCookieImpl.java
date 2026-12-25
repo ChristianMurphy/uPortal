@@ -82,7 +82,7 @@ class PortalCookieImpl implements IPortalCookie {
             fetch = FetchType.EAGER,
             orphanRemoval = true)
     @JoinColumn(name = "PORTAL_COOKIE_ID")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Set<IPortletCookie> portletCookies;
 

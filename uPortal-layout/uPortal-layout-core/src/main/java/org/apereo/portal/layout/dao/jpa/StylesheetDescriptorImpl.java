@@ -101,7 +101,7 @@ public class StylesheetDescriptorImpl implements IStylesheetDescriptor {
             orphanRemoval = true)
     @JoinColumn(name = "SS_DESC_ID", nullable = false)
     @MapKey(name = "name")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Map<String, IOutputPropertyDescriptor> outputProperties =
             new LinkedHashMap<String, IOutputPropertyDescriptor>(0);
@@ -113,7 +113,7 @@ public class StylesheetDescriptorImpl implements IStylesheetDescriptor {
             orphanRemoval = true)
     @MapKey(name = "name")
     @JoinColumn(name = "SS_DESC_ID", nullable = false)
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Map<String, IStylesheetParameterDescriptor> stylesheetParameters =
             new LinkedHashMap<String, IStylesheetParameterDescriptor>(0);
@@ -125,7 +125,7 @@ public class StylesheetDescriptorImpl implements IStylesheetDescriptor {
             orphanRemoval = true)
     @MapKey(name = "name")
     @JoinColumn(name = "SS_DESC_ID", nullable = false)
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Map<String, ILayoutAttributeDescriptor> layoutAttributes =
             new LinkedHashMap<String, ILayoutAttributeDescriptor>(0);

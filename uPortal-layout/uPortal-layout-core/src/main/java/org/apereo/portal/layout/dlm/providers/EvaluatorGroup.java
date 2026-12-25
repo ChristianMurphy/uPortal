@@ -44,7 +44,7 @@ public abstract class EvaluatorGroup extends Evaluator {
             name = "UP_DLM_EVALUATOR_PAREN",
             joinColumns = @JoinColumn(name = "PAREN_EVAL_ID"),
             inverseJoinColumns = @JoinColumn(name = "CHILD_EVAL_ID"))
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     protected List<Evaluator> evaluators = new LinkedList<Evaluator>();
 
     public void addEvaluator(Evaluator e) {

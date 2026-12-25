@@ -33,19 +33,38 @@ put back to `NONSTRICT_READ_WRITE` on its own then fails the test, which the com
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |
 | MOD-I310 | Persistence | **Cache bug.** A password, attribute or account change can be hidden by a stale cache entry for up to 30 minutes on one server, and only for local-login accounts. `LocalAccountPersonImpl`, its attributes and the attribute values used `NONSTRICT_READ_WRITE` (the MOD-I204 race). A login (by user name, then the password check) that read the account before a password change, an attribute change or a delete committed put the old account back into the cache. Until the entry expired, the old password logged in whenever the login's name query came from the query cache, the new password failed, the account screens and password self-service (which load by id) saw the old hash and attributes, and a deleted account still loaded by id. `LocalAccountCacheRaceTest` fails on the integration branch with `[login with old password=true, login with new password=false, ...]`, the old-password login after a removal, and the deleted account still loading by id. | **Fixed** (`cache-races` e71d3e7f4): `READ_WRITE` for `LocalAccountPersonImpl`, its `attributes` collection and `LocalAccountPersonAttributeImpl.values`. The attribute entity keeps `NONSTRICT_READ_WRITE` (the test passes with it seeded back). |
-| MOD-I311 | Persistence | A PAGS group definition's `members` and its test group's `tests` used `NONSTRICT_READ_WRITE`. PAGS group membership, and so the permissions a group grants, is evaluated from these on each login. A load of a definition racing an import or a PAGS admin change could keep the old membership or tests cached. `PagsDefinitionCacheRaceTest` fails on the integration branch for a changed test value, an added test and an added member group. | **Fixed** (`cache-races-2` 7e4d2e5f0): `READ_WRITE` for `PersonAttributesGroupDefinitionImpl.members` and `PersonAttributesGroupTestGroupDefinitionImpl.tests`. The `testGroups` collection and the three entities keep `NONSTRICT_READ_WRITE`. |
-| MOD-I312 | Persistence | A user's `StylesheetUserPreferencesImpl`, its `parameters` and its per-node `layoutAttributes` used `NONSTRICT_READ_WRITE`. One request of a user loading the preferences while another saved a layout change could undo the change until the entry expired and fail the next save with an optimistic-lock error. `StylesheetUserPreferencesCacheRaceTest` fails on the integration branch with every value stale. | **Fixed** (`cache-races-2` 1e632deb1): `READ_WRITE` for `StylesheetUserPreferencesImpl`, its `parameters` and `layoutAttributes` collections, and `LayoutNodeAttributesImpl.attributes`. The `LayoutNodeAttributesImpl` entity and the `outputProperties` collection keep `NONSTRICT_READ_WRITE` (the test doesn't change output properties, and the entity seeded back passes). |
+| MOD-I311 | Persistence | A PAGS group definition's `members` and its test group's `tests` used `NONSTRICT_READ_WRITE`. PAGS group membership, and so the permissions a group grants, is evaluated from these on each login. A load of a definition racing an import or a PAGS admin change could keep the old membership or tests cached. `PagsDefinitionCacheRaceTest` fails on the integration branch for a changed test value, an added test and an added member group. | **Fixed** (`cache-races-2` 7e4d2e5f0): `READ_WRITE` for `PersonAttributesGroupDefinitionImpl.members` and `PersonAttributesGroupTestGroupDefinitionImpl.tests`. The three entities keep `NONSTRICT_READ_WRITE`. `testGroups` kept it until landing 47. |
+| MOD-I312 | Persistence | A user's `StylesheetUserPreferencesImpl`, its `parameters` and its per-node `layoutAttributes` used `NONSTRICT_READ_WRITE`. One request of a user loading the preferences while another saved a layout change could undo the change until the entry expired and fail the next save with an optimistic-lock error. `StylesheetUserPreferencesCacheRaceTest` fails on the integration branch with every value stale. | **Fixed** (`cache-races-2` 1e632deb1): `READ_WRITE` for `StylesheetUserPreferencesImpl`, its `parameters` and `layoutAttributes` collections, and `LayoutNodeAttributesImpl.attributes`. The `LayoutNodeAttributesImpl` entity keeps `NONSTRICT_READ_WRITE` (seeded back, it passes). `outputProperties` kept it until landing 47. |
 
-## The DLM evaluators don't go stale
+## The DLM evaluators
 
-The audit listed the DLM audience evaluators (`Evaluator`, `EvaluatorGroup.evaluators`) as a
-candidate: a fragment import clears and rebuilds a fragment's audience, which decides who sees the
-fragment. `FragmentEvaluatorCacheRaceTest`, a load of a fragment's audience racing an audience
-re-import, passed on the integration branch three times running. A re-import replaces the
-evaluators by deleting the old rows and inserting new ones with new ids, not by updating rows in
-place. A load that read the old evaluators caches entities whose ids are then deleted, and the next
-load reads the fragment's new evaluator ids, so nothing stale is served. These regions keep
-`NONSTRICT_READ_WRITE`, and the test is not committed.
+The audit listed `Evaluator` and `EvaluatorGroup.evaluators` as a candidate, because a fragment import
+clears and rebuilds them. `FragmentEvaluatorCacheRaceTest` read a fragment while another import ran and
+passed three times, so both kept `NONSTRICT_READ_WRITE`. The pause of `CacheRace` came too early to show
+the old list. The test in the next section shows it, and `evaluators` uses `READ_WRITE` now.
+
+## Every cached collection
+
+In a browser run on HSQLDB, `PortletDefinitionImpl.parameters` kept the id of a deleted parameter.
+From then on the list of all portlets failed with `EntityNotFoundException`. The entry would have
+lasted 6 hours. Hibernate puts a collection into the cache only after it has read all rows of the
+query. `CacheRace` pauses at the load of an entity, which isn't always late enough.
+
+`CachedCollectionRaceTest` takes the cached collections from the mappings of both persistence
+units. While a reader waits after one of its queries, the test removes an element and commits. The
+next reads must not find that element. It does this for each query of the reader. With
+`NONSTRICT_READ_WRITE`, old elements stayed in the cache in all 18 collections that used it. With
+`READ_WRITE` they didn't in any, so these 18 use it now. The entities that still have
+`NONSTRICT_READ_WRITE` can go stale as before.
+
+**Still open:**
+
+* This covers one server. With two servers, a reader on one can still cache an old collection after a
+  change on the other. `StaleCollectionReloadIntegrator` repairs that for `lifecycleEntries` only.
+* After two changes in quick succession, a reader that loaded the collection between them can still
+  cache it.
+* The purge of expired portlet cookies deletes rows with a query, which only clears the region. A
+  reader from before it can put old cookies back for up to 15 minutes.
 
 ## How long a stale entry lasts (MOD-I310, for UPGRADING)
 
