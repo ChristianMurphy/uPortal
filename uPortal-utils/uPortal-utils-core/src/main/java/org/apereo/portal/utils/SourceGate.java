@@ -12,7 +12,7 @@
  * express or implied. See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apereo.portal.persondir.support;
+package org.apereo.portal.utils;
 
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
@@ -31,14 +31,19 @@ import org.slf4j.Logger;
  * nobody asks it for a while. Then one caller does, and the others go on without the source until
  * that caller has an answer.
  *
- * <p>Only a failure to reach the source counts. An error about one person, such as two entries
- * where one is expected, is an answer. So is a success of another caller in the meantime: one slow
- * query doesn't take the source away from everybody.
+ * <p>Only a failure to reach the source counts. An error about one entry, such as two records where
+ * one is expected, is an answer. So is a success of another caller in the meantime: one slow query
+ * doesn't take the source away from everybody.
+ *
+ * <p>A source of person attributes and a group store both use it, so it lives beside {@link
+ * SourceFailures}, the channel through which a gated call keeps a user's stored layout. A caller
+ * whose library reports an outage in some other way than the directory ones the built-in test knows
+ * passes its own test to the longer constructor.
  *
  * @since 6.0
  */
 @NullMarked
-final class SourceGate {
+public final class SourceGate {
 
     /** From commons-pool. It has no other sign of this case */
     private static final String NEW_CONNECTION_FAILED = "Unable to validate object";
@@ -57,7 +62,7 @@ final class SourceGate {
     /**
      * @param pause how long nobody asks a source that can't be reached. Zero turns this off.
      */
-    SourceGate(String source, Duration pause, LongSupplier nanoTime, Logger logger) {
+    public SourceGate(String source, Duration pause, LongSupplier nanoTime, Logger logger) {
         this.source = source;
         this.pause = pause;
         this.nanoTime = nanoTime;
@@ -68,7 +73,7 @@ final class SourceGate {
      * @return null if the source is left out now. Otherwise the caller asks it, and closes the
      *     question afterwards.
      */
-    synchronized @Nullable Question ask() {
+    public synchronized @Nullable Question ask() {
         if (away) {
             if (asking != null || nanoTime.getAsLong() - askAgainAt < 0) {
                 return null;
@@ -127,21 +132,21 @@ final class SourceGate {
     }
 
     /** One question to the source. */
-    final class Question implements AutoCloseable {
+    public final class Question implements AutoCloseable {
         private final long answersBefore;
 
         private Question(long answersBefore) {
             this.answersBefore = answersBefore;
         }
 
-        void answered() {
+        public void answered() {
             sourceAnswered();
         }
 
         /**
          * @return whether the source is left out now, because it couldn't be reached
          */
-        boolean failed(Throwable failure) {
+        public boolean failed(Throwable failure) {
             int depth = 0;
             for (Throwable cause = failure;
                     cause != null && depth < 20;
