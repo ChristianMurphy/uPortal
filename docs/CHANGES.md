@@ -1,5 +1,12 @@
 ## Next Release
 
+- A user who has no saved layout, but whose `*.profile.xml` file was imported, no longer gets error 500 at sign-in. The
+  user gets the default layout, and the first change is saved. An export writes such a file for every stored profile,
+  so the import of a complete export could shut out many users. This also helps users whose profiles you imported
+  before. For the owner of a fragment, import the `*.fragment-layout.xml` file as well as the profile. Until then, the
+  owner and the people in the fragment's audience still can't sign in, and the log has the owner's name. If you import
+  the layout while the portal runs, it can take 10 minutes until they can.
+
 ## v5.17.3
 
 - substantial frontend modernization landed in [#2915](https://github.com/uPortal-Project/uPortal/pull/2915):

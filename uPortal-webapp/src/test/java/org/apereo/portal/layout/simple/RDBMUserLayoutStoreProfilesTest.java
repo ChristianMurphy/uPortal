@@ -15,6 +15,7 @@
 package org.apereo.portal.layout.simple;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
@@ -159,6 +160,66 @@ public class RDBMUserLayoutStoreProfilesTest {
         assertShows("Default", "default");
     }
 
+    /** The import of a profile sets the layout id to 1, also if the user has no layout. */
+    @Test
+    public void theFirstChangeAfterAnImportOfTheProfilesIsSaved() {
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE USER_ID = ?", STUDENT);
+        assertShows("Default", "default", "respondr");
+
+        save("respondr", "First");
+
+        assertShows("First", "default", "respondr");
+        assertEquals(1, layouts());
+    }
+
+    @Test
+    public void anImportedProfileShowsAndChangesTheLayoutOfAnotherProfile() {
+        addLayout(STUDENT, 2, "Mine");
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE PROFILE_ID = 2");
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 2 WHERE PROFILE_ID = 3");
+        assertShows("Mine", "default", "respondr");
+
+        save("default", "Changed");
+
+        assertShows("Changed", "default", "respondr");
+        assertEquals(1, layouts());
+    }
+
+    /** It has nodes, but no row in UP_USER_LAYOUT. */
+    @Test
+    public void aDamagedLayoutCountsOnlyForTheProfileThatNamesIt() {
+        addLayout(STUDENT, 1, "Damaged");
+        jdbc.update("DELETE FROM UP_USER_LAYOUT WHERE USER_ID = ?", STUDENT);
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE PROFILE_ID = 3");
+        assertShows("Default", "default");
+        assertThrows(RuntimeException.class, () -> assertShows("Default", "respondr"));
+
+        save("default", "First");
+
+        assertShows("First", "default", "respondr");
+    }
+
+    /** For example, the nodes of a portlet were deleted by hand. */
+    @Test
+    public void aLayoutWithAMissingNodeDoesNotCountForAnotherProfile() {
+        addLayout(STUDENT, 1, "Mine");
+        jdbc.update("UPDATE UP_USER_PROFILE SET LAYOUT_ID = 1 WHERE PROFILE_ID = 3");
+        assertShows("Mine", "default");
+        final String[] links = {
+            "UP_USER_LAYOUT SET INIT_STRUCT_ID",
+            "UP_LAYOUT_STRUCT SET NEXT_STRUCT_ID",
+            "UP_LAYOUT_STRUCT SET CHLD_STRUCT_ID"
+        };
+        for (final String link : links) {
+            final int unbroken = link.contains("INIT") ? 1 : 0;
+            jdbc.update("UPDATE " + link + " = 9 WHERE USER_ID = ?", STUDENT);
+            assertShows("Default", "default");
+
+            jdbc.update("UPDATE " + link + " = " + unbroken + " WHERE USER_ID = ?", STUDENT);
+            assertShows("Mine", "default");
+        }
+    }
+
     @Test
     public void aResetIsForEveryProfile() {
         save("default", "Before");
@@ -185,6 +246,11 @@ public class RDBMUserLayoutStoreProfilesTest {
         assertEquals(0, profile("respondr").getLayoutId());
         assertEquals(1, profile("respondr").getStructureStylesheetId());
         assertEquals(2, profile("respondr").getThemeStylesheetId());
+    }
+
+    private int layouts() {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM UP_USER_LAYOUT WHERE USER_ID = ?", Integer.class, STUDENT);
     }
 
     private void reset() {
