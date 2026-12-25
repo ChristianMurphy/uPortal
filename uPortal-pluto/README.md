@@ -65,7 +65,7 @@ and lists uPortal's changes once there are some.
   its name. CC/PP support is gone, because its API has no Jakarta release:
   the request attribute `javax.portlet.ccpp` is always null. Methods that
   Servlet 6 removed are gone from the request and response wrappers.
-* **Servlet 6.0:** the code compiles against the Servlet API that the rest of
+* **Servlet 6.1:** the code compiles against the Servlet API that the rest of
   uPortal uses (`servletApiDependency`). Upstream used 2.4. The three
   `ServletOutputStream` subclasses implement `isReady` (always true) and
   `setWriteListener` (throws `IllegalStateException`), which Servlet 3.1 added:
