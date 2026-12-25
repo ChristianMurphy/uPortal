@@ -2845,6 +2845,27 @@ A portlet that isn't on the layout, such as one the user opened by its address, 
 too. An export leaves them out with a warning, and an import no longer deletes them. In 5.17
 `dataExport` stopped at such a user, and an import in the browser deleted them.
 
+## The import of a user replaces all attributes
+
+The import of a `*.user.xml` file now removes the attributes of the user's local account that the file
+doesn't have. The export writes all of them, so the import of an export restores the account. In 5.17 such
+an attribute stayed, also when a group or a fragment's audience depended on it. The import compares names
+with their case, so `telephonenumber` in the file replaces a stored `telephoneNumber`.
+
+This includes attributes that users set in Password Management, such as a phone number. If you import the
+files of existing users again, such as those in your `data` directory, export these users first and copy what
+you want to keep into your files. A file with a password and no attributes removes all of them. As before, a
+file with neither removes the account, also when it is the export of an account that has neither.
+
+The date of the last password change goes too, if the file has none. A link for a new password that a user
+hasn't used yet stops working, unless the file has the `loginToken` and `loginTokenIssued` of the account.
+
+Users who are signed in keep their old attributes in their session until they sign in again. Elsewhere, such
+as in the membership of a PAGS group, the old attributes can count for about 20 more minutes.
+
+Tenant Manager imports the contact's account from `tenant-admin.user.xml` when you add a tenant and when you
+update one. If the contact already has an account, attributes that this file doesn't have go too.
+
 ## A data export goes on after a failure
 
 When `dataExport` can't export an item, it logs the failure and goes on with the other items and types. At
