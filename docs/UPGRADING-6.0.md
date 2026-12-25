@@ -3528,3 +3528,23 @@ java.lang.ClassNotFoundException: org.apereo.portal.groups.ldap.LDAPGroupStoreFa
 
 The store also found people in the directory by name. Without it, the people search uses the portal's
 person attribute sources.
+
+## Grouper
+
+If you use the Grouper group service, 6.0 changes what happens when the Grouper server does not answer.
+Before, the store asked Grouper once per group as it built each page, and every one of those calls waited
+the whole socket timeout, so a sign-in during an outage took that timeout times the number of groups, which
+ran to minutes, and the next sign-in waited again. Now, after one call cannot connect to Grouper or does not answer in
+time, the store leaves Grouper out for a pause and the page goes on without those groups. It still
+records the outage, so a user who would lose layout changes keeps them, as before.
+
+The pause is 30 seconds. Set `uportal.grouper.failurePauseSeconds` in `grouper.client.properties` to change
+it, and `0` to turn it off and go back to a call for every group on every page.
+
+Set a short socket timeout as well. uPortal does not include a `grouper.client.properties` of its own, so the 90
+second default is grouperClient's and stays unless you set your own file. With a Grouper that accepts the connection
+and then does not answer, a first page during an outage takes about one socket timeout: about 93 seconds at
+the 90 second default, about 14 seconds at 10. Set `grouperClient.webService.httpSocketTimeoutMillis` to
+`10000` in your `grouper.client.properties` so a sign-in during an outage waits about ten seconds, not
+ninety. A host that drops the connection attempt rather than answering is bounded by the operating system,
+which that setting does not change, but the pause still keeps the cost to one such wait per 30 seconds.

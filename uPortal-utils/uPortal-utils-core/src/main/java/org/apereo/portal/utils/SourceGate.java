@@ -20,6 +20,7 @@ import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.NoSuchElementException;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import javax.naming.CommunicationException;
 import javax.naming.ServiceUnavailableException;
 import org.jspecify.annotations.NullMarked;
@@ -53,6 +54,9 @@ public final class SourceGate {
     private final LongSupplier nanoTime;
     private final Logger logger;
 
+    /** A caller's own test for "couldn't reach the source"; null uses the built-in one. */
+    private final @Nullable Predicate<Throwable> unreachable;
+
     // All guarded by this
     private boolean away;
     private @Nullable Question asking; // The one after the pause
@@ -60,13 +64,33 @@ public final class SourceGate {
     private long answers;
 
     /**
+     * A gate whose built-in test knows the ways a directory reports an outage.
+     *
      * @param pause how long nobody asks a source that can't be reached. Zero turns this off.
      */
     public SourceGate(String source, Duration pause, LongSupplier nanoTime, Logger logger) {
+        this(source, pause, nanoTime, logger, null);
+    }
+
+    /**
+     * A gate for a source whose library reports an outage in some way the built-in test does not
+     * know, such as a web service that answers with a status code rather than throwing a socket
+     * exception.
+     *
+     * @param unreachable the caller's test: true when the throwable means the source could not be
+     *     reached, false when it is the source answering, even with an error about one entry
+     */
+    public SourceGate(
+            String source,
+            Duration pause,
+            LongSupplier nanoTime,
+            Logger logger,
+            @Nullable Predicate<Throwable> unreachable) {
         this.source = source;
         this.pause = pause;
         this.nanoTime = nanoTime;
         this.logger = logger;
+        this.unreachable = unreachable;
     }
 
     /**
@@ -147,6 +171,13 @@ public final class SourceGate {
          * @return whether the source is left out now, because it couldn't be reached
          */
         public boolean failed(Throwable failure) {
+            if (unreachable != null) {
+                if (unreachable.test(failure)) {
+                    return SourceGate.this.notReached(this, failure);
+                }
+                answered();
+                return false;
+            }
             int depth = 0;
             for (Throwable cause = failure;
                     cause != null && depth < 20;

@@ -37,16 +37,20 @@ import edu.internet2.middleware.grouperClient.ws.beans.WsGroupToSave;
 import edu.internet2.middleware.grouperClient.ws.beans.WsHasMemberResult;
 import edu.internet2.middleware.grouperClient.ws.beans.WsHasMemberResults;
 import edu.internet2.middleware.grouperClient.ws.beans.WsQueryFilter;
+import edu.internet2.middleware.grouperClient.ws.beans.WsResponseBean;
 import edu.internet2.middleware.grouperClient.ws.beans.WsResultMeta;
 import edu.internet2.middleware.grouperClient.ws.beans.WsStemLookup;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubject;
 import edu.internet2.middleware.grouperClient.ws.beans.WsSubjectLookup;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.logging.Log;
@@ -66,6 +70,9 @@ import org.apereo.portal.groups.ILockableEntityGroup;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
 import org.apereo.portal.utils.SourceFailures;
+import org.apereo.portal.utils.SourceGate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * GrouperEntityGroupStore provides an implementation of the group store interface capable of
@@ -88,6 +95,122 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
         }
     }
 
+    /** Key in grouper.client.properties for the failure pause, in seconds; 30 default, 0 off. */
+    private static final String FAILURE_PAUSE_SECONDS = "uportal.grouper.failurePauseSeconds";
+
+    /** The gate logs through slf4j, so the store keeps an slf4j logger for it. */
+    private static final Logger GATE_LOG = LoggerFactory.getLogger(GrouperEntityGroupStore.class);
+
+    /**
+     * After a call cannot reach Grouper or gets no answer in time, the store asks Grouper again
+     * only every failurePauseSeconds, through a {@link SourceGate}. During the pause each read
+     * skips the call, answers as a failed read does today (no groups, null) and still notes the
+     * failure, so a user's saved layout is kept, as SmartLdapGroupStore does for a directory that
+     * stops answering. The default is 30 seconds; set {@value #FAILURE_PAUSE_SECONDS} in
+     * grouper.client.properties to change it, read the way {@code uportal.stem} is read from that
+     * file. Zero or less turns the pause off.
+     */
+    private volatile long failurePauseSeconds = readFailurePauseSeconds();
+
+    public void setFailurePauseSeconds(long failurePauseSeconds) {
+        this.failurePauseSeconds = failurePauseSeconds;
+    }
+
+    private static long readFailurePauseSeconds() {
+        final String value = GrouperClientUtils.propertiesValue(FAILURE_PAUSE_SECONDS, false);
+        if (!StringUtils.isBlank(value)) {
+            try {
+                return Long.parseLong(value.trim());
+            } catch (NumberFormatException e) {
+                LOGGER.warn(
+                        "Ignoring a non-numeric "
+                                + FAILURE_PAUSE_SECONDS
+                                + " in grouper.client.properties: "
+                                + value);
+            }
+        }
+        return 30;
+    }
+
+    /** The clock the gate reads, in nanoseconds; replaced by a test clock in the unit tests. */
+    private volatile LongSupplier nanoTime = System::nanoTime;
+
+    /* package-private, for testing */ void setNanoTime(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+    }
+
+    private volatile SourceGate gate;
+
+    /** The one gate for this store, built on first use so a test's clock and pause are in place. */
+    private SourceGate gate() {
+        SourceGate g = gate;
+        if (g == null) {
+            synchronized (this) {
+                g = gate;
+                if (g == null) {
+                    g =
+                            new SourceGate(
+                                    "Grouper",
+                                    Duration.ofSeconds(failurePauseSeconds),
+                                    () -> nanoTime.getAsLong(),
+                                    GATE_LOG,
+                                    failure -> !reachedGrouper(failure));
+                    gate = g;
+                }
+            }
+        }
+        return g;
+    }
+
+    /**
+     * Thrown to skip a Grouper call while the gate holds it out; a read handles it as a failure.
+     */
+    private static final class GrouperGated extends RuntimeException {
+        GrouperGated() {
+            super("Grouper call skipped: the store is waiting out a recent failure to reach it");
+        }
+    }
+
+    /**
+     * Runs a Grouper web services call through the gate. While the gate holds Grouper out after a
+     * failure to reach it, the call is skipped and {@link GrouperGated} is thrown, which each read
+     * handles the way it handles any failure: it notes the "Grouper" source and answers with
+     * nothing, so saved layouts are kept. The question is closed in every case, so an Error cannot
+     * leave the gate stuck.
+     */
+    private <T> T runGrouper(Supplier<T> call) {
+        final SourceGate.Question question = gate().ask();
+        if (question == null) {
+            throw new GrouperGated();
+        }
+        try (question) {
+            try {
+                final T result = call.get();
+                question.answered();
+                return result;
+            } catch (RuntimeException e) {
+                question.failed(e);
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * True when the throwable is Grouper itself answering, even with an error about one group or
+     * subject, rather than a failure to reach it. grouperClient judges a call by its X-Grouper
+     * headers, so a 502, 503 or 504, or an HTML page, from a proxy in front of a Grouper that is
+     * down comes back as a GcWebServiceError that carries no Grouper result, and counts as a
+     * failure to reach Grouper.
+     */
+    private static boolean reachedGrouper(Throwable e) {
+        if (!(e instanceof GcWebServiceError)) {
+            return false;
+        }
+        final Object response = ((GcWebServiceError) e).getContainerResponseObject();
+        return response instanceof WsResponseBean
+                && ((WsResponseBean) response).getResultMetadata() != null;
+    }
+
     /* (non-Javadoc)
      * @see org.apereo.portal.groups.IEntityGroupStore#contains(org.apereo.portal.groups.IEntityGroup, org.apereo.portal.groups.IGroupMember)
      */
@@ -104,7 +227,7 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
         GcHasMember gcHasMember = new GcHasMember();
         gcHasMember.assignGroupName(groupContainerName);
         gcHasMember.addSubjectLookup(new WsSubjectLookup(null, "g:gsa", groupMemberName));
-        WsHasMemberResults wsHasMemberResults = gcHasMember.execute();
+        WsHasMemberResults wsHasMemberResults = runGrouper(gcHasMember::execute);
         if (GrouperClientUtils.length(wsHasMemberResults.getResults()) == 1) {
             WsHasMemberResult wsHasMemberResult = wsHasMemberResults.getResults()[0];
             return StringUtils.equals(
@@ -200,7 +323,7 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
 
         try {
 
-            WsGetGroupsResults results = getGroups.execute();
+            WsGetGroupsResults results = runGrouper(getGroups::execute);
 
             if (results == null
                     || results.getResults() == null
@@ -255,7 +378,7 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             GcGetMembers getGroupsMembers = new GcGetMembers();
             getGroupsMembers.addGroupName(group.getLocalKey());
             getGroupsMembers.assignIncludeSubjectDetail(true);
-            WsGetMembersResults results = getGroupsMembers.execute();
+            WsGetMembersResults results = runGrouper(getGroupsMembers::execute);
 
             if (results == null
                     || results.getResults() == null
@@ -343,7 +466,7 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             gcGetMembers.assignIncludeSubjectDetail(true);
             gcGetMembers.addSourceId("g:gsa");
 
-            WsGetMembersResults results = gcGetMembers.execute();
+            WsGetMembersResults results = runGrouper(gcGetMembers::execute);
 
             if (results == null
                     || results.getResults() == null
@@ -422,7 +545,7 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
             }
             filter.setGroupName(query);
             groupSearch.assignQueryFilter(filter);
-            WsFindGroupsResults results = groupSearch.execute();
+            WsFindGroupsResults results = runGrouper(groupSearch::execute);
 
             if (results != null && results.getGroupResults() != null) {
                 for (WsGroup g : results.getGroupResults()) {
@@ -474,7 +597,8 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
 
             GcGetSubjects subjects = new GcGetSubjects();
             subjects.assignIncludeSubjectDetail(true);
-            WsGetSubjectsResults results = subjects.assignSearchString(query).execute();
+            WsGetSubjectsResults results =
+                    runGrouper(() -> subjects.assignSearchString(query).execute());
 
             if (results != null && results.getWsSubjects() != null) {
 
@@ -540,7 +664,7 @@ public class GrouperEntityGroupStore implements IEntityGroupStore, IEntityStore,
 
             GcFindGroups gcFindGroups = new GcFindGroups();
             gcFindGroups.addGroupName(key);
-            WsFindGroupsResults results = gcFindGroups.execute();
+            WsFindGroupsResults results = runGrouper(gcFindGroups::execute);
 
             // if no results were returned, return null
             if (results != null
