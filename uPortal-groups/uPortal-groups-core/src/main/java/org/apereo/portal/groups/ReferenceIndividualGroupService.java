@@ -463,7 +463,8 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
                         "ReferenceIndividualGroupService.initialize(): Failed to instantiate group store ("
                                 + svcName
                                 + "): "
-                                + e;
+                                + e
+                                + describeMissingClass(e, svcName);
                 log.error(eMsg);
                 throw new GroupsException(eMsg, e);
             }
@@ -483,8 +484,11 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
                 entityFactory = entityStoreFactory.newEntityStore();
             } catch (Exception e) {
                 eMsg =
-                        "ReferenceIndividualGroupService.initialize(): Failed to instantiate entity store "
-                                + e;
+                        "ReferenceIndividualGroupService.initialize(): Failed to instantiate entity store ("
+                                + svcName
+                                + "): "
+                                + e
+                                + describeMissingClass(e, svcName);
                 log.error(eMsg);
                 throw new GroupsException(eMsg, e);
             }
@@ -503,12 +507,29 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
                 entitySearcher = entitySearcherFactory.newEntitySearcher();
             } catch (Exception e) {
                 eMsg =
-                        "ReferenceIndividualGroupService.initialize(): Failed to instantiate entity searcher "
-                                + e;
+                        "ReferenceIndividualGroupService.initialize(): Failed to instantiate entity searcher ("
+                                + svcName
+                                + "): "
+                                + e
+                                + describeMissingClass(e, svcName);
                 log.error(eMsg);
                 throw new GroupsException(eMsg, e);
             }
         }
+    }
+
+    /** What an administrator has to do when a class of the service isn't there. */
+    private static String describeMissingClass(Exception e, String serviceName) {
+        if (!(e instanceof ClassNotFoundException)) {
+            return "";
+        }
+        final String advice =
+                ". uPortal doesn't have this class. Remove or replace the service '"
+                        + serviceName
+                        + "' in compositeGroupServices.xml. Until then, the portal has no groups.";
+        return String.valueOf(e.getMessage()).startsWith("org.apereo.portal.groups.ldap.")
+                ? advice + " See docs/MOVE-LDAP-GROUPS.md."
+                : advice;
     }
 
     /** Answers if the group can be updated or deleted in the store. */
