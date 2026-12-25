@@ -21,6 +21,8 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
@@ -525,7 +527,8 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
      * mod-shib) configurations use environment variables which get passed by AJP as request
      * attributes rather than HTTP Headers to pass attributes from the IDP to the application. Since
      * the attributes are likely from Shib, we want to do the same semicolon splitting behavior as
-     * HTTP headers. Shib often passes multi-valued attributes, such as a list of user roles.
+     * HTTP headers. Shib often passes multi-valued attributes, such as a list of user roles. Shib
+     * sends UTF-8, see {@link #readUtf8(String)}.
      *
      * @param httpServletRequest Servlet Request
      * @param attributes Map of attributes to add additional attributes to from the Http Request
@@ -541,10 +544,9 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
 
             if (value != null) {
                 if (value instanceof String) {
+                    final String text = readUtf8((String) value);
                     for (final String attrName : attributeMapping.getValue()) {
-                        attributes.put(
-                                attrName,
-                                splitOnSemiColonHandlingBackslashEscaping((String) value));
+                        attributes.put(attrName, splitOnSemiColonHandlingBackslashEscaping(text));
                     }
                 } else {
                     logger.warn(
@@ -621,6 +623,25 @@ public class RequestAttributeSourceFilter extends GenericFilterBean {
             }
         }
         return parameters;
+    }
+
+    /**
+     * Reads a value as UTF-8. Tomcat's AJP connector turns each byte that the web server sends into
+     * one ISO-8859-1 character. A value that can't come from UTF-8 bytes that way is returned as it
+     * is, such as one that another filter set.
+     */
+    private static String readUtf8(final String value) {
+        if (!StandardCharsets.ISO_8859_1.newEncoder().canEncode(value)) {
+            return value;
+        }
+        try {
+            return StandardCharsets.UTF_8
+                    .newDecoder()
+                    .decode(ByteBuffer.wrap(value.getBytes(StandardCharsets.ISO_8859_1)))
+                    .toString();
+        } catch (final CharacterCodingException e) {
+            return value;
+        }
     }
 
     /* Multiple attribute values are separated by a semicolon, and semicolons in values are escaped with a backslash */

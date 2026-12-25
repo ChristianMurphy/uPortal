@@ -1546,6 +1546,10 @@ Person Directory classes. Person Directory 3 dropped them, and the 1.8.16 filter
 * The DAO's `setDescriptors` no longer has `@Required`. A Spring XML bean of the new DAO class
   without a `descriptors` property starts, and fails when it is first asked for a person.
   uPortal's Java configuration always sets it.
+* The filter reads request attributes as UTF-8, which Shibboleth sends. In 5.x a name such as
+  "Zoë" from `mod_shib` over AJP showed as "ZoÃ«". You can remove code that corrected this. An
+  attribute whose text is already right almost always stays as it is. The exception is ISO-8859-1
+  text that is valid UTF-8 too: a value that really is "Ã«" becomes "ë".
 * The filter's log lines show a CR or LF in a request header, cookie or parameter value as `_`,
   so a value can't start a new log line. The attributes it stores keep the value as sent.
 
