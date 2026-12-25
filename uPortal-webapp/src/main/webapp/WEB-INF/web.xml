@@ -228,6 +228,7 @@
      -->
 
     <!-- FILTER ORDER IS VERY IMPORTANT. DO NOT CHANGE ORDER WITHOUT VERY GOOD REASON -->
+    <!-- The mappings with a url-pattern run first, then those with a servlet-name, each in this order -->
     <filter-mapping>
         <filter-name>CharacterEncodingFilter</filter-name>
         <url-pattern>/*</url-pattern>

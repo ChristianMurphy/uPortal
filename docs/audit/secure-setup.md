@@ -59,7 +59,7 @@ connector.
 | `portal.protocol`, `portal.server`, `portal.allServerNames` | `http`, `localhost:8080` | `https` and your names |
 | `<secure>` under `session-config` in `web.xml` | `false` | `true` |
 | `org.apereo.portal.portlet.container.services.PortletCookieServiceImpl.portalCookieAlwaysSecure` | `false` | `true`, the same as `<secure>` |
-| `sec.hsts.enabled` | `false` | `true` when every host name uses HTTPS. `sec.hsts.include.subdomains` is `true`, so check your subdomains first |
+| `sec.hsts.enabled` | `false`, but Spring Security sends `Strict-Transport-Security` for a year and all subdomains on HTTPS | Check your subdomains before you use HTTPS. Set `true` to choose the values yourself, with `sec.hsts.maxage.seconds=0` to withdraw the header |
 
 Behind a proxy, set `scheme`, `secure` and `proxyPort` on the Tomcat connector, or use Tomcat's
 `RemoteIpValve`. Without it the access log has the address of the proxy.
@@ -67,7 +67,8 @@ Behind a proxy, set `scheme`, `secure` and `proxyPort` on the Tomcat connector, 
 ## Browser headers and other sites
 
 Spring Security already sends `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
-`Cache-Control` for portal pages. The `sec.*` settings in `security.properties` add more.
+`Cache-Control` for portal pages. The `sec.*` settings in `security.properties` add more. The
+`sec.anti.click.jacking.*` settings have no effect: no other page can show the portal in a frame.
 
 | Setting | Default | In production |
 | --- | --- | --- |
