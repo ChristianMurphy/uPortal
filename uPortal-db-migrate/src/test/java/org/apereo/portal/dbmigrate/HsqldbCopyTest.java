@@ -340,7 +340,7 @@ public class HsqldbCopyTest {
         }
         assertEquals(1, run("--resume", "--part-rows", "4"));
         assertTrue(reported("UP_RAW_EVENTS").contains("\"verify\": \"MISMATCH\""));
-        assertTrue(output, output.contains("use --clear-target"));
+        assertTrue(output, output.contains("repeat this command with --clear-target"));
         assertEquals(0, run("--clear-target"));
     }
 

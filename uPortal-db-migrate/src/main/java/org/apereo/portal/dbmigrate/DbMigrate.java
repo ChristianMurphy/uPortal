@@ -221,9 +221,7 @@ public final class DbMigrate {
                 LocalDateTime.ofInstant(options.clock().instant(), ZoneOffset.UTC),
                 sourceJdbc,
                 targetJdbc);
-        if (options.resume() && options.rawEvents() != RawEvents.Selection.OLDER) {
-            RawEvents.refuseUsedTarget(plan, sourceJdbc, targetJdbc);
-        }
+        refuseUsedTarget(plan, sourceJdbc, targetJdbc);
         PlatformTransactionManager targetTransactions = CopyJob.transactions(targetDs);
         TransactionTemplate targetTx = new TransactionTemplate(targetTransactions);
         checkWithDatabases(plan, rules, sourceJdbc, targetJdbc);
@@ -293,6 +291,39 @@ public final class DbMigrate {
     }
 
     // ------------------------------------------------------------------ checks
+
+    /** Runs that delete rows must not meet a target that people have used. */
+    private void refuseUsedTarget(MigrationPlan plan, JdbcTemplate source, JdbcTemplate target) {
+        if (plan.hasErrors() || options.mode() == MigrationOptions.Mode.VERIFY_ONLY) {
+            return;
+        }
+        if (options.rawEvents() == RawEvents.Selection.OLDER) {
+            RawEvents.refuseEventsOfTheTarget(
+                    plan,
+                    options.rawEventsBefore(),
+                    "Give the date that the run with --raw-events recent printed",
+                    source,
+                    target);
+            return;
+        }
+        if (options.resume()) {
+            String advice =
+                    "To copy the other raw events, use --raw-events older with the"
+                            + " --raw-events-before that the first run printed. If nobody has used"
+                            + " the target yet, start over with --clear-target";
+            RawEvents.refuseNewerTarget(plan, advice, source, target);
+            if (!plan.hasErrors()) {
+                RawEvents.refuseEventsOfTheTarget(plan, null, advice, source, target);
+            }
+        } else if (options.clearTarget() && !options.discardTargetChanges()) {
+            RawEvents.refuseNewerTarget(
+                    plan,
+                    "If the target has nothing to keep, such as in a rehearsal or after only its"
+                            + " first start, add --discard-target-changes",
+                    source,
+                    target);
+        }
+    }
 
     /**
      * Checks that need the databases: row counts, an empty target, and on a PostgreSQL source that
@@ -706,8 +737,9 @@ public final class DbMigrate {
                             + r.targetHash()
                             + (entry.keptRows > 0
                                     ? ". Rows of the earlier run are among them, and --resume keeps"
-                                            + " a part with the right number of rows; use"
-                                            + " --clear-target"
+                                            + " a part with the right number of rows;"
+                                            + " repeat this command with --clear-target"
+                                            + " instead of --resume"
                                     : ""));
         }
     }
@@ -762,6 +794,7 @@ public final class DbMigrate {
         m.put("threads", options.threads());
         m.put("partRows", options.partRows());
         m.put("clearTarget", options.clearTarget());
+        m.put("discardTargetChanges", options.discardTargetChanges());
         m.put("resume", options.resume());
         m.put("verify", options.verify());
         m.put("skipRawEvents", options.skipRawEvents());

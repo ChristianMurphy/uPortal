@@ -57,6 +57,7 @@ public final class MigrationOptions {
     private long partRows = 250_000;
     private Mode mode = Mode.COPY;
     private boolean clearTarget;
+    private boolean discardTargetChanges;
     private boolean resume;
     private boolean verify = true;
     private String sourceProfile = "5.17";
@@ -196,6 +197,16 @@ public final class MigrationOptions {
 
     public MigrationOptions clearTarget(boolean v) {
         this.clearTarget = v;
+        return this;
+    }
+
+    /** Whether {@link #clearTarget()} may clear a target that a portal has run on. */
+    public boolean discardTargetChanges() {
+        return discardTargetChanges;
+    }
+
+    public MigrationOptions discardTargetChanges(boolean v) {
+        this.discardTargetChanges = v;
         return this;
     }
 

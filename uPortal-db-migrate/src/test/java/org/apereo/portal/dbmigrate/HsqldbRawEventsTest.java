@@ -15,6 +15,7 @@
 package org.apereo.portal.dbmigrate;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -246,6 +247,10 @@ public class HsqldbRawEventsTest {
                 "UPDATE UP_EVENT_AGGR_STATUS SET LAST_EVENT_DATE ="
                         + " TIMESTAMP '2026-10-11 08:00:00'");
         assertRefusedAsUsed();
+        assertEquals("without the raw events", 2, run("--skip-raw-events", "--resume"));
+        target.update("DELETE FROM UP_EVENT_AGGR_STATUS");
+        newEvent(5001);
+        assertEquals("by the event alone", 2, run("--skip-raw-events", "--resume"));
     }
 
     @Test
@@ -260,7 +265,15 @@ public class HsqldbRawEventsTest {
         for (String how : new String[] {"--clear-target", "--resume"}) {
             assertEquals(2, run("--raw-events=older", how));
             assertTrue(output, output.contains("the source's portal has run again"));
+            assertFalse("the wrong date to give", output.contains("2026-10-11 10:00:00"));
             assertEquals(1, count("EVENT_ID = 5001"));
+            assertEquals(31, count("1 = 1"));
+        }
+        // Someone looks the new date up and gives that one
+        before = "2026-10-11T10:00:00";
+        for (String how : new String[] {"--clear-target", "--resume", "--dry-run"}) {
+            assertEquals(2, run("--raw-events=older", how));
+            assertTrue(output, output.contains("such as 5001 of 2026-10-11 08:00:00"));
             assertEquals(31, count("1 = 1"));
         }
         before = null;
@@ -274,10 +287,53 @@ public class HsqldbRawEventsTest {
         assertTrue(output, output.contains("excludes --include"));
     }
 
+    @Test
+    public void resumingTheFirstRunIsRefusedAlsoWhenTheOldPortalRanAfterTheNewOne() {
+        assertEquals(0, run("--raw-events=recent"));
+        target.update("UPDATE UP_THING SET TITLE = 'changed in 6.0' WHERE THING_ID = 9");
+        newEvent(5001);
+        // 5.17 was started again: its events and its aggregator are later than 6.0's
+        source.update(
+                "INSERT INTO UP_RAW_EVENTS (EVENT_ID, EVENT_DATA, \"TIMESTAMP\")"
+                        + " VALUES (2001, '{}', TIMESTAMP '2026-10-11 09:00:00')");
+        source.update(
+                "UPDATE UP_EVENT_AGGR_STATUS SET LAST_EVENT_DATE ="
+                        + " TIMESTAMP '2026-10-11 10:00:00'");
+        assertRefusedAsUsed("such as 5001 of");
+        // Also when 5.17 has given the same id to an event of its own
+        source.update("UPDATE UP_RAW_EVENTS SET EVENT_ID = 5001 WHERE EVENT_ID = 2001");
+        assertRefusedAsUsed("such as 5001 of");
+    }
+
+    @Test
+    public void startingTheFirstRunOverNeedsAFlagOnceThePortalHasRunOnTheTarget() {
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals("nobody has used it", 0, run("--raw-events=recent", "--clear-target"));
+        newEvent(5001);
+        for (String mode : new String[] {"--raw-events=recent", "--dry-run", "--skip-raw-events"}) {
+            assertEquals(2, run(mode, "--clear-target"));
+            assertTrue(output, output.contains("add --discard-target-changes"));
+            assertEquals(1, count("EVENT_ID = 5001"));
+        }
+        assertEquals(0, run("--raw-events=recent", "--clear-target", "--discard-target-changes"));
+        assertEquals(0, count("EVENT_ID = 5001"));
+        assertEquals("not for --resume", 2, run("--resume", "--discard-target-changes"));
+        // Back to 5.17 and on with it for a day: its events are later, so a new try needs no flag
+        newEvent(5001);
+        source.update(
+                "INSERT INTO UP_RAW_EVENTS (EVENT_ID, EVENT_DATA, \"TIMESTAMP\")"
+                        + " VALUES (2001, '{}', TIMESTAMP '2026-10-12 09:00:00')");
+        assertEquals(0, run("--raw-events=recent", "--clear-target"));
+    }
+
     private void assertRefusedAsUsed() {
+        assertRefusedAsUsed("A portal has run on the target");
+    }
+
+    private void assertRefusedAsUsed(String reason) {
         for (String events : new String[] {"recent", "all"}) {
             assertEquals(2, run("--raw-events=" + events, "--resume"));
-            assertTrue(output, output.contains("A portal has run on the target"));
+            assertTrue(output, output.contains(reason));
             assertEquals(
                     "changed in 6.0",
                     target.queryForObject(

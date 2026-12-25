@@ -70,11 +70,13 @@ public final class DbMigrateCli {
                     "",
                     "How:",
                     "  --clear-target          delete the rows of the target tables first",
+                    "  --discard-target-changes  let --clear-target delete rows of a target that a portal",
+                    "                          has run on after the source, such as in a rehearsal",
                     "  --resume                go on with a copy that stopped: keep the tables and parts",
                     "                          it finished, clear and copy the others, verify everything.",
                     "                          It deletes every row that differs from the source: once",
                     "                          6.0 has run on the target, use it only with",
-                    "                          --raw-events older",
+                    "                          --raw-events older --raw-events-before T",
                     "  --batch-size N          rows per INSERT batch and commit (default 1000)",
                     "  --fetch-size N          rows per read round trip (default: batch size)",
                     "  --threads N             tables, or parts of large tables, copied and verified in",
@@ -149,6 +151,9 @@ public final class DbMigrateCli {
                     continue;
                 case "--no-verify":
                     o.verify(false);
+                    continue;
+                case "--discard-target-changes":
+                    o.discardTargetChanges(true);
                     continue;
                 case "--resume":
                     o.resume(true);
@@ -258,6 +263,12 @@ public final class DbMigrateCli {
             throw new IllegalArgumentException(
                     "--raw-events older and --raw-events-before go together; the run with"
                             + " --raw-events recent printed the date");
+        }
+        if (o.discardTargetChanges()
+                && (!o.clearTarget() || o.rawEvents() == RawEvents.Selection.OLDER)) {
+            throw new IllegalArgumentException(
+                    "--discard-target-changes belongs to --clear-target, and --raw-events older"
+                            + " never deletes what people changed");
         }
         if (o.resume() && (dryRun || verifyOnly || o.clearTarget() || !o.verify())) {
             throw new IllegalArgumentException(
