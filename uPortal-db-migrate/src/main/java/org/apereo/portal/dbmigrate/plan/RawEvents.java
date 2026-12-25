@@ -15,6 +15,7 @@
 package org.apereo.portal.dbmigrate.plan;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
@@ -56,11 +57,13 @@ public final class RawEvents {
      * Limits the raw events of the plan; the filters apply to every later read and count.
      *
      * @param before for {@link Selection#OLDER}, the date the first run printed
+     * @param now the time in UTC
      */
     public static void select(
             MigrationPlan plan,
             Selection which,
             LocalDateTime before,
+            LocalDateTime now,
             JdbcOperations source,
             JdbcOperations target) {
         TableMapping m = plan.table(TABLE);
@@ -108,23 +111,43 @@ public final class RawEvents {
         }
         String sourceRange = sourceTime(plan, m) + " < " + literal(plan.source(), from);
         String targetRange = targetTime(plan, m) + " < " + literal(plan.target(), from);
-        // The portal deletes raw events in order of time, and would delete the oldest ones while
-        // this run copies and verifies them
-        LocalDateTime purged = lastEventDate(plan.target(), "PURGING", target);
-        if (purged != null) {
-            LocalDateTime keep = purged.truncatedTo(ChronoUnit.SECONDS).plusDays(1);
+        LocalDateTime purgeLimit = purgeLimit(plan, counted, now, source, target);
+        if (purgeLimit != null) {
+            LocalDateTime keep = purgeLimit.truncatedTo(ChronoUnit.SECONDS).plusDays(1);
             sourceRange += " AND " + sourceTime(plan, m) + " >= " + literal(plan.source(), keep);
             targetRange += " AND " + targetTime(plan, m) + " >= " + literal(plan.target(), keep);
             plan.warn(
                     "Raw events before "
                             + LITERAL.format(keep)
-                            + " (UTC) are not copied: the portal on the target has deleted its"
-                            + " raw events up to "
-                            + LITERAL.format(purged)
-                            + " and reaches the next day's soon");
+                            + " (UTC) are not copied, because the portal on the target deletes them"
+                            + " within a day");
         }
         m.sourceFilter(sourceRange);
         m.targetFilter(targetRange);
+    }
+
+    /**
+     * How far the portal on the target has deleted its raw events, or will have in a moment; null
+     * when it deletes none. It would delete such events while this run copies and verifies them.
+     *
+     * <p>The portal deletes what is older than its purgeDelay, counted from the last event the
+     * aggregator has counted. After the downtime the aggregator catches up, and the limit jumps by
+     * as long as both portals were off. So the delay is taken from the source, and counted from
+     * now.
+     */
+    private static LocalDateTime purgeLimit(
+            MigrationPlan plan,
+            LocalDateTime counted,
+            LocalDateTime now,
+            JdbcOperations source,
+            JdbcOperations target) {
+        LocalDateTime limit = lastEventDate(plan.target(), "PURGING", target);
+        LocalDateTime sourcePurged = lastEventDate(plan.source(), "PURGING", source);
+        if (sourcePurged != null && sourcePurged.isBefore(counted)) {
+            LocalDateTime expected = now.minus(Duration.between(sourcePurged, counted));
+            limit = limit == null || expected.isAfter(limit) ? expected : limit;
+        }
+        return limit;
     }
 
     /**

@@ -15,6 +15,7 @@
 package org.apereo.portal.dbmigrate;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -49,6 +50,7 @@ public final class MigrationOptions {
     private boolean skipRawEvents;
     private RawEvents.Selection rawEvents = RawEvents.Selection.ALL;
     private LocalDateTime rawEventsBefore;
+    private Clock clock = Clock.systemUTC();
     private int batchSize = 1000;
     private int fetchSize;
     private int threads = 4;
@@ -120,6 +122,16 @@ public final class MigrationOptions {
     public MigrationOptions rawEventsBefore(LocalDateTime v) {
         this.rawEventsBefore = v;
         return this;
+    }
+
+    /** For tests of what depends on the time of a run. */
+    MigrationOptions clock(Clock v) {
+        this.clock = v;
+        return this;
+    }
+
+    Clock clock() {
+        return clock;
     }
 
     public int batchSize() {
