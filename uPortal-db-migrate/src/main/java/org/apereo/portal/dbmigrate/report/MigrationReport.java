@@ -38,6 +38,7 @@ public final class MigrationReport {
         public long targetRowsBefore = -1;
         public long copiedRows = -1;
         public long copyMillis;
+        public long parts = 1;
         public long deferredRows;
         public long batchCommits;
         public String verify = "NOT RUN";
@@ -62,6 +63,7 @@ public final class MigrationReport {
             m.put("copiedRows", copiedRows);
             m.put("copyMillis", copyMillis);
             m.put("rowsPerSecond", Math.round(rowsPerSecond()));
+            m.put("parts", parts);
             m.put("deferredForeignKeyRows", deferredRows);
             m.put("batchCommits", batchCommits);
             m.put("verify", verify);

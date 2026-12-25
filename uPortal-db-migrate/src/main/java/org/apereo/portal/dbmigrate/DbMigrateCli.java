@@ -64,7 +64,10 @@ public final class DbMigrateCli {
                     "  --clear-target          delete the rows of the target tables first",
                     "  --batch-size N          rows per INSERT batch and commit (default 1000)",
                     "  --fetch-size N          rows per read round trip (default: batch size)",
-                    "  --threads N             tables copied and verified in parallel (default 4)",
+                    "  --threads N             tables, or parts of large tables, copied and verified in",
+                    "                          parallel (default 4)",
+                    "  --part-rows N           split a table with more rows into parts of about N rows by",
+                    "                          its numeric primary key (default 250000)",
                     "  --dry-run               plan and row counts only; write nothing",
                     "  --verify-only           compare an already copied target with the source",
                     "  --no-verify             skip the verification after copying",
@@ -208,6 +211,9 @@ public final class DbMigrateCli {
                     break;
                 case "--threads":
                     o.threads(Integer.parseInt(value));
+                    break;
+                case "--part-rows":
+                    o.partRows(Long.parseLong(value));
                     break;
                 case "--report":
                     o.report(Paths.get(value));

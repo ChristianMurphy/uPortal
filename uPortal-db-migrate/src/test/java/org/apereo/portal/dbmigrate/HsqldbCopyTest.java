@@ -218,6 +218,63 @@ public class HsqldbCopyTest {
         assertEquals(20, count(target, "UP_THING"));
     }
 
+    /** The report's entry of a table, as text. */
+    private String reported(String table) throws Exception {
+        String json = new String(Files.readAllBytes(report), StandardCharsets.UTF_8);
+        int start = json.indexOf("\"source\": \"" + table + "\"");
+        return json.substring(start, json.indexOf('}', start));
+    }
+
+    @Test
+    public void copiesAndVerifiesALargeTableInParts() throws Exception {
+        assertEquals(0, run("--part-rows", "4"));
+        assertEquals(30, count(target, "UP_RAW_EVENTS"));
+        assertEquals(20, count(target, "UP_THING"));
+        // Keys 1001 to 1030; the text key of UP_SEQUENCE can't be split
+        String events = reported("UP_RAW_EVENTS");
+        assertTrue(events, events.contains("\"parts\": 8,"));
+        assertTrue(events, events.contains("\"copiedRows\": 30,"));
+        assertTrue(events, events.contains("\"verifiedTargetRows\": 30,"));
+        // The same rows in one part have the same hash
+        String hash = events.replaceAll("(?s).*\"targetHash\": \"(\\w+)\".*", "$1");
+        assertEquals(0, run("--verify-only"));
+        assertTrue(reported("UP_RAW_EVENTS").contains(hash));
+    }
+
+    @Test
+    public void aRowBesideTheKeysOfEveryPartFailsTheVerification() throws Exception {
+        try (Statement st = source.createStatement()) {
+            st.execute("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID BETWEEN 1009 AND 1020");
+        }
+        assertEquals(0, run("--part-rows", "4"));
+        // Before the first key, in the gap, and after the last key
+        for (int id : new int[] {-1, 1015, 5000}) {
+            try (Statement st = target.createStatement()) {
+                st.execute(
+                        "INSERT INTO UP_RAW_EVENTS (EVENT_ID, EVENT_DATA, \"TIMESTAMP\")"
+                                + " VALUES ("
+                                + id
+                                + ", '{}', TIMESTAMP '2026-10-10 12:00:00')");
+                assertEquals("row " + id, 1, run("--verify-only", "--part-rows", "4"));
+                // Not only for the generator that is behind the last id
+                assertTrue(reported("UP_RAW_EVENTS").contains("\"verify\": \"MISMATCH\""));
+                st.execute("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID = " + id);
+            }
+        }
+        assertEquals(0, run("--verify-only", "--part-rows", "4"));
+    }
+
+    @Test
+    public void onePartThatFailsFailsItsTable() throws Exception {
+        try (Statement st = target.createStatement()) {
+            st.execute("ALTER TABLE UP_RAW_EVENTS ADD CHECK (EVENT_ID <> 1017)");
+        }
+        assertEquals(1, run("--part-rows", "4"));
+        String events = reported("UP_RAW_EVENTS");
+        assertTrue(events, events.contains("\"verify\": \"SKIPPED\""));
+        assertEquals("generators must not move", 1, next(target, "UP_RAW_EVENTS_SEQ"));
+    }
+
     @Test
     public void positionFormulaMatchesTheCopy() {
         assertEquals(26, GeneratorPositioner.position(20L, 5, 26L, 1L));

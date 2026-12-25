@@ -48,6 +48,7 @@ public final class MigrationOptions {
     private int batchSize = 1000;
     private int fetchSize;
     private int threads = 4;
+    private long partRows = 250_000;
     private Mode mode = Mode.COPY;
     private boolean clearTarget;
     private boolean verify = true;
@@ -124,6 +125,19 @@ public final class MigrationOptions {
             throw new IllegalArgumentException("--threads must be at least 1");
         }
         this.threads = v;
+        return this;
+    }
+
+    /** A table with more rows is copied and verified in parts of about this many. */
+    public long partRows() {
+        return partRows;
+    }
+
+    public MigrationOptions partRows(long v) {
+        if (v < 1) {
+            throw new IllegalArgumentException("--part-rows must be at least 1");
+        }
+        this.partRows = v;
         return this;
     }
 

@@ -10,6 +10,7 @@ import java.util.Map;
 import javax.sql.DataSource;
 import org.apereo.portal.dbmigrate.plan.ColumnMapping;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
+import org.apereo.portal.dbmigrate.plan.TablePart;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.schema.ForeignKey;
 import org.apereo.portal.dbmigrate.schema.Names;
@@ -27,7 +28,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Builds the Spring Batch steps that copy tables: a chunk-oriented step per table, reading with a
+ * Builds the Spring Batch steps that copy tables: a chunk-oriented step per part, reading with a
  * {@link JdbcCursorItemReader} (forward-only, with a fetch size, so memory stays bounded by one
  * chunk whatever the table size) and writing with a {@link JdbcBatchItemWriter} (one batched INSERT
  * and one target transaction per chunk). Column values go through {@link ValueCodec}.
@@ -62,8 +63,10 @@ public final class TableCopier {
         this.fetchSize = fetchSize;
     }
 
-    /** The source query of a table mapping: the sourced columns, in mapping order. */
-    public static String selectSql(TableMapping m, Dialect d) {
+    /** The source query of a part: the sourced columns, in mapping order. */
+    public static String selectSql(TablePart part, Dialect d) {
+        TableMapping m = part.table();
+        String condition = part.sourceCondition(d);
         List<String> exprs = new ArrayList<>();
         for (ColumnMapping c : m.sourcedColumns()) {
             exprs.add(ValueCodec.selectExpression(c.pair().source(), d));
@@ -75,7 +78,7 @@ public final class TableCopier {
                 + String.join(", ", exprs)
                 + " FROM "
                 + d.qualify(m.source().name())
-                + (m.sourceFilter() == null ? "" : " WHERE " + m.sourceFilter());
+                + (condition == null ? "" : " WHERE " + condition);
     }
 
     public static String insertSql(TableMapping m, Dialect d) {
@@ -94,9 +97,9 @@ public final class TableCopier {
                 + ")";
     }
 
-    /** Step name of a table's copy; the report finds the step execution by it. */
-    public static String copyStepName(TableMapping m) {
-        return "copy:" + m.key();
+    /** Step name of a part's copy; the report finds the step execution by it. */
+    public static String copyStepName(TablePart part) {
+        return "copy:" + part.name();
     }
 
     public static String deferredStepName(TableMapping m) {
@@ -222,15 +225,16 @@ public final class TableCopier {
         };
     }
 
-    /** The chunk-oriented step that copies one table. */
-    public Step copyStep(TableMapping m) throws Exception {
+    /** The chunk-oriented step that copies one part of a table. */
+    public Step copyStep(TablePart part) throws Exception {
+        TableMapping m = part.table();
         List<ColumnMapping> sourced = m.sourcedColumns();
-        return new StepBuilder(copyStepName(m), jobRepository)
+        return new StepBuilder(copyStepName(part), jobRepository)
                 .<Object[], Object[]>chunk(batchSize)
                 .reader(
                         reader(
-                                "read:" + m.key(),
-                                selectSql(m, sourceDialect),
+                                "read:" + part.name(),
+                                selectSql(part, sourceDialect),
                                 (rs, n) -> m.edit(readRow(rs, sourced)),
                                 m.addedRows()))
                 .processor(processor(m))

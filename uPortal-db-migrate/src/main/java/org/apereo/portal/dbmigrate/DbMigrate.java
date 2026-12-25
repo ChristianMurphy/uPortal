@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -36,6 +38,7 @@ import org.apereo.portal.dbmigrate.plan.MigrationPlan;
 import org.apereo.portal.dbmigrate.plan.Planner;
 import org.apereo.portal.dbmigrate.plan.SchemaProfile;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
+import org.apereo.portal.dbmigrate.plan.TablePart;
 import org.apereo.portal.dbmigrate.plan.TargetCodePageChecks;
 import org.apereo.portal.dbmigrate.plan.TargetConstraintChecks;
 import org.apereo.portal.dbmigrate.report.MigrationReport;
@@ -213,6 +216,11 @@ public final class DbMigrate {
             return OK;
         }
 
+        Map<String, List<TablePart>> parts = new HashMap<>();
+        for (TableMapping m : plan.tables()) {
+            parts.put(
+                    m.key(), TablePart.split(m, options.partRows(), source.dialect(), sourceJdbc));
+        }
         if (options.mode() == MigrationOptions.Mode.COPY) {
             if (options.clearTarget()) {
                 log("Clearing " + plan.tables().size() + " target tables");
@@ -230,8 +238,8 @@ public final class DbMigrate {
                                 job.repository(),
                                 options.batchSize(),
                                 options.fetchSize());
-                JobExecution execution = job.run(plan, copier, options.threads());
-                copyReport(plan, execution);
+                JobExecution execution = job.run(plan, parts, copier, options.threads());
+                copyReport(plan, parts, execution);
             }
             report.copyMillis = (System.nanoTime() - start) / 1_000_000;
             if (!report.success()) {
@@ -249,7 +257,7 @@ public final class DbMigrate {
         }
         if (options.verify() || options.mode() == MigrationOptions.Mode.VERIFY_ONLY) {
             long start = System.nanoTime();
-            verify(plan, sourceDs, targetDs);
+            verify(plan, parts, sourceDs, targetDs);
             report.verifyMillis = (System.nanoTime() - start) / 1_000_000;
         }
         return report.success() ? OK : FAILED;
@@ -416,7 +424,8 @@ public final class DbMigrate {
     // ------------------------------------------------------------------ copy
 
     /** Fills the report from the job's step executions. */
-    private void copyReport(MigrationPlan plan, JobExecution execution) {
+    private void copyReport(
+            MigrationPlan plan, Map<String, List<TablePart>> parts, JobExecution execution) {
         Map<String, StepExecution> steps = new HashMap<>();
         if (execution != null) {
             for (StepExecution s : execution.getStepExecutions()) {
@@ -427,17 +436,30 @@ public final class DbMigrate {
         int i = 0;
         for (TableMapping m : plan.tables()) {
             MigrationReport.TableEntry entry = report.tables.get(i++);
-            StepExecution copy = steps.get(TableCopier.copyStepName(m));
-            if (copy == null) {
+            List<TablePart> tableParts = parts.get(m.key());
+            List<StepExecution> copies = new ArrayList<>();
+            for (TablePart part : tableParts) {
+                StepExecution copy = steps.get(TableCopier.copyStepName(part));
+                if (copy != null) {
+                    copies.add(copy);
+                }
+            }
+            if (copies.isEmpty()) {
                 entry.error = "not copied: a table it references failed";
                 entry.verify = "SKIPPED";
                 continue;
             }
-            entry.copiedRows = copy.getWriteCount();
-            entry.copyMillis = millis(copy);
-            entry.batchCommits = copy.getCommitCount();
-            if (copy.getStatus() != BatchStatus.COMPLETED) {
-                entry.error = failure(copy);
+            entry.parts = tableParts.size();
+            entry.copiedRows = copies.stream().mapToLong(StepExecution::getWriteCount).sum();
+            entry.copyMillis = millis(copies);
+            entry.batchCommits = copies.stream().mapToLong(StepExecution::getCommitCount).sum();
+            StepExecution failed =
+                    copies.stream()
+                            .filter(c -> c.getStatus() != BatchStatus.COMPLETED)
+                            .findFirst()
+                            .orElse(null);
+            if (failed != null || copies.size() < tableParts.size()) {
+                entry.error = failed == null ? "not every part of it was copied" : failure(failed);
                 entry.verify = "SKIPPED";
                 continue;
             }
@@ -448,7 +470,7 @@ public final class DbMigrate {
                             m.source().name(),
                             entry.copiedRows,
                             entry.copyMillis / 1000.0,
-                            copy.getCommitCount()));
+                            entry.batchCommits));
             StepExecution deferred = steps.get(TableCopier.deferredStepName(m));
             if (deferred != null) {
                 entry.deferredRows = deferred.getWriteCount();
@@ -470,11 +492,20 @@ public final class DbMigrate {
         }
     }
 
-    private static long millis(StepExecution s) {
-        if (s.getStartTime() == null || s.getEndTime() == null) {
-            return 0;
+    /** From the first step's start to the last one's end: the parts of a table run in parallel. */
+    private static long millis(List<StepExecution> steps) {
+        LocalDateTime start = null;
+        LocalDateTime end = null;
+        for (StepExecution s : steps) {
+            LocalDateTime from = s.getStartTime();
+            LocalDateTime to = s.getEndTime();
+            if (from == null || to == null) {
+                continue;
+            }
+            start = start == null || from.isBefore(start) ? from : start;
+            end = end == null || to.isAfter(end) ? to : end;
         }
-        return Duration.between(s.getStartTime(), s.getEndTime()).toMillis();
+        return start == null ? 0 : Duration.between(start, end).toMillis();
     }
 
     private static String failure(StepExecution s) {
@@ -486,7 +517,11 @@ public final class DbMigrate {
 
     // ------------------------------------------------------------------ verify
 
-    private void verify(MigrationPlan plan, HikariDataSource sourceDs, HikariDataSource targetDs) {
+    private void verify(
+            MigrationPlan plan,
+            Map<String, List<TablePart>> parts,
+            HikariDataSource sourceDs,
+            HikariDataSource targetDs) {
         ExecutorService pool =
                 Executors.newFixedThreadPool(options.threads(), daemon("db-migrate-verify"));
         ExecutorService readers = Executors.newCachedThreadPool(daemon("db-migrate-verify-read"));
@@ -506,36 +541,26 @@ public final class DbMigrate {
                 if (entry.error != null) {
                     continue;
                 }
+                AtomicLong started = new AtomicLong();
+                List<CompletableFuture<TableVerifier.Result>> results = new ArrayList<>();
+                for (TablePart part : parts.get(m.key())) {
+                    results.add(
+                            CompletableFuture.supplyAsync(
+                                    () -> {
+                                        started.compareAndSet(0, System.nanoTime());
+                                        return verifier.verify(part);
+                                    },
+                                    pool));
+                }
                 all.add(
-                        CompletableFuture.runAsync(
-                                () -> {
-                                    try {
-                                        TableVerifier.Result r = verifier.verify(m);
-                                        entry.verifiedSourceRows = r.sourceRows;
-                                        entry.verifiedTargetRows = r.targetRows;
-                                        entry.sourceHash = r.sourceHash;
-                                        entry.targetHash = r.targetHash;
-                                        entry.verifyMillis = r.millis;
-                                        entry.verify = r.matches() ? "OK" : "MISMATCH";
-                                        if (!r.matches()) {
-                                            log(
-                                                    "MISMATCH "
-                                                            + m
-                                                            + ": rows "
-                                                            + r.sourceRows
-                                                            + "/"
-                                                            + r.targetRows
-                                                            + " hash "
-                                                            + r.sourceHash
-                                                            + "/"
-                                                            + r.targetHash);
-                                        }
-                                    } catch (RuntimeException e) {
-                                        entry.verify = "ERROR";
-                                        entry.error = DataSources.describe(e);
-                                    }
-                                },
-                                pool));
+                        CompletableFuture.allOf(results.toArray(new CompletableFuture<?>[0]))
+                                .handle(
+                                        (done, e) -> {
+                                            entry.verifyMillis =
+                                                    (System.nanoTime() - started.get()) / 1_000_000;
+                                            verified(m, entry, results, e);
+                                            return null;
+                                        }));
             }
             CompletableFuture.allOf(all.toArray(new CompletableFuture<?>[0])).join();
             int ok = 0;
@@ -546,6 +571,43 @@ public final class DbMigrate {
         } finally {
             pool.shutdownNow();
             readers.shutdownNow();
+        }
+    }
+
+    /** Adds up the parts of a table into its report entry. */
+    private void verified(
+            TableMapping m,
+            MigrationReport.TableEntry entry,
+            List<CompletableFuture<TableVerifier.Result>> results,
+            Throwable error) {
+        if (error != null) {
+            entry.verify = "ERROR";
+            entry.error =
+                    DataSources.describe(
+                            error instanceof CompletionException && error.getCause() != null
+                                    ? error.getCause()
+                                    : error);
+            return;
+        }
+        TableVerifier.Result r = results.get(0).join();
+        results.subList(1, results.size()).forEach(part -> r.add(part.join()));
+        entry.verifiedSourceRows = r.sourceRows();
+        entry.verifiedTargetRows = r.targetRows();
+        entry.sourceHash = r.sourceHash();
+        entry.targetHash = r.targetHash();
+        entry.verify = r.matches() ? "OK" : "MISMATCH";
+        if (!r.matches()) {
+            log(
+                    "MISMATCH "
+                            + m
+                            + ": rows "
+                            + r.sourceRows()
+                            + "/"
+                            + r.targetRows()
+                            + " hash "
+                            + r.sourceHash()
+                            + "/"
+                            + r.targetHash());
         }
     }
 
@@ -597,6 +659,7 @@ public final class DbMigrate {
         m.put("batchSize", options.batchSize());
         m.put("fetchSize", options.fetchSize());
         m.put("threads", options.threads());
+        m.put("partRows", options.partRows());
         m.put("clearTarget", options.clearTarget());
         m.put("verify", options.verify());
         m.put("skipRawEvents", options.skipRawEvents());

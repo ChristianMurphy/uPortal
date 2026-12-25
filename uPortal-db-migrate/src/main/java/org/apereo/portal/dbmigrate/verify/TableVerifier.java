@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 import org.apereo.portal.dbmigrate.copy.TableCopier;
 import org.apereo.portal.dbmigrate.plan.ColumnMapping;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
+import org.apereo.portal.dbmigrate.plan.TablePart;
 import org.apereo.portal.dbmigrate.schema.Dialect;
 import org.apereo.portal.dbmigrate.types.ValueCodec;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -19,22 +20,45 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Compares a copied table with its source: row count and an order-independent hash of the
- * normalized values, both sides read independently (and concurrently) from the databases with
- * streaming {@link JdbcTemplate} queries inside read-only transactions.
+ * Compares a copied table, or a part of it, with its source: row count and an order-independent
+ * hash of the normalized values, both sides read independently (and concurrently) from the
+ * databases with streaming {@link JdbcTemplate} queries inside read-only transactions.
  */
 public final class TableVerifier {
 
-    /** One table's comparison. */
+    /** The comparison of one part, or of several parts of a table added up. */
     public static final class Result {
-        public long sourceRows;
-        public long targetRows;
-        public String sourceHash;
-        public String targetHash;
-        public long millis;
+        private final RowHasher source;
+        private final RowHasher target;
+
+        Result(RowHasher source, RowHasher target) {
+            this.source = source;
+            this.target = target;
+        }
+
+        public void add(Result other) {
+            source.add(other.source);
+            target.add(other.target);
+        }
+
+        public long sourceRows() {
+            return source.rows();
+        }
+
+        public long targetRows() {
+            return target.rows();
+        }
+
+        public String sourceHash() {
+            return source.value();
+        }
+
+        public String targetHash() {
+            return target.value();
+        }
 
         public boolean matches() {
-            return sourceRows == targetRows && sourceHash.equals(targetHash);
+            return sourceRows() == targetRows() && sourceHash().equals(targetHash());
         }
     }
 
@@ -69,13 +93,12 @@ public final class TableVerifier {
         }
     }
 
-    public Result verify(TableMapping m) {
-        long start = System.nanoTime();
+    public Result verify(TablePart part) {
         CompletableFuture<RowHasher> t =
-                CompletableFuture.supplyAsync(() -> hashTarget(m), readers);
+                CompletableFuture.supplyAsync(() -> hashTarget(part), readers);
         RowHasher s;
         try {
-            s = hashSource(m);
+            s = hashSource(part);
         } catch (RuntimeException e) {
             t.cancel(true);
             throw e;
@@ -86,17 +109,12 @@ public final class TableVerifier {
         } catch (CompletionException e) {
             throw e.getCause() instanceof RuntimeException ? (RuntimeException) e.getCause() : e;
         }
-        Result r = new Result();
-        r.sourceRows = s.rows();
-        r.sourceHash = s.value();
-        r.targetRows = th.rows();
-        r.targetHash = th.value();
-        r.millis = (System.nanoTime() - start) / 1_000_000;
-        return r;
+        return new Result(s, th);
     }
 
     /** Source side: the copy's own query, the transforms applied, normalized per column pair. */
-    RowHasher hashSource(TableMapping m) {
+    RowHasher hashSource(TablePart part) {
+        TableMapping m = part.table();
         List<ColumnMapping> columns = m.columns();
         List<ColumnMapping> sourced = m.sourcedColumns();
         boolean rowMap = m.needsRowMap();
@@ -124,7 +142,7 @@ public final class TableVerifier {
         source.readOnly.executeWithoutResult(
                 status ->
                         source.jdbc.query(
-                                TableCopier.selectSql(m, source.dialect),
+                                TableCopier.selectSql(part, source.dialect),
                                 rs -> {
                                     add.accept(m.edit(TableCopier.readRow(rs, sourced)));
                                 }));
@@ -133,7 +151,9 @@ public final class TableVerifier {
     }
 
     /** Target side: the mapped target columns, normalized per column pair. */
-    RowHasher hashTarget(TableMapping m) {
+    RowHasher hashTarget(TablePart part) {
+        TableMapping m = part.table();
+        String condition = part.targetCondition(target.dialect);
         List<ColumnMapping> columns = m.columns();
         List<String> exprs = new ArrayList<>();
         for (ColumnMapping cm : columns) {
@@ -143,7 +163,8 @@ public final class TableVerifier {
                 "SELECT "
                         + String.join(", ", exprs)
                         + " FROM "
-                        + target.dialect.qualify(m.target().name());
+                        + target.dialect.qualify(m.target().name())
+                        + (condition == null ? "" : " WHERE " + condition);
         RowHasher hasher = new RowHasher();
         byte[][] row = new byte[columns.size()][];
         target.readOnly.executeWithoutResult(
