@@ -19,10 +19,11 @@
 package org.apereo.portal.portlet.registry;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -33,6 +34,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import org.apache.commons.lang3.SerializationUtils;
@@ -61,7 +63,7 @@ public class PortletEntityRegistryImplTest {
     private final Map<String, byte[]> store = new HashMap<>();
 
     /** The attributes that the last request saved. */
-    private final TreeSet<String> saved = new TreeSet<>();
+    private Set<String> saved = Set.of();
 
     /** The preferences in the database, or null without an entity there. */
     private List<IPortletPreference> database;
@@ -113,7 +115,7 @@ public class PortletEntityRegistryImplTest {
         when(stored.getUserId()).thenReturn(USER);
         when(stored.getPortletPreferences()).thenAnswer(call -> this.database);
         final IPortletEntityDao dao = mock(IPortletEntityDao.class);
-        when(dao.getPortletEntity(anyString(), anyInt()))
+        when(dao.getPortletEntity(eq(NODE), anyInt()))
                 .thenAnswer(call -> this.database == null ? null : stored);
         when(dao.createPortletEntity(any(), anyString(), anyInt()))
                 .thenAnswer(
@@ -140,19 +142,43 @@ public class PortletEntityRegistryImplTest {
         inRequest(request -> assertEquals(List.of("timezone", "days"), names(entity(request))));
     }
 
+    /** A page sends one request for each portlet, and they run at the same time. */
+    @Test
+    public void aSaveForAnotherPortletKeepsTheFirst() {
+        inRequest(this::entity);
+        inRequest(this::otherEntity);
+
+        inRequest(
+                other -> {
+                    inRequest(request -> save(request, "timezone", "Europe/London"));
+                    this.registry.deletePortletEntity(other, otherEntity(other), true);
+                });
+
+        inRequest(request -> save(request, "days", "7"));
+        inRequest(request -> assertEquals(List.of("timezone", "days"), names(entity(request))));
+    }
+
     /** With Redis, each save costs a write. */
     @Test
     public void nothingIsSavedWhenNoPreferenceIsStored() {
         inRequest(this::entity);
         inRequest(request -> this.registry.storePortletEntity(request, entity(request)));
-        assertFalse(
+        assertTrue(
                 this.saved.toString(),
-                this.saved.contains(
-                        PortletEntityRegistryImpl.class.getName() + ".PORTLET_ENTITY_DATA"));
+                this.saved.stream()
+                        .noneMatch(
+                                name ->
+                                        name.startsWith(
+                                                PortletEntityRegistryImpl.class.getName()
+                                                        + ".PORTLET_ENTITY_DATA")));
     }
 
     private IPortletEntity entity(HttpServletRequest request) {
         return this.registry.getOrCreatePortletEntity(request, this.definitionId, NODE, USER);
+    }
+
+    private IPortletEntity otherEntity(HttpServletRequest request) {
+        return this.registry.getOrCreatePortletEntity(request, this.definitionId, "u12l1n35", USER);
     }
 
     private static List<String> names(IPortletEntity entity) {
@@ -167,23 +193,35 @@ public class PortletEntityRegistryImplTest {
 
     /** Reads a copy of the stored session, and writes back only what was set, as Spring Session. */
     private void inRequest(Consumer<HttpServletRequest> action) {
+        final Set<String> set = new TreeSet<>();
         final MockHttpSession session =
                 new MockHttpSession() {
                     @Override
                     public void setAttribute(String name, Object value) {
                         super.setAttribute(name, value);
-                        PortletEntityRegistryImplTest.this.saved.add(name);
+                        set.add(name);
+                    }
+
+                    @Override
+                    public void removeAttribute(String name) {
+                        super.removeAttribute(name);
+                        set.add(name);
                     }
                 };
         this.store.forEach(
                 (name, bytes) -> session.setAttribute(name, SerializationUtils.deserialize(bytes)));
-        this.saved.clear();
+        set.clear();
         final MockHttpServletRequest request = new MockHttpServletRequest();
         request.setSession(session);
         action.accept(request);
-        for (final String name : this.saved) {
+        for (final String name : set) {
             final Object value = session.getAttribute(name);
-            this.store.put(name, SerializationUtils.serialize((Serializable) value));
+            if (value == null) {
+                this.store.remove(name);
+            } else {
+                this.store.put(name, SerializationUtils.serialize((Serializable) value));
+            }
         }
+        this.saved = set;
     }
 }

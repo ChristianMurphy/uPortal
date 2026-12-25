@@ -260,15 +260,12 @@ public class PortletEntityRegistryImpl implements IPortletEntityRegistry {
             this.deletePortletEntity(request, portletEntity, false);
         }
 
-        // Create the entity data object and store it in the session map (if not already there)
-        final PortletEntityCache<PortletEntityData> portletEntityDataMap =
-                this.getPortletEntityDataMap(request);
-
+        // Create the entity data object and store it in the session (if not already there)
         final IPortletEntityId portletEntityId =
                 this.createConsistentPortletEntityId(portletDefinitionId, layoutNodeId, userId);
         PortletEntityData portletEntityData =
                 new PortletEntityData(portletEntityId, portletDefinitionId, layoutNodeId, userId);
-        portletEntityData = portletEntityDataMap.storeIfAbsentEntity(portletEntityData);
+        portletEntityData = this.storeIfAbsentPortletEntityData(request, portletEntityData);
 
         portletEntity = wrapPortletEntityData(portletEntityData);
 
@@ -437,11 +434,9 @@ public class PortletEntityRegistryImpl implements IPortletEntityRegistry {
                         portletEntityMap.storeIfAbsentEntity(portletEntity);
 
                         // Add to session cache
-                        final PortletEntityCache<PortletEntityData> portletEntityDataMap =
-                                this.getPortletEntityDataMap(request);
-                        portletEntityDataMap.storeIfAbsentEntity(
+                        this.storeIfAbsentPortletEntityData(
+                                request,
                                 ((SessionPortletEntityImpl) portletEntity).getPortletEntityData());
-                        this.storePortletEntityDataMap(request, portletEntityDataMap);
                     }
                 }
             } else {
@@ -594,12 +589,7 @@ public class PortletEntityRegistryImpl implements IPortletEntityRegistry {
         portletEntityMap.removeEntity(portletEntityId);
 
         // Remove from session cache
-        final PortletEntityCache<PortletEntityData> portletEntityDataMap =
-                this.getPortletEntityDataMap(request);
-        if (portletEntityDataMap.getEntity(portletEntityId) != null) {
-            portletEntityDataMap.removeEntity(portletEntityId);
-            this.storePortletEntityDataMap(request, portletEntityDataMap);
-        }
+        this.removePortletEntityData(request, portletEntityId);
 
         if (!cacheOnly && portletEntity instanceof PersistentPortletEntityWrapper) {
             final IPortletEntity persistentEntity =
@@ -645,14 +635,12 @@ public class PortletEntityRegistryImpl implements IPortletEntityRegistry {
             return portletEntity;
         }
 
-        // Didn't find it, next look in the session map
-        final PortletEntityCache<PortletEntityData> portletEntityDataMap =
-                this.getPortletEntityDataMap(request);
+        // Didn't find it, next look in the session
         final PortletEntityData portletEntityData;
         if (portletEntityId != null) {
-            portletEntityData = portletEntityDataMap.getEntity(portletEntityId);
+            portletEntityData = this.getPortletEntityData(request, portletEntityId);
         } else {
-            portletEntityData = portletEntityDataMap.getEntity(layoutNodeId, userId);
+            portletEntityData = this.getPortletEntityData(request, layoutNodeId, userId);
         }
 
         if (portletEntityData != null) {
@@ -860,35 +848,66 @@ public class PortletEntityRegistryImpl implements IPortletEntityRegistry {
         return cache;
     }
 
-    protected PortletEntityCache<PortletEntityData> getPortletEntityDataMap(
-            HttpServletRequest request) {
-        request = portalRequestUtils.getOriginalPortalRequest(request);
-        final HttpSession session = request.getSession();
-        final Object mutex = WebUtils.getSessionMutex(session);
-        synchronized (mutex) {
-            @SuppressWarnings("unchecked")
-            PortletEntityCache<PortletEntityData> cache =
-                    (PortletEntityCache<PortletEntityData>)
-                            session.getAttribute(PORTLET_ENTITY_DATA_ATTRIBUTE);
-            if (cache == null) {
-                cache = new PortletEntityCache<PortletEntityData>();
-                session.setAttribute(PORTLET_ENTITY_DATA_ATTRIBUTE, cache);
-            }
-            return cache;
-        }
+    private HttpSession getPortalSession(HttpServletRequest request) {
+        return this.portalRequestUtils.getOriginalPortalRequest(request).getSession();
     }
 
     /**
-     * Sets the session attribute again. A session that is kept outside of the servlet container, or
-     * copied to other nodes, only gets the attributes that are set. It would keep a removed entity,
-     * which hides the preferences in the database.
+     * Each entity has a session attribute of its own. A session that is kept outside of the servlet
+     * container gets only the attributes that a request sets. With one attribute for all entities,
+     * two requests at once would each write the entities that they had read, and could bring back
+     * one that the other had removed. It would hide the preferences in the database.
      */
-    private void storePortletEntityDataMap(
-            HttpServletRequest request, PortletEntityCache<PortletEntityData> cache) {
-        this.portalRequestUtils
-                .getOriginalPortalRequest(request)
-                .getSession()
-                .setAttribute(PORTLET_ENTITY_DATA_ATTRIBUTE, cache);
+    private static String getPortletEntityDataAttribute(String layoutNodeId, int userId) {
+        return PORTLET_ENTITY_DATA_ATTRIBUTE + "." + userId + "." + layoutNodeId;
+    }
+
+    private PortletEntityData getPortletEntityData(
+            HttpServletRequest request, String layoutNodeId, int userId) {
+        return (PortletEntityData)
+                this.getPortalSession(request)
+                        .getAttribute(getPortletEntityDataAttribute(layoutNodeId, userId));
+    }
+
+    private PortletEntityData getPortletEntityData(
+            HttpServletRequest request, IPortletEntityId portletEntityId) {
+        if (!(portletEntityId instanceof PortletEntityIdImpl)) {
+            return null;
+        }
+        final PortletEntityIdImpl id = (PortletEntityIdImpl) portletEntityId;
+        final PortletEntityData data =
+                this.getPortletEntityData(request, id.getLayoutNodeId(), id.getUserId());
+        // The layout node can have had another portlet before
+        return data != null && portletEntityId.equals(data.getPortletEntityId()) ? data : null;
+    }
+
+    private PortletEntityData storeIfAbsentPortletEntityData(
+            HttpServletRequest request, PortletEntityData portletEntityData) {
+        final HttpSession session = this.getPortalSession(request);
+        synchronized (WebUtils.getSessionMutex(session)) {
+            final PortletEntityData existing =
+                    this.getPortletEntityData(request, portletEntityData.getPortletEntityId());
+            if (existing != null) {
+                return existing;
+            }
+            session.setAttribute(
+                    getPortletEntityDataAttribute(
+                            portletEntityData.getLayoutNodeId(), portletEntityData.getUserId()),
+                    portletEntityData);
+            return portletEntityData;
+        }
+    }
+
+    private void removePortletEntityData(
+            HttpServletRequest request, IPortletEntityId portletEntityId) {
+        final HttpSession session = this.getPortalSession(request);
+        synchronized (WebUtils.getSessionMutex(session)) {
+            final PortletEntityData data = this.getPortletEntityData(request, portletEntityId);
+            if (data != null) {
+                session.removeAttribute(
+                        getPortletEntityDataAttribute(data.getLayoutNodeId(), data.getUserId()));
+            }
+        }
     }
 
     protected IPortletEntity wrapPortletEntityData(final PortletEntityData portletEntityData) {
