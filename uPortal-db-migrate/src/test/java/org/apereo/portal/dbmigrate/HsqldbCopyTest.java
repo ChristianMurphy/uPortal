@@ -338,6 +338,50 @@ public class HsqldbCopyTest {
         assertEquals(30, count(target, "UP_RAW_EVENTS"));
     }
 
+    /** Another run takes over as soon as a row arrives in a table. */
+    private void takenOverAt(String table) throws Exception {
+        try (Statement st = target.createStatement()) {
+            st.execute(
+                    "CREATE TRIGGER TAKE_OVER AFTER INSERT ON "
+                            + table
+                            + " FOR EACH STATEMENT UPDATE UP_DB_MIGRATE SET RUN_ID = 'other'");
+        }
+    }
+
+    @Test
+    public void aRunThatAnotherOneReplacedDeletesNothing() throws Exception {
+        assertEquals(0, run());
+        stoppedBeforeItsEnd();
+        try (Statement st = target.createStatement()) {
+            st.execute("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID = 1010");
+        }
+        takenOverAt("UP_DB_MIGRATE");
+        for (String how : new String[] {"--clear-target", "--resume"}) {
+            assertEquals(1, run(how));
+            assertTrue(output, output.contains("Another run of this tool"));
+            assertEquals(29, count(target, "UP_RAW_EVENTS"));
+            assertEquals(20, count(target, "UP_THING"));
+        }
+    }
+
+    @Test
+    public void aRunThatAnotherOneReplacedCopiesNoFurtherTable() throws Exception {
+        assertEquals("a dry run makes no table", 0, run("--dry-run"));
+        try (Statement st = target.createStatement()) {
+            st.execute("INSERT INTO UP_SEQUENCE VALUES ('dataInit', 1)");
+            st.execute("CREATE TABLE MY_COUNTERS (S VARCHAR(255) REFERENCES UP_SEQUENCE)");
+            st.execute("INSERT INTO MY_COUNTERS VALUES ('dataInit')");
+            assertEquals("stops, but leaves the table", 1, run("--clear-target"));
+            st.execute("DROP TABLE MY_COUNTERS");
+        }
+        takenOverAt("UP_THING_TYPE");
+        assertEquals(1, run("--clear-target"));
+        assertTrue(output, output.contains("Another run of this tool"));
+        assertEquals("it had begun", 5, count(target, "UP_THING_TYPE"));
+        assertEquals("the next level", 0, count(target, "UP_THING"));
+        assertEquals(1, next(target, "UP_THING_SEQ"));
+    }
+
     @Test
     public void aMigratedDatabaseIsASourceWithoutTheToolsTable() throws Exception {
         assertEquals(0, run());
