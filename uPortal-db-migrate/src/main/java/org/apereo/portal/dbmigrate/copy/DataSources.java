@@ -15,6 +15,8 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 /** Connection pools for the two databases, and readable database errors. */
 public final class DataSources {
 
+    private static final int CONNECT_SECONDS = 30;
+
     private DataSources() {}
 
     /** Detects the vendor and scope behind a connection spec with one short-lived connection. */
@@ -28,6 +30,9 @@ public final class DataSources {
      * A HikariCP pool for one side. Auto-commit stays on: everything that writes, or needs a
      * transaction to stream (PostgreSQL cursors), runs in an explicit Spring transaction or a
      * Spring Batch chunk. Each new connection runs the dialect's session statement.
+     *
+     * <p>A pool that closes waits for a connection it is still opening, for as long as the data
+     * source's login timeout. Spring's is 0, which would leave that connection open on the server.
      */
     public static HikariDataSource pool(
             ConnectionSpec spec, Dialect dialect, boolean target, int size) throws SQLException {
@@ -35,7 +40,12 @@ public final class DataSources {
         c.setPoolName("db-migrate-" + spec.label());
         c.setDataSource(
                 new SimpleDriverDataSource(
-                        spec.driver(), spec.url(), spec.user(), spec.password()));
+                        spec.driver(), spec.url(), spec.user(), spec.password()) {
+                    @Override
+                    public int getLoginTimeout() {
+                        return CONNECT_SECONDS;
+                    }
+                });
         c.setMaximumPoolSize(size);
         c.setMinimumIdle(0);
         c.setAutoCommit(true);
