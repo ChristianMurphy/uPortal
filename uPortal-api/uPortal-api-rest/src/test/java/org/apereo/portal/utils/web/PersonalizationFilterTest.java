@@ -69,6 +69,59 @@ public class PersonalizationFilterTest {
         Assert.assertEquals(0, res.getContentLength());
     }
 
+    /** What the client gets for this answer of the API. */
+    private String answer(boolean enabled, String method, String type, String text)
+            throws Exception {
+        req.setMethod(method);
+        ReflectionTestUtils.setField(personalizationFilter, "enableFilter", enabled);
+        personalizationFilter.setPersonalizer(mockPersonalizer());
+        personalizationFilter.doFilter(
+                req,
+                res,
+                (request, response) -> {
+                    response.setContentType(type);
+                    response.getWriter().write(text);
+                });
+        return res.getContentAsString();
+    }
+
+    @Test
+    public void jsonGetsTheAttributesOfTheUser() throws Exception {
+        Assert.assertEquals(
+                "{\"title\":\"Mail of user1\"}",
+                answer(
+                        true,
+                        "GET",
+                        "application/json;charset=UTF-8",
+                        "{\"title\":\"Mail of {{apereo.username}}\"}"));
+        Assert.assertEquals(res.getContentAsByteArray().length, res.getContentLength());
+    }
+
+    @Test
+    public void anUnknownAttributeStaysAsItIsWritten() throws Exception {
+        final String json = "{\"title\":\"{{apereo.none}} {{other}}\"}";
+        Assert.assertEquals(json, answer(true, "GET", "application/json", json));
+    }
+
+    @Test
+    public void nothingIsReplacedIfTheFilterIsOff() throws Exception {
+        final String json = "{\"title\":\"{{apereo.username}}\"}";
+        Assert.assertEquals(json, answer(false, "GET", "application/json", json));
+    }
+
+    @Test
+    public void theAnswerToAPostIsLeftAlone() throws Exception {
+        final String json = "{\"title\":\"{{apereo.username}}\"}";
+        Assert.assertEquals(json, answer(true, "POST", "application/json", json));
+    }
+
+    @Test
+    public void withoutAPersonTheJsonIsSentAsItIs() throws Exception {
+        personalizationFilter.setPersonManager(mockPersonManager(req, null));
+        final String json = "{\"title\":\"{{apereo.username}}\"}";
+        Assert.assertEquals(json, answer(true, "GET", "application/json", json));
+    }
+
     // Utility classes.  Was not configuring correctly to bring in from uportal-utils test files
 
     public static IPerson mockPerson(String username) {

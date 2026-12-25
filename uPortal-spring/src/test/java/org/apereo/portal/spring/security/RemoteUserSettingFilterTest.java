@@ -15,16 +15,19 @@
 package org.apereo.portal.spring.security;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockFilterConfig;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -49,5 +52,43 @@ public class RemoteUserSettingFilterTest {
         filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), chain);
 
         assertEquals("josé.núñez", remoteUser.get());
+    }
+
+    /** The header has the name of the user of the file, whatever the client sends. */
+    @Test
+    public void theUserOfTheFileReplacesTheHeaderOfTheClient() throws Exception {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("REMOTE_USER", "admin");
+        request.addHeader("Accept", "text/html");
+
+        final HttpServletRequest seen = filter("student\n", request);
+
+        assertEquals("student", seen.getRemoteUser());
+        assertEquals("student", seen.getHeader("REMOTE_USER"));
+        assertEquals(
+                Collections.singletonList("student"),
+                Collections.list(seen.getHeaders("REMOTE_USER")));
+        assertEquals(
+                1, Collections.frequency(Collections.list(seen.getHeaderNames()), "REMOTE_USER"));
+        assertEquals("text/html", seen.getHeader("Accept"));
+    }
+
+    @Test
+    public void anEmptyFileLeavesTheRequestAsItIs() throws Exception {
+        final MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteUser("staff");
+        assertSame(request, filter(" \n", request));
+    }
+
+    private HttpServletRequest filter(String user, HttpServletRequest request) throws Exception {
+        final File file = folder.newFile("remoteUser");
+        Files.write(file.toPath(), user.getBytes(StandardCharsets.UTF_8));
+        final MockFilterConfig config = new MockFilterConfig();
+        config.addInitParameter("remoteUserFile", file.getAbsolutePath());
+        final RemoteUserSettingFilter filter = new RemoteUserSettingFilter();
+        filter.init(config);
+        final MockFilterChain chain = new MockFilterChain();
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+        return (HttpServletRequest) chain.getRequest();
     }
 }

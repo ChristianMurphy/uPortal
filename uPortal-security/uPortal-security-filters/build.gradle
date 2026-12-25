@@ -5,6 +5,7 @@ dependencies {
     api project(':uPortal-events')
 
     testImplementation "${servletApiDependency}"
+    testImplementation "org.springframework:spring-web:${springVersion}"
 
     compileOnly "${servletApiDependency}"
     compileOnly "org.springframework:spring-web:${springVersion}"
