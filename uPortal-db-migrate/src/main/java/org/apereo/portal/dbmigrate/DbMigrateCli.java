@@ -250,6 +250,10 @@ public final class DbMigrateCli {
         if (o.rawEvents() != RawEvents.Selection.ALL && o.skipRawEvents()) {
             throw new IllegalArgumentException("--skip-raw-events excludes --raw-events");
         }
+        if (o.rawEvents() == RawEvents.Selection.OLDER && !o.includes().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "--raw-events older copies raw events only; it excludes --include");
+        }
         if ((o.rawEvents() == RawEvents.Selection.OLDER) != (o.rawEventsBefore() != null)) {
             throw new IllegalArgumentException(
                     "--raw-events older and --raw-events-before go together; the run with"

@@ -83,6 +83,8 @@ public class HsqldbCopyTest {
                 report.resolveSibling(report.getFileName().toString().replace(".json", ".txt")));
     }
 
+    private String output;
+
     private int run(String... extra) {
         List<String> args =
                 new ArrayList<>(
@@ -114,7 +116,8 @@ public class HsqldbCopyTest {
                         args.toArray(new String[0]),
                         new PrintStream(out, true),
                         new PrintStream(out, true));
-        System.out.println(out);
+        output = out.toString();
+        System.out.println(output);
         return status;
     }
 
@@ -337,6 +340,8 @@ public class HsqldbCopyTest {
         }
         assertEquals(1, run("--resume", "--part-rows", "4"));
         assertTrue(reported("UP_RAW_EVENTS").contains("\"verify\": \"MISMATCH\""));
+        assertTrue(output, output.contains("use --clear-target"));
+        assertEquals(0, run("--clear-target"));
     }
 
     @Test

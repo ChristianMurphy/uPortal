@@ -703,7 +703,12 @@ public final class DbMigrate {
                             + " hash "
                             + r.sourceHash()
                             + "/"
-                            + r.targetHash());
+                            + r.targetHash()
+                            + (entry.keptRows > 0
+                                    ? ". Rows of the earlier run are among them, and --resume keeps"
+                                            + " a part with the right number of rows; use"
+                                            + " --clear-target"
+                                    : ""));
         }
     }
 

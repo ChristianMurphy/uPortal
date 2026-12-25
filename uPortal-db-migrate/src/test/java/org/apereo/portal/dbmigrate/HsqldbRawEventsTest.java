@@ -267,6 +267,13 @@ public class HsqldbRawEventsTest {
         assertEquals("without the date", 2, run("--raw-events=older", "--resume"));
     }
 
+    @Test
+    public void theSecondRunCopiesNothingElse() {
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(2, run("--raw-events=older", "--include=UP_THING"));
+        assertTrue(output, output.contains("excludes --include"));
+    }
+
     private void assertRefusedAsUsed() {
         for (String events : new String[] {"recent", "all"}) {
             assertEquals(2, run("--raw-events=" + events, "--resume"));
