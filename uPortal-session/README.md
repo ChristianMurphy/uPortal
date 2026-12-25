@@ -83,6 +83,20 @@ when it restarts.  Sessions that end before that check are not reported.  In a
 cluster, the check needs all nodes: while one can't be reached, the portal
 doesn't set the letters on the others either.
 
+A node of a cluster reports only the sessions that it has.  So the portal has
+one more connection to each master.  It looks for new masters every 30 seconds.
+After a replica has taken over, it can miss the sessions of that node that end
+within the first minute.  If you limit the commands of the portal's Redis user,
+allow `EXISTS`, which this needs.
+
+If your overlay has a connection factory of its own for the cluster:
+
+- With Lettuce, switch on its topology refresh.  Otherwise the portal doesn't
+  see new masters.
+  Don't read from replicas, or the portal can miss the end of a session.
+- With Jedis, the portal listens to one node only.  It doesn't hear when a
+  session of another node ends.
+
 Many hosted services refuse `CONFIG`.  The portal then doesn't start, and the
 error names the setting for this case:
 

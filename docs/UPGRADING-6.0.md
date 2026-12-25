@@ -415,6 +415,8 @@ If your overlay replaces `mvcServletContext.xml`, take over the bean `permission
   `uPortal-session` has a table of services.
   The portal checks the parameter every 30 seconds and sets it again, because Redis forgets it
   when it restarts. With `skipconfigcommand` it doesn't.
+* With a Redis cluster, each portal server opens one more connection to each master, to hear when a
+  session ends.
 * If your overlay defines its own `RedisConnectionFactory` with `JedisConnectionFactory`, add Jedis 3
   to the web application or move it to `LettuceConnectionFactory`.
 * The mode, window state and render parameters of a portlet now last from one page to the next. In

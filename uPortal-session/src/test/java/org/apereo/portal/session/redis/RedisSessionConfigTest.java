@@ -18,6 +18,8 @@ import static org.apereo.portal.session.PortalSessionConstants.REDIS_STORE_TYPE;
 import static org.apereo.portal.session.PortalSessionConstants.SESSION_STORE_TYPE_SYSTEM_PROPERTY_NAME;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -39,9 +41,12 @@ import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.ConfigurationClassPostProcessor;
 import org.springframework.data.redis.connection.RedisClusterConfiguration;
+import org.springframework.data.redis.connection.RedisClusterNode;
 import org.springframework.data.redis.connection.RedisNode;
 import org.springframework.data.redis.connection.RedisSentinelConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.security.web.session.HttpSessionDestroyedEvent;
@@ -208,6 +213,52 @@ public class RedisSessionConfigTest {
                 EnumSet.allOf(ClusterTopologyRefreshOptions.RefreshTrigger.class),
                 refresh.getAdaptiveRefreshTriggers());
         assertTrue(options.getTimeoutOptions().isTimeoutCommands());
+    }
+
+    @Test
+    public void aNodeGetsOneConnectionWithTheSettingsOfTheCluster() throws Exception {
+        set("redisMode", "cluster");
+        set("redisClusterNodes", "c1.example.edu:7000");
+        set("redisPassword", "secret");
+        final LettuceConnectionFactory cluster = factory();
+        final RedisSessionConfig.NodeListenerContainer container =
+                new RedisSessionConfig.NodeListenerContainer(
+                        cluster.getClusterConfiguration(),
+                        cluster.getClientConfiguration(),
+                        new RedisClusterNode("c2.example.edu", 7001));
+
+        final LettuceConnectionFactory node =
+                (LettuceConnectionFactory) container.getConnectionFactory();
+        assertEquals("c2.example.edu", node.getHostName());
+        assertEquals(7001, node.getPort());
+        assertEquals("secret", node.getPassword());
+        // A shared connection is one more
+        assertFalse(node.getShareNativeConnection());
+        assertTrue(node.isRunning());
+
+        container.destroy();
+
+        assertFalse(node.isRunning());
+    }
+
+    @Test
+    public void onlyAClusterHasSeveralNodesToHear() {
+        set("redisMode", "standalone");
+        assertNull(sessionEvents());
+
+        set("redisMode", "cluster");
+        set("redisClusterNodes", "c1.example.edu:7000");
+        assertNotNull(sessionEvents());
+    }
+
+    private ClusterSessionEvents sessionEvents() {
+        final RedisMessageListenerContainer container = new RedisMessageListenerContainer();
+        container.setConnectionFactory(factory());
+        final DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+        beans.registerSingleton("springSessionRedisMessageListenerContainer", container);
+        return this.config.clusterSessionEvents(
+                new RedisIndexedSessionRepository(new RedisTemplate<>()),
+                beans.getBeanProvider(RedisMessageListenerContainer.class));
     }
 
     @Test(expected = IllegalArgumentException.class)

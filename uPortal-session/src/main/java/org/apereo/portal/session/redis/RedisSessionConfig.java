@@ -24,13 +24,16 @@ import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.connection.RedisClusterConfiguration;
+import org.springframework.data.redis.connection.RedisClusterNode;
 import org.springframework.data.redis.connection.RedisConfiguration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisPassword;
@@ -38,6 +41,7 @@ import org.springframework.data.redis.connection.RedisSentinelConfiguration;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.session.data.redis.config.ConfigureRedisAction;
@@ -137,6 +141,71 @@ public class RedisSessionConfig {
         }
         final RedisConnectionFactory sessions = sessionConnections.getIfAvailable();
         return new KeyspaceNotifications(sessions != null ? sessions : connections.getObject());
+    }
+
+    /**
+     * Null without a cluster, and for a connection factory of another client, such as Jedis. The
+     * portal then hears one node of the cluster only. An overlay's own Lettuce factory needs a
+     * topology refresh, as in {@link #clusterOptions}, or this never sees a new master.
+     *
+     * @param springSession the container that Spring Session listens with
+     */
+    @Bean
+    ClusterSessionEvents clusterSessionEvents(
+            RedisIndexedSessionRepository sessionRepository,
+            @Qualifier("springSessionRedisMessageListenerContainer")
+                    ObjectProvider<RedisMessageListenerContainer> springSession) {
+        final RedisMessageListenerContainer container = springSession.getIfAvailable();
+        if (container == null
+                || !(container.getConnectionFactory()
+                        instanceof LettuceConnectionFactory connections)) {
+            return null;
+        }
+        final RedisClusterConfiguration cluster = connections.getClusterConfiguration();
+        if (cluster == null) {
+            return null;
+        }
+        final LettuceClientConfiguration client = connections.getClientConfiguration();
+        return new ClusterSessionEvents(
+                connections,
+                sessionRepository,
+                container,
+                node -> new NodeListenerContainer(cluster, client, node),
+                Duration.ofSeconds(30));
+    }
+
+    /** Has a connection to one node of the cluster, with the settings of the cluster. */
+    static final class NodeListenerContainer extends RedisMessageListenerContainer {
+
+        private final LettuceConnectionFactory connection;
+
+        NodeListenerContainer(
+                RedisClusterConfiguration cluster,
+                LettuceClientConfiguration client,
+                RedisClusterNode node) {
+            final RedisStandaloneConfiguration configuration =
+                    new RedisStandaloneConfiguration(
+                            Objects.requireNonNull(node.getHost()),
+                            Objects.requireNonNull(node.getPort()));
+            configuration.setUsername(cluster.getUsername());
+            configuration.setPassword(cluster.getPassword());
+            this.connection = new LettuceConnectionFactory(configuration, client);
+            // Or Lettuce opens a second connection, for commands
+            this.connection.setShareNativeConnection(false);
+            this.connection.afterPropertiesSet();
+            setConnectionFactory(this.connection);
+            setBeanName("redis-events-" + node.asString());
+            afterPropertiesSet();
+        }
+
+        @Override
+        public void destroy() throws Exception {
+            try {
+                super.destroy();
+            } finally {
+                this.connection.destroy();
+            }
+        }
     }
 
     /**
