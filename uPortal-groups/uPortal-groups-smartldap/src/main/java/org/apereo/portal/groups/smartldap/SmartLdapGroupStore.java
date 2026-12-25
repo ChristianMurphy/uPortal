@@ -525,6 +525,12 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
         throw new UnsupportedOperationException(UNSUPPORTED_MESSAGE);
     }
 
+    /** Reads the groups that the filter finds, for init.crn. */
+    public List<Object> searchForRecords(
+            String baseDn, String filter, AttributesMapper<Object> mapper) {
+        return new SmartLdapSearch(ldapContext, baseDn, filter, mapper).search();
+    }
+
     public LdapRecord detectAndEliminateGroupReferences(
             LdapRecord record, List<String> groupChain) {
 
