@@ -3,6 +3,7 @@
 # random password. Its address and its account go to the next steps in the ADLDS_* variables.
 $ErrorActionPreference = 'Stop'
 $port = 50389
+$tlsPort = 50636
 $base = 'DC=example,DC=edu'
 
 Install-WindowsFeature ADLDS | Format-Table Success, RestartNeeded
@@ -13,7 +14,7 @@ New-Item -ItemType Directory -Force C:\adlds | Out-Null
 InstallType=Unique
 InstanceName=uportal
 LocalLDAPPortToListenOn=$port
-LocalSSLPortToListenOn=50636
+LocalSSLPortToListenOn=$tlsPort
 NewApplicationPartitionToCreate="$base"
 DataFilesPath=C:\adlds\data
 LogFilesPath=C:\adlds\data
@@ -26,10 +27,24 @@ if ($install.ExitCode -ne 0) {
     throw "adaminstall.exe ended with $($install.ExitCode)"
 }
 
-# The tests sign in with a name and a password and without TLS, as many portals do. Windows Server
-# 2025 may ask for signed connections by default.
-Set-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Services\ADAM_uportal\Parameters' LDAPServerIntegrity 1 -Type DWord
+# Windows Server 2025 refuses a name and a password without TLS. So the instance gets a certificate,
+# and Java trusts it. The service runs as NETWORK SERVICE, which has to read the key.
+$certificate = New-SelfSignedCertificate -DnsName localhost -CertStoreLocation Cert:\LocalMachine\My
+$key = [System.Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($certificate)
+icacls "$env:ProgramData\Microsoft\Crypto\Keys\$($key.Key.UniqueName)" /grant '*S-1-5-20:R'
+if ($LASTEXITCODE -ne 0) { throw 'NETWORK SERVICE has no access to the key of the certificate' }
+Export-Certificate -Cert $certificate -FilePath C:\adlds\localhost.cer | Out-Null
+& "$env:JAVA_HOME\bin\keytool.exe" -importcert -cacerts -storepass changeit -noprompt -alias adlds -file C:\adlds\localhost.cer
+if ($LASTEXITCODE -ne 0) { throw 'Java did not take the certificate' }
 Restart-Service ADAM_uportal -Force
+
+# Fails here, and not in the tests, if the instance didn't take the certificate
+$client = New-Object System.Net.Sockets.TcpClient('localhost', $tlsPort)
+$isOurs = { param($sender, $received) $received.GetCertHashString() -eq $certificate.Thumbprint }
+$stream = New-Object System.Net.Security.SslStream($client.GetStream(), $false, $isOurs)
+$stream.AuthenticateAsClient('localhost', $null, 'Tls12', $false)
+"TLS on port ${tlsPort}: $($stream.SslProtocol), $($stream.RemoteCertificate.Subject)"
+$client.Close()
 
 Add-Type -AssemblyName System.DirectoryServices.Protocols
 $server = New-Object System.DirectoryServices.Protocols.LdapDirectoryIdentifier('localhost', $port)
@@ -59,5 +74,5 @@ Set-Attribute $user 'msDS-UserAccountDisabled' 'FALSE'
 # The tests create their own entries
 Set-Attribute "CN=Administrators,CN=Roles,$base" 'member' $user 'Add'
 
-@("ADLDS_URL=ldap://localhost:$port", "ADLDS_USER=$user", "ADLDS_PASSWORD=$password") |
+@("ADLDS_URL=ldaps://localhost:$tlsPort", "ADLDS_USER=$user", "ADLDS_PASSWORD=$password") |
     Out-File -Append -Encoding utf8 $env:GITHUB_ENV
