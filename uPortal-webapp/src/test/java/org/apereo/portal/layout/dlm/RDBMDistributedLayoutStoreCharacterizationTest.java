@@ -709,6 +709,28 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(0, countTabs("respondr", "Mine"));
     }
 
+    /** A profile without stylesheets has those of the system's profile, also after a reset. */
+    @Test
+    public void aResetLeavesAProfileWithoutStylesheetsAsItIs() throws Exception {
+        importAll();
+        addProfile("respondr");
+        final IUserProfile before = profile(NEWBIE, "respondr");
+        jdbc.update(
+                "UPDATE UP_USER_PROFILE SET STRUCTURE_SS_ID = NULL, THEME_SS_ID = NULL"
+                        + " WHERE USER_ID = ? AND PROFILE_FNAME = 'respondr'",
+                NEWBIE);
+
+        for (final BiConsumer<IUserLayoutHelper, IPersonAttributes> reset :
+                List.<BiConsumer<IUserLayoutHelper, IPersonAttributes>>of(
+                        IUserLayoutHelper::resetUserLayout,
+                        IUserLayoutHelper::resetUserLayoutAllProfiles)) {
+            reset(reset);
+            final IUserProfile after = profile(NEWBIE, "respondr");
+            assertEquals(before.getStructureStylesheetId(), after.getStructureStylesheetId());
+            assertEquals(before.getThemeStylesheetId(), after.getThemeStylesheetId());
+        }
+    }
+
     /**
      * The profiles are imported before the layout, which the import stores for "default". The other
      * profile shows it too, because its layout id is 1 already.

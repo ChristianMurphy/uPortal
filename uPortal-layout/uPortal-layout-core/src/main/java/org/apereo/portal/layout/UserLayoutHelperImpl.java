@@ -14,7 +14,6 @@
  */
 package org.apereo.portal.layout;
 
-import java.util.Collection;
 import java.util.Objects;
 import javax.sql.DataSource;
 import org.apereo.portal.IUserIdentityStore;
@@ -45,9 +44,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutHelper {
 
     protected static final String DEFAULT_LAYOUT_FNAME = "default";
-
-    static final String LOCK_USER_PROFILES =
-            "UPDATE UP_USER_PROFILE SET LAYOUT_ID=LAYOUT_ID WHERE USER_ID=?";
 
     private IUserIdentityStore userIdentityStore;
 
@@ -105,7 +101,8 @@ public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutH
         int uid = userIdentityStore.getPortalUID(person, false);
         person.setID(uid);
 
-        for (UserProfile profile : resetSharedLayout(person)) {
+        resetSharedLayout(person);
+        for (UserProfile profile : userLayoutStore.getUserProfileList(person).values()) {
             resetStylesheetUserPreferencesForProfile(person, profile);
         }
         purgeCachedLayoutAfterCommit(personAttributes.getName());
@@ -157,46 +154,16 @@ public class UserLayoutHelperImpl extends JdbcDaoSupport implements IUserLayoutH
         }
     }
 
-    /** Takes the layout from all profiles of the user, which share it, and returns them. */
-    private Collection<UserProfile> resetSharedLayout(IPerson person) {
-        /*
-         * A layout save locks all of the user's profile rows in one statement
-         * (RDBMUserLayoutStore). Lock them the same way before updating them one at a time, in
-         * the map's order: taking them in another order than the save could deadlock with it.
-         */
-        Objects.requireNonNull(getJdbcTemplate(), "No DataSource for the profile lock")
-                .update(LOCK_USER_PROFILES, person.getID());
-
-        final Collection<UserProfile> profiles =
-                userLayoutStore.getUserProfileList(person).values();
-        for (UserProfile profile : profiles) {
-            resetUserLayoutForProfileByName(person, profile);
-        }
-        return profiles;
-    }
-
-    private void resetUserLayoutForProfileByName(IPerson person, IUserProfile profile) {
-
-        try {
-            // Finally set the layout id to 0.  This orphans the existing layout but it will be
-            // replaced by the default
-            // when the user logs in
-            profile.setLayoutId(0);
-
-            // persist the change
-            userLayoutStore.updateUserProfile(person, profile);
-            logger.info(
-                    "resetUserLayoutForProfileByName complete for person [{}] and profile='{}'",
-                    person,
-                    profile.getProfileFname());
-        } catch (Exception e) {
-            logger.error(
-                    "Error during resetUserLayoutForProfileByName for person [{}] and profile='{}'",
-                    person,
-                    profile.getProfileFname(),
-                    e);
-            throw new PortalException("Error during resetUserLayoutForProfileByName", e);
-        }
+    /*
+     * Takes the layout from all profiles of the user, which share it. Its rows stay, and the
+     * default replaces it at the next sign-in. One statement for all rows, as in a layout save
+     * (RDBMUserLayoutStore), so that the two take the rows in the same order and can't deadlock.
+     * Only this column: getUserProfileList has 0 for a stylesheet that isn't set.
+     */
+    private void resetSharedLayout(IPerson person) {
+        Objects.requireNonNull(getJdbcTemplate(), "No DataSource for the reset")
+                .update("UPDATE UP_USER_PROFILE SET LAYOUT_ID=0 WHERE USER_ID=?", person.getID());
+        logger.info("Reset the layout of person [{}]", person);
     }
 
     private void resetStylesheetUserPreferencesForProfile(IPerson person, IUserProfile profile) {
