@@ -106,6 +106,45 @@ public final class RawEvents {
         m.targetFilter(targetRange);
     }
 
+    /**
+     * Fails the plan when a portal has run on the target since the source stopped. Resuming the
+     * first copy there would replace what people changed with the source's rows.
+     */
+    public static void refuseUsedTarget(
+            MigrationPlan plan, JdbcOperations source, JdbcOperations target) {
+        LocalDateTime sourceDate = lastEventDate(plan.source(), "AGGREGATION", source);
+        LocalDateTime targetDate = lastEventDate(plan.target(), "AGGREGATION", target);
+        String what = "counted events up to ";
+        // The aggregator starts two minutes after the portal; a sign-in is stored at once
+        if (!isNewer(targetDate, sourceDate) && plan.table(TABLE) != null) {
+            sourceDate = newestEvent(plan.source(), source);
+            targetDate = newestEvent(plan.target(), target);
+            what = "stored raw events up to ";
+        }
+        if (isNewer(targetDate, sourceDate)) {
+            plan.error(
+                    "A portal has run on the target after the source stopped: it "
+                            + what
+                            + LITERAL.format(targetDate)
+                            + " (UTC), and the source's end at "
+                            + (sourceDate == null ? "none" : LITERAL.format(sourceDate))
+                            + ". --resume would replace what changed there since. To copy the rest"
+                            + " of the raw events, add --raw-events older. If nobody has used the"
+                            + " target yet, start over with --clear-target");
+        }
+    }
+
+    /** By more than a second, because the target may keep fewer digits, and round them. */
+    private static boolean isNewer(LocalDateTime target, LocalDateTime source) {
+        return target != null && (source == null || target.isAfter(source.plusSeconds(1)));
+    }
+
+    private static LocalDateTime newestEvent(SchemaModel schema, JdbcOperations jdbc) {
+        Table t = schema.table(TABLE);
+        Column time = t == null ? null : t.column("TIMESTAMP");
+        return time == null ? null : newest(schema.dialect(), t, time, null, jdbc);
+    }
+
     private static String sourceTime(MigrationPlan plan, TableMapping m) {
         return plan.source().dialect().quote(time(m.source()).name());
     }
@@ -126,29 +165,34 @@ public final class RawEvents {
         return "{ts '" + LITERAL.format(t) + "'}";
     }
 
-    @SuppressFBWarnings(
-            value = "SQL_INJECTION_SPRING_JDBC",
-            justification =
-                    "Table and column names come from the database's own metadata, quoted by"
-                            + " Dialect.quote and Dialect.qualify; the processing type is a constant. No row text or"
-                            + " command-line text enters the SQL.")
     private static LocalDateTime lastEventDate(
             SchemaModel schema, String processingType, JdbcOperations jdbc) {
         Table t = schema.table(STATUS_TABLE);
         if (t == null) {
             return null;
         }
-        Dialect d = schema.dialect();
-        return jdbc.queryForObject(
-                "SELECT MAX("
-                        + d.quote(t.column("LAST_EVENT_DATE").name())
-                        + ") FROM "
-                        + d.qualify(t.name())
-                        + " WHERE "
-                        + d.quote(t.column("PROCESSING_TYPE").name())
+        String condition =
+                schema.dialect().quote(t.column("PROCESSING_TYPE").name())
                         + " = '"
                         + processingType
-                        + "'",
+                        + "'";
+        return newest(schema.dialect(), t, t.column("LAST_EVENT_DATE"), condition, jdbc);
+    }
+
+    @SuppressFBWarnings(
+            value = "SQL_INJECTION_SPRING_JDBC",
+            justification =
+                    "Table and column names come from the database's own metadata, quoted by"
+                            + " Dialect.quote and Dialect.qualify; the condition compares with a"
+                            + " constant. No row text or command-line text enters the SQL.")
+    private static LocalDateTime newest(
+            Dialect d, Table t, Column time, String condition, JdbcOperations jdbc) {
+        return jdbc.queryForObject(
+                "SELECT MAX("
+                        + d.quote(time.name())
+                        + ") FROM "
+                        + d.qualify(t.name())
+                        + (condition == null ? "" : " WHERE " + condition),
                 (rs, n) -> rs.getObject(1, LocalDateTime.class));
     }
 }

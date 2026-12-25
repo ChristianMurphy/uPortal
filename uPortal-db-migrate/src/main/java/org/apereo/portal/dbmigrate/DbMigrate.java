@@ -214,6 +214,9 @@ public final class DbMigrate {
         JdbcTemplate sourceJdbc = new JdbcTemplate(sourceDs);
         JdbcTemplate targetJdbc = new JdbcTemplate(targetDs);
         RawEvents.select(plan, options.rawEvents(), sourceJdbc, targetJdbc);
+        if (options.resume() && options.rawEvents() != RawEvents.Selection.OLDER) {
+            RawEvents.refuseUsedTarget(plan, sourceJdbc, targetJdbc);
+        }
         PlatformTransactionManager targetTransactions = CopyJob.transactions(targetDs);
         TransactionTemplate targetTx = new TransactionTemplate(targetTransactions);
         checkWithDatabases(plan, rules, sourceJdbc, targetJdbc);
