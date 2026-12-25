@@ -31,6 +31,7 @@ import org.apereo.portal.dbmigrate.convert.WebComponentConverter;
 import org.apereo.portal.dbmigrate.copy.CopyJob;
 import org.apereo.portal.dbmigrate.copy.DataSources;
 import org.apereo.portal.dbmigrate.copy.GeneratorPositioner;
+import org.apereo.portal.dbmigrate.copy.MigrationRecord;
 import org.apereo.portal.dbmigrate.copy.PostgresLargeObjects;
 import org.apereo.portal.dbmigrate.copy.ResumedCopy;
 import org.apereo.portal.dbmigrate.copy.TableCopier;
@@ -214,19 +215,27 @@ public final class DbMigrate {
                         .plan(source, target);
         JdbcTemplate sourceJdbc = new JdbcTemplate(sourceDs);
         JdbcTemplate targetJdbc = new JdbcTemplate(targetDs);
-        RawEvents.select(
-                plan,
-                options.rawEvents(),
-                options.rawEventsBefore(),
-                LocalDateTime.ofInstant(options.clock().instant(), ZoneOffset.UTC),
-                sourceJdbc,
-                targetJdbc);
-        refuseUsedTarget(plan, sourceJdbc, targetJdbc);
+        boolean older = options.rawEvents() == RawEvents.Selection.OLDER;
+        MigrationRecord.Copy copy =
+                older ? MigrationRecord.Copy.OLDER_RAW_EVENTS : MigrationRecord.Copy.FIRST;
+        MigrationRecord record = MigrationRecord.read(target, targetJdbc);
+        LocalDateTime before = older ? splitOfTheFirstCopy(plan, record) : null;
+        LocalDateTime split =
+                older && before == null
+                        ? null
+                        : RawEvents.select(
+                                plan,
+                                options.rawEvents(),
+                                before,
+                                LocalDateTime.ofInstant(options.clock().instant(), ZoneOffset.UTC),
+                                sourceJdbc,
+                                targetJdbc);
+        refuseUsedTarget(plan, record, before, sourceJdbc, targetJdbc);
         PlatformTransactionManager targetTransactions = CopyJob.transactions(targetDs);
         TransactionTemplate targetTx = new TransactionTemplate(targetTransactions);
-        checkWithDatabases(plan, rules, sourceJdbc, targetJdbc);
+        checkWithDatabases(plan, record, rules, sourceJdbc, targetJdbc);
         if ((options.resume() || options.clearTarget())
-                && options.rawEvents() != RawEvents.Selection.OLDER
+                && !older
                 && plan.tables().stream().anyMatch(m -> m.targetRows() > 0)
                 && !RawEvents.showsWhetherAPortalRan(target, targetJdbc)) {
             plan.warn(
@@ -251,6 +260,7 @@ public final class DbMigrate {
                     m.key(), TablePart.split(m, options.partRows(), source.dialect(), sourceJdbc));
         }
         if (options.mode() == MigrationOptions.Mode.COPY) {
+            record.start(copy, split, options.clock().instant(), targetTx);
             if (options.clearTarget()) {
                 log("Clearing " + plan.tables().size() + " target tables");
                 report.clearedRows = TargetCleaner.clear(plan, targetJdbc, targetTx);
@@ -297,34 +307,98 @@ public final class DbMigrate {
             verify(plan, parts, sourceDs, targetDs);
             report.verifyMillis = (System.nanoTime() - start) / 1_000_000;
         }
-        return report.success() ? OK : FAILED;
+        if (!report.success()) {
+            return FAILED;
+        }
+        if (options.mode() == MigrationOptions.Mode.COPY) {
+            record.finish(copy, options.clock().instant(), targetTx);
+        }
+        return OK;
     }
 
     // ------------------------------------------------------------------ checks
+
+    /** Where the first copy split the raw events, for the second one; an error when unknown. */
+    private LocalDateTime splitOfTheFirstCopy(MigrationPlan plan, MigrationRecord record) {
+        LocalDateTime given = options.rawEventsBefore();
+        if (!record.hasFirstCopy()) {
+            if (given == null) {
+                plan.error(
+                        "The target has no record of a first copy ("
+                                + SchemaModel.RECORD_TABLE
+                                + "). --raw-events older belongs after one with --raw-events"
+                                + " recent. If that table was deleted, add --raw-events-before with"
+                                + " the date that the first copy reported");
+            }
+            return given;
+        }
+        if (!record.mayBeInUse()) {
+            plan.error(
+                    "The first copy into this target hasn't finished. If nobody has used the target"
+                            + " yet, go on with it: --raw-events recent --resume");
+            return null;
+        }
+        LocalDateTime recorded = record.rawEventsFrom();
+        if (recorded == null) {
+            plan.error(
+                    "The first copy into this target didn't leave older raw events for a second one"
+                            + " (--raw-events recent)");
+        } else if (given != null && !given.equals(recorded)) {
+            plan.error(
+                    "--raw-events-before "
+                            + given
+                            + " isn't the date of the first copy into this target, "
+                            + recorded
+                            + ". Leave the option out");
+            return null;
+        }
+        return recorded;
+    }
 
     private static final String NEW_TARGET =
             "use a new target: an empty database, dataInit, and one start and stop of the portal,"
                     + " which creates the tables of the portlets";
 
     /** Runs that delete rows must not meet a target that people have used. */
-    private void refuseUsedTarget(MigrationPlan plan, JdbcTemplate source, JdbcTemplate target) {
+    private void refuseUsedTarget(
+            MigrationPlan plan,
+            MigrationRecord record,
+            LocalDateTime before,
+            JdbcTemplate source,
+            JdbcTemplate target) {
         if (plan.hasErrors() || options.mode() == MigrationOptions.Mode.VERIFY_ONLY) {
             return;
         }
         if (options.rawEvents() == RawEvents.Selection.OLDER) {
             RawEvents.refuseEventsOfTheTarget(
                     plan,
-                    options.rawEventsBefore(),
-                    "Give the date that the run with --raw-events recent printed",
+                    before,
+                    options.rawEventsBefore() == null
+                            ? "Look at those events first"
+                            : "Give the date that the first copy reported",
                     source,
                     target);
             return;
         }
+        // A dry run that deletes nothing may look at any target
+        if (record.mayBeInUse()
+                && !options.discardTargetChanges()
+                && (options.mode() == MigrationOptions.Mode.COPY || options.clearTarget())) {
+            plan.error(
+                    "The copy into this target has finished (table "
+                            + SchemaModel.RECORD_TABLE
+                            + "), and people may have used it since. Another copy would delete what"
+                            + " they changed. For the other raw events, use --raw-events older. To"
+                            + " copy everything again, "
+                            + NEW_TARGET
+                            + ". Only in a rehearsal, with nothing to keep in the target, use"
+                            + " --clear-target --discard-target-changes");
+            return;
+        }
         if (options.resume()) {
             String advice =
-                    "To copy the other raw events, use --raw-events older with the"
-                            + " --raw-events-before that the first run printed. If nobody has used"
-                            + " the target yet, "
+                    "To copy the other raw events, use --raw-events older. If nobody has used the"
+                            + " target yet, "
                             + NEW_TARGET
                             + (plan.table(RawEvents.TABLE) == null
                                     ? ". This run doesn't copy UP_RAW_EVENTS: if all it holds in"
@@ -334,6 +408,13 @@ public final class DbMigrate {
             RawEvents.refuseNewerTarget(plan, advice, source, target);
             if (!plan.hasErrors()) {
                 RawEvents.refuseEventsOfTheTarget(plan, null, advice, source, target);
+            }
+            if (!record.hasFirstCopy()) {
+                plan.warn(
+                        "The target has no record of an earlier copy ("
+                                + SchemaModel.RECORD_TABLE
+                                + "), so only its raw events and statistics can show that people"
+                                + " have used it. This run deletes what differs from the source");
             }
         } else if (options.clearTarget() && !options.discardTargetChanges()) {
             RawEvents.refuseNewerTarget(
@@ -352,7 +433,13 @@ public final class DbMigrate {
      * every large object reference resolves and no undeclared column holds OIDs.
      */
     private void checkWithDatabases(
-            MigrationPlan plan, RuleSet rules, JdbcTemplate s, JdbcTemplate t) {
+            MigrationPlan plan,
+            MigrationRecord record,
+            RuleSet rules,
+            JdbcTemplate s,
+            JdbcTemplate t) {
+        // Refused already, and no flag for full tables would help
+        boolean refused = options.rawEvents() != RawEvents.Selection.OLDER && record.mayBeInUse();
         Dialect sd = plan.source().dialect();
         Dialect td = plan.target().dialect();
         if (plan.source().vendor() == Vendor.POSTGRESQL) {
@@ -367,6 +454,7 @@ public final class DbMigrate {
                             + m.addedRows().size());
             m.targetRows(count(t, td.qualify(m.target().name()), m.targetFilter()));
             if (m.targetRows() > 0
+                    && !refused
                     && options.mode() == MigrationOptions.Mode.COPY
                     && !options.clearTarget()
                     && !options.resume()) {

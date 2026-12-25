@@ -104,6 +104,10 @@ public final class SchemaReader {
                         || partitions.contains(name)) {
                     continue;
                 }
+                if (SchemaModel.RECORD_TABLE.equalsIgnoreCase(name)) {
+                    model.recordTable(name); // also when a migrated database is the source
+                    continue;
+                }
                 tables.put(
                         Names.key(name),
                         new Table(rs.getString("TABLE_CAT"), rs.getString("TABLE_SCHEM"), name));

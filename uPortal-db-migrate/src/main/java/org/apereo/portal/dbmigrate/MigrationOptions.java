@@ -113,8 +113,8 @@ public final class MigrationOptions {
     }
 
     /**
-     * Where {@link RawEvents.Selection#OLDER} ends, in UTC: the date that the run with {@link
-     * RawEvents.Selection#RECENT} printed.
+     * Where {@link RawEvents.Selection#OLDER} ends, in UTC, for a target that has lost the record
+     * of the run with {@link RawEvents.Selection#RECENT}; null otherwise.
      */
     public LocalDateTime rawEventsBefore() {
         return rawEventsBefore;

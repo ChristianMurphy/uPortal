@@ -56,8 +56,10 @@ public final class DbMigrateCli {
                     "                          the portal still has to count; older: afterwards, only the",
                     "                          other raw events, while 6.0 may already run on the target",
                     "                          (default all)",
-                    "  --raw-events-before T   needed with older: where the recent ones start, as that",
-                    "                          run printed it (UTC, such as 2026-11-30T23:40:00)",
+                    "  --raw-events-before T   only for older, when the target has lost the table",
+                    "                          UP_DB_MIGRATE with the date where the recent ones start:",
+                    "                          that date, as the first copy reported it (UTC, such as",
+                    "                          2026-11-30T23:40:00)",
                     "  --rules FILE            extra mapping rules (repeatable; see RuleSet)",
                     "  --source-profile NAME   schema version of the source (default 5.17)",
                     "  --target-profile NAME   schema version of the target (default 6.0); a copy",
@@ -70,13 +72,14 @@ public final class DbMigrateCli {
                     "",
                     "How:",
                     "  --clear-target          delete the rows of the target tables first",
-                    "  --discard-target-changes  let --clear-target delete rows of a target that a portal",
-                    "                          has run on after the source, such as in a rehearsal",
+                    "  --discard-target-changes  let --clear-target delete rows of a target whose copy",
+                    "                          finished, or that a portal has run on after the source,",
+                    "                          such as in a rehearsal",
                     "  --resume                go on with a copy that stopped: keep the tables and parts",
                     "                          it finished, clear and copy the others, verify everything.",
                     "                          It deletes every row that differs from the source: once",
                     "                          6.0 has run on the target, use it only with",
-                    "                          --raw-events older --raw-events-before T",
+                    "                          --raw-events older",
                     "  --batch-size N          rows per INSERT batch and commit (default 1000)",
                     "  --fetch-size N          rows per read round trip (default: batch size)",
                     "  --threads N             tables, or parts of large tables, copied and verified in",
@@ -93,7 +96,10 @@ public final class DbMigrateCli {
                     "",
                     "A copy that stops part-way (status 1, or a killed process) leaves the chunks it",
                     "committed in the target and the ID generators unpositioned. Run it again with",
-                    "--resume, or with --clear-target to start over.");
+                    "--resume, or with --clear-target to start over.",
+                    "",
+                    "The tool keeps a small table of its own in the target, UP_DB_MIGRATE. With it, it",
+                    "refuses to copy over a target whose copy has finished. Don't delete it.");
 
     private DbMigrateCli() {}
 
@@ -259,10 +265,8 @@ public final class DbMigrateCli {
             throw new IllegalArgumentException(
                     "--raw-events older copies raw events only; it excludes --include");
         }
-        if ((o.rawEvents() == RawEvents.Selection.OLDER) != (o.rawEventsBefore() != null)) {
-            throw new IllegalArgumentException(
-                    "--raw-events older and --raw-events-before go together; the run with"
-                            + " --raw-events recent printed the date");
+        if (o.rawEvents() != RawEvents.Selection.OLDER && o.rawEventsBefore() != null) {
+            throw new IllegalArgumentException("--raw-events-before belongs to --raw-events older");
         }
         if (o.discardTargetChanges()
                 && (!o.clearTarget() || o.rawEvents() == RawEvents.Selection.OLDER)) {
