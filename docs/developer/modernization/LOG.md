@@ -2620,6 +2620,18 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 * **Checked:** MOD-I60 to MOD-I62 on Tomcat 11.0.30. All bundled portlets start and draw. The
   measurements are in `notes/tomcat-11.md`.
 
+### MOD-D73: three more indexes for a large campus
+
+* **Decision (project owner, 2026-12-25):** 6.0 adds an index on `UP_GROUP_MEMBERSHIP (MEMBER_KEY,
+  MEMBER_SERVICE, MEMBER_IS_GROUP)`, on `UP_PERSON_ATTR (USER_DIR_ID)` and on `UP_LAYOUT_STRUCT (USER_ID)`.
+  Other changes of the schema still need a decision of their own.
+* **Why:** with 50,000 accounts and 200,000 memberships, the groups of a person, the attributes of a local
+  account and the layout nodes of a user were each read without an index.
+* **Limit:** the portal doesn't change the schema of an existing database. UPGRADING has the three
+  statements. On SQL Server the index on the memberships helps fully once the text columns are `nvarchar`
+  (MOD-D44).
+* **Checked:** on PostgreSQL 18, MySQL 9.7, MariaDB 12.3, SQL Server 2025, Oracle 23.26 and HSQLDB 2.7.4.
+
 ## Issues
 
 | ID | Area | Issue | Impact / plan |
@@ -3343,6 +3355,20 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I817 | Test | The G-index job did not report that every fourth sign-in of its workload failed. | **Fixed** in landing 47: the limit holds for each step of a visit. |
 | MOD-I818 | Persistence | A cached collection could keep an element that another request had just removed. After a portlet parameter was deleted, the list of all portlets failed until the cache entry expired, up to 6 hours later. The full browser suite showed it once. | **Fixed** in landing 47: the 18 cached collections with `NONSTRICT_READ_WRITE` use `READ_WRITE`, and `CachedCollectionRaceTest` runs the race for each cached collection. See `notes/cache-races.md` for the cases that are left. |
 | MOD-I819 | Persistence | A portal cookie with portlet cookies could be read from the cache only, so the cookies of portlets were lost for a returning browser after a restart. | **Fixed** in landing 47: a new portal cookie starts with version 0. |
+| MOD-I820 | PAGS | The group "Desktop Device Access" of uPortal-start had the phones and not the desktop browsers, because two classes each turned the answer around. | **Fixed** in landing 48, in 6.0 only. UPGRADING says how a site finds where it uses the group. |
+| MOD-I821 | Groups | Guests share one member object. When their groups weren't in the cache, each request waited for the one before it and then asked every source again. While a directory accepted connections but didn't answer, the last of 50 guests waited 160 s for the front page. | **Fixed** in landing 48: a request that waited takes the answer from the cache. The last of 50 guests waits 8 s. |
+| MOD-I822 | Import and export | The import of a user kept the attributes that the file didn't have, so the import of an export didn't restore the account. | **Fixed** in landing 48: the import replaces all attributes of the user. |
+| MOD-I823 | Groups | To find the PAGS groups of a person, the store read all definitions and then each of them once more by its name. | **Fixed** in landing 48. |
+| MOD-I824 | Persistence | Hibernate loaded 4 entities or collections at a time. A people search with about 1,250 hits ran 1,880 statements. | **Fixed** in landing 48: 16 at a time, 473 statements. |
+| MOD-I825 | Permissions | With groups nested deep, the permission editor listed the members of a group once for each place of the group. One person below 20 levels made 786,432 rows. | **Fixed** in landing 48: only the first place lists the members, 192 rows. `/api/permissionAssignmentMap` and `/api/updatePermission` have a new field `membersAbove`. |
+| MOD-I826 | Groups | With `personGroupsFrom=members` and a `personFilter`, every sign-in waited for the time limit of SmartLDAP's search for the person while the directory hung. | **Fixed** in landing 48: the search pauses for 10 s for people found in the last 24 hours, and they keep their groups. `ldap.smartLdap.personFailurePauseSeconds` sets the time. |
+| MOD-I827 | Persistence | The groups of a member, the attributes of a local account and the layout nodes of a user were read without an index. | **Fixed** in landing 48 (MOD-D73). |
+| MOD-I828 | Permissions | Each permission check ran in a read-only transaction, and its commit visited every entity that the request had loaded. A list of 1,693 portlets spent most of its first call in these commits. | **Fixed** in landing 48: the check runs without a transaction. |
+| MOD-I829 | Groups and permissions | A group page read the name of each member with four statements or more, and the two lists of permissions read each target and each holder alone: 40,009, 19,556 and 45,055 statements for 10,000 rows. | **Fixed** in landing 48: the lists say what they are about to ask for, and the database sources read 500 together. The holders still need one statement each, 10,249 in all. |
+| MOD-I830 | Layout | The cache region for layout nodes was smaller than the one for their attributes, so a cached query for a user's preferences read nodes one at a time. | **Fixed** in landing 48. |
+| MOD-I831 | Groups | The group store kept the groups of a person for a while, and a sign-in didn't clear them, so a change in the database could show only later. | **Fixed** in landing 48. |
+| MOD-I832 | Groups | With 21,500 groups, the first page of a student took about 20 s, because the portal read all groups below each audience. | **Fixed** in landing 48: it reads the groups above the person, and the page takes less than 2 s. UPGRADING lists the answers that change for groups from Grouper, from files and in a database that ignores case. |
+| MOD-I833 | Tenants | Adding a tenant failed with the data of uPortal-start. The files for a new tenant asked for a group and portlets that the data doesn't have, and CI never added a tenant. | **Fixed** in landing 48: the files need only `data/base`, and a test checks the names. CI now adds a tenant. |
 
 ## Open questions
 
