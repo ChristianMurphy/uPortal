@@ -82,6 +82,86 @@ longer only at their own next sign-in. Before, such a session could save its old
 layout back, which undid a reset or removed the other session's change. A change made in a
 session that still shows the older layout still replaces the saved one.
 
+### Plan the copy of a large database
+
+The portal is off while its database is copied. A copy with every event of a large campus takes
+hours, and nearly all of that is the raw portal events (`UP_RAW_EVENTS`). The 6.0 portal can start
+without the older ones, so copy them afterwards.
+
+How many raw events you have depends on `PortalEventPurgerImpl.purgeDelay`. With the default,
+`PT1H`, the portal deletes an event about an hour after it has counted it, and one copy of
+everything is enough. Check with `SELECT COUNT(*) FROM UP_RAW_EVENTS`.
+
+Expect about these times. They were measured with four threads on a machine with four cores that ran
+both databases and the tool, so yours will differ. "Everything else" is 16.9 million rows, for
+100,000 people and two years of statistics.
+
+| Copy from PostgreSQL 16 | Into PostgreSQL 18 | Into MariaDB 12.3 |
+| --- | --- | --- |
+| Everything else: copy and check | 8 minutes | 4 minutes |
+| 4 million raw events: copy and check | 4 to 5 minutes | 2 to 3 minutes |
+| 155 million raw events (30 days, calculated) | 3 hours or more | 1.5 hours or more |
+
+`dataInit` took about two minutes and the first start of the portal under one. Most of the
+"everything else" time goes to the statistics tables, `UP_PORTLET_EXEC_AGGR` and
+`UP_SEARCH_REQ_AGGR`, and grows with the years you keep.
+
+**A few weeks before**
+
+1. Create the target database, deploy 6.0 for it, run `dataInit`, and start and stop the portal
+   once. The portlets create their tables on the first start. None of this touches the 5.17 portal.
+2. On a PostgreSQL source with many raw events, let the tool sign in as the owner of the 5.17
+   database. A read-only account needs a `GRANT` on each large object, one per raw event, which
+   takes about 45 seconds for a million.
+3. Practice on a restored backup of the 5.17 database, on the servers you will use. Run both
+   copies below, sign in to the copied portal, and note how long each step took. Raise `--threads`
+   up to the number of cores of the busier database server, as long as the copy gets faster.
+4. Keep the options that worked. `./gradlew dbMigrate -PdbMigrateDryRun` checks the plan and
+   counts the rows without writing anything.
+
+**On the day**
+
+1. Stop the 5.17 portal on every server, and leave it off. The copy reads the source several
+   times, and the second copy relies on nothing having changed.
+2. Copy everything except the older raw events, and check it:
+
+   ```sh
+   ./gradlew dbMigrate -PsourceDbVendor=postgres-16 -PtargetDbVendor=postgres-18 \
+       -PdbMigrateClearTarget -PdbMigrateSourceZone=America/New_York \
+       -PdbMigrateArgs='--raw-events recent --threads 8'
+   ```
+
+   The recent events are the ones that the 5.17 portal had not yet counted for its statistics. The
+   6.0 portal counts them after it starts.
+3. When it reports `SUCCESS`, start 6.0 on the target. The portal is available again.
+4. Copy the older raw events while 6.0 runs:
+
+   ```sh
+   ./gradlew dbMigrate -PsourceDbVendor=postgres-16 -PtargetDbVendor=postgres-18 \
+       -PdbMigrateSourceZone=America/New_York -PdbMigrateArgs='--raw-events older'
+   ```
+
+   The portal doesn't read these events. Only your own reports on `UP_RAW_EVENTS` miss them until
+   this copy is done. It leaves out the events that 6.0 will delete within a day of its last
+   purge, so keep the `purgeDelay` of your 5.17 portal until it has finished. Otherwise 6.0 deletes
+   events during the copy, and the check reports them as missing. Skip this step if you don't
+   need the events.
+
+**If a copy stops**
+
+A copy that lost a database, or whose process was killed, never reports `SUCCESS`. Run the same
+command again with `--resume` in `-PdbMigrateArgs` and without `-PdbMigrateClearTarget`. It keeps
+the tables that are complete and the finished parts of large tables, copies the rest, and then
+checks every row. To start over, create an empty target again. `-PdbMigrateClearTarget` does it
+too, but PostgreSQL takes about two minutes to delete the large objects of a million raw events.
+
+**Going back**
+
+The copy only reads the 5.17 database. To go back, stop 6.0 and start the 5.17 portal on its old
+database again. What people changed in 6.0 is only in the new database. To try again after
+that, start with an empty target, because the 5.17 database has changed. Keep the 5.17 database
+until the second copy has finished and you're sure you won't go back.
+
 ## uPortal classes moved out of Spring's packages
 
 A few uPortal classes used to live in Spring Framework's own packages. They now live under

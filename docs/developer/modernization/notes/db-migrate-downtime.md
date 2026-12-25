@@ -1,0 +1,90 @@
+# Shorter downtime for the copy migration
+
+Branch `perf/db-migrate-parts` in uPortal and uPortal-start. A site copies its 5.17 database into a
+new 6.0 one while the portal is off. This note has the measurement for a large campus, what was
+built from it, and what was dropped.
+
+## How it was measured
+
+One machine with 4 cores and 15 GB ran PostgreSQL 16 (source), the target and the tool, so CPU was
+the limit and there was no network in between. The servers had 2 GB of buffers and kept their default
+durability. The data comes from `tests/db/gindex/generate.py` in uPortal-start at scale 1, with 100,000
+people and 2 years of statistics, with one change. The raw events each have a large object of their own, as
+5.17 stores them. The generator lets counted events share one per type. `UP_UNIQUE_STR` and its
+segments aren't generated.
+
+Seconds, with `--threads 4` and a 512 MB heap. Every run ended with all tables verified.
+
+| Data | Target | Copy, one step per table | Copy in parts | Verify, one step per table | Verify in parts |
+| --- | --- | ---: | ---: | ---: | ---: |
+| All but raw events, 16.87M rows | PostgreSQL 18 | 887 | 395 | 98 | 64 |
+| All but raw events, 16.87M rows | MariaDB 12.3 | 290 | 163 | 87 | 74 |
+| 1M raw events | PostgreSQL 18 | 122 | | 39 | |
+| 4M raw events | PostgreSQL 18 | 553 | 150 | 163 | 108 |
+| 1M raw events | MariaDB 12.3 | 63 | | 38 | |
+| 4M raw events | MariaDB 12.3 | 279 | 84 | 161 | 55 |
+
+The tool's heap never passed 302 MiB. Before the copy, `dataInit` took 98 s on PostgreSQL and 117 s on
+MariaDB, and the first start of the portal 43 s and 46 s.
+
+Calculated from the 4M rate, 155M raw events take 5.9 hours to copy into PostgreSQL 18 with one step
+per table and 1.6 hours in parts, plus 1.8 and 1.2 hours to verify. These are lower bounds. Four
+times the events took 4.5 times as long, and the indexes of 155M rows may not fit in memory, which
+this machine couldn't show.
+
+## Time per step
+
+* `UP_PORTLET_EXEC_AGGR` took 830 of the 887 seconds on one connection.
+* For 1M raw events into PostgreSQL the tool waited 72 s for the target and 39 s for the source, which
+  reads one large object per row. The tool's own work was the other 10 %.
+* On PostgreSQL, foreign key checks took about 60 % of the time of the two largest statistics tables
+  (300,000 rows of each: 64 s, and 25 s without the foreign keys). On MariaDB they took 11 %.
+* Of the server's time to insert raw events, 76 % went to large objects, 19 % to the six secondary
+  indexes and 5 % to the table.
+
+## What was dropped
+
+* **Foreign key checks off during the load.** PostgreSQL allows it only to a superuser, or it takes
+  DDL. Parts gain as much.
+* **Multi-row INSERT rewriting** in the PostgreSQL driver gained 12 %.
+* **Dropping and creating the indexes** changes the schema for the time of the copy.
+* **Raw events before the shutdown.** Events arrive, the purge deletes some and the aggregator changes
+  their flags while the 5.17 portal runs. The old rows would have to be compared again during the
+  downtime. After the shutdown the source doesn't change any more.
+
+## Rehearsal of the whole path
+
+The campus with 4M raw events, from PostgreSQL 16 to 18:
+
+1. `--raw-events recent`, killed with SIGKILL after 150 s, had left 5.77M rows in the target.
+2. The same with `--resume` kept 5.37M of them, cleared 402,000 rows of unfinished parts and ended with
+   every row verified after 442 s. It copied the 7,027 raw events that weren't counted yet.
+3. The 6.0 portal started on the target, and `student` and `admin` signed in.
+4. `--raw-events older` copied 3,992,973 events in 180 s and verified them in 131 s while the portal
+   ran. Sign-ins took 1.1 to 1.5 s meanwhile. The portal counted the recent events and purged up
+   to 25 November (`purgeDelay=P30D`) in that time.
+
+142 of the recent events ended with `ERROR_AGGR`. They have the same bytes on both sides. The generator
+writes a field `responseStatus` into `PortletResourceExecutionEvent`, and that class doesn't have it.
+
+## Limits
+
+* A table is split only by a primary key of one integer column. All large 5.17 tables have one.
+* When one key lies far away from the others, the rest can end up in few parts. The copy is still
+  complete, and slower.
+* `--raw-events older` skips a day of events after the last purge on the target. A portal whose
+  `purgeDelay` is shorter than on 5.17 purges faster than that, and then the check fails although
+  nothing is wrong.
+* SQL Server and Oracle weren't measured.
+
+## Proposed LOG rows
+
+The coordinator gives the numbers.
+
+| Area | Row |
+| --- | --- |
+| Data upgrade | The copy tool copied each table on one connection. A large campus waited 830 s of an 887 s copy for `UP_PORTLET_EXEC_AGGR`. **Fixed** (`perf(db-migrate)`): tables above 250,000 rows are copied and verified in key ranges. 395 s on 4 cores (`notes/db-migrate-downtime.md`) |
+| Data upgrade | `--clear-target` failed on a PostgreSQL target that held a copy of many raw events ("out of shared memory"), because it unlinked every large object in one transaction. It is also what the tool advised after a failed copy. **Fixed** (`fix(db-migrate)`). `CopyFaultIT` fails before the fix |
+| Data upgrade | `--clear-target` deleted `UP_PERSON_DIR` at 9.8 ms per row on PostgreSQL, because `UP_PERSON_ATTR` has no index on its foreign key. **Fixed** (`perf(db-migrate)`): one TRUNCATE. The missing index is still there for the portal's own deletes |
+| Data upgrade | A failed copy had to start over. **Built** (`feat(db-migrate)`): `--resume` |
+| Data upgrade | Raw events kept the portal off for hours although 6.0 doesn't read the old ones. **Built** (`feat(db-migrate)`): `--raw-events recent`, then `older` while 6.0 runs |
