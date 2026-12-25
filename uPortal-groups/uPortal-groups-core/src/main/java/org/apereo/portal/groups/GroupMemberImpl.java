@@ -18,6 +18,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
@@ -47,6 +49,9 @@ public abstract class GroupMemberImpl implements IGroupMember {
      * that underlies the <code>IGroupMember</code>.
      */
     private EntityIdentifier underlyingEntityIdentifier;
+
+    private static final long WARNING_PAUSE_NANOS = TimeUnit.MINUTES.toNanos(5);
+    private static final AtomicReference<Long> LAST_WARNING = new AtomicReference<>();
 
     private final SourceAwareCache parentGroupsCache;
     private final Logger logger = LoggerFactory.getLogger(getClass());
@@ -163,10 +168,45 @@ public abstract class GroupMemberImpl implements IGroupMember {
     /**
      * Answers if this <code>IGroupMember</code> is, recursively, a member of <code>IGroupMember
      * </code> gm.
+     *
+     * <p>Asks from the member upwards. A member has a few dozen containing groups, but a group near
+     * the top can have thousands of groups below it, more than the caches hold. When a source can't
+     * give the groups above a member, the portal looks down from the group as before.
      */
     @Override
     public boolean isDeepMemberOf(IEntityGroup group) throws GroupsException {
-        return isMemberOf(group) ? true : group.deepContains(this);
+        if (isMemberOf(group)) {
+            return true;
+        }
+        try {
+            for (IEntityGroup ancestor : getAncestorGroups()) {
+                if (ancestor.getKey().equals(group.getKey())) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (RuntimeException e) {
+            // Not only GroupsException, because the sources throw others too
+            warnThatLookingUpFailed(group, e);
+        }
+        return group.deepContains(this);
+    }
+
+    /** At most once in five minutes, because every page can ask. */
+    private void warnThatLookingUpFailed(IEntityGroup group, RuntimeException e) {
+        final long now = System.nanoTime();
+        final Long last = LAST_WARNING.get();
+        if ((last == null || now - last > WARNING_PAUSE_NANOS)
+                && LAST_WARNING.compareAndSet(last, now)) {
+            logger.warn(
+                    "A source can't give the groups above '{}', so the portal looks down from the"
+                            + " group '{}' as before. This is logged once in five minutes, also if it"
+                            + " happens for others: {}",
+                    getKey(),
+                    group.getKey(),
+                    e.getClass().getName());
+        }
+        logger.debug("A source can't give the groups above '{}'", getKey(), e);
     }
 
     /**

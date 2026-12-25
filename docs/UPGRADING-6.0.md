@@ -3785,3 +3785,35 @@ and the first page during an outage waits that long: about 93 seconds in our tes
 In the files of fragments and portlets, write the full name of a Grouper group with its folders, such as
 `test:lab`, not its display name. The portal looks people up by their subject identifier, so the login name must
 be one.
+
+These places now read the groups of the person from Grouper:
+
+- the audiences of fragments
+- the roles of portlets
+- the skins for groups
+- the groups in the Google Analytics settings
+- the role of the background preference for mobile devices
+
+Before, they also looked through the members of the group, where Grouper gives the name of each subject
+instead of the login name. The portal still looks through the members of a group to tell who is a portal
+administrator, and in the group functions of the XSLT files. In the places of the list, some answers change:
+
+- A person now belongs to a local group that contains one of their Grouper groups. Before, that worked only where
+  the subject's name was the login name. These people may now see tabs meant for the local group. Before you
+  upgrade, look at your local groups that contain a Grouper group, and at the fragments with such a group as
+  their audience.
+- A person no longer belongs to a group only because their login name is the name of a subject in it. If your
+  login names are subject names but not subject identifiers, add them as identifiers in the subject source.
+- With `uportal.stem`, groups outside that folder no longer count, even if a local group contains them.
+- After you rename a group in Grouper, replace the old name in the local groups that contain it.
+- A person is missing from a Grouper group for as long as Grouper is away. uPortal 5 could still find them for
+  a while in a stored list of the group's members. The portal keeps the saved layouts of these people during
+  the outage. The portal chooses a skin for groups once for each session. After a sign-in during the outage,
+  the default skin stays until the next sign-in.
+
+The same places change for groups in files. There, a person listed only in a file that the portal skips, such as
+`staff.txt` or `staff~`, no longer belongs to the group of its folder.
+
+They change for groups in the database too, if the database ignores case. MariaDB, MySQL and SQL Server usually
+do. A person who is listed in a local group with another spelling, such as `JDoe` for `jdoe`, was already
+in that group. Now they also belong to the groups above it.
