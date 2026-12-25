@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.apache.commons.lang.StringUtils;
 import org.apereo.portal.groups.CompositeEntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
@@ -115,9 +116,11 @@ public class PermissionAssignments {
                 }
             }
 
+            final List<UniquePermission> assignments = new ArrayList<>(directAssignments);
+            assignments.addAll(inheritedAssignments);
             int withoutHolder = 0;
-            for (Set<UniquePermission> assignments :
-                    List.of(directAssignments, inheritedAssignments)) {
+            // Each check and each name reads the holder and its groups
+            try (ReadAhead ahead = ReadAhead.of(getHolderKeys(assignments))) {
                 for (UniquePermission permission : assignments) {
                     JsonEntityBean holder =
                             groupListHelper.getEntityForPrincipal(permission.getIdentifier());
@@ -213,6 +216,20 @@ public class PermissionAssignments {
             if (target != null) {
                 keys.add(new CompositeEntityIdentifier(target, IEntityGroup.class).getLocalKey());
             }
+        }
+        return new ArrayList<>(keys);
+    }
+
+    /**
+     * The keys of the holders, such as {@code sam} for {@code 2.sam}. For a group it is the key in
+     * its group service, and a person's key can have a dot too, so this gives both.
+     */
+    private static List<String> getHolderKeys(List<UniquePermission> assignments) {
+        final Set<String> keys = new LinkedHashSet<>();
+        for (UniquePermission permission : assignments) {
+            final String key = StringUtils.substringAfter(permission.getIdentifier(), ".");
+            keys.add(key);
+            keys.add(new CompositeEntityIdentifier(key, IEntityGroup.class).getLocalKey());
         }
         return new ArrayList<>(keys);
     }

@@ -159,4 +159,22 @@ public class PermissionAssignmentsTest {
         assertEquals(List.of(true, true, true), covered);
         assertFalse(ReadAhead.covers("5"));
     }
+
+    /** Their names, attributes and groups are then read together. */
+    @Test
+    public void saysWhichHoldersItIsGoingToAskFor() {
+        final IPermission[] stored = {
+            permission("VIEW_GROUP", "12.local.14", "local.1"),
+            permission("VIEW_GROUP", "2.zo.lee", "local.1")
+        };
+        when(permissionStore.select(null, null, null, "local.1", null)).thenReturn(stored);
+        final List<Boolean> covered = new ArrayList<>();
+        when(staff.hasPermission("UP_GROUPS", "VIEW_GROUP", "local.1"))
+                .thenAnswer(
+                        call -> covered.add(ReadAhead.covers("14") && ReadAhead.covers("zo.lee")));
+
+        assertEquals(1, assignments.getAssignmentsOnTarget(TARGET, false).size());
+        assertEquals(List.of(true), covered);
+        assertFalse(ReadAhead.covers("14"));
+    }
 }
