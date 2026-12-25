@@ -645,6 +645,20 @@ public class SmartLdapGroupStoreTest {
     }
 
     @Test
+    public void theGroupsAfterALargeGroupAreRead() throws Exception {
+        final SmartLdapGroupStore store =
+                store(group("a", key("x"), key("y"), key("z")), group("x"), group("y"), group("z"));
+        onlyPagesOf(2);
+        rangesOf(1);
+        store.setPageSize(1);
+
+        build(store);
+
+        assertEquals(
+                new HashSet<>(Arrays.asList(key("x"), key("y"), key("z"))), memberKeys(store, "a"));
+    }
+
+    @Test
     public void aRangeWithoutItsRestIsAnError() throws Exception {
         final SmartLdapGroupStore store =
                 store(group("big", key("a"), key("b"), key("c")), group("c"));

@@ -92,10 +92,13 @@ final class SmartLdapSearch {
         final DirContext pooledOrNot = contextSource.getReadOnlyContext();
         final DirContext context = unwrap(pooledOrNot);
         try {
-            if (pageSize <= 0 || !(context instanceof LdapContext)) {
-                return readPage(context, baseDn, filter, mapper);
-            }
-            return readPages((LdapContext) context, baseDn, filter, mapper);
+            // All pages first: another request in between takes the place of the answer that says
+            // where the next page starts, and the groups after it would be missing
+            final List<SearchResult> entries =
+                    pageSize <= 0 || !(context instanceof LdapContext)
+                            ? readPage(context, baseDn, filter)
+                            : readPages((LdapContext) context, baseDn, filter);
+            return map(context, entries, mapper);
         } catch (SizeLimitExceededException e) {
             throw new IllegalStateException(
                     "The directory stopped at its size limit after "
@@ -178,14 +181,13 @@ final class SmartLdapSearch {
                 : context;
     }
 
-    private List<Object> readPages(
-            LdapContext context, String baseDn, String filter, EntryMapper mapper)
+    private List<SearchResult> readPages(LdapContext context, String baseDn, String filter)
             throws NamingException, IOException {
         final Control[] before = context.getRequestControls();
         // The next user of a pooled connection must not get pages. As a resource, this doesn't hide
         // the error of a search if it fails too.
         try (Cleanup ignored = () -> context.setRequestControls(before)) {
-            final List<Object> result = new ArrayList<>();
+            final List<SearchResult> result = new ArrayList<>();
             byte[] cookie = null;
             do {
                 // Not critical: a directory that has no pages answers all at once
@@ -193,7 +195,7 @@ final class SmartLdapSearch {
                         ArrayUtils.add(
                                 before == null ? new Control[0] : before,
                                 new PagedResultsControl(pageSize, cookie, Control.NONCRITICAL)));
-                result.addAll(readPage(context, baseDn, filter, mapper));
+                result.addAll(readPage(context, baseDn, filter));
                 cookie = nextPage(context.getResponseControls());
             } while (cookie != null);
             return result;
@@ -212,8 +214,7 @@ final class SmartLdapSearch {
         return null;
     }
 
-    private List<Object> readPage(
-            DirContext context, String baseDn, String filter, EntryMapper mapper)
+    private List<SearchResult> readPage(DirContext context, String baseDn, String filter)
             throws NamingException {
         final SearchControls controls = new SearchControls();
         controls.setSearchScope(SearchControls.SUBTREE_SCOPE);
@@ -226,6 +227,12 @@ final class SmartLdapSearch {
             }
         }
 
+        return entries;
+    }
+
+    private static List<Object> map(
+            DirContext context, List<SearchResult> entries, EntryMapper mapper)
+            throws NamingException {
         final LdapName base = new LdapName(context.getNameInNamespace());
         final List<Object> result = new ArrayList<>(entries.size());
         for (final SearchResult entry : entries) {
