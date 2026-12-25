@@ -3632,3 +3632,7 @@ is no pause.
 Also set `grouperClient.webService.httpSocketTimeoutMillis` to `10000` in that file. Its default is 90 seconds,
 and the first page during an outage waits that long: about 93 seconds in our test, and about 14 seconds with
 `10000`.
+
+In the files of fragments and portlets, write the full name of a Grouper group with its folders, such as
+`test:lab`, not its display name. The portal looks people up by their subject identifier, so the login name must
+be one.
