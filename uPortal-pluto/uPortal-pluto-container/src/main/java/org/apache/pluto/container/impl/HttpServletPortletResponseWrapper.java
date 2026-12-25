@@ -23,6 +23,7 @@ package org.apache.pluto.container.impl;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.PrintWriter;
+import java.nio.charset.Charset;
 import java.util.Locale;
 
 import jakarta.servlet.ServletOutputStream;
@@ -147,6 +148,26 @@ public class HttpServletPortletResponseWrapper extends HttpServletResponseWrappe
         {
             ((ActionResponse)portletResponse).sendRedirect(location);
         }
+    }
+
+    // An ActionResponse takes neither the status nor whether to clear the buffer
+
+    @Override
+    public void sendRedirect(String location, int sc) throws IOException
+    {
+        sendRedirect(location);
+    }
+
+    @Override
+    public void sendRedirect(String location, boolean clearBuffer) throws IOException
+    {
+        sendRedirect(location);
+    }
+
+    @Override
+    public void sendRedirect(String location, int sc, boolean clearBuffer) throws IOException
+    {
+        sendRedirect(location);
     }
 
     @Override
@@ -301,6 +322,12 @@ public class HttpServletPortletResponseWrapper extends HttpServletResponseWrappe
         {
             ((ResourceResponse)portletResponse).setCharacterEncoding(charset);
         }
+    }
+
+    @Override
+    public void setCharacterEncoding(Charset encoding)
+    {
+        setCharacterEncoding(encoding != null ? encoding.name() : null);
     }
 
     @Override

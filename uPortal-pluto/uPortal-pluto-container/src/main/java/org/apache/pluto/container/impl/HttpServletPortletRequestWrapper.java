@@ -19,6 +19,7 @@ package org.apache.pluto.container.impl;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
 import java.security.Principal;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -1354,6 +1355,19 @@ public class HttpServletPortletRequestWrapper extends HttpServletRequestWrapper
             clientDataRequest.setCharacterEncoding(enc);
         }
     }    
+
+    @Override
+    public void setCharacterEncoding(Charset encoding)
+    {
+        try
+        {
+            setCharacterEncoding(encoding.name());
+        }
+        catch (UnsupportedEncodingException e)
+        {
+            throw new IllegalStateException(e); // Java has the charset
+        }
+    }
     
     @Override
     public int getContentLength()

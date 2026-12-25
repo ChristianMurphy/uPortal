@@ -21,6 +21,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.charset.Charset;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -104,6 +105,24 @@ public class GuardingHttpServletResponse extends HttpServletResponseWrapper {
     public void sendRedirect(String location) throws IOException {
         this.checkState();
         super.sendRedirect(location);
+    }
+
+    @Override
+    public void sendRedirect(String location, int sc) throws IOException {
+        this.checkState();
+        super.sendRedirect(location, sc);
+    }
+
+    @Override
+    public void sendRedirect(String location, boolean clearBuffer) throws IOException {
+        this.checkState();
+        super.sendRedirect(location, clearBuffer);
+    }
+
+    @Override
+    public void sendRedirect(String location, int sc, boolean clearBuffer) throws IOException {
+        this.checkState();
+        super.sendRedirect(location, sc, clearBuffer);
     }
 
     /* (non-Javadoc)
@@ -194,6 +213,12 @@ public class GuardingHttpServletResponse extends HttpServletResponseWrapper {
     public void setCharacterEncoding(String charset) {
         this.checkState();
         super.setCharacterEncoding(charset);
+    }
+
+    @Override
+    public void setCharacterEncoding(Charset encoding) {
+        this.checkState();
+        super.setCharacterEncoding(encoding);
     }
 
     /* (non-Javadoc)

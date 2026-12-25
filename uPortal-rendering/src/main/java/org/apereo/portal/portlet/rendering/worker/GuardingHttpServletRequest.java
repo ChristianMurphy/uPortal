@@ -24,6 +24,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
 import java.security.Principal;
 import java.util.Enumeration;
 import java.util.Locale;
@@ -317,6 +318,12 @@ public class GuardingHttpServletRequest extends HttpServletRequestWrapper {
     public void setCharacterEncoding(String enc) throws UnsupportedEncodingException {
         this.checkState();
         super.setCharacterEncoding(enc);
+    }
+
+    @Override
+    public void setCharacterEncoding(Charset encoding) {
+        this.checkState();
+        super.setCharacterEncoding(encoding);
     }
 
     /* (non-Javadoc)
