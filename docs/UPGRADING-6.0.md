@@ -3734,6 +3734,11 @@ SmartLDAP can also find a person's groups by the members that each group lists. 
   in during an outage within those 24 hours gets the groups of the previous one. Each
   portal server remembers 10,000 people, and forgets those first who haven't been looked up for the longest time.
 
+  Somebody who was removed from a group shortly before the outage can keep that group too, if the portal hasn't read
+  the groups since. It reads them every 900 seconds (`ldap.smartLdap.groupsTreeRefreshIntervalSeconds`). They then
+  keep it until the directory is back, or until 24 hours after the last search that found them. When the directory is back, they lose it after the portal has read the
+  groups again and its caches have expired.
+
   To change the 10 seconds, set `ldap.smartLdap.personFailurePauseSeconds`. With `0`, every search waits, and nobody
   keeps groups this way.
 * With `posixGroup`, the members are user names. Set `ldap.smartLdap.membershipAttributeName=memberUid`.
