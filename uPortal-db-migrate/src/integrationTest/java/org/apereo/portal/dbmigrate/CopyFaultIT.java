@@ -720,20 +720,50 @@ public class CopyFaultIT {
 
     @Test
     public void olderRawEventsArriveBesideTheOnesOfARunningPortal() throws Exception {
+        rawEventsInTwoRuns(LocalDateTime.of(2026, 10, 10, 12, 0));
+    }
+
+    /** 02:15 doesn't exist that day in New York, the zone these tests run in; in UTC it does. */
+    @Test
+    public void rawEventsAreSplitInsideADaylightSavingGapOfTheJvmsZone() throws Exception {
+        rawEventsInTwoRuns(LocalDateTime.of(2026, 3, 8, 2, 15));
+    }
+
+    /**
+     * Events 1001 to 1030 follow {@code base} by a second each, and the aggregator has counted up
+     * to 21.4 s. Around that second there are more, since not every target keeps the fraction.
+     */
+    private void rawEventsInTwoRuns(LocalDateTime base) throws Exception {
+        String before = base.plusSeconds(21).toString();
         try (TestDatabase s = source();
                 TestDatabase t = target()) {
             aggregatorStatus(s, Vendor.HSQLDB);
             aggregatorStatus(t, vendor());
+            String sql = "TIMESTAMP '" + base.toString().replace('T', ' ') + ":";
             s.execute(
-                    "INSERT INTO UP_EVENT_AGGR_STATUS VALUES"
-                            + " (1, TIMESTAMP '2026-10-10 12:00:21.4', 'AGGREGATION')");
+                    "UPDATE UP_RAW_EVENTS SET \"TIMESTAMP\" ="
+                            + " DATEADD('second', EVENT_ID - 1000, "
+                            + sql
+                            + "00')",
+                    "INSERT INTO UP_EVENT_AGGR_STATUS VALUES (1, " + sql + "21.4', 'AGGREGATION')");
+            String[] more = {"20.9", "21.0", "21.3", "21.9"};
+            for (int i = 0; i < more.length; i++) {
+                s.execute(
+                        "INSERT INTO UP_RAW_EVENTS (EVENT_ID, EVENT_DATA, \"TIMESTAMP\") VALUES ("
+                                + (2001 + i)
+                                + ", '{}', "
+                                + sql
+                                + more[i]
+                                + "')");
+            }
             ToolRun recent = ToolRun.run(s, t, rules(), "--raw-events", "recent");
             assertEquals(recent.toString(), DbMigrate.OK, recent.status);
-            assertEquals(10, count(t, "UP_RAW_EVENTS"));
+            assertTrue(recent.output, recent.output.contains("--raw-events-before " + before));
+            assertEquals(13, count(t, "UP_RAW_EVENTS"));
+            assertEquals(0, t.scalar("SELECT COUNT(*) FROM UP_RAW_EVENTS WHERE EVENT_ID = 2001"));
 
             // The portal on the target writes an event; then the older ones start over from
-            // nothing,
-            // which must not touch it
+            // nothing, which must not touch it
             try (Connection c = t.connect();
                     PreparedStatement ps =
                             c.prepareStatement(
@@ -746,7 +776,7 @@ public class CopyFaultIT {
                                                     ? "CAST(lo_from_bytea(0, 'x') AS text)"
                                                     : "'x'")
                                             + ", ?)")) {
-                ps.setObject(1, LocalDateTime.of(2026, 10, 11, 8, 0));
+                ps.setObject(1, base.plusDays(1));
                 ps.executeUpdate();
             }
             for (String[] options :
@@ -759,14 +789,44 @@ public class CopyFaultIT {
                                 "--raw-events",
                                 "older",
                                 "--raw-events-before",
-                                "2026-10-10T12:00:21",
+                                before,
                                 "--part-rows",
                                 "6",
                                 options[0]);
                 assertEquals(older.toString(), DbMigrate.OK, older.status);
-                assertEquals(31, count(t, "UP_RAW_EVENTS"));
+                assertEquals(35, count(t, "UP_RAW_EVENTS"));
             }
             assertEquals(1, t.scalar("SELECT COUNT(*) FROM UP_RAW_EVENTS WHERE EVENT_ID = 9001"));
+        }
+    }
+
+    @Test
+    public void partsOfATableWithAnIdentityKeyAreCopiedAtTheSameTime() throws Exception {
+        Assume.assumeTrue("IDENTITY_INSERT is SQL Server's", kind == Kind.SQLSERVER);
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            s.execute(
+                    "CREATE TABLE UP_NUMBERED (ID BIGINT PRIMARY KEY, NAME VARCHAR(20))",
+                    "INSERT INTO UP_NUMBERED SELECT ID, 'row' FROM UNNEST(SEQUENCE_ARRAY(1, 5000,"
+                            + " 1)) AS N(ID)");
+            t.execute(
+                    "CREATE TABLE UP_NUMBERED (ID BIGINT IDENTITY(1,1) PRIMARY KEY,"
+                            + " NAME VARCHAR(20))");
+            ToolRun run =
+                    ToolRun.run(
+                            s,
+                            t,
+                            rules(),
+                            "--part-rows",
+                            "250",
+                            "--batch-size",
+                            "10",
+                            "--threads",
+                            "4");
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertEquals(20, run.table("UP_NUMBERED").parts);
+            t.execute("INSERT INTO UP_NUMBERED (NAME) VALUES ('next')");
+            assertEquals(5001, t.scalar("SELECT MAX(ID) FROM UP_NUMBERED"));
         }
     }
 
