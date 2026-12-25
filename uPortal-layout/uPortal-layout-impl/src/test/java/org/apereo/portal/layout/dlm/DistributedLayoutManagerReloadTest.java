@@ -48,6 +48,7 @@ import org.apereo.portal.layout.node.IUserLayoutFolderDescription;
 import org.apereo.portal.layout.node.UserLayoutFolderDescription;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
+import org.apereo.portal.xml.xpath.XPathOperations;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -266,6 +267,46 @@ public class DistributedLayoutManagerReloadTest {
         // The second browser cached the layout without the tab
         assertEquals(List.of("Welcome", "New", "Column"), tabNames(change.getUserLayoutDOM()));
         assertEquals(List.of("Welcome", "New", "Column"), tabNames(savedPlf));
+    }
+
+    /**
+     * With sessions in Redis, each request reads the person from the session, with the PLF from the
+     * sign-in, and makes a layout manager. Another page of the user can fill the cache right after
+     * the new manager emptied it. The change must not start from the PLF of the sign-in.
+     */
+    @Test
+    public void testANewManagerDoesNotUseThePlfOfTheSignIn() throws Exception {
+        final IPerson person = person();
+        person.setAttribute(Constants.PLF, layout("Welcome"));
+        addTab(savedPlf, "First");
+        final DistributedUserLayout otherPage = new DistributedUserLayout(copy(savedPlf));
+        final DistributedLayoutManager change = new DistributedLayoutManager(person, profile);
+        change.setLayoutCachingService(
+                new LayoutCachingService() {
+                    {
+                        setCacheManager(cacheManager);
+                    }
+
+                    @Override
+                    public void removeCachedLayout(IPerson owner, IUserProfile profile) {
+                        super.removeCachedLayout(owner, profile);
+                        cacheLayout(owner, profile, otherPage);
+                    }
+                });
+        change.setDistributedLayoutStore(store);
+        change.setAuthorizationService(mock(IAuthorizationService.class));
+        change.setPortalEventFactory(mock(IPortalLayoutEventFactory.class));
+        final Element root = layout().getDocumentElement();
+        root.setAttribute(Constants.ATT_TYPE, Constants.ROOT_FOLDER_ID);
+        final XPathOperations xpathOperations = mock(XPathOperations.class);
+        when(xpathOperations.evaluate(anyString(), any(), any())).thenReturn(root);
+        change.setXpathOperations(xpathOperations);
+
+        change.afterPropertiesSet();
+        addFolder(change, "Second", ROOT);
+        change.saveUserLayout();
+
+        assertEquals(List.of("Welcome", "First", "Second"), tabNames(savedPlf));
     }
 
     /** The next page shows what is in the database, and the next save doesn't write the rest. */

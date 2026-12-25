@@ -179,6 +179,10 @@ public class DistributedLayoutManager implements IUserLayoutManager, Initializin
     public void afterPropertiesSet() throws Exception {
         // Ensure a new layout gets loaded whenever a user logs in except for guest users
         if (!owner.isGuest()) {
+            // With sessions outside of the servlet container, each request makes a manager, and its
+            // owner has the PLF of the sign-in. Another request can fill the cache again before the
+            // layout is read here, and a save would then write that old PLF.
+            this.owner.setAttribute(Constants.PLF, (List<Object>) null);
             this.layoutCachingService.removeCachedLayout(owner, profile);
         }
 
