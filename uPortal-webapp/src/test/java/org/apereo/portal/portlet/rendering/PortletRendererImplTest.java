@@ -51,7 +51,6 @@ import org.apereo.portal.url.IPortalRequestInfo;
 import org.apereo.portal.url.IUrlSyntaxProvider;
 import org.apereo.portal.utils.web.PortletHttpServletRequestWrapper;
 import org.apereo.portal.utils.web.PortletHttpServletResponseWrapper;
-import org.junit.Ignore;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.InjectMocks;
@@ -61,8 +60,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 /** Tests for {@link PortletRendererImpl}. */
-@Ignore // Breaks on move to Gradle
-@RunWith(MockitoJUnitRunner.class)
+@RunWith(MockitoJUnitRunner.Silent.class)
 public class PortletRendererImplTest {
     @InjectMocks private PortletRendererImpl portletRenderer = new PortletRendererImpl();
     @Mock private IUrlSyntaxProvider urlSyntaxProvider;
