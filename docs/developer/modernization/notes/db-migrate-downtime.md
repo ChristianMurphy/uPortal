@@ -72,10 +72,24 @@ writes a field `responseStatus` into `PortletResourceExecutionEvent`, and that c
 * A table is split only by a primary key of one integer column. All large 5.17 tables have one.
 * When one key lies far away from the others, the rest can end up in few parts. The copy is still
   complete, and slower.
-* `--raw-events older` skips a day of events after the last purge on the target. A portal whose
-  `purgeDelay` is shorter than on 5.17 purges faster than that, and then the check fails although
-  nothing is wrong.
+* `--raw-events older` skips the events that the target's portal deletes within a day. It takes the
+  `purgeDelay` from how far the source had purged. A target with a shorter one deletes more, and then
+  the check fails although nothing is wrong. A later `--resume` recovers.
+* `--resume` recognizes a target that 6.0 has used by newer events. `--clear-target` has no such
+  check.
 * SQL Server and Oracle weren't measured.
+
+## The date of the second run
+
+The first version read the date from the source in both runs. If someone starts the 5.17 portal again
+after 6.0 is live, its aggregator moves that date on, and `--raw-events older --clear-target` would
+delete events of 6.0. The first run could have stored the date in the target, but no 5.17 table has
+a place for it that the portal and the verification ignore, and a new table is a schema change. So
+the first run prints the date, and the second one needs it and compares it with the source.
+
+Dates in the SQL are each database's own literals. With JDBC's `{ts '...'}`, MySQL's driver read a time
+that a daylight-saving change leaves out in the JVM's zone as another one. The copy then missed
+events and still reported success. `CopyFaultIT` covers it.
 
 ## Proposed LOG rows
 
