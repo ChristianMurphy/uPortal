@@ -487,7 +487,7 @@ scheduler in place of the former `task:scheduled` entry. Its setting
 ## The portal uses Jakarta EE
 
 uPortal's own classes, and the libraries in its web application, use the `jakarta` packages in place
-of `javax`. The portal needs Tomcat 10.1 and doesn't start on Tomcat 9. The Portlet API stays in
+of `javax`. The portal needs Tomcat 11 and Java 21, and doesn't start on Tomcat 9. The Portlet API stays in
 `javax.portlet`.
 
 Your own portlets don't have to change. uPortal-start converts their WARs, as
@@ -593,17 +593,18 @@ If you have portlets or other Java code of your own, check these changes between
   writes and reads an ordinary space. uPortal itself doesn't use the
   localized formats.
 
-## uPortal-start runs Tomcat 10.1
+## uPortal-start runs Tomcat 11
 
-uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
+uPortal-start installs Tomcat 11 for uPortal 6 instead of 8.5. For your site:
 
 * Copy `gradle.properties.example` to `gradle.properties` again and put your own values back. A copy
-  with a `tomcatVersion` older than 10.1 stops the build with a message.
+  with a `tomcatVersion` older than 11 stops the build with a message. Tomcat 10.1 is too old, because
+  it has Servlet 6.0 and uPortal 6 needs 6.1.
 * Then run `./gradlew tomcatInstall tomcatDeploy`. `tomcatInstall` replaces the Tomcat directory, with
   its logs and webapps, and the `portal` directory (`portal.home`). `tomcatDeploy`, `tomcatConfig` and `deployPortletApp` stop while the installed
-  Tomcat still has `javax.servlet`.
+  Tomcat still has `javax.servlet`, or is a Tomcat 10.1.
 * If you have your own `conf/server.xml` or a `META-INF/context.xml`, take out `disableURLRewriting`,
-  which Tomcat 10 doesn't know. To keep session ids out of URLs, set
+  which Tomcat 11 doesn't know. To keep session ids out of URLs, set
   `<tracking-mode>COOKIE</tracking-mode>` in the web application's `web.xml`.
 * A JSP or servlet that doesn't set a charset now answers in UTF-8. Before, it was ISO-8859-1.
   Tomcat's own `conf/web.xml` sets this for requests and responses. If you replace that file, keep
@@ -612,6 +613,48 @@ uPortal-start installs Tomcat 10.1 for uPortal 6 instead of 8.5. For your site:
   `Content-Type: application/json;charset=UTF-8`. On Tomcat 8.5 the same responses said
   `charset=ISO-8859-1`, although their bodies were UTF-8. A client that decodes by the declared
   charset now reads non-ASCII characters correctly.
+
+### What Tomcat 11 does differently
+
+If you have your own `server.xml`, `web.xml` or code in the portal, look for these:
+
+* **Bad parameters are refused.** A request with a parameter that can't be decoded as UTF-8 gets 400.
+  Tomcat 8.5 dropped the parameter and went on. The user sees a white page that says "HTTP Status 400"
+  and "Bad Request", without the look of the portal and without a stack trace. The portal's log has no
+  error. Tomcat has no setting to bring the old way back, so correct the links on your other pages:
+  `?q=caf%E9` is the old Latin-1 code of "café", and has to be `?q=caf%C3%A9`. This includes `/Login`, when
+  CAS sends the user back with a bad extra parameter. The user then opens the portal again without it.
+* **A form with too many fields is refused** with the same page, where Tomcat 8.5 cut it off. An upload
+  over the limit in `web.xml` gets 413.
+* **Set `maxParameterCount`** on your connector, because the default is now 1000 and not 10000.
+  uPortal-start's `server.xml` sets 10000. The largest form is that of a portlet in Portlet
+  Administration, with up to four fields for each group or person that may use the portlet and about 20
+  more. The permission editor sends one for each. So 10000 is enough for about 2400 groups on one
+  portlet, and 1000 for about 240. If you have more, raise the number.
+* **Remove `FailedRequestFilter`** from your `web.xml` files. Tomcat 11 doesn't have it, and a web
+  application that names it doesn't start.
+* **Quotes are part of a cookie's value.** `name="a"` has the value `"a"`, with its quotes. The portal's
+  own cookies have none, and that includes those that a browser still has from uPortal 5: it keeps
+  `org.apereo.portal.PORTLET_COOKIE`, and an old session cookie counts as no session. If a proxy or another
+  application on the same host sends your code a cookie in quotes, take the quotes off yourself. A
+  cookie that is deleted gets a date in the past, without `Max-Age=0`.
+* **An error page is asked for with GET**, also after a failed POST. If you have a servlet as an
+  `<error-page>`, `doGet` has to answer.
+* **`setHeader` with `null`** removes the header.
+* **`RemoteIpValve` and `RemoteIpFilter`** take the addresses of your proxies as networks, such as
+  `10.0.0.0/8`. Regular expressions still work, but Tomcat 12 drops them.
+* **There is no SecurityManager.** `catalina.policy` and `catalina.sh start -security` are gone.
+* **`sendRedirect`** has new forms with a status. Use only `sendRedirect(String)` in code that runs in
+  the portal: the filters of Spring Session and Spring Security 6 don't know the others, so the session
+  may not be saved and security headers may be missing.
+
+Tomcat's [migration guide](https://tomcat.apache.org/migration-11.0.html) has the full list.
+
+If you already run a build of uPortal 6 on Tomcat 10.1 with sessions in Redis, you can update the servers
+one by one. Users stay signed in, and both versions can use the same Redis and database meanwhile. From
+uPortal 5, stop all servers before you update them.
+
+### Which Tomcat for which uPortal
 
 `uPortalVersion` decides which Tomcat you get. With a released uPortal 5, uPortal-start installs Tomcat 9
 and leaves the WARs as they are. It does the same for your own build of one up to 5.17.9, such as
@@ -663,7 +706,7 @@ doesn't publish uPortal's. uPortal 6 needs uPortal's jars, so don't set `-Pshare
 
 ## Portlet WARs are transformed from javax to jakarta
 
-uPortal 6 runs on Tomcat 10.1, where the Servlet, JSP, EL and WebSocket APIs are in
+uPortal 6 runs on Tomcat 11, where the Servlet, JSP, EL and WebSocket APIs are in
 `jakarta` packages. Portlets keep compiling against `javax.portlet` and `javax.servlet`: a portlet
 built for uPortal 5 is built the same way for uPortal 6. uPortal-start transforms each portlet WAR
 to the `jakarta` names when it builds it (ADR 0011), and the portal provides a `javax.portlet` API
@@ -694,7 +737,7 @@ The step renames and keeps these packages:
   `javax.transaction` and `javax.xml.bind` as they are. A WAR that uses them keeps packaging those
   APIs, with one exception, `javax.annotation`.
 * Tomcat 9 gave every webapp the JSR-250 API (`javax.annotation.Resource`, `PostConstruct`,
-  `PreDestroy`). Tomcat 10.1 gives only `jakarta.annotation`. uPortal-start's
+  `PreDestroy`). Tomcat 11 gives only `jakarta.annotation`. uPortal-start's
   `tomcatConfig` puts `javax.annotation-api` 1.3.2 in Tomcat's `shared/lib` for
   that reason. A site that fills `shared/lib` itself adds that jar there or to its WAR. Without
   it, Spring ignores `@Resource` and
@@ -705,7 +748,9 @@ The step renames and keeps these packages:
 
 Your WAR must not package the Servlet, JSP, EL or Portlet API jars. The report lists any it finds, and
 the build warns about each of them but the Portlet API.
-The Servlet 6 removals still apply to a transformed WAR: a method that Tomcat 10.1 removed, such as `HttpSession.getValue`, fails at run time. uPortal-start's
+The transform doesn't bring back what newer Servlet and JSP versions removed. A portlet that uses such a
+method or class, such as `HttpSession.getValue`, fails at run time. The most common one is in JSTL 1.1:
+its `<c:set>` needs `javax.servlet.jsp.el`. Package Apache's Standard Taglib 1.2.5 instead. uPortal-start's
 `removedApiScan` lists such uses in the bundled WARs.
 
 ## The resource-server classes are part of uPortal, and the page cache is gone
@@ -2207,7 +2252,7 @@ longer timeout in its definition. For the old extra time for all portlets, set
 
 uPortal-start no longer deploys a CAS 3.6 server (`overlays/cas`) into the portal's Tomcat.
 CAS 3.6 is end of life, runs on Spring 3.2 and the javax Servlet API, and cannot follow the
-portal to Tomcat 10.1 and 11. A portal built from uPortal-start now signs users in with
+portal to Tomcat 11. A portal built from uPortal-start now signs users in with
 uPortal's own login form (`SimpleSecurityContextFactory`) against the accounts in the portal
 database:
 
