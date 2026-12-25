@@ -161,9 +161,12 @@ nightly, and the reports are in each module's `build/reports/pitest/`.
 
 PIT mutates the planner and load order, the type classification and value
 conversions, the table hash and the generator formula, and runs the unit
-tests and properties against them. The HSQLDB copy tests are left out: each
+tests and properties against them. Of the HSQLDB copy tests only those of the
+raw events run too, because they alone reach the checks that keep a run from
+deleting what people changed in the target. The others are left out: each
 takes seconds and would run again for every surviving mutant, which took a
-full run past 40 minutes. The target constraint checks and the PostgreSQL
+full run past 40 minutes. With the raw events tests a run takes about nine
+minutes. The target constraint checks and the PostgreSQL
 large-object helpers only build SQL, which the HSQLDB and integration tests
 run, so they are not mutated.
 
@@ -173,6 +176,8 @@ run, so they are not mutated.
 | With the tests added for the survivors | 622 | 405 | 189 | 65 % | 94 % |
 | Before the value and generator tests (f3c9d78) | 758 | 496 | 219 | 65 % | 92 % |
 | With the value and generator tests | 782 | 626 | 112 | 80 % | 93 % |
+| With parts, resuming and raw events in two runs | 948 | 703 | 189 | 74 % | 93 % |
+| With the raw events tests in PIT | 948 | 813 | 66 | 86 % | 92 % |
 
 Test strength counts only the mutants some test reaches. The value and
 generator tests run `ValueCodec`'s reading and binding and the generator
@@ -180,8 +185,8 @@ positioning against an in-memory HSQLDB database and recording JDBC fakes,
 which are fast enough for PIT. Each class has one survivor left, and both
 are equivalent: `digits >= 9` against `> 9` in `truncateNanos`, and `>`
 against `>=` where an equal max id is assigned again. Most mutants still
-without coverage are in the verification queries and in the checks of the
-target's code page, which the excluded tests cover.
+without coverage are in the planner and in the checks of the target's code
+page, which the excluded tests and the integration tests reach.
 
 The tests added for the survivors pin what the properties take as given:
 the flags and notes of each column pair (`ColumnPairTest`), the table
