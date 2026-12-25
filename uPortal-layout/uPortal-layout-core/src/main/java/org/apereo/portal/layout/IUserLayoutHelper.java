@@ -23,16 +23,15 @@ import org.apereo.services.persondir.IPersonAttributes;
 public interface IUserLayoutHelper {
 
     /**
-     * Reset the user layout for the {@link IPersonAttributes} argument, in the "default" profile
-     * only. A user who signs in with another profile keeps the layout.
+     * Reset the user layout for the {@link IPersonAttributes} argument, and the preferences of the
+     * "default" profile. The profiles share one layout, so it is reset for all of them.
      *
      * @param person
      */
     void resetUserLayout(IPersonAttributes person);
 
     /**
-     * Reset the user layout in all profiles of the user. The profiles share one layout, so it is in
-     * use until the last of them is reset.
+     * Reset the user layout and the preferences in all profiles of the user.
      *
      * @param person
      */

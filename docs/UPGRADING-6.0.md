@@ -2769,6 +2769,21 @@ that placed it. In 5.17 the save also dropped every node after it in the same fo
 portlets in that column, and the user's position directives there. Now only the deleted portlet's
 node is dropped. Layouts that already lost nodes this way don't get them back.
 
+## All profiles of a user have the user's layout
+
+A user has one layout, also with several profiles, such as one for desktops and one for phones. uPortal 5
+stored it only for the profile in which the user changed something first. Another profile that the user had
+opened before showed the site's default layout. A change made there replaced the user's layout, and the tabs in it
+were lost. The same happened after Reset My Layout.
+
+Now every profile shows the user's layout, and that includes profiles that uPortal 5 left without it. You don't
+have to do anything. A user who only saw the default layout on the phone sees their own tabs there after the
+upgrade. Layouts that were already replaced can't be brought back.
+
+`IUserLayoutHelper.resetUserLayout`, which your own code or flow may call, resets the layout for every
+profile now, because they share it. It still deletes the theme and structure preferences of the "default" profile
+alone.
+
 ## Portlets moved out of a removed column
 
 A user can move a fragment's portlet to another column and later remove the column that it came
