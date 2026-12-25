@@ -196,6 +196,34 @@ public class HsqldbRawEventsTest {
     }
 
     @Test
+    public void resumingTheFirstRunIsRefusedOnceThePortalHasRunOnTheTarget() {
+        assertEquals(0, run("--raw-events=recent"));
+        // Before that, it is allowed
+        assertEquals(0, run("--raw-events=recent", "--resume"));
+        target.update("UPDATE UP_THING SET TITLE = 'changed in 6.0' WHERE THING_ID = 9");
+        // A sign-in, before the aggregator has started
+        newEvent(5001);
+        assertRefusedAsUsed();
+        // The aggregator has moved on, and the purge has taken the events
+        target.update("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID = 5001");
+        target.update(
+                "UPDATE UP_EVENT_AGGR_STATUS SET LAST_EVENT_DATE ="
+                        + " TIMESTAMP '2026-10-11 08:00:00'");
+        assertRefusedAsUsed();
+    }
+
+    private void assertRefusedAsUsed() {
+        for (String events : new String[] {"recent", "all"}) {
+            assertEquals(2, run("--raw-events=" + events, "--resume"));
+            assertTrue(output, output.contains("A portal has run on the target"));
+            assertEquals(
+                    "changed in 6.0",
+                    target.queryForObject(
+                            "SELECT TITLE FROM UP_THING WHERE THING_ID = 9", String.class));
+        }
+    }
+
+    @Test
     public void withoutAnAggregatedEventTheFirstRunCopiesAll() {
         source.update("DELETE FROM UP_EVENT_AGGR_STATUS");
         assertEquals(0, run("--raw-events=recent"));
