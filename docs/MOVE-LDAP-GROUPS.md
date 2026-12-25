@@ -24,7 +24,7 @@ is `ldap`, as in uPortal's example. If yours is different, use your name whereve
 * The file `LDAPGroupStoreConfig.xml`, in the same directory. It defines your old groups.
 * An account that can change the portal's database, and a way to back that database up.
 * `ldapsearch`, and an account that can read the directory.
-* A test copy of your portal. Do the whole move there first, also the upgrade to 6.0.
+* A test copy of your portal. Do the whole move there first, including the upgrade to 6.0.
 
 Users notice a few short restarts of the portal in part 1. Part 2 happens while the portal is down for the
 upgrade to 6.0.
@@ -106,7 +106,9 @@ Now make a list like this one, with a line for each group that you need. You use
 * The old key is `ldap.`, then the `key` of the group in `LDAPGroupStoreConfig.xml`.
 * The key of a PAGS group is `pags.`, then its name.
 * The key of a SmartLDAP group is `smartldap.`, then its distinguished name (DN), exactly as your directory
-  writes it. Its name in the portal is the DN too. The DN must not contain a period.
+  writes it. Its name in the portal is the DN too.
+* The name of a PAGS group and the DN of a SmartLDAP group must not contain a period, such as in `cn=app.staff`. If
+  the DN has one, rename the group in your directory, or use a PAGS group that tests `memberOf`.
 * Give each old group a new group of its own.
 * The name of a PAGS group must differ from all other names, also if you ignore uppercase and lowercase. Otherwise,
   the portal may pick the wrong group. `SELECT GROUP_NAME FROM UP_GROUP` and `SELECT NAME FROM UP_PAGS_GROUP` list
@@ -367,8 +369,8 @@ If some groups on your list become SmartLDAP groups, leave the service on until 
 ./gradlew tomcatStart
 ```
 
-Sign in as the same people again. They must see the tabs that you wrote down, and may and may not do the same
-things. Check something for each group on your list that moved.
+Sign in as the same people again. Compare their tabs with what you wrote down. They must be allowed to do
+the same things as before, but nothing more. Check something for each group on your list that moved.
 
 If you switched the old service off, you have finished on 5.17. When you upgrade, 6.0 needs the same user
 attributes: follow "The user attributes" in [step 4 of part 2](#4-prepare-your-overlay-for-60), and put the
@@ -399,7 +401,8 @@ ldapsearch -x -LLL -o ldif-wrap=no -E pr=500/noprompt -H "$URL" -D "$USER" -W \
   -b "$GROUPS_BASE" "$GROUPS_FILTER" dn
 ```
 
-Each SmartLDAP group on your list must be there. A line `# pagedresults: cookie=` at the end is normal.
+Each SmartLDAP group on your list must be there, and its DN must not contain a period. A line
+`# pagedresults: cookie=` at the end is normal.
 Copy the text after `dn: ` to your list. If the command ends with
 `Size limit exceeded`, see
 [Check the size limit of your directory first](UPGRADING-6.0.md#check-the-size-limit-of-your-directory-first).
@@ -530,8 +533,9 @@ The `id` of the group must be the new key on your list, letter for letter. If it
 [Problems and solutions](#problems-and-solutions).
 
 Last, sign in as the people whose tabs and groups you wrote down. In `/uPortal/api/groups`, they must have the
-new group in place of each old one. SmartLDAP adds a group named `SmartLdap ROOT`, which is normal. They must
-see the same tabs, and may and may not do the same things. Try something that an old group had `DENY` for.
+new group in place of each old one. SmartLDAP adds a group named `SmartLdap ROOT`, which is normal. Their
+tabs must be the same. They must be allowed to do the same things as before, but nothing more. Try something
+that an old group had `DENY` for.
 
 ## Where is uPortal.properties?
 

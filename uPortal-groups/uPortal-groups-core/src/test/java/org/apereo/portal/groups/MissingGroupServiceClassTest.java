@@ -36,7 +36,7 @@ public class MissingGroupServiceClassTest {
     }
 
     @Test
-    public void theOlderLdapStoreNamesTheSectionOfTheUpgradeGuide() {
+    public void theOlderLdapStoreNamesTheMigrationGuide() {
         final String className = "org.apereo.portal.groups.ldap.LDAPGroupStoreFactory";
         final String message = messageFor("group_store_factory", className);
 
