@@ -71,7 +71,8 @@ and lists uPortal's changes once there are some.
   `setWriteListener` (throws `IllegalStateException`), which Servlet 3.1 added:
   a portlet's output stream has no non-blocking mode.
   `HttpServletPortletResponseWrapper` guards `setContentLengthLong`, also from
-  Servlet 3.1, as it does `setContentLength`.
+  Servlet 3.1, as it does `setContentLength`. The new forms of `sendRedirect`
+  and `setCharacterEncoding` in Servlet 6.1 follow the rules of the older ones.
 * **Resource filtering:** Pluto's Maven build filled in the placeholders of
   the portal driver's `pluto-configuration.properties` (container name and
   version, Portlet spec version), which `PortletContext.getServerInfo()`,

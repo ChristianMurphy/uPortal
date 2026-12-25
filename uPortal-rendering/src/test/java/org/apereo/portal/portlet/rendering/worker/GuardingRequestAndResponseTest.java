@@ -30,6 +30,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.charset.Charset;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -97,6 +98,22 @@ public class GuardingRequestAndResponseTest {
             assertRefused(method, new GuardingHttpServletResponse(response, canceled));
         }
         verifyNoMoreInteractions(response);
+    }
+
+    /** The wrapper of the Servlet API has them since 6.1, and would pass them on. */
+    @Test
+    public void theGuardHasTheMethodsOfServletSixOne() throws Exception {
+        final Class<?> response = GuardingHttpServletResponse.class;
+        assertDeclares(response, "sendRedirect", String.class, int.class);
+        assertDeclares(response, "sendRedirect", String.class, boolean.class);
+        assertDeclares(response, "sendRedirect", String.class, int.class, boolean.class);
+        assertDeclares(response, "setCharacterEncoding", Charset.class);
+        assertDeclares(GuardingHttpServletRequest.class, "setCharacterEncoding", Charset.class);
+    }
+
+    private static void assertDeclares(Class<?> guard, String name, Class<?>... parameters)
+            throws Exception {
+        assertEquals(guard, guard.getMethod(name, parameters).getDeclaringClass());
     }
 
     private static List<Method> guarded(Class<?> type) {
