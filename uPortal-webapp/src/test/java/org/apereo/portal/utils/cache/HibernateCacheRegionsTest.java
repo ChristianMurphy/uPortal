@@ -236,6 +236,37 @@ public class HibernateCacheRegionsTest {
     }
 
     /**
+     * The portlet registry and the portlet manager read every published portlet. If one of these
+     * caches is smaller than what the portlets need, each request reads the rest from the database
+     * again.
+     */
+    @Test
+    public void theCachesHoldAllPortletsOfALargeSite() {
+        final int portlets = 5000;
+        final Map<String, Integer> needed = new TreeMap<>();
+        needed.put("PortletDefinitionImpl", portlets);
+        needed.put("PortletDefinitionImpl-NaturalId", portlets);
+        needed.put("PortletDefinitionImpl.lifecycleEntries", portlets);
+        needed.put("PortletLifecycleEntryImpl", 3 * portlets);
+        needed.put("PortletPreferenceImpl", 3 * portlets);
+        needed.put("PortletPreferenceImpl.values", 3 * portlets);
+
+        final InvalidatingCacheManager cacheManager = TwoLinkedServers.singleServer();
+        final Set<String> tooSmall = new TreeSet<>();
+        needed.forEach(
+                (name, entries) -> {
+                    final CacheRegion region =
+                            cacheManager
+                                    .getCache("org.apereo.portal.portlet.dao.jpa." + name)
+                                    .getRegion();
+                    if (region.getMaximumSize() < entries) {
+                        tooSmall.add(region.getName() + " size=" + region.getMaximumSize());
+                    }
+                });
+        assertEquals("Caches too small for " + portlets, new TreeSet<String>(), tooSmall);
+    }
+
+    /**
      * The timestamps regions copy every change to the other servers, never move back, and are kept
      * when a server empties its caches after a merge. Without the newest timestamp, Hibernate takes
      * an outdated query result for current.

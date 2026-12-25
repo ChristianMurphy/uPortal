@@ -1552,6 +1552,10 @@ memory by Caffeine, and the servers of a cluster send each other their removals 
 uPortal's own code. `ehcache.xml` and `ehcache-no-jgroups.xml` are gone. The caches keep the sizes
 and lifetimes of `ehcache.xml`. Compare these with uPortal 5.17:
 
+* The caches of the portlet definitions and their lifecycle are larger: 5,000 portlets fit, up from
+  1,000. A site with more than 1,000 read portlets from the database again whenever a page listed them.
+  The caches take less than 1 MB of heap for 400 portlets, and less than 23 MB when full. If you set a
+  `size` for one of them, compare it with the new one.
 * `default-update-timestamps-region` and `AggrEvents.default-update-timestamps-region` copy every
   value to the other servers. Without that a server could keep using a cached query result after
   another server had changed the table, for up to six hours with portlet definitions. A server that
