@@ -24,10 +24,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.connection.RedisClusterConfiguration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisSentinelConfiguration;
 import org.springframework.data.redis.connection.jedis.JedisConnectionFactory;
+import org.springframework.session.data.redis.RedisOperationsSessionRepository;
 import org.springframework.session.data.redis.config.annotation.web.http.EnableRedisHttpSession;
 
 @Configuration
@@ -64,6 +66,17 @@ public class RedisSessionConfig {
 
     @Value("${org.apereo.portal.session.redis.timeout:#{null}}")
     private Integer redisTimeout;
+
+    /**
+     * The session filter takes this one, because it is the primary bean of its type. Declared as a
+     * {@code SessionRepository<?>}, Spring wouldn't match it to the type that the filter asks for.
+     */
+    @Bean
+    @Primary
+    ConcurrentSessionRepository<?> concurrentSessionRepository(
+            RedisOperationsSessionRepository sessionRepository) {
+        return new ConcurrentSessionRepository<>(sessionRepository);
+    }
 
     @Bean
     public RedisConnectionFactory redisConnectionFactory() {
