@@ -3480,7 +3480,7 @@ and `custom-group`. The flow `entity-selector` stays for the portlets that still
 
 The Tenant Manager portlet is now a server-rendered page at `/uPortal/admin/tenant-manager`. The points
 under "Toggle Resources Aggregation is an admin page" apply to it as well. `TenantService`, the
-tenants, their template data and the settings in `servicesContext.xml` stay as they are.
+tenants and the settings in `servicesContext.xml` stay as they are.
 
 * The JSPs in `WEB-INF/jsp/TenantManager/` and the context `TenantManager-portlet.xml` are gone. A site
   that changed a JSP moves its change to a copy of the template in `admin-pages/tenant-manager/`.
@@ -3490,8 +3490,17 @@ tenants, their template data and the settings in `servicesContext.xml` stay as t
 * A new tenant can't have the name or the fname of another one, also when the names differ only in
   upper and lower case or in the spaces around them.
 * When a step aborts, what the steps before it did stays. After an aborted "Add a Tenant" the list doesn't
-  have the tenant, and you repair it by adding the tenant again. After an aborted removal the tenant is
-  still in the list, without its logo, its skin and the owner account of its layout. Remove it again.
+  have the tenant, and you repair it by adding the tenant again with the same name and fname. After an
+  aborted removal the tenant is still in the list, without its logo, its skin and the owner account of its
+  layout. Remove it again.
+* The report of an aborted import says which file failed. Correct the cause, and then add the tenant again.
+  The account of the contact is now imported after the other files, or right before the first file that
+  belongs to that user, such as a layout in your own template.
+* The tenant files that uPortal brings now need only the `data/base` files of uPortal-start. They named the
+  group "Respondr Theme Users" and the portlets `weather` and `calendar`, and without one of these no tenant
+  could be added. The second fragment is now for all members of the tenant, and the first tab has the portlet
+  `favorites`. Your own files, in the place that
+  `org.apereo.portal.tenants.TemplateDataTenantOperationsListener.templateLocation` names, stay as they are.
 * When a step aborts an update, the tenant keeps its attributes. `TenantService.updateTenant` gives
   the `ITenantOperationsListener` classes a copy of the tenant and returns that copy.
 * The report shows the messages of your own `ITenantOperationsListener` classes as text. It keeps the
