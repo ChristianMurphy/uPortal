@@ -29,6 +29,7 @@ import java.sql.DriverManager;
 import java.sql.Statement;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -109,6 +110,31 @@ public class HsqldbRawEventsTest {
     /** An hour after the last event. */
     private Instant now = Instant.parse("2026-10-10T13:00:00Z");
 
+    /** Happens while the tool plans, after it has read its table. */
+    private Runnable meanwhile = () -> {};
+
+    private Clock clock() {
+        return new Clock() {
+            @Override
+            public ZoneId getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(ZoneId zone) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public Instant instant() {
+                Runnable once = meanwhile;
+                meanwhile = () -> {};
+                once.run();
+                return now;
+            }
+        };
+    }
+
     private int run(String... extra) {
         List<String> args =
                 new ArrayList<>(
@@ -127,7 +153,7 @@ public class HsqldbRawEventsTest {
         int status;
         try {
             MigrationOptions options = DbMigrateCli.parse(args.toArray(new String[0]));
-            status = new DbMigrate(options.clock(Clock.fixed(now, ZoneOffset.UTC)), out).run();
+            status = new DbMigrate(options.clock(clock()), out).run();
         } catch (IllegalArgumentException | IOException e) {
             out.println(e.getMessage());
             status = DbMigrate.PLAN_ERROR;
@@ -309,9 +335,12 @@ public class HsqldbRawEventsTest {
         stoppedBeforeItsEnd();
         assertEquals(2, run("--raw-events=older"));
         assertTrue(output, output.contains("hasn't finished"));
-        assertEquals(0, run("--skip-raw-events", "--clear-target"));
+        assertTrue(output, output.contains("never run the first copy again"));
+        assertEquals(0, run("--skip-raw-events", "--clear-target", "--discard-target-changes"));
         assertEquals(2, run("--raw-events=older"));
         assertTrue(output, output.contains("didn't leave older raw events"));
+        assertEquals(2, run("--raw-events=recent", "--resume"));
+        assertFalse("it would be refused", output.contains("use --raw-events older"));
     }
 
     @Test
@@ -408,7 +437,7 @@ public class HsqldbRawEventsTest {
         newEvent(5001);
         for (String mode : new String[] {"--raw-events=recent", "--dry-run", "--skip-raw-events"}) {
             assertEquals(2, run(mode, "--clear-target"));
-            assertTrue(output, output.contains("add --discard-target-changes"));
+            assertTrue(output, output.contains("A portal has run on the target"));
             assertEquals(1, count("EVENT_ID = 5001"));
         }
         assertEquals(0, run("--raw-events=recent", "--clear-target", "--discard-target-changes"));
@@ -446,6 +475,26 @@ public class HsqldbRawEventsTest {
         assertEquals(30, count("1 = 1"));
         assertEquals(2, run("--raw-events=older"));
         assertTrue(output, output.contains("didn't leave older raw events"));
+    }
+
+    @Test
+    public void aCopyThatFinishesWhileAnotherRunPlansIsKept() {
+        assertEquals(0, run("--raw-events=recent"));
+        for (String how : new String[] {"--resume", "--clear-target"}) {
+            stoppedBeforeItsEnd();
+            meanwhile =
+                    () -> {
+                        target.update("UPDATE UP_DB_MIGRATE SET FINISHED_AT = 'now'");
+                        target.update("UPDATE UP_THING SET TITLE = 'live' WHERE THING_ID = 9");
+                    };
+            assertEquals(1, run("--raw-events=recent", how));
+            assertTrue(output, output.contains("Another run of this tool"));
+            assertEquals(
+                    "live",
+                    target.queryForObject(
+                            "SELECT TITLE FROM UP_THING WHERE THING_ID = 9", String.class));
+        }
+        assertEquals("still finished", 2, run("--raw-events=recent", "--resume"));
     }
 
     @Test

@@ -195,7 +195,7 @@ public class HsqldbCopyTest {
             st.execute("INSERT INTO UP_THING_TYPE VALUES (77, 'dataInit', TRUE)");
         }
         assertEquals(2, run());
-        assertTrue(output, output.contains("pass --clear-target"));
+        assertTrue(output, output.contains("Only if nobody has used it yet, pass --clear-target"));
         assertEquals(0, run("--clear-target"));
         assertEquals(20, count(target, "UP_THING"));
         assertEquals(5, count(target, "UP_THING_TYPE"));
@@ -225,6 +225,7 @@ public class HsqldbCopyTest {
             assertEquals(2, run(how));
             assertTrue(output, output.contains("The copy into this target has finished"));
             assertFalse("a flag that would not help", output.contains("pass --clear-target"));
+            assertFalse("a flag for rehearsals", output.contains("--discard-target-changes"));
             assertEquals(1, count(target, "UP_THING WHERE TITLE = 'changed in 6.0'"));
         }
         assertEquals("only looks", 0, run("--dry-run"));
@@ -249,6 +250,92 @@ public class HsqldbCopyTest {
         assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
         assertEquals(0, run("--clear-target"));
         assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NOT NULL"));
+    }
+
+    @Test
+    public void aCheckOfAnUnfinishedCopyIsNoSuccess() throws Exception {
+        assertEquals(0, run());
+        stoppedBeforeItsEnd();
+        assertEquals(1, run("--verify-only"));
+        assertTrue(output, output.contains("Verified 4 of 4 tables"));
+        assertTrue(output, output.contains("hasn't finished"));
+        assertFalse(output, output.contains("SUCCESS"));
+        assertEquals("it only looks", 1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
+        assertEquals(0, run("--resume"));
+        assertEquals(0, run("--verify-only"));
+    }
+
+    @Test
+    public void lookingLeavesNoTableBehind() throws Exception {
+        assertEquals(0, run("--dry-run"));
+        assertEquals(1, run("--verify-only"));
+        assertEquals(0, count(target, "INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME LIKE 'UP_DB%'"));
+        assertEquals(0, run());
+        try (Statement st = target.createStatement()) {
+            st.execute("DELETE FROM UP_DB_MIGRATE");
+        }
+        assertEquals(0, run("--dry-run", "--clear-target"));
+        assertEquals(0, run("--verify-only"));
+        assertEquals(0, count(target, "UP_DB_MIGRATE"));
+        // An empty table is no record
+        assertEquals(0, run("--resume"));
+        assertTrue(output, output.contains("no record of an earlier copy"));
+        assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NOT NULL"));
+    }
+
+    @Test
+    public void theRecordComesBeforeTheFirstDeletion() throws Exception {
+        try (Statement st = target.createStatement()) {
+            st.execute("INSERT INTO UP_THING_TYPE VALUES (77, 'dataInit', TRUE)");
+            // A site's own table, which stops the clearing
+            st.execute("CREATE TABLE MY_THINGS (T BIGINT REFERENCES UP_THING_TYPE)");
+            st.execute("INSERT INTO MY_THINGS VALUES (77)");
+        }
+        assertEquals(1, run("--clear-target"));
+        assertEquals(1, count(target, "UP_THING_TYPE"));
+        assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
+    }
+
+    @Test
+    public void withoutTheRightToCreateItsTableTheToolDeletesNothing() throws Exception {
+        try (Statement st = target.createStatement()) {
+            st.execute("INSERT INTO UP_THING_TYPE VALUES (77, 'dataInit', TRUE)");
+            st.execute("CREATE USER LIMITED PASSWORD 'x'");
+            for (String t :
+                    new String[] {"UP_THING", "UP_THING_TYPE", "UP_RAW_EVENTS", "UP_SEQUENCE"}) {
+                st.execute("GRANT ALL ON TABLE " + t + " TO LIMITED");
+            }
+            for (String g : Fixture.GENERATORS) {
+                st.execute("GRANT ALL ON SEQUENCE " + g + " TO LIMITED");
+            }
+        }
+        assertEquals(
+                1, run("--clear-target", "--target-user", "LIMITED", "--target-password", "x"));
+        assertTrue(output, output.contains("needs the right to create tables"));
+        assertEquals(1, count(target, "UP_THING_TYPE"));
+    }
+
+    @Test
+    public void aPartialRunDoesNotFinishAnUnfinishedCopyOfMoreTables() throws Exception {
+        try (Statement st = target.createStatement()) {
+            st.execute("ALTER TABLE UP_RAW_EVENTS ADD CONSTRAINT CK_FAULT CHECK (EVENT_ID < 1030)");
+            assertEquals(1, run());
+            st.execute("ALTER TABLE UP_RAW_EVENTS DROP CONSTRAINT CK_FAULT");
+        }
+        for (String[] options :
+                new String[][] {
+                    {"--resume", "--include", "UP_THING*"},
+                    {"--clear-target", "--include", "UP_THING*"},
+                    {"--resume", "--exclude", "UP_RAW_EVENTS"},
+                    {"--clear-target", "--skip-raw-events"}
+                }) {
+            assertEquals(2, run(options));
+            assertTrue(output, output.contains("it had other tables than this run"));
+            assertEquals(1, count(target, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
+            assertEquals(28, count(target, "UP_RAW_EVENTS"));
+        }
+        assertEquals(0, run("--resume"));
+        assertEquals(30, count(target, "UP_RAW_EVENTS"));
     }
 
     @Test

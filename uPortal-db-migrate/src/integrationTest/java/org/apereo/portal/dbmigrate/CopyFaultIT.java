@@ -18,8 +18,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import com.zaxxer.hikari.HikariDataSource;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -33,6 +35,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -40,21 +43,29 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
+import org.apereo.portal.dbmigrate.copy.MigrationRecord;
 import org.apereo.portal.dbmigrate.it.DbServer;
 import org.apereo.portal.dbmigrate.it.DbServer.Kind;
 import org.apereo.portal.dbmigrate.it.TestDatabase;
+import org.apereo.portal.dbmigrate.plan.MigrationPlan;
 import org.apereo.portal.dbmigrate.report.MigrationReport;
+import org.apereo.portal.dbmigrate.schema.SchemaModel;
+import org.apereo.portal.dbmigrate.schema.SchemaReader;
 import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Fault injection: the copy tool must fail closed. For each target server of the run, with the
@@ -677,6 +688,67 @@ public class CopyFaultIT {
             assertEquals(copy.toString(), DbMigrate.OK, copy.status);
             assertEquals(1, count(next, "UP_THING WHERE TITLE = 'changed'"));
             assertEquals("its own record", 1, count(next, "UP_DB_MIGRATE"));
+        }
+    }
+
+    @Test
+    public void ofTwoRunsThatStartAtOnceOneGoesOn() throws Exception {
+        try (TestDatabase t = target();
+                HikariDataSource pool = new HikariDataSource()) {
+            pool.setJdbcUrl(t.url());
+            pool.setUsername(t.user());
+            pool.setPassword(t.password());
+            JdbcTemplate jdbc = new JdbcTemplate(pool);
+            TransactionTemplate tx = new TransactionTemplate(new JdbcTransactionManager(pool));
+            ExecutorService runs = Executors.newFixedThreadPool(2);
+            try {
+                // Without the table, with an empty one, and with the row of a copy that stopped
+                for (int round = 0; round < 12; round++) {
+                    SchemaModel schema = SchemaReader.read(pool, null);
+                    if (round == 1) {
+                        t.execute("DELETE FROM UP_DB_MIGRATE");
+                    }
+                    MigrationPlan plan = new MigrationPlan(schema, schema);
+                    CyclicBarrier together = new CyclicBarrier(2);
+                    List<MigrationRecord> records = new ArrayList<>();
+                    List<Future<Boolean>> started = new ArrayList<>();
+                    for (int i = 0; i < 2; i++) {
+                        MigrationRecord r = MigrationRecord.read(schema, jdbc);
+                        records.add(r);
+                        started.add(
+                                runs.submit(
+                                        () -> {
+                                            together.await();
+                                            try {
+                                                r.start(
+                                                        MigrationRecord.Copy.FIRST,
+                                                        plan,
+                                                        null,
+                                                        Instant.now(),
+                                                        tx);
+                                                return true;
+                                            } catch (IllegalStateException e) {
+                                                return false;
+                                            }
+                                        }));
+                    }
+                    boolean first = started.get(0).get(1, TimeUnit.MINUTES);
+                    boolean second = started.get(1).get(1, TimeUnit.MINUTES);
+                    assertTrue("round " + round + ": " + first + ", " + second, first ^ second);
+                    assertEquals(1, count(t, "UP_DB_MIGRATE"));
+                    // A later run takes over, and the one before can't finish its row
+                    MigrationRecord before = records.get(first ? 0 : 1);
+                    MigrationRecord later =
+                            MigrationRecord.read(SchemaReader.read(pool, null), jdbc);
+                    later.start(MigrationRecord.Copy.FIRST, plan, null, Instant.now(), tx);
+                    assertThrows(
+                            IllegalStateException.class,
+                            () -> before.finish(MigrationRecord.Copy.FIRST, Instant.now(), tx));
+                    assertEquals(1, count(t, "UP_DB_MIGRATE WHERE FINISHED_AT IS NULL"));
+                }
+            } finally {
+                runs.shutdownNow();
+            }
         }
     }
 

@@ -96,7 +96,7 @@ public final class DbMigrateCli {
                     "",
                     "A copy that stops part-way (status 1, or a killed process) leaves the chunks it",
                     "committed in the target and the ID generators unpositioned. Run it again with",
-                    "--resume, or with --clear-target to start over.",
+                    "--resume, or with --clear-target to start over, unless people have used the target.",
                     "",
                     "The tool keeps a small table of its own in the target, UP_DB_MIGRATE. With it, it",
                     "refuses to copy over a target whose copy has finished. Don't delete it.");
