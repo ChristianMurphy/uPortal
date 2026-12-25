@@ -303,6 +303,43 @@ public class HsqldbRawEventsTest {
         // Also when 5.17 has given the same id to an event of its own
         source.update("UPDATE UP_RAW_EVENTS SET EVENT_ID = 5001 WHERE EVENT_ID = 2001");
         assertRefusedAsUsed("such as 5001 of");
+        // And when the run doesn't copy the raw events
+        for (String option :
+                new String[] {
+                    "--skip-raw-events", "--exclude=UP_RAW_EVENTS", "--include=UP_THING*"
+                }) {
+            assertEquals(option, 2, run("--resume", option));
+            assertTrue(output, output.contains("such as 5001 of"));
+            assertTrue(output, output.contains("delete those rows there"));
+            assertEquals(
+                    "changed in 6.0",
+                    target.queryForObject(
+                            "SELECT TITLE FROM UP_THING WHERE THING_ID = 9", String.class));
+        }
+    }
+
+    @Test
+    public void anEventFromAClockThatWasAheadDoesNotHideThoseOfThePortal() {
+        source.update(
+                "UPDATE UP_RAW_EVENTS SET \"TIMESTAMP\" = TIMESTAMP '2027-01-01 00:00:00'"
+                        + " WHERE EVENT_ID = 1030");
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals("all are the source's", 0, run("--raw-events=recent", "--resume"));
+        target.update("UPDATE UP_THING SET TITLE = 'changed in 6.0' WHERE THING_ID = 9");
+        newEvent(5001);
+        assertRefusedAsUsed("such as 5001 of");
+    }
+
+    @Test
+    public void aTargetWithoutAnySignOfAPortalIsNamedBeforeItsRowsAreDeleted() {
+        String warning = "can't tell whether people have used it";
+        assertEquals(0, run("--skip-raw-events"));
+        assertFalse("an empty target", output.contains(warning));
+        target.update("DELETE FROM UP_EVENT_AGGR_STATUS");
+        assertEquals(0, run("--skip-raw-events", "--clear-target"));
+        assertTrue(output, output.contains(warning));
+        assertEquals(0, run("--skip-raw-events", "--clear-target"));
+        assertFalse("it has the date now", output.contains(warning));
     }
 
     @Test

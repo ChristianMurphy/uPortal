@@ -19,6 +19,8 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.schema.Column;
 import org.apereo.portal.dbmigrate.schema.Dialect;
@@ -177,11 +179,11 @@ public final class RawEvents {
     }
 
     /**
-     * Fails the plan when the newest raw event that this run could delete from the target isn't one
-     * of the source's: then a portal on the target wrote it. This needs no clock, so it holds after
-     * the source's portal has run again.
+     * Fails the plan when a raw event of the target isn't one of the source's: then a portal on the
+     * target wrote it. This needs no clock, so it holds after the source's portal has run again. It
+     * looks at the table whether or not this run copies it.
      *
-     * @param before only events before it, or null for all of them
+     * @param before only events before it, the ones the run could delete; or null for all of them
      */
     public static void refuseEventsOfTheTarget(
             MigrationPlan plan,
@@ -189,50 +191,64 @@ public final class RawEvents {
             String advice,
             JdbcOperations source,
             JdbcOperations target) {
-        TableMapping m = plan.table(TABLE);
-        if (m == null) {
+        Table s = plan.source().table(TABLE);
+        Table t = plan.target().table(TABLE);
+        if (s == null || t == null) {
             return;
         }
-        String condition =
-                before == null
-                        ? null
-                        : targetTime(plan, m) + " < " + literal(plan.target(), before);
         Dialect td = plan.target().dialect();
-        LocalDateTime time = newest(td, m.target(), time(m.target()), condition, target);
-        if (time == null) {
-            return;
-        }
+        String id = td.quote(t.column(ID).name());
+        String time = td.quote(time(t).name());
+        String maxId = "SELECT MAX(" + id + ") FROM " + td.qualify(t.name());
+        String condition = before == null ? "" : time + " < " + literal(plan.target(), before);
         String newest =
-                "SELECT MAX("
-                        + td.quote(m.target().column(ID).name())
-                        + ") FROM "
-                        + td.qualify(m.target().name())
-                        + " WHERE "
-                        + targetTime(plan, m)
+                time
                         + " = (SELECT MAX("
-                        + targetTime(plan, m)
+                        + time
                         + ") FROM "
-                        + td.qualify(m.target().name())
-                        + (condition == null ? "" : " WHERE " + condition)
+                        + td.qualify(t.name())
+                        + (before == null ? "" : " WHERE " + condition)
                         + ")";
-        long id = number(target, newest);
-        LocalDateTime sourceTime =
-                newest(
-                        plan.source().dialect(),
-                        m.source(),
-                        time(m.source()),
-                        plan.source().dialect().quote(m.source().column(ID).name()) + " = " + id,
-                        source);
-        if (sourceTime == null
-                || Duration.between(sourceTime, time).abs().compareTo(Duration.ofSeconds(1)) > 0) {
-            plan.error(
-                    "The target has raw events that aren't the source's, such as "
-                            + id
-                            + " of "
-                            + LITERAL.format(time)
-                            + " (UTC): a portal has run there. This run would delete them. "
-                            + advice);
+        List<Long> ids = new ArrayList<>();
+        ids.add(number(target, maxId + " WHERE " + newest));
+        if (before == null) {
+            // An event of a server whose clock was ahead can stay the newest for long
+            ids.add(number(target, maxId));
         }
+        for (Long event : ids) {
+            if (event == null) {
+                continue;
+            }
+            LocalDateTime targetTime = eventTime(plan.target(), t, event, target);
+            LocalDateTime sourceTime = eventTime(plan.source(), s, event, source);
+            if (sourceTime == null
+                    || Duration.between(sourceTime, targetTime)
+                                    .abs()
+                                    .compareTo(Duration.ofSeconds(1))
+                            > 0) {
+                plan.error(
+                        "The target has raw events that aren't the source's, such as "
+                                + event
+                                + " of "
+                                + LITERAL.format(targetTime)
+                                + " (UTC): a portal has run there. This run would delete what"
+                                + " people changed since. "
+                                + advice);
+                return;
+            }
+        }
+    }
+
+    private static LocalDateTime eventTime(
+            SchemaModel schema, Table t, long id, JdbcOperations jdbc) {
+        Dialect d = schema.dialect();
+        return newest(d, t, time(t), d.quote(t.column(ID).name()) + " = " + id, jdbc);
+    }
+
+    /** Whether the target has events or statistics that would show that a portal has run there. */
+    public static boolean showsWhetherAPortalRan(SchemaModel target, JdbcOperations jdbc) {
+        return newestEvent(target, jdbc) != null
+                || lastEventDate(target, "AGGREGATION", jdbc) != null;
     }
 
     @SuppressFBWarnings(
@@ -241,9 +257,8 @@ public final class RawEvents {
                     "Table and column names come from the database's own metadata, quoted by"
                             + " Dialect.quote and Dialect.qualify; the only value is a date that"
                             + " was parsed and is formatted here.")
-    private static long number(JdbcOperations jdbc, String sql) {
-        Long n = jdbc.queryForObject(sql, Long.class);
-        return n == null ? 0 : n;
+    private static Long number(JdbcOperations jdbc, String sql) {
+        return jdbc.queryForObject(sql, Long.class);
     }
 
     /** By more than a second, because the target may keep fewer digits, and round them. */

@@ -225,6 +225,16 @@ public final class DbMigrate {
         PlatformTransactionManager targetTransactions = CopyJob.transactions(targetDs);
         TransactionTemplate targetTx = new TransactionTemplate(targetTransactions);
         checkWithDatabases(plan, rules, sourceJdbc, targetJdbc);
+        if ((options.resume() || options.clearTarget())
+                && options.rawEvents() != RawEvents.Selection.OLDER
+                && plan.tables().stream().anyMatch(m -> m.targetRows() > 0)
+                && !RawEvents.showsWhetherAPortalRan(target, targetJdbc)) {
+            plan.warn(
+                    "The target has rows, but no raw events and no date of the statistics. So this"
+                            + " run can't tell whether people have used it, and deletes what"
+                            + " differs from the source. A portal can keep its raw events in"
+                            + " another database (RawEventsJdbcUrl)");
+        }
         planReport(plan);
         if (plan.hasErrors()) {
             log("The plan has errors; nothing was written.");
@@ -292,6 +302,10 @@ public final class DbMigrate {
 
     // ------------------------------------------------------------------ checks
 
+    private static final String NEW_TARGET =
+            "use a new target: an empty database, dataInit, and one start and stop of the portal,"
+                    + " which creates the tables of the portlets";
+
     /** Runs that delete rows must not meet a target that people have used. */
     private void refuseUsedTarget(MigrationPlan plan, JdbcTemplate source, JdbcTemplate target) {
         if (plan.hasErrors() || options.mode() == MigrationOptions.Mode.VERIFY_ONLY) {
@@ -310,7 +324,13 @@ public final class DbMigrate {
             String advice =
                     "To copy the other raw events, use --raw-events older with the"
                             + " --raw-events-before that the first run printed. If nobody has used"
-                            + " the target yet, start over with --clear-target";
+                            + " the target yet, "
+                            + NEW_TARGET
+                            + (plan.table(RawEvents.TABLE) == null
+                                    ? ". This run doesn't copy UP_RAW_EVENTS: if all it holds in"
+                                            + " the target is from the first start, delete those"
+                                            + " rows there and run this again"
+                                    : "");
             RawEvents.refuseNewerTarget(plan, advice, source, target);
             if (!plan.hasErrors()) {
                 RawEvents.refuseEventsOfTheTarget(plan, null, advice, source, target);
@@ -318,8 +338,10 @@ public final class DbMigrate {
         } else if (options.clearTarget() && !options.discardTargetChanges()) {
             RawEvents.refuseNewerTarget(
                     plan,
-                    "If the target has nothing to keep, such as in a rehearsal or after only its"
-                            + " first start, add --discard-target-changes",
+                    "To be safe, "
+                            + NEW_TARGET
+                            + ". Only in a rehearsal, with nothing to keep in the target, add"
+                            + " --discard-target-changes",
                     source,
                     target);
         }
