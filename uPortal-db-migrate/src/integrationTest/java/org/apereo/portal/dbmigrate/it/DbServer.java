@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -370,23 +371,32 @@ public final class DbServer {
         }
     }
 
-    private static final int SQLSERVER_DATABASE_IN_USE = 3702;
+    /** DROP DATABASE: the database is in use. ALTER DATABASE: somebody has its single session. */
+    private static final Set<Integer> SQLSERVER_DATABASE_IN_USE = Set.of(3702, 5064);
 
     /**
-     * A background task of SQL Server locks each database for a moment every five seconds, and
+     * A background task of SQL Server locks each database for a moment every few seconds, and
      * SINGLE_USER doesn't end it. DROP DATABASE tries for 20 seconds and can meet it each time, so
-     * a few attempts, starting at another moment, are allowed.
+     * a few attempts, starting at another moment, are allowed. Once is enough for SINGLE_USER, and
+     * it can fail while the single session is taken.
      */
     private void dropSqlServerDatabase(TestDatabase db) throws SQLException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+        boolean singleUser = false;
         while (true) {
             try {
-                admin(
-                        "ALTER DATABASE " + db.name() + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
-                        "DROP DATABASE " + db.name());
+                if (!singleUser) {
+                    admin(
+                            "ALTER DATABASE "
+                                    + db.name()
+                                    + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
+                    singleUser = true;
+                }
+                admin("DROP DATABASE " + db.name());
                 return;
             } catch (SQLException e) {
-                if (e.getErrorCode() != SQLSERVER_DATABASE_IN_USE || System.nanoTime() > deadline) {
+                if (!SQLSERVER_DATABASE_IN_USE.contains(e.getErrorCode())
+                        || System.nanoTime() > deadline) {
                     throw new SQLException(e.getMessage() + databaseLocks(db), e);
                 }
             }
@@ -617,12 +627,21 @@ public final class DbServer {
                                 + " WHERE datname = ? AND wait_event_type = 'Lock'";
                 break;
             case MARIADB:
-            case MYSQL:
                 sql =
-                        "SELECT COUNT(*) FROM information_schema.INNODB_TRX t"
-                                + " JOIN information_schema.PROCESSLIST p"
-                                + " ON p.ID = t.trx_mysql_thread_id"
-                                + " WHERE t.trx_state = 'LOCK WAIT' AND p.DB = ?";
+                        "SELECT COUNT(*) FROM information_schema.PROCESSLIST p"
+                                + " LEFT JOIN information_schema.INNODB_TRX t"
+                                + " ON t.trx_mysql_thread_id = p.ID WHERE p.DB = ?"
+                                + " AND (t.trx_state = 'LOCK WAIT'"
+                                + " OR p.STATE LIKE 'Waiting for table%')";
+                break;
+            case MYSQL:
+                // Its PROCESSLIST fails on a statement with a character outside the BMP
+                sql =
+                        "SELECT COUNT(*) FROM performance_schema.threads p"
+                                + " LEFT JOIN information_schema.INNODB_TRX t"
+                                + " ON t.trx_mysql_thread_id = p.PROCESSLIST_ID"
+                                + " WHERE p.PROCESSLIST_DB = ? AND (t.trx_state = 'LOCK WAIT'"
+                                + " OR p.PROCESSLIST_STATE LIKE 'Waiting for table%')";
                 break;
             case SQLSERVER:
                 sql =

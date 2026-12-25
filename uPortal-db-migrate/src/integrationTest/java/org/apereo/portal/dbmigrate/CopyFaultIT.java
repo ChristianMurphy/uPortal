@@ -661,10 +661,11 @@ public class CopyFaultIT {
         Assume.assumeTrue("large objects are PostgreSQL's", kind == Kind.POSTGRES);
         try (TestDatabase s = source();
                 TestDatabase t = target()) {
-            // What a copy of raw events that stopped leaves behind
+            // What a copy of raw events that stopped leaves behind, so with a date of the source's
             t.execute(
                     "INSERT INTO up_raw_events (event_id, event_data, \"timestamp\")"
-                            + " SELECT n, CAST(lo_from_bytea(0, 'x') AS text), now()"
+                            + " SELECT n, CAST(lo_from_bytea(0, 'x') AS text),"
+                            + " TIMESTAMP '2026-10-10 12:00:00'"
                             + " FROM generate_series(1, 40000) n");
             ToolRun run = ToolRun.run(s, t, rules(), "--clear-target");
             assertEquals(run.toString(), DbMigrate.OK, run.status);
@@ -939,14 +940,7 @@ public class CopyFaultIT {
     private void waitForLock(TestDatabase t, Process p) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(3);
         while (true) {
-            long waiting = t.server().lockWaits(t);
-            if (kind.isMySqlFamily()) {
-                waiting +=
-                        t.scalar(
-                                "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB ="
-                                        + " DATABASE() AND STATE LIKE 'Waiting for table%'");
-            }
-            if (waiting > 0) {
+            if (t.server().lockWaits(t) > 0) {
                 return;
             }
             assertTrue("the tool ended without waiting for the lock", p.isAlive());
