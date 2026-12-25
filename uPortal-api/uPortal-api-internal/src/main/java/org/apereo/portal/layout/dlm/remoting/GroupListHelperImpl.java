@@ -18,7 +18,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -39,6 +38,7 @@ import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.services.EntityNameFinderService;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.ReadAhead;
 
 public class GroupListHelperImpl implements IGroupListHelper {
 
@@ -315,8 +315,7 @@ public class GroupListHelperImpl implements IGroupListHelper {
             } else {
                 JsonEntityBean jsonBean = new JsonEntityBean(entity, entityEnum);
                 if (populateChildren) {
-                    Iterator<IGroupMember> members = entity.getChildren().iterator();
-                    jsonBean = populateChildren(jsonBean, members);
+                    jsonBean = populateChildren(jsonBean, entity.getChildren());
                 }
                 if (jsonBean.getEntityType().isGroup()
                         || EntityEnum.PERSON.equals(jsonBean.getEntityType())) {
@@ -438,20 +437,24 @@ public class GroupListHelperImpl implements IGroupListHelper {
      * (person, group, or category), and adds them as children to the current bean.
      *
      * @param jsonBean Entity bean to which the children are added
-     * @param children An Iterator containing IGroupMember elements. Usually obtained from
-     *     entity.getMembers().
+     * @param children The members of the group, usually from entity.getChildren()
      * @return jsonBean with the children populated
      */
-    private JsonEntityBean populateChildren(
-            JsonEntityBean jsonBean, Iterator<IGroupMember> children) {
+    private JsonEntityBean populateChildren(JsonEntityBean jsonBean, Set<IGroupMember> children) {
 
-        while (children.hasNext()) {
+        final List<String> usernames = new ArrayList<>();
+        for (IGroupMember member : children) {
+            if (!member.isGroup() && IPerson.class.equals(member.getLeafType())) {
+                usernames.add(member.getKey());
+            }
+        }
 
-            IGroupMember member = children.next();
-
-            // add the entity bean to the list of children
-            JsonEntityBean jsonChild = getEntity(member);
-            jsonBean.addChild(jsonChild);
+        try (ReadAhead ahead = ReadAhead.of(usernames)) {
+            for (IGroupMember member : children) {
+                // add the entity bean to the list of children
+                JsonEntityBean jsonChild = getEntity(member);
+                jsonBean.addChild(jsonChild);
+            }
         }
 
         // mark this entity bean as having had it's child list initialized

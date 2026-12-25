@@ -27,6 +27,7 @@ import jakarta.persistence.criteria.ParameterExpression;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -290,6 +291,47 @@ public class JpaLocalAccountDaoImpl extends BasePortalJpaDao implements ILocalAc
 
         final List<LocalAccountPersonImpl> accounts = jpaQuery.getResultList();
         return new ArrayList<ILocalAccountPerson>(accounts);
+    }
+
+    @Override
+    public List<ILocalAccountPerson> getPeopleByName(Collection<String> names) {
+        // In a session of its own: the one of the request would keep these accounts, and answer
+        // with them when they are read again after a change
+        final EntityManager entityManager =
+                this.getEntityManager().getEntityManagerFactory().createEntityManager();
+        final List<LocalAccountPersonImpl> people;
+        try {
+            // The attributes first, and with their values: one query for all of it would put an
+            // attribute into the account once for each value
+            entityManager
+                    .createQuery(
+                            "SELECT a FROM LocalAccountPersonAttributeImpl a LEFT JOIN FETCH a.values"
+                                    + " WHERE a.id IN (SELECT b.id FROM LocalAccountPersonImpl p"
+                                    + " JOIN p.attributes b WHERE p.name IN (:names))",
+                            LocalAccountPersonAttributeImpl.class)
+                    .setParameter("names", names)
+                    .getResultList();
+            people =
+                    entityManager
+                            .createQuery(
+                                    "SELECT p FROM LocalAccountPersonImpl p"
+                                            + " LEFT JOIN FETCH p.attributes"
+                                            + " WHERE p.name IN (:names)",
+                                    LocalAccountPersonImpl.class)
+                            .setParameter("names", names)
+                            .getResultList();
+        } finally {
+            entityManager.close();
+        }
+
+        // getPeople joins the values, so it finds nobody without one
+        final List<ILocalAccountPerson> withValues = new ArrayList<>();
+        for (final LocalAccountPersonImpl person : people) {
+            if (person.getAttributes().values().stream().anyMatch(values -> !values.isEmpty())) {
+                withValues.add(person);
+            }
+        }
+        return withValues;
     }
 
     @Override
