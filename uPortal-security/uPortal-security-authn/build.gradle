@@ -17,6 +17,9 @@ dependencies {
         implementation "com.nimbusds:nimbus-jose-jwt:${nimbusJoseJwtVersion}"
     }
 
+    testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
+    testImplementation "${servletApiDependency}"
+
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')
     compileOnly project(':uPortal-pluto:uPortal-pluto-portlet-api')
     compileOnly "${servletApiDependency}"
