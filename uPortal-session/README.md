@@ -9,7 +9,7 @@ Servlet container (Tomcat).  While Spring Session supports several storage
 options, uPortal Session currently only supports using Redis.
 
 Valkey works too, with the same settings.  The end-to-end tests of uPortal-start
-ran against one server each of Redis 7.0.15, Redis 8.12.2 and Valkey 9.2.2.
+ran against one server each of Redis 7.2.17 and Valkey 9.2.2.
 
 ## Enabling
 
