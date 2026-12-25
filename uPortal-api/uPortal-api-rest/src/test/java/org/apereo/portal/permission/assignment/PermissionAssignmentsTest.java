@@ -16,9 +16,11 @@ package org.apereo.portal.permission.assignment;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
@@ -31,6 +33,7 @@ import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPermissionStore;
+import org.apereo.portal.utils.ReadAhead;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -130,5 +133,30 @@ public class PermissionAssignmentsTest {
         assertEquals(1, result.size());
         assertEquals("EDIT_GROUP", result.get(0).getActivityKey());
         assertEquals("local.5", result.get(0).getTargetKey());
+    }
+
+    /** The group store then reads the targets and their groups together. */
+    @Test
+    public void saysWhichTargetsItIsGoingToAskFor() {
+        final IPermission[] stored = {
+            permission("VIEW_GROUP", TARGET, "local.5"),
+            permission("BROWSE", TARGET, "PORTLET_ID.82"),
+            permission("BROWSE", TARGET, null)
+        };
+        when(permissionStore.select(null, TARGET, null, null, null)).thenReturn(stored);
+        final List<Boolean> covered = new ArrayList<>();
+        when(target.hasPermission(any(), any(), any()))
+                .thenAnswer(
+                        call -> {
+                            covered.add(ReadAhead.covers("5") && ReadAhead.covers("82"));
+                            return true;
+                        });
+
+        final List<JsonPermission> result =
+                assignments.getAssignmentsForEntity(group("local.1", "Everyone"), false);
+
+        assertEquals(3, result.size());
+        assertEquals(List.of(true, true, true), covered);
+        assertFalse(ReadAhead.covers("5"));
     }
 }

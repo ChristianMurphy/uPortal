@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.groups;
 
+import org.apereo.portal.utils.ReadAhead;
 import org.springframework.cache.Cache;
 
 /**
@@ -46,6 +47,7 @@ final class ParentGroupsCacheGuard {
 
     static synchronized void changed(Runnable evictions) {
         changes++;
+        ReadAhead.changed();
         evictions.run();
     }
 }

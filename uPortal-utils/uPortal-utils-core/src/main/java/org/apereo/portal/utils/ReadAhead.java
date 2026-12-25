@@ -27,12 +27,16 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.cache.Cache;
+import org.springframework.cache.concurrent.ConcurrentMapCache;
 
 /**
  * Tells the sources of people or groups which ones the current thread is about to ask for, such as
@@ -63,6 +67,7 @@ public final class ReadAhead implements AutoCloseable {
     private final Map<String, Integer> positions = new HashMap<>();
     private final Map<Object, Rows<?>> rowsBySource = new HashMap<>();
     private final Set<Object> failed = new HashSet<>();
+    private @Nullable Answers answers;
 
     private ReadAhead(Collection<String> names) {
         this.names = new ArrayList<>(names);
@@ -83,6 +88,44 @@ public final class ReadAhead implements AutoCloseable {
     /** Drops what was read ahead anywhere, because a person or a group changed. */
     public static void changed() {
         CHANGES.incrementAndGet();
+    }
+
+    /**
+     * Whether the current thread said that it is going to ask for this name. A cache that other
+     * servers evict from doesn't keep its rows: they can be older than an eviction, which reaches
+     * that cache but not the rows here.
+     */
+    public static boolean covers(String name) {
+        final ReadAhead ahead = CURRENT.get();
+        return ahead != null && ahead.positions.containsKey(name);
+    }
+
+    /**
+     * Keeps an answer that isn't cached because of {@link #covers}, for this list and until
+     * something changes. The same member can come again, and a source such as Grouper is then asked
+     * once.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T keep(Object key, Supplier<T> reader) {
+        final ReadAhead ahead = CURRENT.get();
+        if (ahead == null) {
+            return reader.get();
+        }
+        Answers answers = ahead.answers;
+        if (answers == null || answers.changes != CHANGES.get()) {
+            answers = new Answers(CHANGES.get()); // Before the read
+            ahead.answers = answers;
+        }
+        final Cache.ValueWrapper cached = answers.cache.get(key);
+        final @Nullable T kept = cached != null ? (T) cached.get() : null;
+        if (kept != null) {
+            return kept;
+        }
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final T answer = reader.get();
+            answers.cache.put(key, answer, failures);
+            return answer;
+        }
     }
 
     /**
@@ -134,6 +177,17 @@ public final class ReadAhead implements AutoCloseable {
             CURRENT.set(outer);
         } else {
             CURRENT.remove();
+        }
+    }
+
+    private static final class Answers {
+        private final long changes;
+        private final SourceAwareCache cache =
+                new SourceAwareCache(
+                        new ConcurrentMapCache("answers"), new ConcurrentMapCache("incomplete"));
+
+        private Answers(long changes) {
+            this.changes = changes;
         }
     }
 

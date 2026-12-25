@@ -23,6 +23,7 @@ import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.cache.CacheKey;
 import org.apereo.portal.utils.cache.SourceAwareCache;
@@ -99,6 +100,9 @@ public abstract class GroupMemberImpl implements IGroupMember {
         if (cached != null) {
             return groupsIn(cached);
         }
+        if (ReadAhead.covers(localKey(this))) {
+            return ReadAhead.keep(cacheKey, this::buildParentGroupsSet);
+        }
         final long changes = ParentGroupsCacheGuard.changes();
         try (SourceFailures.Recorder failures = SourceFailures.record()) {
             final Set<IEntityGroup> groups = buildParentGroupsSet();
@@ -111,6 +115,11 @@ public abstract class GroupMemberImpl implements IGroupMember {
     @SuppressWarnings("unchecked")
     private static Set<IEntityGroup> groupsIn(Cache.ValueWrapper cached) {
         return (Set<IEntityGroup>) cached.get();
+    }
+
+    /** The key in the member's own group service, which is what a group store is asked for. */
+    static String localKey(IGroupMember member) {
+        return member.isGroup() ? ((IEntityGroup) member).getLocalKey() : member.getKey();
     }
 
     private Set<IEntityGroup> buildParentGroupsSet() throws GroupsException {

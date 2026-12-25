@@ -22,8 +22,10 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apereo.portal.EntityIdentifier;
@@ -32,11 +34,13 @@ import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.CounterStoreLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.SqlTransaction;
 import org.apereo.portal.utils.cache.CacheLookup;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 /** Store for <code>EntityGroupImpl</code>. */
 public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants {
@@ -342,6 +346,21 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
             "INSERT INTO " + MEMBER_TABLE + " (" + ALL_MEMBER_COLUMNS + ") VALUES (?, ?, ?, ? )";
 
     // Group search cache
+    private static final String FIND_GROUPS_SQL =
+            "SELECT " + ALL_GROUP_COLUMNS + " FROM UP_GROUP WHERE GROUP_ID IN (:keys)";
+    private static final String FIND_PARENT_GROUPS_FOR_ENTITIES_SQL =
+            "SELECT "
+                    + ALL_GROUP_COLUMNS_WITH_TABLE_ALIAS
+                    + ", T2.MEMBER_KEY FROM UP_GROUP T1, UP_GROUP_MEMBERSHIP T2"
+                    + " WHERE T1.GROUP_ID = T2.GROUP_ID AND T2.MEMBER_KEY IN (:keys)"
+                    + " AND T1.ENTITY_TYPE_ID = :type AND T2.MEMBER_IS_GROUP = 'F'";
+    private static final String FIND_PARENT_GROUPS_FOR_GROUPS_SQL =
+            "SELECT "
+                    + ALL_GROUP_COLUMNS_WITH_TABLE_ALIAS
+                    + ", T2.MEMBER_KEY FROM UP_GROUP T1, UP_GROUP_MEMBERSHIP T2"
+                    + " WHERE T1.GROUP_ID = T2.GROUP_ID AND T2.MEMBER_SERVICE = :service"
+                    + " AND T2.MEMBER_KEY IN (:keys)"
+                    + " AND T1.ENTITY_TYPE_ID = :type AND T2.MEMBER_IS_GROUP = 'T'";
     private Cache groupSearchCache;
     private Cache parentGroupEntityCache;
     private Cache parentGroupEntityGroupCache;
@@ -521,7 +540,31 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
      */
     @Override
     public IEntityGroup find(String groupID) throws GroupsException {
+        final List<IEntityGroup> ahead =
+                ReadAhead.find(
+                        this,
+                        groupID,
+                        keys -> readAhead(FIND_GROUPS_SQL, Map.of("keys", keys), GROUP_ID_COLUMN));
+        if (ahead != null) {
+            return ahead.isEmpty() ? null : ahead.get(0);
+        }
         return primFind(groupID, false);
+    }
+
+    /** The groups that a query finds for many keys, by the column with the key. */
+    private Map<String, List<IEntityGroup>> readAhead(
+            String sql, Map<String, ?> parameters, String keyColumn) {
+        final Map<String, List<IEntityGroup>> groups = new HashMap<>();
+        new NamedParameterJdbcTemplate(RDBMServices.getDataSource())
+                .query(
+                        sql,
+                        parameters,
+                        rs -> {
+                            groups.computeIfAbsent(
+                                            rs.getString(keyColumn), key -> new ArrayList<>())
+                                    .add(instanceFromResultSet(rs));
+                        });
+        return groups;
     }
 
     /**
@@ -538,6 +581,18 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         List<IEntityGroup> list;
         final Cache.ValueWrapper cached = parentGroupEntityCache.get(cacheKey);
         if (cached == null) {
+            final List<IEntityGroup> ahead =
+                    ReadAhead.find(
+                            List.of(this, type),
+                            memberKey,
+                            keys ->
+                                    readAhead(
+                                            FIND_PARENT_GROUPS_FOR_ENTITIES_SQL,
+                                            Map.of("keys", keys, "type", type),
+                                            MEMBER_MEMBER_KEY_COLUMN));
+            if (ahead != null) {
+                return Collections.unmodifiableList(ahead).iterator();
+            }
             final long changes = ParentGroupsCacheGuard.changes();
             list = findParentGroupsForEntity(memberKey, type.intValue());
             list = Collections.unmodifiableList(list);
@@ -565,6 +620,21 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         final Cache.ValueWrapper cached = parentGroupEntityGroupCache.get(cacheKey);
         List<IEntityGroup> list;
         if (cached == null) {
+            final List<IEntityGroup> ahead =
+                    ReadAhead.find(
+                            List.of(this, type, serviceName),
+                            memberKey,
+                            keys ->
+                                    readAhead(
+                                            FIND_PARENT_GROUPS_FOR_GROUPS_SQL,
+                                            Map.of(
+                                                    "keys", keys,
+                                                    "type", type,
+                                                    "service", serviceName),
+                                            MEMBER_MEMBER_KEY_COLUMN));
+            if (ahead != null) {
+                return Collections.unmodifiableList(ahead).iterator();
+            }
             final long changes = ParentGroupsCacheGuard.changes();
             list = findParentGroupsForGroup(serviceName, memberKey, type.intValue());
             list = Collections.unmodifiableList(list);

@@ -17,8 +17,10 @@ package org.apereo.portal.permission.assignment;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.apereo.portal.groups.CompositeEntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
@@ -36,6 +38,7 @@ import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.services.GroupService;
+import org.apereo.portal.utils.ReadAhead;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -184,22 +187,34 @@ public class PermissionAssignments {
 
         List<JsonPermission> result = new ArrayList<>();
 
-        for (UniquePermission permission : directAssignments) {
-            if (p.hasPermission(
-                    permission.getOwner(), permission.getActivity(), permission.getIdentifier())) {
-                result.add(getPermissionForPrincipal(permission, entity));
-            }
-        }
-
-        for (UniquePermission permission : inheritedAssignments) {
-            if (p.hasPermission(
-                    permission.getOwner(), permission.getActivity(), permission.getIdentifier())) {
-                result.add(getPermissionForPrincipal(permission, entity));
+        final List<UniquePermission> assignments = new ArrayList<>(directAssignments);
+        assignments.addAll(inheritedAssignments);
+        // Each check and each name reads the target and its groups
+        try (ReadAhead ahead = ReadAhead.of(getTargetKeys(assignments))) {
+            for (UniquePermission permission : assignments) {
+                if (p.hasPermission(
+                        permission.getOwner(),
+                        permission.getActivity(),
+                        permission.getIdentifier())) {
+                    result.add(getPermissionForPrincipal(permission, entity));
+                }
             }
         }
         Collections.sort(result);
 
         return result;
+    }
+
+    /** The keys of the targets in their group service, such as 14 for local.14 or PORTLET_ID.14. */
+    private static List<String> getTargetKeys(List<UniquePermission> assignments) {
+        final Set<String> keys = new LinkedHashSet<>();
+        for (UniquePermission permission : assignments) {
+            final String target = permission.getIdentifier();
+            if (target != null) {
+                keys.add(new CompositeEntityIdentifier(target, IEntityGroup.class).getLocalKey());
+            }
+        }
+        return new ArrayList<>(keys);
     }
 
     /** The class of a group's entity type is the class of its members, such as {@code IPerson}. */

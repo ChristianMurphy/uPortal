@@ -31,6 +31,7 @@ import org.apereo.portal.services.EntityCachingService;
 import org.apereo.portal.services.EntityLockService;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
+import org.apereo.portal.utils.ReadAhead;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -183,6 +184,7 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
         Collection groups = new ArrayList(10);
         IEntityGroup group = null;
         Iterator it = getGroupStore().findParentGroups(gm);
+        final boolean caches = cacheInUse() && !ReadAhead.covers(GroupMemberImpl.localKey(gm));
         while (it.hasNext()) {
             group = (IEntityGroup) it.next();
             if (group == null) {
@@ -190,7 +192,7 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
             } else {
                 group.setLocalGroupService(this);
                 groups.add(group);
-                if (cacheInUse()) {
+                if (caches) {
                     try {
                         if (getGroupFromCache(group.getEntityIdentifier().getKey()) == null) {
                             cacheAdd(group);
@@ -223,7 +225,7 @@ public class ReferenceIndividualGroupService extends ReferenceCompositeGroupServ
             IEntityGroup group = getGroupFromCache(ent.getKey());
             if (group == null) {
                 group = primFindGroup(ent.getLocalKey());
-                if (group != null) {
+                if (group != null && !ReadAhead.covers(ent.getLocalKey())) {
                     cacheAdd(group);
                 }
             }
