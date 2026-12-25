@@ -75,9 +75,12 @@ writes a field `responseStatus` into `PortletResourceExecutionEvent`, and that c
 * `--raw-events older` skips the events that the target's portal deletes within a day. It takes the
   `purgeDelay` from how far the source had purged. A target with a shorter one deletes more, and then
   the check fails although nothing is wrong. A later `--resume` recovers.
-* `--resume` recognizes a target that 6.0 has used by newer events. `--clear-target` has no such
-  check.
-* SQL Server and Oracle weren't measured.
+* `--resume` and `--raw-events older` recognize a used target by its newest raw event, which has to
+  exist in the source. A portal that stored none, or whose events are all purged, isn't recognized
+  that way. The dates of the statistics and events are compared as well, and they miss a target
+  when the 5.17 portal ran again later. `--clear-target` has only the dates.
+* A target whose first start was later than the source's last event, such as in a rehearsal with an
+  old backup and in G-migrate, needs `--discard-target-changes`.
 
 ## The date of the second run
 
