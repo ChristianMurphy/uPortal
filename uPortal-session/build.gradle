@@ -6,6 +6,7 @@ dependencies {
     implementation "org.springframework.session:spring-session-data-redis:${springSessionVersion}"
     implementation "org.springframework.data:spring-data-redis:${springDataRedisVersion}"
     implementation "io.lettuce:lettuce-core:${lettuceVersion}"
+    implementation "org.slf4j:slf4j-api:${slf4jVersion}"
     constraints {
         implementation "io.projectreactor:reactor-core:${reactorVersion}"
     }
@@ -13,10 +14,10 @@ dependencies {
     compileOnly "${servletApiDependency}"
 
     testImplementation "${servletApiDependency}"
+    testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"
     testImplementation "com.github.stefanbirkner:system-rules:1.19.0"
 
     testRuntimeOnly "org.slf4j:jcl-over-slf4j:${slf4jVersion}"
-    testRuntimeOnly "org.slf4j:slf4j-api:${slf4jVersion}"
 }
 
 tasks.named('test') {

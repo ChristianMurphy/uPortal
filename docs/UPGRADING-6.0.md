@@ -408,6 +408,11 @@ If your overlay replaces `mvcServletContext.xml`, take over the bean `permission
   seconds, where Jedis allowed 2 seconds. Set it to `2000` to keep the old limit.
   `org.apereo.portal.session.redis.database` applies to standalone and sentinel servers. A Redis
   cluster has only database 0.
+* As in 5.17, the portal sends the command `CONFIG` to Redis at the start, and doesn't start if Redis
+  refuses it. Many hosted services do. The error now says what to do: set the Redis parameter
+  `notify-keyspace-events` to `Egx` in the settings of the service, and
+  `org.apereo.portal.session.redis.skipconfigcommand=true` in `uPortal.properties`. The README of
+  `uPortal-session` has a table of services.
 * If your overlay defines its own `RedisConnectionFactory` with `JedisConnectionFactory`, add Jedis 3
   to the web application or move it to `LettuceConnectionFactory`.
 * The mode, window state and render parameters of a portlet now last from one page to the next. In
