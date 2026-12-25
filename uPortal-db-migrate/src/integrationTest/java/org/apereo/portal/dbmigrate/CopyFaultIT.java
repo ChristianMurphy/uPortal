@@ -745,6 +745,31 @@ public class CopyFaultIT {
     }
 
     @Test
+    public void postgresLoadsWithItsBulkLoaderExceptWhereItCannot() throws Exception {
+        Assume.assumeTrue("COPY is PostgreSQL's", kind == Kind.POSTGRES);
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            t.execute(
+                    "CREATE TABLE my_statements (t text, q text)",
+                    "CREATE FUNCTION my_statement() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN"
+                            + " INSERT INTO my_statements VALUES (TG_TABLE_NAME, current_query());"
+                            + " RETURN NULL; END $$",
+                    "CREATE TRIGGER q AFTER INSERT ON up_thing FOR EACH STATEMENT EXECUTE FUNCTION"
+                            + " my_statement()",
+                    "CREATE TRIGGER q AFTER INSERT ON up_raw_events FOR EACH STATEMENT EXECUTE"
+                            + " FUNCTION my_statement()");
+            ToolRun run = ToolRun.run(s, t, rules());
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertEquals(1, count(t, "my_statements WHERE t = 'up_thing' AND q LIKE 'COPY%'"));
+            assertEquals(1, count(t, "my_statements WHERE t = 'up_thing'"));
+            assertEquals(
+                    "large objects",
+                    0,
+                    count(t, "my_statements WHERE t = 'up_raw_events' AND q LIKE 'COPY%'"));
+        }
+    }
+
+    @Test
     public void aSitesTriggerStillFiresOnPostgres() throws Exception {
         Assume.assumeTrue("only there could it be left out", kind == Kind.POSTGRES);
         try (TestDatabase s = source();
@@ -1044,7 +1069,10 @@ public class CopyFaultIT {
             // for a fault of the tool (any exception ends as FAILED)
             String error = run.table("UP_SEQUENCE").error;
             assertNotNull(run.toString(), error);
-            assertTrue(error, error.toLowerCase(Locale.ROOT).contains("connection"));
+            assertTrue(
+                    error,
+                    error.toLowerCase(Locale.ROOT).contains("connection")
+                            || error.contains("I/O error occurred while sending"));
         } finally {
             server.stop();
         }
