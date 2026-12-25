@@ -37,6 +37,7 @@ public final class MigrationReport {
         public long sourceRows = -1;
         public long targetRowsBefore = -1;
         public long copiedRows = -1;
+        public long keptRows;
         public long copyMillis;
         public long parts = 1;
         public long deferredRows;
@@ -61,6 +62,7 @@ public final class MigrationReport {
             m.put("sourceRows", sourceRows);
             m.put("targetRowsBefore", targetRowsBefore);
             m.put("copiedRows", copiedRows);
+            m.put("keptRows", keptRows);
             m.put("copyMillis", copyMillis);
             m.put("rowsPerSecond", Math.round(rowsPerSecond()));
             m.put("parts", parts);
