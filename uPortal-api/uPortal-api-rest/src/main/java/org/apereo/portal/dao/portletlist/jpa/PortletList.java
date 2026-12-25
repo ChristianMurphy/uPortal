@@ -69,7 +69,7 @@ public class PortletList implements IPortletList {
             fetch = FetchType.EAGER,
             mappedBy = "portletList",
             orphanRemoval = true)
-    @org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @org.hibernate.annotations.Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.SELECT) // FM JOIN does BAD things to collections that support duplicates
     @OrderBy("LIST_ORDER ASC, ID ASC")
     @EqualsAndHashCode.Exclude // an item includes its list

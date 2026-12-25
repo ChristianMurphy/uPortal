@@ -34,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.portlet.dao.IMarketplaceRatingDao;
@@ -41,8 +42,8 @@ import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPermission;
+import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.AuthorizationServiceFacade;
-import org.apereo.portal.services.EntityNameFinderService;
 import org.apereo.portal.services.GroupService;
 import org.junit.After;
 import org.junit.Before;
@@ -73,12 +74,11 @@ public class PortletOfMissingGroupTest {
         statically(AuthorizationServiceFacade.class)
                 .when(AuthorizationServiceFacade::instance)
                 .thenReturn(authorization);
-        final EntityNameFinderService names =
-                mock(EntityNameFinderService.class, RETURNS_DEEP_STUBS);
-        statically(EntityNameFinderService.class)
-                .when(EntityNameFinderService::instance)
-                .thenReturn(names);
-        when(names.getNameFinder(any()).getName("local.1")).thenReturn("Everyone");
+        groups.when(() -> GroupService.searchForGroups(eq("Everyone"), any(), eq(IPerson.class)))
+                .thenReturn(
+                        new EntityIdentifier[] {
+                            new EntityIdentifier("local.1", IEntityGroup.class)
+                        });
 
         when(portlet.getFName()).thenReturn("news");
         when(portlet.getPortletDefinitionId().getStringId()).thenReturn("12");
@@ -92,9 +92,11 @@ public class PortletOfMissingGroupTest {
                         .getAuthorizedPrincipals(anyString(), anyString()))
                 .thenReturn(new IAuthorizationPrincipal[0]);
         everyone = principal("local.1");
-        final IGroupMember group = mock(IEntityGroup.class);
+        final IEntityGroup group = mock(IEntityGroup.class);
         when(group.isGroup()).thenReturn(true);
+        when(group.getName()).thenReturn("Everyone");
         when(group.getKey()).thenReturn("local.1");
+        groups.when(() -> GroupService.findGroup("local.1")).thenReturn(group);
         when(authorization.getGroupMember(everyone)).thenReturn(group);
     }
 

@@ -479,6 +479,10 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                                         readOnly
                                                 ? profile.getLayoutId()
                                                 : getLayoutID(userId, profile.getProfileId());
+                                if (layoutId != 0) {
+                                    // The profile may have had none, see getLayoutID
+                                    profile.setLayoutId(layoutId);
+                                }
 
                                 // First time, grab the default layout for this user
                                 if (layoutId == 0) {
@@ -1430,12 +1434,11 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
 
                                             if (firstLayout) {
                                                 sql =
-                                                        "UPDATE UP_USER_PROFILE SET LAYOUT_ID=1 WHERE USER_ID=? AND PROFILE_ID=?";
+                                                        "UPDATE UP_USER_PROFILE SET LAYOUT_ID=1 WHERE USER_ID=?";
                                                 pstmt = con.prepareStatement(sql);
                                                 try {
                                                     pstmt.clearParameters();
                                                     pstmt.setInt(1, userId);
-                                                    pstmt.setInt(2, profileId);
                                                     logger.debug(sql);
                                                     pstmt.executeUpdate();
                                                 } finally {
@@ -1664,9 +1667,12 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
     }
 
     /**
-     * Returns the current layout ID for the user and profile. If the profile doesn't exist, the
-     * layout_id field is null or the user has no such layout, 0 is returned. The import of a
-     * profile sets the field to 1 before the user's layout is imported, and the user may have none.
+     * Returns the current layout ID for the user and profile. A user has one layout for all
+     * profiles, so if this one names none, the layout of another profile counts: uPortal 5 wrote
+     * the ID only into the profile that saved first, and the first save of the other one replaced
+     * the user's layout. If no profile of the user has a layout that exists, 0 is returned. The
+     * import of a profile sets the field to 1 before the user's layout is imported, and the user
+     * may have none.
      *
      * @param userId The userId for the profile
      * @param profileId The profileId for the profile
@@ -1679,9 +1685,9 @@ public abstract class RDBMUserLayoutStore implements IUserLayoutStore, Initializ
                         (ConnectionCallback<Integer>)
                                 con -> {
                                     String query =
-                                            "SELECT UUP.LAYOUT_ID FROM UP_USER_PROFILE UUP "
-                                                    + "WHERE UUP.USER_ID=? AND UUP.PROFILE_ID=? AND "
-                                                    + LAYOUT_EXISTS;
+                                            "SELECT UUP.LAYOUT_ID FROM UP_USER_PROFILE UUP WHERE UUP.USER_ID=? AND "
+                                                    + LAYOUT_EXISTS
+                                                    + " ORDER BY CASE WHEN UUP.PROFILE_ID=? THEN 0 ELSE 1 END, UUP.PROFILE_ID";
 
                                     int layoutId = 0;
                                     PreparedStatement pstmt = con.prepareStatement(query);

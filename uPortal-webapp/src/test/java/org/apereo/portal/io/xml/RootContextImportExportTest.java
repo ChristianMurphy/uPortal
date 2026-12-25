@@ -21,6 +21,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -52,9 +55,14 @@ import javax.naming.Name;
 import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
+import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.ComponentGroupServiceDescriptor;
+import org.apereo.portal.groups.CompositeEntityIdentifier;
+import org.apereo.portal.groups.EntityGroupImpl;
 import org.apereo.portal.groups.IComponentGroupService;
 import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IGroupConstants.SearchMethod;
+import org.apereo.portal.groups.IIndividualGroupService;
 import org.apereo.portal.groups.RDBMEntityGroupStore;
 import org.apereo.portal.groups.ReferenceIndividualGroupServiceFactory;
 import org.apereo.portal.groups.smartldap.SmartLdapEntitySearcher;
@@ -64,6 +72,7 @@ import org.apereo.portal.io.PropertiesFilesIsIncludedUser;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
+import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.registry.IPortletTypeRegistry;
 import org.apereo.portal.security.IAuthorizationPrincipal;
@@ -1045,6 +1054,7 @@ public class RootContextImportExportTest {
     public void aCnOfTwoSmartLdapGroupsStopsTheImport() throws Exception {
         final String one = "cn=staff," + GROUPS_DN;
         final String two = "cn=staff,ou=old," + GROUPS_DN;
+        createCategory("staff"); // Has no say in it
         final InMemoryDirectoryServer directory = startSmartLdap(one, two);
         try {
             for (String file :
@@ -1066,6 +1076,156 @@ public class RootContextImportExportTest {
             assertEquals(Collections.singleton("smartldap." + two), principalsAndTargets("TWO"));
         } finally {
             stopSmartLdap(directory);
+        }
+    }
+
+    /**
+     * A source that knows its groups by another name than the one the portal shows, as Grouper does
+     * with "test:lab" and the display name "Test:The Lab". Here it has this one group.
+     */
+    private static void startSourceWithDisplayNames() throws Exception {
+        final IIndividualGroupService service = mock(IIndividualGroupService.class);
+        final Name name = GroupService.parseServiceName("other");
+        when(service.getServiceName()).thenReturn(name);
+        final EntityGroupImpl lab = new EntityGroupImpl("test:lab", IPerson.class);
+        lab.setName("Test:The Lab");
+        lab.setLocalGroupService(service);
+        when(service.searchForGroups(any(), any(), any())).thenReturn(new EntityIdentifier[0]);
+        when(service.searchForGroups("test:lab", SearchMethod.DISCRETE, IPerson.class))
+                .thenReturn(
+                        new EntityIdentifier[] {
+                            new EntityIdentifier("test:lab", IEntityGroup.class)
+                        });
+        when(service.findGroup(any(CompositeEntityIdentifier.class)))
+                .thenAnswer(
+                        invocation ->
+                                invocation
+                                                .getArgument(0, CompositeEntityIdentifier.class)
+                                                .getLocalKey()
+                                                .equals("test:lab")
+                                        ? lab
+                                        : null);
+        when(service.findParentGroups(any())).thenAnswer(invocation -> Collections.emptyIterator());
+        when(service.findMembers(any())).thenAnswer(invocation -> Collections.emptyIterator());
+        componentServices().put(name, service);
+    }
+
+    /** The groups that may subscribe to the portlet */
+    private static Set<String> subscribers(String fname) throws SQLException {
+        final String target =
+                "PORTLET_ID."
+                        + context.getBean(IPortletDefinitionDao.class)
+                                .getPortletDefinitionByFname(fname)
+                                .getPortletDefinitionId()
+                                .getStringId();
+        final Set<String> keys = new TreeSet<>();
+        try (Statement statement = database.createStatement();
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT PRINCIPAL_KEY FROM UP_PERMISSION WHERE ACTIVITY ="
+                                        + " 'SUBSCRIBE' AND TARGET = '"
+                                        + target
+                                        + "'")) {
+            while (rows.next()) {
+                keys.add(rows.getString(1));
+            }
+        }
+        return keys;
+    }
+
+    @Test
+    public void aGroupThatIsNotFoundByItsNameComesBackFromItsExport() throws Exception {
+        importData(portletType("RoundTripPortletType", "https://example.org/rt-portlet-type"));
+        createCategory("Lab Category");
+        startSourceWithDisplayNames();
+        try {
+            final Set<String> key = Collections.singleton("other.test:lab");
+            importData(
+                    portletDefinition(
+                            "lab-portlet",
+                            "Lab Category",
+                            Arrays.asList("test:lab"),
+                            Arrays.asList("p")));
+            importData(denied("test:lab", "LAB"));
+            importData(group("HoldsLab", "holds", "<group>test:lab</group>"));
+            assertEquals(key, subscribers("lab-portlet"));
+            assertEquals(key, principalsAndTargets("LAB"));
+            assertEquals(
+                    Collections.singletonList("HoldsLab holds [test:lab]"), groups("holdslab"));
+
+            final String portlet = exportToFile("portlet-definition", "lab-portlet");
+            final String permission =
+                    exportToFile("permission-set", "UP_SYSTEM|" + GROUP + "|other.test:lab|LAB|3");
+            final String membership = exported("HoldsLab");
+            for (String file : Arrays.asList(portlet, permission, membership)) {
+                assertTrue(file, file.contains("<group>other.test:lab</group>"));
+            }
+            execute("DELETE FROM UP_PERMISSION WHERE ACTIVITY = 'LAB'");
+
+            importData(
+                    portlet.replace("lab-portlet", "lab-portlet-again")
+                            .replace("Round Trip Portlet", "Lab Again"));
+            importData(permission);
+            importData(membership.replace("HoldsLab", "HoldsLabAgain"));
+
+            assertEquals(key, subscribers("lab-portlet-again"));
+            assertEquals(key, principalsAndTargets("LAB"));
+            assertEquals(
+                    Collections.singletonList("HoldsLabAgain holds [test:lab]"),
+                    groups("holdslabagain"));
+        } finally {
+            componentServices().remove(GroupService.parseServiceName("other"));
+        }
+    }
+
+    /** The number is another group's in another database. */
+    @Test
+    public void theNumberOfALocalGroupIsNoNameForIt() throws Exception {
+        importData(group("Numbered", "n", "<literal>amy</literal>"));
+        final String key;
+        try (Statement statement = database.createStatement();
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT GROUP_ID FROM UP_GROUP WHERE GROUP_NAME = 'Numbered'")) {
+            assertTrue(rows.next());
+            key = "local." + rows.getString(1);
+        }
+        for (String file :
+                Arrays.asList(
+                        denied(key, "NUMBER"),
+                        group("HoldsNumber", "h", "<group>" + key + "</group>"))) {
+            final String message =
+                    NestedExceptionUtils.getMostSpecificCause(
+                                    assertThrows(RuntimeException.class, () -> importData(file)))
+                            .getMessage();
+            assertTrue(
+                    message,
+                    message.endsWith("was found:  " + key)
+                            || message.endsWith("was not found:  " + key));
+        }
+        assertTrue(principalsAndTargets("NUMBER").isEmpty());
+        assertEquals(Collections.singletonList("HoldsNumber h []"), groups("holdsnumber"));
+    }
+
+    @Test
+    public void aCategoryHoldsACategoryAndNotAGroupOfPeople() throws Exception {
+        importData(group("Inner", "people", "<literal>amy</literal>"));
+        createCategory("Inner");
+        importData(
+                group("HoldsInner", "category", "<group>Inner</group>")
+                        .replace(IPerson.class.getName(), IPortletDefinition.class.getName()));
+
+        try (Statement statement = database.createStatement();
+                ResultSet rows =
+                        statement.executeQuery(
+                                "SELECT INNER_GROUP.ENTITY_TYPE_ID FROM UP_GROUP OUTER_GROUP JOIN"
+                                        + " UP_GROUP_MEMBERSHIP M ON M.GROUP_ID ="
+                                        + " OUTER_GROUP.GROUP_ID JOIN UP_GROUP INNER_GROUP ON"
+                                        + " INNER_GROUP.GROUP_ID = M.MEMBER_KEY WHERE"
+                                        + " OUTER_GROUP.GROUP_NAME = 'HoldsInner'")) {
+            assertTrue(rows.next());
+            assertEquals("the type of categories", 4, rows.getInt(1));
+            assertFalse(rows.next());
         }
     }
 

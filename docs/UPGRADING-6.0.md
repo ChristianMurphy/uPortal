@@ -2430,6 +2430,12 @@ changes its own one, and the export writes a file for each. A member group (`<gr
 name too, so correct files that name it in other case. Where the database tells the names apart, nothing
 changes.
 
+**An export writes the key of a group that an import can't find by its name.** In 5.17 it always wrote the
+name. For a group from Grouper that is the display name, which Grouper doesn't look groups up by, so the import
+stopped. Now the file has the key, such as `grouper.test:lab`. The files of portlets, permissions and group
+memberships can all have such a key in place of a name. Local groups always have their name in the file, because
+their key is a number of one database. Old files work as before.
+
 **A search for a group shows a change at once.** A search kept its result for 300 s, also when a
 group in it was deleted. After an import that made a new group of the same name, the search in the
 REST API answered 500 until then. The results are now removed whenever a group is saved, imported
@@ -2865,6 +2871,37 @@ When a portlet is deleted from the portal, the next save of a user's layout drop
 that placed it. In 5.17 the save also dropped every node after it in the same folder: the other
 portlets in that column, and the user's position directives there. Now only the deleted portlet's
 node is dropped. Layouts that already lost nodes this way don't get them back.
+
+## All profiles of a user have the user's layout
+
+A user has one layout, also with several profiles, such as one for desktops and one for phones. uPortal 5
+stored it only for the profile in which the user changed something first. Another profile that the user had
+opened before showed the site's default layout. A change made there replaced the user's layout, and the tabs in it
+were lost. The same happened after Reset My Layout.
+
+Now every profile shows the user's layout, and that includes profiles that uPortal 5 left without it. You don't
+have to do anything. A user who only saw the default layout on the phone sees their own tabs there after the
+upgrade. Layouts that were already replaced can't be brought back.
+
+* **A layout that was reset in uPortal 5 can come back.** Reset My Layout in 5.17 took the layout only from
+  the "default" profile. If the user had another profile with the layout and didn't change anything after the
+  reset, the "default" profile has the old layout again. In the database, a profile that never got the
+  layout looks the same, so uPortal can't tell them apart. This query finds the users with either:
+
+  ```sql
+  SELECT U.USER_NAME FROM UP_USER U, UP_USER_PROFILE P, UP_USER_PROFILE O
+  WHERE P.USER_ID = U.USER_ID AND P.PROFILE_FNAME = 'default' AND COALESCE(P.LAYOUT_ID, 0) = 0
+  AND O.USER_ID = U.USER_ID AND O.LAYOUT_ID <> 0;
+  ```
+
+  Check the owners of fragments before the first start, because everybody in the audience sees their layout.
+  To keep a reset, set `LAYOUT_ID` to 0 in all profiles of that user. Reset My Layout in 6.0 does that.
+* **Sessions that are open side by side still replace each other's changes**, also with different
+  profiles. The layout of the later save stays.
+
+`IUserLayoutHelper.resetUserLayout`, which your own code or flow may call, resets the layout for every
+profile now, because they share it. It still deletes the theme and structure preferences of the "default" profile
+alone.
 
 ## Portlets moved out of a removed column
 
@@ -3712,3 +3749,7 @@ is no pause.
 Also set `grouperClient.webService.httpSocketTimeoutMillis` to `10000` in that file. Its default is 90 seconds,
 and the first page during an outage waits that long: about 93 seconds in our test, and about 14 seconds with
 `10000`.
+
+In the files of fragments and portlets, write the full name of a Grouper group with its folders, such as
+`test:lab`, not its display name. The portal looks people up by their subject identifier, so the login name must
+be one.

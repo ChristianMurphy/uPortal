@@ -102,7 +102,7 @@ class PortletEntityImpl implements IPortletEntity {
             joinColumns = @JoinColumn(name = "PORTLET_ENT_ID"))
     @MapKeyJoinColumn(name = "STYLESHEET_DESCRIPTOR_ID")
     @Column(name = "WINDOW_STATE")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     private final Map<StylesheetDescriptorImpl, String> windowStates = new HashMap<>(0);
 
     @OneToOne(

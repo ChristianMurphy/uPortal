@@ -62,6 +62,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -129,6 +130,7 @@ import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
 import org.apereo.portal.xml.XmlUtilities;
 import org.apereo.portal.xml.xpath.XPathOperations;
 import org.apereo.services.persondir.IPersonAttributeDao;
+import org.apereo.services.persondir.IPersonAttributes;
 import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.dom4j.io.SAXReader;
 import org.junit.After;
@@ -630,6 +632,106 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
+     * A user has one layout for all profiles. It doesn't matter which profile was there before the
+     * first save, nor which one saves first.
+     */
+    @Test
+    public void aFirstTabShowsInEveryProfileOfTheUser() throws Exception {
+        importAll();
+        addProfile("respondr");
+        signInAsNewbie("default");
+        signInAsNewbie("respondr");
+
+        addTabAsNewbie("default", "First");
+        assertEquals("layout ids", Arrays.asList(1, 1), layoutIds(NEWBIE));
+        assertEquals(1, countTabs("respondr", "First"));
+
+        addTabAsNewbie("respondr", "Second");
+        for (final String profile : Arrays.asList("default", "respondr")) {
+            assertEquals(profile, 1, countTabs(profile, "First"));
+            assertEquals(profile, 1, countTabs(profile, "Second"));
+        }
+    }
+
+    /** After a reset, every profile is as after a first sign-in, and so is what follows. */
+    @Test
+    public void aTabAddedAfterAResetShowsInEveryProfileOfTheUser() throws Exception {
+        importAll();
+        addProfile("respondr");
+        final List<String> fresh = tabNames(signInAsNewbie("default").getUserLayoutDOM());
+        addTabAsNewbie("default", "Before");
+        assertEquals(1, countTabs("respondr", "Before"));
+
+        reset(IUserLayoutHelper::resetUserLayoutAllProfiles);
+        for (final String profile : Arrays.asList("default", "respondr")) {
+            assertEquals(profile, fresh, tabNames(signInAsNewbie(profile).getUserLayoutDOM()));
+        }
+
+        addTabAsNewbie("respondr", "After");
+        for (final String profile : Arrays.asList("default", "respondr")) {
+            assertEquals(profile, 1, countTabs(profile, "After"));
+            assertEquals(profile, 0, countTabs(profile, "Before"));
+        }
+    }
+
+    /**
+     * uPortal 5 wrote the layout id of the profile that saved first, and left the others at 0. A
+     * change in one of those must not replace the user's layout.
+     */
+    @Test
+    public void aProfileThatUPortal5LeftWithoutTheLayoutHasIt() throws Exception {
+        importAll();
+        addProfile("respondr");
+        signInAsNewbie("respondr");
+        addTabAsNewbie("default", "Mine");
+        jdbc.update(
+                "UPDATE UP_USER_PROFILE SET LAYOUT_ID = 0"
+                        + " WHERE USER_ID = ? AND PROFILE_FNAME = 'respondr'",
+                NEWBIE);
+
+        addTabAsNewbie("respondr", "Second");
+
+        assertEquals(1, countTabs("default", "Mine"));
+        assertEquals(1, countTabs("respondr", "Mine"));
+    }
+
+    /** The profiles share the layout, so a reset of the default profile resets it for all. */
+    @Test
+    public void aResetOfTheDefaultProfileResetsTheSharedLayout() throws Exception {
+        importAll();
+        addProfile("respondr");
+        signInAsNewbie("respondr");
+        addTabAsNewbie("default", "Mine");
+
+        reset(IUserLayoutHelper::resetUserLayout);
+
+        assertEquals(0, countTabs("default", "Mine"));
+        assertEquals(0, countTabs("respondr", "Mine"));
+    }
+
+    /** A profile without stylesheets has those of the system's profile, also after a reset. */
+    @Test
+    public void aResetLeavesAProfileWithoutStylesheetsAsItIs() throws Exception {
+        importAll();
+        addProfile("respondr");
+        final IUserProfile before = profile(NEWBIE, "respondr");
+        jdbc.update(
+                "UPDATE UP_USER_PROFILE SET STRUCTURE_SS_ID = NULL, THEME_SS_ID = NULL"
+                        + " WHERE USER_ID = ? AND PROFILE_FNAME = 'respondr'",
+                NEWBIE);
+
+        for (final BiConsumer<IUserLayoutHelper, IPersonAttributes> reset :
+                List.<BiConsumer<IUserLayoutHelper, IPersonAttributes>>of(
+                        IUserLayoutHelper::resetUserLayout,
+                        IUserLayoutHelper::resetUserLayoutAllProfiles)) {
+            reset(reset);
+            final IUserProfile after = profile(NEWBIE, "respondr");
+            assertEquals(before.getStructureStylesheetId(), after.getStructureStylesheetId());
+            assertEquals(before.getThemeStylesheetId(), after.getThemeStylesheetId());
+        }
+    }
+
+    /**
      * The profiles are imported before the layout, which the import stores for "default". The other
      * profile shows it too, because its layout id is 1 already.
      */
@@ -650,6 +752,42 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                 outline(
                         store.getFragmentLayout(
                                 person("fixture-zoe", ZOE), profile(ZOE, "other"))));
+    }
+
+    /** Another profile that the site offers to all, such as one for phones */
+    private void addProfile(String fname) {
+        jdbc.update(
+                "INSERT INTO UP_USER_PROFILE (USER_ID, PROFILE_ID, PROFILE_FNAME, PROFILE_NAME,"
+                        + " DESCRIPTION, LAYOUT_ID, STRUCTURE_SS_ID, THEME_SS_ID)"
+                        + " SELECT USER_ID, 2, ?, PROFILE_NAME, DESCRIPTION, LAYOUT_ID,"
+                        + " STRUCTURE_SS_ID, THEME_SS_ID"
+                        + " FROM UP_USER_PROFILE WHERE USER_ID = ? AND PROFILE_FNAME = 'default'",
+                fname,
+                SYSTEM);
+    }
+
+    private DistributedLayoutManager signInAsNewbie(String profile) throws Exception {
+        return signIn(person("newbie", NEWBIE), profile(NEWBIE, profile));
+    }
+
+    private void addTabAsNewbie(String profile, String name) throws Exception {
+        final DistributedLayoutManager manager = signInAsNewbie(profile);
+        addTab(manager, name);
+        manager.saveUserLayout();
+    }
+
+    private int countTabs(String profile, String name) throws Exception {
+        return Collections.frequency(tabNames(signInAsNewbie(profile).getUserLayoutDOM()), name);
+    }
+
+    private void reset(BiConsumer<IUserLayoutHelper, IPersonAttributes> reset) {
+        final Map<String, List<Object>> attributes =
+                Collections.singletonMap(IPerson.USERNAME, Collections.singletonList("newbie"));
+        transaction.execute(
+                status -> {
+                    reset.accept(userLayoutHelper(), new NamedPersonImpl("newbie", attributes));
+                    return null;
+                });
     }
 
     private DistributedUserLayout firstSignIn() {
@@ -1961,17 +2099,28 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         assertEquals(own, outline(dom(exporter.exportData("fixture-lo").second)));
     }
 
-    /** A sign-in under such a "default" profile still reads the system's layout, as before */
+    /** A sign-in under such a "default" profile has the user's own layout, too */
     @Test
-    public void signInUnderADefaultProfileWithoutALayoutIsUnchanged() {
+    public void signInUnderADefaultProfileWithoutALayoutHasTheUsersOwnLayout() {
         importAll();
-        final IPerson newbie = person("newbie", NEWBIE);
-        final List<String> system = outline(store.getFragmentLayout(newbie, profile(newbie)));
-        saveTheLayoutUnderAnotherProfile(ZOE);
         final IPerson zoe = person("fixture-zoe", ZOE);
+        final List<String> own = outline(store.getFragmentLayout(zoe, profile(zoe)));
+        saveTheLayoutUnderAnotherProfile(ZOE);
 
-        assertEquals(0, profile(zoe).getLayoutId());
-        assertEquals(system, outline(store.getFragmentLayout(zoe, profile(zoe))));
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        assertEquals(own, outline(store.getFragmentLayout(zoe, profile)));
+        assertEquals("the profile has it now", 1, profile.getLayoutId());
+    }
+
+    /** The changes of a subscriber name the nodes of a fragment by the id of the owner's layout */
+    @Test
+    public void fragmentOfAnOwnerWithoutALayoutInTheDefaultProfileIsTheOwners() {
+        importAll();
+        final List<String> page = outline(signInAsZoe().getLayout());
+        saveTheLayoutUnderAnotherProfile(FIXTURE_LO);
+        clearFragments();
+
+        assertEquals(page, outline(signInAsZoe().getLayout()));
     }
 
     /** An export looks up the layouts of the fragments' owners, and stores no profile for them */

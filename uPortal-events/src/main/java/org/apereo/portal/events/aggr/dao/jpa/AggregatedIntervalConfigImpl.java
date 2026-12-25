@@ -73,7 +73,7 @@ public class AggregatedIntervalConfigImpl
     @Fetch(FetchMode.JOIN)
     @Enumerated(EnumType.STRING)
     @Column(name = "AGGR_INTERVAL")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     private final Set<AggregationInterval> includedIntervals;
 
     @ElementCollection(fetch = FetchType.EAGER)
@@ -83,7 +83,7 @@ public class AggregatedIntervalConfigImpl
     @Fetch(FetchMode.JOIN)
     @Enumerated(EnumType.STRING)
     @Column(name = "AGGR_INTERVAL")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     private final Set<AggregationInterval> excludedIntervals;
 
     @SuppressWarnings("unused")

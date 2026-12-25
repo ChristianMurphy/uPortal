@@ -68,7 +68,7 @@ import org.hibernate.annotations.FetchMode;
     @CollectionTable(
             name = "UP_TENANT_ATTRIBUTES",
             joinColumns = @JoinColumn(name = "TENANT_ID", nullable = false))
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Map<String, String> attributes = new HashMap<String, String>(0);
 

@@ -63,11 +63,9 @@ public class JpaLocalAccountDaoImpl extends BasePortalJpaDao implements ILocalAc
                                         cb.createQuery(LocalAccountPersonImpl.class);
                                 final Root<LocalAccountPersonImpl> accountRoot =
                                         criteriaQuery.from(LocalAccountPersonImpl.class);
-                                accountRoot
-                                        .fetch(LocalAccountPersonImpl_.attributes, JoinType.LEFT)
-                                        .fetch(
-                                                LocalAccountPersonAttributeImpl_.values,
-                                                JoinType.LEFT);
+                                // Joining the values too would repeat an attribute for each
+                                accountRoot.fetch(
+                                        LocalAccountPersonImpl_.attributes, JoinType.LEFT);
                                 criteriaQuery.select(accountRoot);
 
                                 return criteriaQuery;
@@ -83,11 +81,9 @@ public class JpaLocalAccountDaoImpl extends BasePortalJpaDao implements ILocalAc
                                         cb.createQuery(LocalAccountPersonImpl.class);
                                 final Root<LocalAccountPersonImpl> accountRoot =
                                         criteriaQuery.from(LocalAccountPersonImpl.class);
-                                accountRoot
-                                        .fetch(LocalAccountPersonImpl_.attributes, JoinType.LEFT)
-                                        .fetch(
-                                                LocalAccountPersonAttributeImpl_.values,
-                                                JoinType.LEFT);
+                                // Joining the values too would repeat an attribute for each
+                                accountRoot.fetch(
+                                        LocalAccountPersonImpl_.attributes, JoinType.LEFT);
                                 criteriaQuery.select(accountRoot);
                                 criteriaQuery.where(
                                         cb.equal(

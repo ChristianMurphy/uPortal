@@ -96,7 +96,7 @@ class StylesheetUserPreferencesImpl implements IStylesheetUserPreferences {
     @CollectionTable(
             name = "UP_SS_USER_PREF_OUTPUT_PROP",
             joinColumns = @JoinColumn(name = "SS_USER_PREF_ID", nullable = false))
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private final Map<String, String> outputProperties = new LinkedHashMap<String, String>(0);
 
@@ -221,7 +221,12 @@ class StylesheetUserPreferencesImpl implements IStylesheetUserPreferences {
         Validate.notEmpty(nodeId, "nodeId cannot be null");
         Validate.notEmpty(name, "name cannot be null");
 
-        final LayoutNodeAttributesImpl layoutAttribute = getLayoutNodeAttributes(nodeId, true);
+        // Reading must not add the node. While the session has a node that isn't saved, Hibernate
+        // fails to read these preferences from the query cache.
+        final LayoutNodeAttributesImpl layoutAttribute = getLayoutNodeAttributes(nodeId, false);
+        if (layoutAttribute == null) {
+            return null;
+        }
         final Map<String, String> attributes = layoutAttribute.getAttributes();
         return attributes.get(name);
     }

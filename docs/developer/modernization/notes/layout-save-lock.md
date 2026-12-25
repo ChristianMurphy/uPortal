@@ -79,13 +79,10 @@ saves, resets, new profiles and user deletion write the profile rows:
 * A save that now waits for another save at step 2 would have waited for that save's layout rows
   at step 3 before.
 * A reset (`UserLayoutHelperImpl`, `@PortalTransactional`) doesn't take the monitor or a layout
-  row. `resetUserLayout` updates one profile row and deletes stylesheet preferences, so it never
-  holds a profile row while it waits for another.
-* `resetUserLayoutAllProfiles` updated the profile rows one at a time, in the order of a
-  `Hashtable`, while the save takes them all in the order of its statement's plan. Each could
-  hold a row the other waits for. It now first takes the rows with the save's statement
-  (commit `fix(layout): lock all profile rows before resetting every profile`). It is reachable
-  only through the commented-out option of `reset-user-layout.xml`.
+  row. It sets the layout id of all the user's profile rows in one statement with the same
+  condition as the save's, so it takes the rows in the same order, and then deletes stylesheet
+  preferences. It used to update the rows one at a time, in the order of a `Hashtable`, and each
+  could hold a row the other waits for.
 * A new profile (`addUserProfile`, or `RDBMUserIdentityStore` creating a user) is an insert, and
   the lock doesn't wait for rows that aren't committed yet.
 * `removePortalUID` deletes the layout rows too, so a save waited for it before as well.
@@ -123,7 +120,7 @@ holds (proposed row below).
 | --- | --- | --- |
 | `RDBMUserIdentityStore.removePortalUID` | `UP_USER`, `UP_USER_LAYOUT`, `UP_USER_PROFILE`, layout rows | can meet a save that added channels in a deadlock the database detects, as before (the old save had locked the layout rows and wanted `UP_USER`) |
 | `RDBMDistributedLayoutStore.importLayout` (`@Transactional`) | profile import, `UP_USER`, then the save joins | a profile import that writes one of several profile rows can meet a concurrent save in a deadlock the database detects. Import and sign-in of one user at once only |
-| `UserLayoutHelperImpl.resetUserLayoutAllProfiles` | all profile rows with the save's statement, then each row, then stylesheet preferences | waits for the save at the same statement, or the save waits for it |
+| `UserLayoutHelperImpl`, both resets | all profile rows in one statement, then stylesheet preferences | waits for the save at that statement, or the save waits for it |
 | `getNextStructId` (MOD-I361) | `UP_USER` only, own transaction | unchanged |
 | `getPersonalUserLayout`, first layout | `UP_USER` in autocommit | unchanged |
 | `RDBMLocaleStore.updateUserLocales` (MOD-I391) | `UP_USER`, `UP_USER_LOCALE` | unchanged |

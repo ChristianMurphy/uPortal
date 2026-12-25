@@ -14,11 +14,9 @@
  */
 package org.apereo.portal.io;
 
-import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.security.IPerson;
-import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.PortletDefinitionRegistryLocator;
 import org.danann.cernunnos.EntityConfig;
 import org.danann.cernunnos.Formula;
@@ -69,6 +67,13 @@ public class GetMemberKeyPhrase implements Phrase {
 
     // Internal search, thus case sensitive.
     public static String getPhrase(String name, String memberValue) {
+        return getPhrase(name, memberValue, IPerson.class, IPortletDefinition.class);
+    }
+
+    /**
+     * @param leafTypes the types of groups to look for
+     */
+    public static String getPhrase(String name, String memberValue, Class<?>... leafTypes) {
 
         String result = null;
 
@@ -88,17 +93,9 @@ public class GetMemberKeyPhrase implements Phrase {
             }
 
             // Must be a group...
-            Class[] leafTypes = new Class[] {IPerson.class, IPortletDefinition.class};
-            for (int i = 0; i < leafTypes.length && result == null; i++) {
-                EntityIdentifier[] eis = ExactGroupName.search(memberValue, leafTypes[i]);
-                if (eis.length == 1) {
-                    // Match!
-                    IEntityGroup g = GroupService.findGroup(eis[0].getKey());
-                    result = g.getLocalKey();
-                    break;
-                } else if (eis.length > 1) {
-                    throw ExactGroupName.ambiguous(memberValue, eis);
-                }
+            final IEntityGroup group = ExactGroupName.find(memberValue, leafTypes);
+            if (group != null) {
+                result = group.getLocalKey();
             }
 
         } catch (Throwable t) {

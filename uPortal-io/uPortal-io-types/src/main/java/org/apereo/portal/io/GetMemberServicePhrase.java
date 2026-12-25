@@ -14,11 +14,9 @@
  */
 package org.apereo.portal.io;
 
-import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.security.IPerson;
-import org.apereo.portal.services.GroupService;
 import org.danann.cernunnos.EntityConfig;
 import org.danann.cernunnos.Formula;
 import org.danann.cernunnos.Phrase;
@@ -68,6 +66,13 @@ public class GetMemberServicePhrase implements Phrase {
 
     // Internal search, thus case sensitive.
     public static String getPhrase(String name, String memberValue) {
+        return getPhrase(name, memberValue, IPerson.class, IPortletDefinition.class);
+    }
+
+    /**
+     * @param leafTypes the types of groups to look for
+     */
+    public static String getPhrase(String name, String memberValue, Class<?>... leafTypes) {
         String result = null;
 
         // We can (and must) cut & run if the element is a <literal> or a <channel>...
@@ -77,22 +82,9 @@ public class GetMemberServicePhrase implements Phrase {
 
         try {
 
-            Class[] leafTypes = new Class[] {IPerson.class, IPortletDefinition.class};
-            for (int i = 0; i < leafTypes.length && result == null; i++) {
-                EntityIdentifier[] eis = ExactGroupName.search(memberValue, leafTypes[i]);
-                if (eis.length == 1) {
-                    // Match!
-                    if (eis[0].getType() == IEntityGroup.class) {
-                        IEntityGroup g = GroupService.findGroup(eis[0].getKey());
-                        result = g.getServiceName().toString();
-                    } else {
-                        String msg = "The specified entity is not a group:  " + memberValue;
-                        throw new RuntimeException(msg);
-                    }
-                    break;
-                } else if (eis.length > 1) {
-                    throw ExactGroupName.ambiguous(memberValue, eis);
-                }
+            final IEntityGroup group = ExactGroupName.find(memberValue, leafTypes);
+            if (group != null) {
+                result = group.getServiceName().toString();
             }
 
         } catch (Throwable t) {

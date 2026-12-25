@@ -131,8 +131,9 @@
 
                                         Attributes.NODE.selectNodes('children/*').each {
                                         String groupService = GetMemberServicePhrase.getPhrase(it.getName(),
-                                        it.getText())
-                                        String memberId = GetMemberKeyPhrase.getPhrase(it.getName(), it.getText())
+                                        it.getText(), group.getLeafType())
+                                        String memberId = GetMemberKeyPhrase.getPhrase(it.getName(), it.getText(),
+                                        group.getLeafType())
                                         log.debug("Found service=$groupService, memberId=$memberId")
 
                                         if (GetMemberIsGroupPhrase.phraseIsGroup(it.getName())) {

@@ -34,6 +34,9 @@
         <property name="hibernate.query.mutation_strategy.global_temporary.create_tables">false</property>
 
         <property name="hibernate.cache.use_query_cache">true</property>
+        <!-- Store the ids of cached entities in a query result, not their rows. With the default (full), Hibernate
+             6.6 can store rows with columns missing, and the next session gets collections without some elements -->
+        <property name="hibernate.cache.query_cache_layout">auto</property>
         <property name="hibernate.cache.use_second_level_cache">true</property>
         <property name="hibernate.cache.use_minimal_puts">true</property>
         

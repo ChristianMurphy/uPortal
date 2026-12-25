@@ -56,7 +56,7 @@ public class LayoutAttributeDescriptorImpl extends AbstractStylesheetDataImpl
     @ElementCollection(fetch = FetchType.EAGER)
     @JoinTable(name = "UP_SS_DESC_LAY_ATTR_ELMS", joinColumns = @JoinColumn(name = "ATTR_ID"))
     @Column(name = "ELEMENT_NAME")
-    @Cache(usage = CacheConcurrencyStrategy.NONSTRICT_READ_WRITE)
+    @Cache(usage = CacheConcurrencyStrategy.READ_WRITE)
     @Fetch(FetchMode.JOIN)
     private Set<String> targetElementNames;
 

@@ -31,9 +31,9 @@ import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.groups.IEntity;
 import org.apereo.portal.groups.IEntityGroup;
-import org.apereo.portal.groups.IEntityNameFinder;
 import org.apereo.portal.groups.IGroupConstants;
 import org.apereo.portal.groups.IGroupMember;
+import org.apereo.portal.io.ExactGroupName;
 import org.apereo.portal.io.MissingGroup;
 import org.apereo.portal.io.xml.AbstractJaxbDataHandler;
 import org.apereo.portal.io.xml.IPortalData;
@@ -57,7 +57,6 @@ import org.apereo.portal.security.IUpdatingPermissionManager;
 import org.apereo.portal.security.PermissionHelper;
 import org.apereo.portal.security.SystemPerson;
 import org.apereo.portal.services.AuthorizationServiceFacade;
-import org.apereo.portal.services.EntityNameFinderService;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.utils.SafeFilenameUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -521,17 +520,8 @@ public class PortletDefinitionImporterExporter
                 continue;
             }
             if (member.isGroup()) {
-                final EntityNameFinderService entityNameFinderService =
-                        EntityNameFinderService.instance();
-                final IEntityNameFinder nameFinder =
-                        entityNameFinderService.getNameFinder(member.getType());
-                try {
-                    groupList.add(nameFinder.getName(member.getKey()));
-                    permAdded = true;
-                } catch (Exception e) {
-                    throw new RuntimeException(
-                            "Could not find group name for entity: " + member.getKey(), e);
-                }
+                groupList.add(ExactGroupName.textFor((IEntityGroup) member, IPerson.class));
+                permAdded = true;
             } else {
                 if (userList != null) {
                     userList.add(member.getKey());

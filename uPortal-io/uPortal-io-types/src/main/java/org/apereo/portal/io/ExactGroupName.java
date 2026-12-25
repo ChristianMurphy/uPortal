@@ -84,6 +84,79 @@ public final class ExactGroupName {
         return exact.isEmpty() ? found : exact.toArray(new EntityIdentifier[0]);
     }
 
+    /**
+     * The group that a file means: the one with this name or, as {@link #textFor} writes it for a
+     * group that can't be found by its name, the one with this key. A local group needs exactly the
+     * name.
+     *
+     * @param leafTypes the types of groups to look for, in this order
+     * @return null if there is none
+     */
+    static IEntityGroup find(String text, Class<?>... leafTypes) {
+        for (Class<?> leafType : leafTypes) {
+            final IEntityGroup named = named(text, search(text, leafType));
+            if (named != null) {
+                return named;
+            }
+        }
+        return findByKey(text);
+    }
+
+    /**
+     * As {@link #find(String, Class[])}, but it always looks at all types, and refuses the name if
+     * it isn't clear in one of them.
+     */
+    static IEntityGroup findInAll(String text, Class<?>... leafTypes) {
+        IEntityGroup first = null;
+        for (Class<?> leafType : leafTypes) {
+            final IEntityGroup named = named(text, searchWithAnyCase(text, leafType));
+            if (first == null) {
+                first = named;
+            }
+        }
+        return first == null ? findByKey(text) : first;
+    }
+
+    private static IEntityGroup named(String name, EntityIdentifier[] found) {
+        if (found.length > 1) {
+            throw ambiguous(name, found);
+        }
+        return found.length == 0 ? null : GroupService.findGroup(found[0].getKey());
+    }
+
+    private static IEntityGroup findByKey(String text) {
+        // The key of a local group is a number, and in another database it is another group's
+        final IEntityGroup byKey = GroupService.findGroup(text);
+        return byKey == null || isLocal(byKey) ? null : byKey;
+    }
+
+    /**
+     * What an export writes for a group: its name or, if an import can't find the group by it, its
+     * key. Grouper, for example, doesn't find a group by its display name. The key of a local group
+     * would be another group's in another database, so for these it's always the name.
+     *
+     * @param leafTypes as the import gives them to {@link #find(String, Class[])}
+     */
+    public static String textFor(IEntityGroup group, Class<?>... leafTypes) {
+        return isLocal(group) || means(group.getName(), group, leafTypes)
+                ? group.getName()
+                : group.getKey();
+    }
+
+    private static boolean isLocal(IEntityGroup group) {
+        return group.getKey().startsWith(LOCAL);
+    }
+
+    private static boolean means(String text, IEntityGroup group, Class<?>... leafTypes) {
+        for (Class<?> leafType : leafTypes) {
+            final EntityIdentifier[] found = searchWithAnyCase(text, leafType);
+            if (found.length > 0) {
+                return found.length == 1 && found[0].getKey().equals(group.getKey());
+            }
+        }
+        return false;
+    }
+
     /** Several groups have the name, or none has it and several are found by it. */
     static RuntimeException ambiguous(String name, EntityIdentifier[] found) {
         return new IllegalArgumentException(

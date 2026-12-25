@@ -62,7 +62,7 @@
                             <otherwise>
                                 <!-- All is well... -->
                                 <append-node parent="${singleNode(children)}">
-                                    <group>${jexl(GROUP.getName())}</group>
+                                    <group>${groovy(org.apereo.portal.io.ExactGroupName.textFor(GROUP, GROUP.getLeafType()))}</group>
                                 </append-node>
                             </otherwise>
                         </choose>

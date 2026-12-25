@@ -14,10 +14,9 @@
  */
 package org.apereo.portal.io;
 
-import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.security.IPerson;
-import org.apereo.portal.services.GroupService;
 import org.danann.cernunnos.EntityConfig;
 import org.danann.cernunnos.Formula;
 import org.danann.cernunnos.Phrase;
@@ -30,6 +29,9 @@ import org.danann.cernunnos.TaskResponse;
 import org.dom4j.Element;
 
 public class GroupKeyOrLiteralPhrase implements Phrase {
+
+    /** The types of groups to look for */
+    private static final Class<?>[] LEAF_TYPES = {IPortletDefinition.class, IPerson.class};
 
     // Instance Members.
     private Phrase element;
@@ -45,6 +47,11 @@ public class GroupKeyOrLiteralPhrase implements Phrase {
                     ReagentType.PHRASE,
                     Element.class,
                     "Element representing either a principal or a target.");
+
+    /** What an export writes so that the import finds the group again */
+    public static String textFor(IEntityGroup group) {
+        return ExactGroupName.textFor(group, LEAF_TYPES);
+    }
 
     @Override
     public Formula getFormula() {
@@ -70,21 +77,9 @@ public class GroupKeyOrLiteralPhrase implements Phrase {
             // This is a group name, we need to look up the key...
             try {
 
-                Class[] types = new Class[] {IPerson.class, IPortletDefinition.class};
-
-                for (Class c : types) {
-                    EntityIdentifier[] eis = ExactGroupName.searchWithAnyCase(e.getText(), c);
-                    switch (eis.length) {
-                        case 1:
-                            // This is good -- what we hope for...
-                            result = GroupService.findGroup(eis[0].getKey()).getKey();
-                            break;
-                        case 0:
-                            // This is ok -- try the next type...
-                            continue;
-                        default:
-                            throw ExactGroupName.ambiguous(e.getText(), eis);
-                    }
+                final IEntityGroup group = ExactGroupName.findInAll(e.getText(), LEAF_TYPES);
+                if (group != null) {
+                    result = group.getKey();
                 }
 
                 // We better have a match by now...
