@@ -139,6 +139,11 @@ public final class TablePart {
         return table;
     }
 
+    /** Its place among the parts of the table, from 0. */
+    public int number() {
+        return number;
+    }
+
     public boolean isWhole() {
         return key == null || (from == null && to == null);
     }
