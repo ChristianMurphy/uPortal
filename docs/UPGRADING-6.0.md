@@ -159,17 +159,24 @@ The tool adds a small table to the target, `UP_DB_MIGRATE`, with a row for each 
 copy has finished, the tool refuses to copy over that target, because people may have used it. Leave
 the table there. If you delete it, that protection is gone, and the second copy needs the start date
 of the recent events from the first copy's report, as in `--raw-events-before 2026-12-19T06:00:12`.
+The tool also doesn't know about people who use a 6.0 database that it never filled. In both cases it
+compares only events and dates, and `-PdbMigrateClearTarget` can then delete what people changed.
+
 The portal doesn't use the table, and a later copy from this database leaves it out.
+
+Run only one copy at a time, because a second one stops the first from finishing.
 
 **If the first copy stops (6.0 not started yet)**
 
-**Warning:** start 6.0 for your users only after a first copy that reported `SUCCESS`. Until then,
+**Warning:** start 6.0 for your users only after a first copy that reported `SUCCESS`. A check with
+`-PdbMigrateVerifyOnly` doesn't finish a copy that stopped, and reports `FAILED` for it. Until then,
 `--resume` and `-PdbMigrateClearTarget` delete every row that differs from the 5.17 database. The
 tool also looks for the events of a portal that ran on the target, but it can miss one.
 
 If the tool refuses and you're sure that nobody has used the target, make a new one: an empty
 database, `dataInit`, and one start and stop of 6.0, which creates the tables of the portlets. In
-the old database, `dataInit` would leave `UP_DB_MIGRATE`. Then run step 2 on the new target. Don't add `--discard-target-changes` on the day.
+the old database, `dataInit` would leave `UP_DB_MIGRATE`. Then run step 2 on the new target. Don't
+add `--discard-target-changes` on the day.
 
 A copy that lost a database, or whose process was killed, never reports `SUCCESS`. Go on with it:
 
@@ -179,8 +186,8 @@ A copy that lost a database, or whose process was killed, never reports `SUCCESS
     -PdbMigrateArgs='--raw-events recent --threads 8 --resume'
 ```
 
-It keeps the complete tables and the finished parts of large ones, and copies the rest. Then it
-checks every row. If the check reports a mismatch in a large table, `--resume` can't repair it. Start
+Give it the same `--include`, `--exclude`, `--skip-raw-events` and `--rules` as before. It keeps the
+complete tables and the finished parts of large ones, and copies the rest. Then it checks every row. If the check reports a mismatch in a large table, `--resume` can't repair it. Start
 over with the command of step 2, or with a new, empty target. On PostgreSQL a new target is faster,
 because `-PdbMigrateClearTarget` takes about two minutes for each million raw events in it.
 

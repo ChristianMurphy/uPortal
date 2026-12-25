@@ -142,13 +142,15 @@ is only read. Without another option the plan refuses the non-empty target
 A copy that stopped during the verification has copied and positioned
 everything. `--resume` keeps it all, checks it again and then notes the copy
 as finished in `UP_DB_MIGRATE`. `--verify-only` checks it too, but it writes
-nothing, so the copy stays unfinished.
+nothing. So the copy stays unfinished, and the run ends with exit 1.
 
 #### After a finished copy
 
 The tool's table `UP_DB_MIGRATE` then has a `FINISHED_AT` for the first copy,
 and `--resume` and `--clear-target` are refused (`HsqldbCopyTest`, and
-`CopyFaultIT` on each server). The tests of the older checks, which compare
+`CopyFaultIT` on each server). With `--no-verify` a copy counts as finished
+without the verification. Of two runs that start at once, one stops before it
+changes anything, and a run whose row another one replaced can't finish it. The tests of the older checks, which compare
 events and dates, delete the table first.
 
 ## Mutation testing

@@ -95,9 +95,18 @@ would delete events of 6.0. The second version printed the date, and the site ha
 second run, because no 5.17 table has a place for it that the portal and the verification ignore. The
 owner then agreed to a table of the tool's own (ADR 0008).
 
-`UP_DB_MIGRATE` has a row per copy, `FIRST` and `OLDER_RAW_EVENTS`, with `STARTED_AT`, `FINISHED_AT` and
-`RAW_EVENTS_FROM`. The dates are ISO text in UTC, so no database rounds or shifts them. A row is
-written before the copy changes anything else, and `FINISHED_AT` after everything has passed.
+`UP_DB_MIGRATE` has a row per copy, `FIRST` and `OLDER_RAW_EVENTS`, with `STARTED_AT`, `FINISHED_AT`,
+`RAW_EVENTS_FROM`, `RUN_ID` and `COPIED_TABLES`. The dates are ISO text in UTC, so no database rounds or
+shifts them. A row is written before the copy changes anything else. `FINISHED_AT` follows when
+everything the run had to do has passed, which with `--no-verify` leaves out the verification.
+
+* Planning can take minutes. Before a run writes its row, it locks the table's rows and reads them
+  again, and it stops when another run has changed them. It sets `FINISHED_AT` only on a row with its
+  own `RUN_ID`.
+* `COPIED_TABLES` is the number of tables and a hash of their names. A run with other tables can't go on
+  with an unfinished copy, because finishing it would hide that the other tables are incomplete.
+* A finished copy is one that people may have used. So `--verify-only` doesn't report `SUCCESS` for
+  an unfinished one: whoever reads `SUCCESS` starts the portal.
 
 Dates in the SQL are each database's own literals. With JDBC's `{ts '...'}`, MySQL's driver read a time
 that a daylight-saving change leaves out in the JVM's zone as another one. The copy then missed
