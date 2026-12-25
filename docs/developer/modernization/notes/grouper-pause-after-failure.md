@@ -1,6 +1,6 @@
 # Pause Grouper after it stops answering
 
-Branch `fix/grouper-pause-after-failure`, on `test/landing-43-trial`. It is the Grouper counterpart of
+This is the Grouper counterpart of
 the SmartLDAP pause (`SmartLdapGroupStore`, `smartldap-pause-after-failure.md`), which left Grouper out.
 Grouper reuses the circuit breaker the attribute sources already have, `SourceGate`, moved for this change
 from uPortal-persondir to uPortal-utils-core, beside `SourceFailures`.
