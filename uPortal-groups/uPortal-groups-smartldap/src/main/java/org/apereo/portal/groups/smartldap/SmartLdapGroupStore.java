@@ -728,7 +728,8 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
                         "Both attributesMapper and contextMapper are set -- attributesMapper will be used");
             }
             req.setAttribute("mapperType", "attribute");
-            req.setAttribute("attributesMapper", attributesMapper);
+            req.setAttribute(
+                    "attributesMapper", new RangedAttributesMapper(attributesMapper, ldapContext));
         } else if (contextMapper != null) {
             req.setAttribute("mapperType", "context");
             req.setAttribute("contextMapper", contextMapper);
