@@ -58,6 +58,10 @@ class PortalCookieImpl implements IPortalCookie {
     @Column(name = "PORTAL_COOKIE_ID")
     private final long internalPortalCookieId;
 
+    /**
+     * Never negative: Hibernate takes a portal cookie with the version of a new object for one that
+     * isn't stored, also while it reads the portal cookie together with its portlet cookies.
+     */
     @Version
     @Column(name = "ENTITY_VERSION")
     private final long entityVersion;
@@ -86,7 +90,7 @@ class PortalCookieImpl implements IPortalCookie {
     @SuppressWarnings("unused")
     protected PortalCookieImpl() {
         this.internalPortalCookieId = -1;
-        this.entityVersion = -1;
+        this.entityVersion = 0;
         this.created = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         this.expires = null;
         this.value = null;
@@ -98,7 +102,7 @@ class PortalCookieImpl implements IPortalCookie {
      */
     PortalCookieImpl(String value, Instant expiration) {
         this.internalPortalCookieId = -1;
-        this.entityVersion = -1;
+        this.entityVersion = 0;
 
         this.value = value;
 
