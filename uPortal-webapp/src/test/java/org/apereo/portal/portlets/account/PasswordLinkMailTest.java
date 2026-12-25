@@ -55,6 +55,9 @@ import org.apereo.portal.portlet.om.IPortletWindow;
 import org.apereo.portal.portlet.registry.IPortletWindowRegistry;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.tenants.ITenant;
+import org.apereo.portal.tenants.ResetPasswordTenantOperationsListener;
+import org.apereo.portal.tenants.TenantOperationResponse;
 import org.apereo.portal.url.IPortalRequestInfo;
 import org.apereo.portal.url.IPortalRequestUtils;
 import org.apereo.portal.url.IPortletRequestInfo;
@@ -76,12 +79,13 @@ import org.springframework.context.support.ReloadableResourceBundleMessageSource
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Sends Forgot Password's mail to a mail server, as the portal is set up to, and reads it there.
- * The accounts and the layout are stand-ins. The mail sender, the text and the link are the
- * portal's own.
+ * Sends the mails with a link to set a password to a mail server, as the portal is set up to, and
+ * reads them there: Forgot Password's, and the one to the contact of a new tenant. The accounts and
+ * the layout are stand-ins. The mail sender, the texts and the link are the portal's own.
  */
 public class PasswordLinkMailTest {
     private static final Instant NOW = Instant.parse("2026-12-25T12:00:00Z");
@@ -168,6 +172,44 @@ public class PasswordLinkMailTest {
         assertEquals(0, mailServer.getReceivedMessages().length);
     }
 
+    @Test
+    public void theContactOfANewTenantGetsALinkThatWorks() throws Exception {
+        accounts.put("tina", Map.of("mail", "tina@example.org", "displayName", "tina"));
+
+        final TenantOperationResponse response = tenantListener().onCreate(tenant());
+
+        assertEquals(TenantOperationResponse.Result.SUCCESS, response.getResult());
+        final MimeMessage mail = onlyMail();
+        assertAddresses(mail, "tina@example.org");
+        assertEquals("New tenant account", mail.getSubject());
+        final Document text = Jsoup.parse(html(mail));
+        assertTrue(text.text(), text.text().startsWith("Dear tina, A new tenant account"));
+        assertLinkWorks(text, "tina");
+    }
+
+    /** The contact can open the link as soon as the mail is there */
+    @Test
+    public void theLinkIsSavedBeforeTheMailIsSent() {
+        accounts.put("tina", Map.of("mail", "tina@example.org"));
+        final Map<String, String> savedAtSend = new HashMap<>();
+        final ResetPasswordTenantOperationsListener listener = tenantListener();
+        listener.setPasswordResetNotification(
+                (url, account, language) -> savedAtSend.putAll(accounts.get("tina")));
+
+        listener.onCreate(tenant());
+
+        assertEquals(Set.of("mail", "loginToken", "loginTokenIssued"), savedAtSend.keySet());
+    }
+
+    private static ITenant tenant() {
+        final ITenant tenant = mock(ITenant.class);
+        when(tenant.getAttribute(ResetPasswordTenantOperationsListener.ADMIN_CONTACT_USERNAME))
+                .thenReturn("tina");
+        when(tenant.getAttribute(ResetPasswordTenantOperationsListener.ADMIN_CONTACT_EMAIL))
+                .thenReturn("tina@example.org");
+        return tenant;
+    }
+
     private MimeMessage onlyMail() {
         final MimeMessage[] mails = mailServer.getReceivedMessages();
         assertEquals(1, mails.length);
@@ -249,6 +291,35 @@ public class PasswordLinkMailTest {
         notification.setPortalEmailAddress(beans.getBean("portalEmailAddress", String.class));
         notification.setMessageSource(messages);
         return notification;
+    }
+
+    /** As in servicesContext.xml */
+    private ResetPasswordTenantOperationsListener tenantListener() {
+        final EmailPasswordResetNotificationImpl notification = notification();
+        notification.setSubjectMessageKey("tenant.new.account");
+        notification.setTemplateDir(settings.getProperty("org.apereo.portal.tenant.template-dir"));
+        notification.setTemplateName(
+                settings.getProperty("org.apereo.portal.tenant.template-name"));
+        final ResetPasswordTenantOperationsListener listener =
+                new ResetPasswordTenantOperationsListener();
+        listener.setPasswordResetNotification(notification);
+        ReflectionTestUtils.setField(listener, "localAccountDao", accountDao);
+        ReflectionTestUtils.setField(listener, "userAccountHelper", helper);
+        ReflectionTestUtils.setField(listener, "portalRequestUtils", requestUtils);
+        // The report's own text
+        for (String field :
+                List.of("personManager", "localeStore", "localeManagerFactory", "messageSource")) {
+            ReflectionTestUtils.setField(
+                    listener, field, ReflectionTestUtils.getField(helper, field));
+        }
+        // The base class has a field of this name too
+        ReflectionTestUtils.setField(
+                listener,
+                ResetPasswordTenantOperationsListener.class.getSuperclass(),
+                "portalRequestUtils",
+                requestUtils,
+                IPortalRequestUtils.class);
+        return listener;
     }
 
     private void setUpHelper() {

@@ -195,9 +195,10 @@ public final class ResetPasswordTenantOperationsListener extends AbstractTenantO
     private void sendResetPasswordEmail(final ITenant tenant) {
         ILocalAccountPerson admin =
                 localAccountDao.getPerson(tenant.getAttribute(ADMIN_CONTACT_USERNAME));
-        admin.setAttribute("loginToken", userAccountHelper.getRandomToken());
+        userAccountHelper.issueLoginToken(admin);
+        // Before the mail, so that the link works when it arrives
+        localAccountDao.updateAccount(admin);
         final HttpServletRequest http = portalRequestUtils.getCurrentPortalRequest();
         this.userAccountHelper.sendLoginToken(http, admin, passwordResetNotification);
-        localAccountDao.updateAccount(admin);
     }
 }
