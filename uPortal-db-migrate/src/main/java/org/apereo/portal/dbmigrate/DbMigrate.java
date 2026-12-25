@@ -213,7 +213,8 @@ public final class DbMigrate {
                         .plan(source, target);
         JdbcTemplate sourceJdbc = new JdbcTemplate(sourceDs);
         JdbcTemplate targetJdbc = new JdbcTemplate(targetDs);
-        RawEvents.select(plan, options.rawEvents(), sourceJdbc, targetJdbc);
+        RawEvents.select(
+                plan, options.rawEvents(), options.rawEventsBefore(), sourceJdbc, targetJdbc);
         if (options.resume() && options.rawEvents() != RawEvents.Selection.OLDER) {
             RawEvents.refuseUsedTarget(plan, sourceJdbc, targetJdbc);
         }
@@ -754,6 +755,9 @@ public final class DbMigrate {
         m.put("verify", options.verify());
         m.put("skipRawEvents", options.skipRawEvents());
         m.put("rawEvents", options.rawEvents().name());
+        m.put(
+                "rawEventsBefore",
+                options.rawEventsBefore() == null ? null : options.rawEventsBefore().toString());
         m.put("includes", options.includes());
         m.put("excludes", options.excludes());
         m.put("sourceProfile", options.sourceProfile());

@@ -91,6 +91,9 @@ public class HsqldbRawEventsTest {
         source.update("INSERT INTO UP_EVENT_AGGR_STATUS VALUES (?, ?, ?)", id, date, type);
     }
 
+    /** The date the first run printed; every second run gets it. */
+    private String before = "2026-10-10T12:00:21";
+
     private int run(String... extra) {
         List<String> args =
                 new ArrayList<>(
@@ -104,6 +107,9 @@ public class HsqldbRawEventsTest {
                                 "--rules=" + rules,
                                 "--part-rows=4"));
         args.addAll(Arrays.asList(extra));
+        if (args.contains("--raw-events=older") && before != null) {
+            args.add("--raw-events-before=" + before);
+        }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
         int status = DbMigrateCli.run(args.toArray(new String[0]), out, out);
@@ -132,7 +138,7 @@ public class HsqldbRawEventsTest {
         assertEquals(10, count("1 = 1"));
         assertEquals(
                 20, target.queryForObject("SELECT COUNT(*) FROM UP_THING", Long.class).longValue());
-        assertTrue(output, output.contains("still only in the source"));
+        assertTrue(output, output.contains("--raw-events older --raw-events-before " + before));
         assertEquals(0, run("--raw-events=recent", "--verify-only"));
 
         newEvent(5001);
@@ -210,6 +216,25 @@ public class HsqldbRawEventsTest {
                 "UPDATE UP_EVENT_AGGR_STATUS SET LAST_EVENT_DATE ="
                         + " TIMESTAMP '2026-10-11 08:00:00'");
         assertRefusedAsUsed();
+    }
+
+    @Test
+    public void theSecondRunIsRefusedWhenTheOldPortalHasRunAgain() {
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(0, run("--raw-events=older"));
+        newEvent(5001);
+        // 5.17 was started again after 6.0, and its aggregator counted up to then
+        source.update(
+                "UPDATE UP_EVENT_AGGR_STATUS SET LAST_EVENT_DATE ="
+                        + " TIMESTAMP '2026-10-11 10:00:00'");
+        for (String how : new String[] {"--clear-target", "--resume"}) {
+            assertEquals(2, run("--raw-events=older", how));
+            assertTrue(output, output.contains("the source's portal has run again"));
+            assertEquals(1, count("EVENT_ID = 5001"));
+            assertEquals(31, count("1 = 1"));
+        }
+        before = null;
+        assertEquals("without the date", 2, run("--raw-events=older", "--resume"));
     }
 
     private void assertRefusedAsUsed() {

@@ -739,6 +739,8 @@ public class CopyFaultIT {
                                 rules(),
                                 "--raw-events",
                                 "older",
+                                "--raw-events-before",
+                                "2026-10-10T12:00:21",
                                 "--part-rows",
                                 "6",
                                 options[0]);
