@@ -87,23 +87,33 @@ public abstract class GroupMemberImpl implements IGroupMember {
 
         final EntityIdentifier cacheKey = getUnderlyingEntityIdentifier();
         final Cache.ValueWrapper cached = parentGroupsCache.get(cacheKey);
-
-        if (cached == null) {
-            final long changes = ParentGroupsCacheGuard.changes();
-            try (SourceFailures.Recorder failures = SourceFailures.record()) {
-                final Set<IEntityGroup> groups = buildParentGroupsSet();
-                ParentGroupsCacheGuard.runIfUnchanged(
-                        () -> parentGroupsCache.put(cacheKey, groups, failures), changes);
-                return groups;
-            }
-        }
-
-        @SuppressWarnings("unchecked")
-        final Set<IEntityGroup> result = (Set<IEntityGroup>) cached.get();
-        return result;
+        return cached == null ? askForParentGroups(cacheKey) : groupsIn(cached);
     }
 
-    private synchronized Set<IEntityGroup> buildParentGroupsSet() throws GroupsException {
+    /**
+     * All guests share one member. The requests that waited here take the answer of the one before
+     * them, also an incomplete one. They ask again if a change kept that answer out of the cache.
+     */
+    private synchronized Set<IEntityGroup> askForParentGroups(EntityIdentifier cacheKey) {
+        final Cache.ValueWrapper cached = parentGroupsCache.get(cacheKey);
+        if (cached != null) {
+            return groupsIn(cached);
+        }
+        final long changes = ParentGroupsCacheGuard.changes();
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final Set<IEntityGroup> groups = buildParentGroupsSet();
+            ParentGroupsCacheGuard.runIfUnchanged(
+                    () -> parentGroupsCache.put(cacheKey, groups, failures), changes);
+            return groups;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Set<IEntityGroup> groupsIn(Cache.ValueWrapper cached) {
+        return (Set<IEntityGroup>) cached.get();
+    }
+
+    private Set<IEntityGroup> buildParentGroupsSet() throws GroupsException {
         logger.debug(
                 "Constructing containingGroups for member='{}'", getUnderlyingEntityIdentifier());
 
