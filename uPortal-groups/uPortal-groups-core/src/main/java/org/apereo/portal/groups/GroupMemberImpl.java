@@ -107,7 +107,7 @@ public abstract class GroupMemberImpl implements IGroupMember {
         try (SourceFailures.Recorder failures = SourceFailures.record()) {
             final Set<IEntityGroup> groups = buildParentGroupsSet();
             ParentGroupsCacheGuard.runIfUnchanged(
-                    () -> parentGroupsCache.put(cacheKey, groups, failures), changes);
+                    getKey(), () -> parentGroupsCache.put(cacheKey, groups, failures), changes);
             return groups;
         }
     }

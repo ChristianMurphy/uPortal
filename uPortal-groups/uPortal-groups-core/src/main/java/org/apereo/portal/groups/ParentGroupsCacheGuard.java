@@ -14,20 +14,31 @@
  */
 package org.apereo.portal.groups;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import org.apereo.portal.utils.ReadAhead;
 import org.springframework.cache.Cache;
 
 /**
  * Keeps a reader from storing parent groups that it read before a change. A reader takes the count
- * of changes before it reads, and stores what it read only if the count is still the same. A change
- * raises the count and evicts the entries in one step, after its commit.
+ * of changes before it reads, and stores what it read only if nothing changed since then that its
+ * answer depends on. A change raises the count and evicts the entries in one step, after its
+ * commit.
  *
- * <p>The guard is one for all caches of parent groups on this server. A change of another member
- * costs a reader nothing but the cache entry. It doesn't cover changes on other servers.
+ * <p>The guard is one for all caches of parent groups on this server. A change of a group counts
+ * for every reader, and costs the others nothing but the cache entry. A sign-in counts only for the
+ * readers of that person's groups. The guard doesn't cover changes on other servers.
  */
 final class ParentGroupsCacheGuard {
 
+    /** With more sign-ins than this during one read, the answer of the read isn't stored. */
+    static final int MAX_MEMBERS = 10_000;
+
     private static long changes = 0;
+    private static long lastForEveryone = 0;
+
+    /** The last change of each member, the oldest first */
+    private static final Map<String, Long> LAST_BY_MEMBER = new LinkedHashMap<>();
 
     private ParentGroupsCacheGuard() {}
 
@@ -40,14 +51,33 @@ final class ParentGroupsCacheGuard {
     }
 
     static synchronized void runIfUnchanged(Runnable put, long since) {
-        if (changes == since) {
+        if (lastForEveryone <= since) {
             put.run();
         }
     }
 
+    /** For the groups of a member, which also change with a sign-in. */
+    static synchronized void runIfUnchanged(String memberKey, Runnable put, long since) {
+        if (LAST_BY_MEMBER.getOrDefault(memberKey, 0L) <= since) {
+            runIfUnchanged(put, since);
+        }
+    }
+
     static synchronized void changed(Runnable evictions) {
-        changes++;
+        lastForEveryone = ++changes;
+        LAST_BY_MEMBER.clear();
         ReadAhead.changed();
+        evictions.run();
+    }
+
+    static synchronized void memberChanged(String memberKey, Runnable evictions) {
+        LAST_BY_MEMBER.remove(memberKey);
+        LAST_BY_MEMBER.put(memberKey, ++changes);
+        if (LAST_BY_MEMBER.size() > MAX_MEMBERS) {
+            // Without its entry, a change has to count for everyone
+            final String oldest = LAST_BY_MEMBER.keySet().iterator().next();
+            lastForEveryone = LAST_BY_MEMBER.remove(oldest);
+        }
         evictions.run();
     }
 }

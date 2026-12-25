@@ -75,7 +75,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
 
     private static final String SEARCH_CACHE_NAME =
             "org.apereo.portal.groups.RDBMEntityGroupStore.search";
-    private static final String PARENT_GROUP_BY_ENTITY_CACHE_NAME =
+    static final String PARENT_GROUP_BY_ENTITY_CACHE_NAME =
             "org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntity";
     private static final String PARENT_GROUP_BY_ENTTITY_GROUP_CACHE_NAME =
             "org.apereo.portal.groups.RDBMEntityGroupStore.parentGroupEntityGroup";
@@ -594,9 +594,12 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                 return Collections.unmodifiableList(ahead).iterator();
             }
             final long changes = ParentGroupsCacheGuard.changes();
-            list = findParentGroupsForEntity(memberKey, type.intValue());
-            list = Collections.unmodifiableList(list);
-            ParentGroupsCacheGuard.putIfUnchanged(parentGroupEntityCache, cacheKey, list, changes);
+            final List<IEntityGroup> groups =
+                    Collections.unmodifiableList(
+                            findParentGroupsForEntity(memberKey, type.intValue()));
+            ParentGroupsCacheGuard.runIfUnchanged(
+                    memberKey, () -> parentGroupEntityCache.put(cacheKey, groups), changes);
+            list = groups;
         } else {
             list = (List) cached.get();
             assert list != null;
@@ -1380,7 +1383,7 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
         }
     }
 
-    private static String parentGroupEntityCacheKey(String memberKey, Integer type) {
+    static String parentGroupEntityCacheKey(String memberKey, Integer type) {
         return memberKey + ":" + type;
     }
 
