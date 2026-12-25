@@ -160,8 +160,9 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
 **Warning:** this part is only for a target that people haven't used. `--resume` and
 `-PdbMigrateClearTarget` delete every row that differs from the 5.17 database. The tool refuses a
 target with signs of a portal, but don't rely on that. It can miss a portal that doesn't store
-events, or keeps them in another database (`RawEventsJdbcUrl`). `-PdbMigrateClearTarget` also misses
-one when a 5.17 server was started again later.
+events, or keeps them in another database (`RawEventsJdbcUrl`). When a 5.17 server was started again
+later, `-PdbMigrateClearTarget` misses a used target, and `--resume` misses one that nobody has
+visited for more than an hour, because 6.0 has deleted its raw events by then.
 
 If the tool refuses and you're sure that nobody has used the target, make a new one: an empty
 database, `dataInit`, and one start and stop of 6.0, which creates the tables of the portlets. Then
