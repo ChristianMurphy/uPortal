@@ -122,6 +122,52 @@ public class PersonalizationFilterTest {
         Assert.assertEquals(json, answer(true, "GET", "application/json", json));
     }
 
+    /** GET /api/entity/... writes XML without a type. */
+    @Test
+    public void anAnswerThatIsNotJsonIsSentAsItIs() throws Exception {
+        res.setCharacterEncoding("UTF-8");
+        final String xml = "<title>{{apereo.username}} \u00f1\u20ac</title>";
+        Assert.assertEquals(xml, answer(true, "GET", "application/xml", xml));
+        Assert.assertEquals("application/xml;charset=UTF-8", res.getContentType());
+    }
+
+    @Test
+    public void anAnswerWithoutATypeIsSentAsItIs() throws Exception {
+        Assert.assertEquals("<title/>", answer(true, "GET", null, "<title/>"));
+    }
+
+    @Test
+    public void theLengthOfJsonIsItsNumberOfBytes() throws Exception {
+        res.setCharacterEncoding("UTF-8");
+        final String json = "{\"title\":\"\u00f1\u20ac {{apereo.username}}\"}";
+        Assert.assertEquals(
+                "{\"title\":\"\u00f1\u20ac user1\"}",
+                answer(true, "GET", "application/json;charset=UTF-8", json));
+        Assert.assertEquals(res.getContentAsByteArray().length, res.getContentLength());
+    }
+
+    /** Spring's converters write to the stream, which the filter doesn't change. */
+    @Test
+    public void anAnswerWrittenAsBytesIsSentAsItIs() throws Exception {
+        final byte[] bytes = "{\"title\":\"{{apereo.username}}\"}".getBytes("UTF-8");
+        for (String type : Arrays.asList("application/json", "application/jwt")) {
+            res = new MockHttpServletResponse();
+            req.setMethod("GET");
+            ReflectionTestUtils.setField(personalizationFilter, "enableFilter", true);
+            personalizationFilter.setPersonalizer(mockPersonalizer());
+            personalizationFilter.doFilter(
+                    req,
+                    res,
+                    (request, response) -> {
+                        response.setContentType(type);
+                        response.setContentLength(bytes.length);
+                        response.getOutputStream().write(bytes);
+                    });
+            Assert.assertArrayEquals(bytes, res.getContentAsByteArray());
+            Assert.assertEquals(bytes.length, res.getContentLength());
+        }
+    }
+
     // Utility classes.  Was not configuring correctly to bring in from uportal-utils test files
 
     public static IPerson mockPerson(String username) {

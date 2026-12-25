@@ -85,7 +85,7 @@ of the more common ways is to declare them in a Spring XML configuration file wi
 
 ## Personalization
 
-As of uPortal `5.10.0`, uPortal supports token replacement in various portlet definition fields of user attributes (known as 'personalization'). Personalization consists of a filter for all `/api` JSON GET requests, and targeted areas of the UX that leverage endpoints outside of the `/api` context. The exception to the `/api` coverage is `/layoutDoc`, which is deprecated.
+As of uPortal `5.10.0`, uPortal supports token replacement in various portlet definition fields of user attributes (known as 'personalization'). Personalization consists of a filter for the user's layout in JSON (`/api/v4-3/dlm/layout.json`), and targeted areas of the UX that leverage endpoints outside of the `/api` context. Other JSON from `/api`, such as `/api/portlets.json` and `/api/v4-3/dlm/portletRegistry.json`, has the tokens as they are written in the portlet definitions.
 
 For targeted areas of the UX, personalization is supported for the title, description, and `portlet-preference` for 'content' such as:
 

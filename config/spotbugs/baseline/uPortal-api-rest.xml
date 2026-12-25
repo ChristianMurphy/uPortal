@@ -56,7 +56,6 @@
     <Match><Class name="org.apereo.portal.security.remoting.PermissionAssignmentMapController"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.security.remoting.PermissionsListController"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.PersonalizationFilter"/><Method name="doFilter"/><Bug pattern="CRLF_INJECTION_LOGS"/></Match>
-    <Match><Class name="org.apereo.portal.utils.web.PersonalizationFilter"/><Method name="doFilter"/><Bug pattern="RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.PersonalizationFilter"/><Method name="writeToResponse"/><Bug pattern="XSS_SERVLET"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.RemoteCookieCheckFilter"/><Method name="doFilter"/><Bug pattern="UNVALIDATED_REDIRECT"/></Match>
 </FindBugsFilter>
