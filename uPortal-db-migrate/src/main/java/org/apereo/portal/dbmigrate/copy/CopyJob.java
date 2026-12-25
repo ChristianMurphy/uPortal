@@ -36,9 +36,8 @@ import org.springframework.transaction.PlatformTransactionManager;
  *
  * <p>The job repository is Spring Batch's JDBC repository on an in-memory H2 database: it is safe
  * for parallel steps, keeps the step metadata (counts, times, failures) that the report is built
- * from, and leaves the source and target schemas untouched. Restarting a failed copy is a new run
- * with {@code --clear-target}; a persistent repository (and saved reader positions) would make
- * steps restartable, see the follow-ups in the report.
+ * from, and leaves the source and target schemas untouched. A copy that stopped goes on in a new
+ * run ({@link ResumedCopy}), which reads its position from the databases.
  */
 public final class CopyJob implements AutoCloseable {
 
@@ -89,6 +88,9 @@ public final class CopyJob implements AutoCloseable {
                                     .start(copier.copyStep(part))
                                     .build());
                 }
+            }
+            if (tables.isEmpty()) {
+                continue; // an earlier run copied the whole level
             }
             levels.add(
                     new FlowBuilder<SimpleFlow>("level-" + n++)

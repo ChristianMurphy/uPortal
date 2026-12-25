@@ -51,6 +51,7 @@ public final class MigrationOptions {
     private long partRows = 250_000;
     private Mode mode = Mode.COPY;
     private boolean clearTarget;
+    private boolean resume;
     private boolean verify = true;
     private String sourceProfile = "5.17";
     private String targetProfile = "6.0";
@@ -156,6 +157,16 @@ public final class MigrationOptions {
 
     public MigrationOptions clearTarget(boolean v) {
         this.clearTarget = v;
+        return this;
+    }
+
+    /** Keep what an earlier run of the same copy finished, and copy the rest. */
+    public boolean resume() {
+        return resume;
+    }
+
+    public MigrationOptions resume(boolean v) {
+        this.resume = v;
         return this;
     }
 

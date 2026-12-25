@@ -276,6 +276,64 @@ public class HsqldbCopyTest {
     }
 
     @Test
+    public void resumeCopiesOnlyTheRestOfACopyThatFailed() throws Exception {
+        try (Statement st = target.createStatement()) {
+            st.execute(
+                    "ALTER TABLE UP_RAW_EVENTS ADD CONSTRAINT CK_FAULT CHECK (EVENT_ID <> 1017)");
+        }
+        assertEquals(1, run("--part-rows", "4"));
+        // Still failing: a resumed copy that stops again reports it too
+        assertEquals(1, run("--resume", "--part-rows", "4"));
+        assertEquals("generators must not move", 1, next(target, "UP_RAW_EVENTS_SEQ"));
+        try (Statement st = target.createStatement()) {
+            st.execute("ALTER TABLE UP_RAW_EVENTS DROP CONSTRAINT CK_FAULT");
+        }
+        assertEquals("needs --resume", 2, run("--part-rows", "4"));
+        assertEquals(0, run("--resume", "--part-rows", "4"));
+        assertEquals(30, count(target, "UP_RAW_EVENTS"));
+        assertEquals(2030, next(target, "UP_RAW_EVENTS_SEQ"));
+        // Keys 1017 to 1020 are the part that failed
+        String events = reported("UP_RAW_EVENTS");
+        assertTrue(events, events.contains("\"copiedRows\": 4,"));
+        assertTrue(events, events.contains("\"keptRows\": 26,"));
+        assertTrue(events, events.contains("\"verifiedTargetRows\": 30,"));
+        assertEquals(0, run("--verify-only"));
+    }
+
+    @Test
+    public void resumeClearsAPartThatWasCutOffAndRowsOfDataInit() throws Exception {
+        assertEquals(0, run());
+        try (Statement st = target.createStatement()) {
+            st.execute("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID IN (1011, 1012)");
+            // As many rows as the source has, but not its rows. UP_THING references them, so it is
+            // copied again too
+            st.execute("UPDATE UP_THING_TYPE SET NAME = 'from dataInit' WHERE TYPE_ID = 2");
+        }
+        assertEquals(0, run("--resume", "--part-rows", "5"));
+        String events = reported("UP_RAW_EVENTS");
+        assertTrue(events, events.contains("\"keptRows\": 25,"));
+        assertTrue(reported("UP_THING").contains("\"keptRows\": 0,"));
+        assertEquals(20, count(target, "UP_THING"));
+        assertEquals(0, run("--verify-only"));
+    }
+
+    @Test
+    public void resumeReportsAKeptPartWithOtherContent() throws Exception {
+        assertEquals(0, run());
+        try (Statement st = target.createStatement()) {
+            st.execute("UPDATE UP_RAW_EVENTS SET EVENT_DATA = '{}' WHERE EVENT_ID = 1010");
+        }
+        assertEquals(1, run("--resume", "--part-rows", "4"));
+        assertTrue(reported("UP_RAW_EVENTS").contains("\"verify\": \"MISMATCH\""));
+    }
+
+    @Test
+    public void resumeAlwaysVerifies() throws Exception {
+        assertEquals(2, run("--resume", "--no-verify"));
+        assertEquals(2, run("--resume", "--clear-target"));
+    }
+
+    @Test
     public void positionFormulaMatchesTheCopy() {
         assertEquals(26, GeneratorPositioner.position(20L, 5, 26L, 1L));
         assertEquals(6, GeneratorPositioner.position(5L, 1, 3L, 1L));

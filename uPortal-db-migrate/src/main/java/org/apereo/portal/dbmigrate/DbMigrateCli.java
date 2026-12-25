@@ -62,6 +62,8 @@ public final class DbMigrateCli {
                     "",
                     "How:",
                     "  --clear-target          delete the rows of the target tables first",
+                    "  --resume                go on with a copy that stopped: keep the tables and parts",
+                    "                          it finished, clear and copy the others, verify everything",
                     "  --batch-size N          rows per INSERT batch and commit (default 1000)",
                     "  --fetch-size N          rows per read round trip (default: batch size)",
                     "  --threads N             tables, or parts of large tables, copied and verified in",
@@ -77,8 +79,8 @@ public final class DbMigrateCli {
                     "2 plan errors or bad arguments (nothing written).",
                     "",
                     "A copy that stops part-way (status 1, or a killed process) leaves the chunks it",
-                    "committed in the target and the ID generators unpositioned; it cannot resume.",
-                    "Run it again with --clear-target.");
+                    "committed in the target and the ID generators unpositioned. Run it again with",
+                    "--resume, or with --clear-target to start over.");
 
     private DbMigrateCli() {}
 
@@ -136,6 +138,9 @@ public final class DbMigrateCli {
                     continue;
                 case "--no-verify":
                     o.verify(false);
+                    continue;
+                case "--resume":
+                    o.resume(true);
                     continue;
                 case "--clear-target":
                     o.clearTarget(true);
@@ -224,6 +229,11 @@ public final class DbMigrateCli {
         }
         if (dryRun && verifyOnly) {
             throw new IllegalArgumentException("--dry-run and --verify-only exclude each other");
+        }
+        if (o.resume() && (dryRun || verifyOnly || o.clearTarget() || !o.verify())) {
+            throw new IllegalArgumentException(
+                    "--resume goes on with a copy and verifies it; it excludes --clear-target,"
+                            + " --dry-run, --verify-only and --no-verify");
         }
         o.mode(
                 dryRun

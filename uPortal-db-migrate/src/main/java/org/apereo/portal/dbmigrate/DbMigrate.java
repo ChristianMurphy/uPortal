@@ -31,6 +31,7 @@ import org.apereo.portal.dbmigrate.copy.CopyJob;
 import org.apereo.portal.dbmigrate.copy.DataSources;
 import org.apereo.portal.dbmigrate.copy.GeneratorPositioner;
 import org.apereo.portal.dbmigrate.copy.PostgresLargeObjects;
+import org.apereo.portal.dbmigrate.copy.ResumedCopy;
 import org.apereo.portal.dbmigrate.copy.TableCopier;
 import org.apereo.portal.dbmigrate.copy.TargetCleaner;
 import org.apereo.portal.dbmigrate.plan.ColumnMapping;
@@ -227,6 +228,13 @@ public final class DbMigrate {
                 report.clearedRows = TargetCleaner.clear(plan, targetJdbc, targetTx);
             }
             long start = System.nanoTime();
+            Map<String, List<TablePart>> toCopy = parts;
+            if (options.resume()) {
+                log("Looking for what an earlier run copied");
+                ResumedCopy resumed = resume(plan, parts, sourceDs, targetDs, targetTx);
+                toCopy = resumed.remaining();
+                report.clearedRows = resumed.clearedRows();
+            }
             try (CopyJob job = new CopyJob()) {
                 TableCopier copier =
                         new TableCopier(
@@ -238,8 +246,8 @@ public final class DbMigrate {
                                 job.repository(),
                                 options.batchSize(),
                                 options.fetchSize());
-                JobExecution execution = job.run(plan, parts, copier, options.threads());
-                copyReport(plan, parts, execution);
+                JobExecution execution = job.run(plan, toCopy, copier, options.threads());
+                copyReport(plan, toCopy, execution);
             }
             report.copyMillis = (System.nanoTime() - start) / 1_000_000;
             if (!report.success()) {
@@ -286,13 +294,15 @@ public final class DbMigrate {
             m.targetRows(count(t, td.qualify(m.target().name()), null));
             if (m.targetRows() > 0
                     && options.mode() == MigrationOptions.Mode.COPY
-                    && !options.clearTarget()) {
+                    && !options.clearTarget()
+                    && !options.resume()) {
                 plan.error(
                         "Target table "
                                 + m.target().name()
                                 + " already has "
                                 + m.targetRows()
-                                + " rows; the target must be empty (or pass --clear-target)");
+                                + " rows; the target must be empty (or pass --clear-target, or"
+                                + " --resume to go on with a copy that stopped)");
             }
         }
         checkSourceZone(plan, s);
@@ -437,6 +447,7 @@ public final class DbMigrate {
         for (TableMapping m : plan.tables()) {
             MigrationReport.TableEntry entry = report.tables.get(i++);
             List<TablePart> tableParts = parts.get(m.key());
+            entry.parts = tableParts.size();
             List<StepExecution> copies = new ArrayList<>();
             for (TablePart part : tableParts) {
                 StepExecution copy = steps.get(TableCopier.copyStepName(part));
@@ -444,12 +455,12 @@ public final class DbMigrate {
                     copies.add(copy);
                 }
             }
-            if (copies.isEmpty()) {
+            // No parts: an earlier run copied the table, and only its deferred keys are loaded
+            if (copies.isEmpty() && !tableParts.isEmpty()) {
                 entry.error = "not copied: a table it references failed";
                 entry.verify = "SKIPPED";
                 continue;
             }
-            entry.parts = tableParts.size();
             entry.copiedRows = copies.stream().mapToLong(StepExecution::getWriteCount).sum();
             entry.copyMillis = millis(copies);
             entry.batchCommits = copies.stream().mapToLong(StepExecution::getCommitCount).sum();
@@ -515,7 +526,56 @@ public final class DbMigrate {
         return DataSources.describe(s.getFailureExceptions().get(0));
     }
 
+    private ResumedCopy resume(
+            MigrationPlan plan,
+            Map<String, List<TablePart>> parts,
+            HikariDataSource sourceDs,
+            HikariDataSource targetDs,
+            TransactionTemplate targetTx) {
+        ExecutorService readers = Executors.newCachedThreadPool(daemon("db-migrate-resume-read"));
+        try {
+            ResumedCopy resumed =
+                    ResumedCopy.prepare(
+                            plan,
+                            parts,
+                            verifier(plan, sourceDs, targetDs, readers),
+                            new JdbcTemplate(sourceDs),
+                            new JdbcTemplate(targetDs),
+                            targetTx);
+            int i = 0;
+            long kept = 0;
+            for (TableMapping m : plan.tables()) {
+                long rows = resumed.keptRows(m);
+                report.tables.get(i++).keptRows = rows;
+                kept += rows;
+            }
+            log(
+                    "Kept "
+                            + kept
+                            + " rows of an earlier run and cleared "
+                            + resumed.clearedRows()
+                            + " that were incomplete");
+            return resumed;
+        } finally {
+            readers.shutdownNow();
+        }
+    }
+
     // ------------------------------------------------------------------ verify
+
+    private TableVerifier verifier(
+            MigrationPlan plan,
+            HikariDataSource sourceDs,
+            HikariDataSource targetDs,
+            ExecutorService readers) {
+        return new TableVerifier(
+                sourceDs,
+                plan.source().dialect(),
+                targetDs,
+                plan.target().dialect(),
+                options.fetchSize(),
+                readers);
+    }
 
     private void verify(
             MigrationPlan plan,
@@ -526,14 +586,7 @@ public final class DbMigrate {
                 Executors.newFixedThreadPool(options.threads(), daemon("db-migrate-verify"));
         ExecutorService readers = Executors.newCachedThreadPool(daemon("db-migrate-verify-read"));
         try {
-            TableVerifier verifier =
-                    new TableVerifier(
-                            sourceDs,
-                            plan.source().dialect(),
-                            targetDs,
-                            plan.target().dialect(),
-                            options.fetchSize(),
-                            readers);
+            TableVerifier verifier = verifier(plan, sourceDs, targetDs, readers);
             List<CompletableFuture<Void>> all = new ArrayList<>();
             int i = 0;
             for (TableMapping m : plan.tables()) {
@@ -661,6 +714,7 @@ public final class DbMigrate {
         m.put("threads", options.threads());
         m.put("partRows", options.partRows());
         m.put("clearTarget", options.clearTarget());
+        m.put("resume", options.resume());
         m.put("verify", options.verify());
         m.put("skipRawEvents", options.skipRawEvents());
         m.put("includes", options.includes());

@@ -59,7 +59,8 @@ import org.junit.runners.Parameterized.Parameters;
  * <ul>
  *   <li>a copy that loses its target (sessions killed, server stopped, JVM killed or interrupted)
  *       ends with a non-zero status and never reports success; the target is left partly filled,
- *       generators unpositioned, and a rerun with {@code --clear-target} recovers;
+ *       generators unpositioned, and a rerun with {@code --resume} or {@code --clear-target}
+ *       recovers;
  *   <li>one corrupted target row (changed, deleted, added, a LOB byte, a timestamp second, ...)
  *       fails {@code --verify-only}, naming the table and only that table;
  *   <li>a plan the target cannot take (a missing table, MOD-I92; an unexpected source column; a
@@ -633,12 +634,18 @@ public class CopyFaultIT {
             long partial = count(t, "UP_SEQUENCE");
             assertTrue(partial + " rows", partial > 0 && partial < ALL_COUNTERS);
             assertEquals(1, nextValue(t, "UP_THING_SEQ"));
-            // The tool is not restartable: a rerun refuses the partly filled target ...
+            // A plain rerun refuses the partly filled target ...
             ToolRun again = ToolRun.run(s, t, rules());
             assertEquals(again.toString(), DbMigrate.PLAN_ERROR, again.status);
             assertTrue(again.output, again.output.contains("--clear-target"));
             assertEquals(partial, count(t, "UP_SEQUENCE"));
-            // ... and with --clear-target starts over and verifies
+            // ... and with --resume keeps the other tables, copies this one and verifies
+            ToolRun resumed = ToolRun.run(s, t, rules(), "--resume");
+            assertEquals(resumed.toString(), DbMigrate.OK, resumed.status);
+            assertEquals(ALL_COUNTERS, count(t, "UP_SEQUENCE"));
+            assertEquals(5, resumed.table("UP_THING_TYPE").keptRows);
+            assertEquals(ALL_COUNTERS, resumed.table("UP_SEQUENCE").copiedRows);
+            // ... and with --clear-target starts over
             ToolRun clean = ToolRun.run(s, t, rules(), "--clear-target");
             assertEquals(clean.toString(), DbMigrate.OK, clean.status);
             assertEquals(ALL_COUNTERS, count(t, "UP_SEQUENCE"));
@@ -770,7 +777,7 @@ public class CopyFaultIT {
                                             "",
                                             "--rules",
                                             rulesFile.toString(),
-                                            "--clear-target"),
+                                            "--resume"),
                                     t.args("target")));
             assertEquals(clean.toString(), DbMigrate.OK, clean.status);
         } finally {
