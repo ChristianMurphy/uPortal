@@ -41,6 +41,7 @@ public class ReplacedSessionFilterMappingTest {
                     "CharacterEncodingFilter",
                     "corsFilter",
                     "webSecurityFilter",
+                    "requestParametersFilter",
                     "CAS Authentication Filter",
                     "ExceptionLoggingFilter");
 
@@ -74,6 +75,21 @@ public class ReplacedSessionFilterMappingTest {
                 order.get(at + 1));
         assertTrue(
                 "runs inside ExceptionLoggingFilter", order.indexOf("ExceptionLoggingFilter") < at);
+    }
+
+    /**
+     * RequestParametersFilter must run after the encoding is set, because it reads the parameters,
+     * and before CAS, ExceptionLoggingFilter and all others, which would log or change its answer.
+     */
+    @Test
+    public void theParametersAreReadFirst() throws Exception {
+        assertEquals(
+                List.of(
+                        "CharacterEncodingFilter",
+                        "corsFilter",
+                        "webSecurityFilter",
+                        "requestParametersFilter"),
+                filterMappingOrder().subList(0, 4));
     }
 
     private static List<String> filterMappingOrder() throws Exception {
