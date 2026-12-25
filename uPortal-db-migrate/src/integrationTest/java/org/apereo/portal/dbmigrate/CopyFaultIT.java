@@ -670,6 +670,26 @@ public class CopyFaultIT {
     }
 
     @Test
+    public void clearTargetTruncatesOnPostgresUnlessAnotherTableRefersToTheRows() throws Exception {
+        Assume.assumeTrue("the others delete the rows", kind == Kind.POSTGRES);
+        String files = "SELECT pg_relation_filenode('up_thing_type')";
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            assertEquals(DbMigrate.OK, ToolRun.run(s, t, rules()).status);
+            long before = t.scalar(files);
+            ToolRun run = ToolRun.run(s, t, rules(), "--clear-target");
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertNotEquals("a large table would take hours row by row", before, t.scalar(files));
+            assertEquals(57, run.report.clearedRows);
+            // A site's own table, which the copy leaves alone
+            t.execute("CREATE TABLE my_things (thing_id bigint REFERENCES up_thing)");
+            run = ToolRun.run(s, t, rules(), "--clear-target");
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertEquals(57, run.report.clearedRows);
+        }
+    }
+
+    @Test
     public void aStoppedTargetServerFailsTheCopy() throws Exception {
         DbServer server = DbServer.dedicated(kind);
         try (TestDatabase s = source()) {
