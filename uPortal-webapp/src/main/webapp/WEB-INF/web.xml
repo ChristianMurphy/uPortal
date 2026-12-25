@@ -188,6 +188,11 @@
     </filter>
 
     <filter>
+        <filter-name>requestParametersFilter</filter-name>
+        <filter-class>org.apereo.portal.web.RequestParametersFilter</filter-class>
+    </filter>
+
+    <filter>
         <filter-name>ExceptionLoggingFilter</filter-name>
         <filter-class>org.apereo.portal.web.ExceptionLoggingFilter</filter-class>
     </filter>
@@ -241,6 +246,13 @@
 
     <filter-mapping>
         <filter-name>webSecurityFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- After CharacterEncodingFilter and before ExceptionLoggingFilter:  Tomcat answers 400 to
+         parameters that it can't read, without an error in the log. -->
+    <filter-mapping>
+        <filter-name>requestParametersFilter</filter-name>
         <url-pattern>/*</url-pattern>
     </filter-mapping>
 
