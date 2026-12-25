@@ -71,8 +71,8 @@ This list of component group services is processed by the composite, or "root" s
 -->
 
 <!--
- | Uncomment to configure a SmartLdap group service component.  Be sure to edit
- | SmartLdapGroupStoreConfig.xml to apply your settings.
+ | Uncomment to configure a SmartLdap group service component.  Its settings are the
+ | ldap.smartLdap.* properties.  See portal.properties.
  |
  | SmartLdapGroupStore is a GaP implementation that recognizes groups defined in
  | an LDAP directory and makes them available in the portal.  You can read about

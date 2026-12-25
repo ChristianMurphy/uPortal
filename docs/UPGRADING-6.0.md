@@ -3439,7 +3439,7 @@ stopped at its size limit after".
 Before you upgrade, run this with the settings of your portal:
 
 ```sh
-ldapsearch -LLL -E pr=500/noprompt -H "$URL" -D "$USER" -W -b "$BASE_GROUP_DN" "$FILTER" dn
+ldapsearch -x -LLL -E pr=500/noprompt -H "$URL" -D "$USER" -W -b "$BASE_GROUP_DN" "$FILTER" dn
 ```
 
 If it ends with `Size limit exceeded`, raise the limit for the portal's user. In OpenLDAP, a line like this
@@ -3494,41 +3494,22 @@ SmartLDAP can also find a person's groups by the members that each group lists. 
 uPortal had two ways to take groups from an LDAP directory. The older one, `LDAPGroupStore`, is gone. It was
 switched off by default. SmartLDAP stays.
 
-You used it if the `compositeGroupServices.xml` in your overlay has a service with these classes outside a
+You used it if the `compositeGroupServices.xml` in your overlay has a service with this class outside a
 comment:
 
 ```xml
 <group_store_factory>org.apereo.portal.groups.ldap.LDAPGroupStoreFactory</group_store_factory>
 ```
 
-Remove that `<service>` before you start 6.0. A service whose classes are missing stops all of the
-portal's groups. Delete `LDAPGroupStoreConfig.xml` from your overlay too.
+Then follow [Move your groups off the older LDAP group store](MOVE-LDAP-GROUPS.md) before you start 6.0. Part of
+the move is safest while you still run 5.17.
 
-Its groups came from LDAP searches in that file. Choose a replacement for each group:
+If you forget it, every page of 6.0 says "An Error Has Occurred", with the status 500. Look in `portal.log` for this
+text, which each page writes again:
 
-* **The directory has an entry for the group:** use SmartLDAP. Uncomment its service in
-  `compositeGroupServices.xml`, and set `ldap.smartLdap.baseGroupDn` and `ldap.smartLdap.filter` in
-  `uPortal.properties`. If the directory has no `memberOf` attribute, see
-  [Directories without memberOf](#directories-without-memberof).
-* **The search looks at attributes of a person, such as a department:** make a PAGS group that tests the same
-  attribute. Your person attribute source must read that attribute. For `union`, `intersection` and
-  `subtract`, combine or invert the tests. A PAGS group has no list of its members, so Groups
-  Administration shows none.
-
-Then move the permissions and memberships. The old groups have keys that start with the name of the
-service, `ldap` in uPortal's example. These queries find what still names them:
-
-```sql
--- permissions
-SELECT * FROM UP_PERMISSION WHERE PRINCIPAL_KEY LIKE 'ldap.%' OR TARGET LIKE 'ldap.%';
--- old groups that are members of other groups
-SELECT * FROM UP_GROUP_MEMBERSHIP WHERE MEMBER_SERVICE = 'ldap';
+```text
+java.lang.ClassNotFoundException: org.apereo.portal.groups.ldap.LDAPGroupStoreFactory
 ```
-
-Give the new groups the same permissions and memberships. Until then, their members don't have what the old
-groups gave them. An old group that was *denied* something needs care: that denial no longer applies to
-its members. The audience of a fragment or a PAGS test can also depend on a group, so search your
-`fragment-definition` and `pags-group` files for the names of the old groups.
 
 The store also found people in the directory by name. Without it, the people search uses the portal's
 person attribute sources.
