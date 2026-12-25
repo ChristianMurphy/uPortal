@@ -40,6 +40,9 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -812,17 +815,43 @@ public class CopyFaultIT {
             t.execute(
                     "CREATE TABLE UP_NUMBERED (ID BIGINT IDENTITY(1,1) PRIMARY KEY,"
                             + " NAME VARCHAR(20))");
-            ToolRun run =
-                    ToolRun.run(
-                            s,
-                            t,
-                            rules(),
-                            "--part-rows",
-                            "250",
-                            "--batch-size",
-                            "10",
-                            "--threads",
-                            "4");
+            t.server().readCommittedSnapshot(t);
+            ExecutorService copy = Executors.newSingleThreadExecutor();
+            ToolRun run;
+            // Another session holds a key of the first part, so that part waits. Rows of a later
+            // one can only arrive when the parts don't follow one another
+            try (Connection holder = t.connect();
+                    Statement st = holder.createStatement()) {
+                holder.setAutoCommit(false);
+                st.execute("SET IDENTITY_INSERT UP_NUMBERED ON");
+                st.execute("INSERT INTO UP_NUMBERED (ID, NAME) VALUES (5, 'held')");
+                Future<ToolRun> result =
+                        copy.submit(
+                                () ->
+                                        ToolRun.run(
+                                                s,
+                                                t,
+                                                rules(),
+                                                "--part-rows",
+                                                "250",
+                                                "--batch-size",
+                                                "10",
+                                                "--threads",
+                                                "4"));
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+                while (t.scalar("SELECT COUNT(*) FROM UP_NUMBERED WHERE ID > 250") == 0) {
+                    assertFalse("the copy ended early", result.isDone());
+                    assertTrue(
+                            "no row of another part while the first one waits",
+                            System.nanoTime() < deadline);
+                    Thread.sleep(50);
+                }
+                assertEquals(0, t.scalar("SELECT COUNT(*) FROM UP_NUMBERED WHERE ID <= 10"));
+                holder.rollback();
+                run = result.get(5, TimeUnit.MINUTES);
+            } finally {
+                copy.shutdownNow();
+            }
             assertEquals(run.toString(), DbMigrate.OK, run.status);
             assertEquals(20, run.table("UP_NUMBERED").parts);
             t.execute("INSERT INTO UP_NUMBERED (NAME) VALUES ('next')");
