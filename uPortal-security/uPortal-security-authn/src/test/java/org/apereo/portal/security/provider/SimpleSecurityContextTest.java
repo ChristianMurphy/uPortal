@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.security.provider;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -70,6 +71,7 @@ public class SimpleSecurityContextTest {
 
     private ILocalAccountPerson account(String name, String hash) {
         final ILocalAccountPerson account = mock(ILocalAccountPerson.class);
+        when(account.getName()).thenReturn(name);
         when(account.getPassword()).thenReturn(hash);
         when(dao.getPerson(name)).thenReturn(account);
         return account;
@@ -95,6 +97,22 @@ public class SimpleSecurityContextTest {
     @Test
     public void anotherPasswordDoesNotSignIn() throws Exception {
         assertFalse(signIn("Zoe Nandu"));
+    }
+
+    /**
+     * MariaDB, MySQL and SQL Server find the account "zoe" for "Zoe". Its rights go by its name.
+     */
+    @Test
+    public void theSessionHasTheNameOfTheAccount() throws Exception {
+        final ILocalAccountPerson zoe = dao.getPerson("zoe");
+        when(dao.getPerson("Zoe")).thenReturn(zoe);
+        final SimpleSecurityContext context = new SimpleSecurityContext();
+        context.getPrincipalInstance().setUID("Zoe");
+        context.getOpaqueCredentialsInstance().setCredentials(PASSWORD);
+
+        context.authenticate();
+
+        assertEquals("zoe", context.getPrincipal().getUID());
     }
 
     @Test

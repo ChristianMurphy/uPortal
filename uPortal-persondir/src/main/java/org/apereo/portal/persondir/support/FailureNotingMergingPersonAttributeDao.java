@@ -26,6 +26,7 @@ import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributeDaoFilter;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.apereo.services.persondir.support.MergingPersonAttributeDaoImpl;
+import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -34,6 +35,8 @@ import org.jspecify.annotations.Nullable;
  * and also notes the failure in {@link SourceFailures}. The superclass would log it with a stack
  * trace for each person. A source that can't be reached is left out for everybody for a while (see
  * {@link SourceGate}).
+ *
+ * <p>If two sources write the name of one person in different case, it stays one person.
  *
  * @since 6.0
  */
@@ -80,7 +83,7 @@ public class FailureNotingMergingPersonAttributeDao extends MergingPersonAttribu
                         super.getAttributesFromDao(
                                 seed, isFirstQuery, currentlyConsidering, resultPeople, filter);
                 question.answered();
-                return people;
+                return namedAsBefore(people, seed, resultPeople);
             } catch (RuntimeException e) {
                 // A search for people can be slow without the source being away
                 final boolean onePerson =
@@ -96,6 +99,31 @@ public class FailureNotingMergingPersonAttributeDao extends MergingPersonAttribu
                 return null;
             }
         }
+    }
+
+    /**
+     * Some databases find the account "Sam" for "sam". The account then has its stored name, and
+     * the other sources name the person as asked. The merge would keep two people, and a lookup of
+     * one person fails with that.
+     */
+    private @Nullable Set<IPersonAttributes> namedAsBefore(
+            @Nullable Set<IPersonAttributes> people,
+            Map<String, List<Object>> seed,
+            @Nullable Set<IPersonAttributes> resultPeople) {
+        if (people == null
+                || people.size() != 1
+                || resultPeople == null
+                || resultPeople.size() != 1
+                || getUsernameAttributeProvider().getUsernameFromQuery(seed) == null) {
+            return people;
+        }
+        final IPersonAttributes person = people.iterator().next();
+        final String name = resultPeople.iterator().next().getName();
+        return name != null
+                        && !name.equals(person.getName())
+                        && name.equalsIgnoreCase(person.getName())
+                ? Collections.singleton(new NamedPersonImpl(name, person.getAttributes()))
+                : people;
     }
 
     private String nameOf(IPersonAttributeDao source) {

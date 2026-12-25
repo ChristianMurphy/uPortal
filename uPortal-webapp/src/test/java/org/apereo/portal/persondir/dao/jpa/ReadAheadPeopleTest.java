@@ -15,6 +15,7 @@
 package org.apereo.portal.persondir.dao.jpa;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -151,6 +152,19 @@ public class ReadAheadPeopleTest extends BasePortalJpaDaoTest {
         assertEquals("tableOnly", attribute(together, "tableOnly", "uid"));
         assertEquals("Elsewhere", attribute(together, "otherSource", "displayName"));
         assertEquals("null", String.valueOf(together.get("nobody")));
+        assertEquals("Case", attribute(together, "Upper", "sn"));
+        if (findsNamesInAnyCase()) {
+            assertEquals("The account", together.get("Upper"), together.get("upper"));
+        } else {
+            assertNull(together.get("upper"));
+        }
+    }
+
+    /** MariaDB, MySQL and SQL Server find "Upper" for "upper". The others don't. */
+    private boolean findsNamesInAnyCase() {
+        return jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM UP_USER WHERE USER_NAME = 'upper'", Integer.class)
+                > 0;
     }
 
     @Test

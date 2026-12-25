@@ -2454,6 +2454,22 @@ unknown value stops the portal at startup.
 always sending guests to `/Login`. If you wired it in your own Spring files, set `loginUrl`, or
 use `login.refUrlEncoder=local` instead.
 
+## Users can sign in with their name in another case
+
+MariaDB, MySQL and SQL Server find the local account `student` for `Student`. With that spelling, users
+who had signed in before got the sign-in page again, although the password was right. Now they are
+signed in, and the session has the name of the account. On PostgreSQL, Oracle and HSQLDB the case
+still has to match.
+
+Depending on its collation, such a database also finds the account for a name with other accents or
+with spaces at the end. The session has the name of the account then too.
+
+Groups and permissions that name a user in another case than the account no longer apply to that
+user. Write them with the name of the account.
+
+A sign-in with `REMOTE_USER` in another case than the local account still fails on these databases.
+Have the web server or the identity provider send the name as the account has it.
+
 ## Requests sent just before a sign-in
 
 A sign-in ends the browser's session and starts a new one. Requests that the page sent before

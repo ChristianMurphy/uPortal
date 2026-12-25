@@ -89,6 +89,10 @@ public class SimpleSecurityContext extends ChainingSecurityContext implements IS
                             upgrade(accountStore, account, newHash);
                         }
 
+                        // Some databases find "sam" for "Sam". Groups, permissions and caches
+                        // go by the name, so the session gets the one of the account
+                        this.myPrincipal.UID = account.getName();
+
                         // set the full name for this user
                         String fullName = (String) account.getAttributeValue("displayName");
                         this.myPrincipal.FullName = fullName;
