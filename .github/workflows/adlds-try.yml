@@ -1,0 +1,70 @@
+# A try, not for master: does Microsoft's AD LDS (the LDAP part of Active Directory without a domain)
+# run on a hosted Windows runner? It installs the role, creates an instance, and prints the root
+# entry and the limits for searches. No portal, no Java, no secrets.
+name: AD LDS try
+
+on:
+  push:
+    branches: ['test/adlds*']
+
+permissions: {}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Install the role
+        run: |
+          $ErrorActionPreference = 'Stop'
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          Get-WindowsFeature ADLDS | Format-Table -AutoSize
+          Measure-Command { Install-WindowsFeature ADLDS | Format-List } | Select-Object TotalSeconds
+          Get-WindowsFeature ADLDS | Format-Table -AutoSize
+          Get-ChildItem "$env:windir\ADAM" | Select-Object Name
+      - name: Create an instance
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force C:\adlds | Out-Null
+          @'
+          [ADAMInstall]
+          InstallType=Unique
+          InstanceName=uportal
+          LocalLDAPPortToListenOn=50389
+          LocalSSLPortToListenOn=50636
+          NewApplicationPartitionToCreate="DC=example,DC=edu"
+          DataFilesPath=C:\adlds\data
+          LogFilesPath=C:\adlds\data
+          ImportLDIFFiles="MS-User.LDF" "MS-InetOrgPerson.LDF"
+          '@ | Set-Content -Encoding Ascii C:\adlds\answer.txt
+          $p = Start-Process "$env:windir\ADAM\adaminstall.exe" -ArgumentList '/answer:C:\adlds\answer.txt' -PassThru
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw 'adaminstall.exe did not end in 10 minutes' }
+          "adaminstall.exe ended with $($p.ExitCode)"
+          Get-Service ADAM_uportal | Format-List Name, Status, StartType
+      - name: Show the installation logs
+        if: always()
+        run: |
+          Get-ChildItem "$env:windir\debug\adam*.log" -ErrorAction SilentlyContinue |
+            ForEach-Object { "== $($_.FullName)"; Get-Content $_.FullName -Tail 60 }
+      - name: Read the root entry and the limits
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = [ADSI]'LDAP://localhost:50389/RootDSE'
+          foreach ($name in $root.Properties.PropertyNames) { "${name}: $($root.Properties[$name] -join ' | ')" }
+          $config = $root.Properties['configurationNamingContext'][0]
+          $policy = [ADSI]"LDAP://localhost:50389/CN=Default Query Policy,CN=Query-Policies,CN=Directory Service,CN=Windows NT,CN=Services,$config"
+          '== Limits set in the default query policy'
+          $limits = @($policy.Properties['lDAPAdminLimits'])
+          $limits | Sort-Object
+          foreach ($name in 'MaxPageSize', 'MaxValRange') {
+            if (-not ($limits -match "^$name=")) { throw "$name isn't in the policy" }
+          }
+          '== The partition for the test data'
+          ([ADSI]'LDAP://localhost:50389/DC=example,DC=edu').distinguishedName
