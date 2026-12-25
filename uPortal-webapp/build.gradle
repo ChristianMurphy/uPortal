@@ -63,6 +63,8 @@ dependencies {
     compileOnly "org.apereo.service.persondir:person-directory-api:${personDirectoryVersion}"
     compileOnly "${servletApiDependency}"
 
+    testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"
+    testImplementation "com.unboundid:unboundid-ldapsdk:${unboundidLdapSdkVersion}"
     testImplementation "org.apache.portals.pluto:pluto-container-api:${plutoVersion}"
     testImplementation "org.apache.portals.pluto:pluto-container-driver-api:${plutoVersion}"
     testImplementation "org.skyscreamer:jsonassert:${jsonassertVersion}"
