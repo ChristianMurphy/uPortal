@@ -67,6 +67,7 @@ final class EntityGraphBuilder {
     private final Metamodel metamodel;
     private final EdgeValues edgeValues;
     private int nextSeed;
+    private boolean severalElements;
 
     EntityGraphBuilder(
             EntityManager entityManager,
@@ -77,6 +78,12 @@ final class EntityGraphBuilder {
         this.metamodel = metamodel;
         this.edgeValues = edgeValues;
         this.nextSeed = firstSeed;
+    }
+
+    /** Puts several elements in every collection, also below the entity under test. */
+    EntityGraphBuilder withSeveralElements() {
+        severalElements = true;
+        return this;
     }
 
     int nextSeed() {
@@ -260,7 +267,9 @@ final class EntityGraphBuilder {
 
     /** An independent entity the instance refers to, persisted now */
     private Object prerequisite(Class<?> type, int depth) {
-        final Object prerequisite = build(type, Variant.TYPICAL, nextSeed(), null, depth + 1);
+        // A typical entity has one element in each collection
+        final Variant variant = severalElements ? Variant.UNICODE : Variant.TYPICAL;
+        final Object prerequisite = build(type, variant, nextSeed(), null, depth + 1);
         entityManager.persist(prerequisite);
         return prerequisite;
     }
@@ -349,7 +358,7 @@ final class EntityGraphBuilder {
                 oneToMany != null ? oneToMany.cascade() : manyToMany.cascade();
         final boolean owned = cascades(cascade);
         final Class<?> elementType = attribute.getElementType().getJavaType();
-        if (!mappedBy.isEmpty() && (!owned || depth > 0)) {
+        if (!mappedBy.isEmpty() && (!owned || (depth > 0 && !severalElements))) {
             // The other side owns the relationship; filled only for the entity under test
             return null;
         }
