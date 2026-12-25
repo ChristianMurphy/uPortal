@@ -18,6 +18,9 @@ import static org.apereo.portal.session.PortalSessionConstants.REDIS_CLUSTER_MOD
 import static org.apereo.portal.session.PortalSessionConstants.REDIS_SENTINEL_MODE;
 import static org.apereo.portal.session.PortalSessionConstants.REDIS_STANDALONE_MODE;
 
+import io.lettuce.core.TimeoutOptions;
+import io.lettuce.core.cluster.ClusterClientOptions;
+import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
@@ -105,6 +108,9 @@ public class RedisSessionConfig {
         }
         final LettuceClientConfiguration.LettuceClientConfigurationBuilder clientConfiguration =
                 LettuceClientConfiguration.builder();
+        if (configuration instanceof RedisClusterConfiguration) {
+            clientConfiguration.clientOptions(clusterOptions());
+        }
         if (this.redisTimeout != null) {
             clientConfiguration.commandTimeout(Duration.ofMillis(this.redisTimeout));
         }
@@ -131,6 +137,22 @@ public class RedisSessionConfig {
         }
         final RedisConnectionFactory sessions = sessionConnections.getIfAvailable();
         return new KeyspaceNotifications(sessions != null ? sessions : connections.getObject());
+    }
+
+    /**
+     * By default, Lettuce reads the nodes of the cluster only once. When another node takes over
+     * for a master that failed, it goes on asking the old one.
+     */
+    private static ClusterClientOptions clusterOptions() {
+        return ClusterClientOptions.builder()
+                // As Spring Data does without options of our own
+                .timeoutOptions(TimeoutOptions.enabled())
+                .topologyRefreshOptions(
+                        ClusterTopologyRefreshOptions.builder()
+                                .enableAllAdaptiveRefreshTriggers()
+                                .enablePeriodicRefresh(Duration.ofSeconds(30))
+                                .build())
+                .build();
     }
 
     private RedisClusterConfiguration createClusterConfiguration() {

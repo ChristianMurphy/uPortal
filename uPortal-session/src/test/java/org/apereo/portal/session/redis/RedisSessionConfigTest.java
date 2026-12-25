@@ -21,9 +21,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import io.lettuce.core.ClientOptions;
+import io.lettuce.core.cluster.ClusterClientOptions;
+import io.lettuce.core.cluster.ClusterTopologyRefreshOptions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import org.junit.Before;
 import org.junit.Test;
@@ -187,6 +191,23 @@ public class RedisSessionConfigTest {
         assertTrue(cluster.getClusterNodes().contains(new RedisNode("c1.example.edu", 7000)));
         assertEquals(Integer.valueOf(4), cluster.getMaxRedirects());
         assertArrayEquals("secret".toCharArray(), cluster.getPassword().get());
+    }
+
+    @Test
+    public void theNodesOfAClusterAreReadAgain() {
+        set("redisMode", "cluster");
+        set("redisClusterNodes", "c1.example.edu:7000");
+
+        final ClientOptions options =
+                factory().getClientConfiguration().getClientOptions().orElseThrow();
+
+        final ClusterTopologyRefreshOptions refresh =
+                ((ClusterClientOptions) options).getTopologyRefreshOptions();
+        assertTrue(refresh.isPeriodicRefreshEnabled());
+        assertEquals(
+                EnumSet.allOf(ClusterTopologyRefreshOptions.RefreshTrigger.class),
+                refresh.getAdaptiveRefreshTriggers());
+        assertTrue(options.getTimeoutOptions().isTimeoutCommands());
     }
 
     @Test(expected = IllegalArgumentException.class)
