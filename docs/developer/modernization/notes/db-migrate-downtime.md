@@ -105,3 +105,4 @@ The coordinator gives the numbers.
 | Data upgrade | `--clear-target` deleted `UP_PERSON_DIR` at 9.8 ms per row on PostgreSQL, because `UP_PERSON_ATTR` has no index on its foreign key. **Fixed** (`perf(db-migrate)`): one TRUNCATE. The missing index is still there for the portal's own deletes |
 | Data upgrade | A failed copy had to start over. **Built** (`feat(db-migrate)`): `--resume` |
 | Data upgrade | Raw events kept the portal off for hours although 6.0 doesn't read the old ones. **Built** (`feat(db-migrate)`): `--raw-events recent`, then `older` while 6.0 runs |
+| Data upgrade | The copy tool's closed connection pool could leave a connection open until the process ended, because Spring's data source reports a login timeout of 0. On SQL Server the tests then failed to drop their databases ("currently in use"). **Fixed** (`fix(db-migrate)`). `DataSourcesTest` fails before the fix |
