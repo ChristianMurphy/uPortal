@@ -582,6 +582,11 @@ that you kept. You lose what people changed in 6.0. A later copy of the database
 
 ## Problems and solutions
 
+**The log says "The server requires binds to turn on integrity checking".** A new Active Directory on Windows Server
+2025 refuses a password without encryption. Use `ldaps://` in `ldap.defaultLdapContext.url`, as in
+[LDAP user attributes](implement/user-attributes/ldap.md). For the older LDAP group store on 5.17, change the `<url>`
+in `LDAPGroupStoreConfig.xml`.
+
 **Every page of 6.0 says "An Error Has Occurred", with the status 500.** The old service is still in
 `compositeGroupServices.xml`. `portal.log` then has this error for every page:
 

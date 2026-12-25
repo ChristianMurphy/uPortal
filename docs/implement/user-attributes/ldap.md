@@ -18,6 +18,14 @@ ldap.defaultLdapContext.password=
 #ldap.defaultLdapContext.readTimeout=5000
 ```
 
+Use an address that starts with `ldaps://`, so that the password of the portal's user is encrypted. The Java that
+runs Tomcat must trust the certificate of the directory. A new Active Directory on Windows Server 2025 refuses
+`ldap://` with a password, and `portal.log` then has this error:
+
+```text
+[LDAP: error code 8 - 00002028: LdapErr: ... The server requires binds to turn on integrity checking if SSL\TLS are not already active on the connection
+```
+
 ## Step 2:  Add an LDAP Attribute source
 
 You can define a new bean that implements `IPersonAttributeDao` in a Spring XML configuration file
