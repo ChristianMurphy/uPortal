@@ -75,7 +75,8 @@ adopters and tests the hard parts before the 6.0 changes go in. That version is 
 * uPortal-start runs it as `./gradlew dbMigrate -PsourceDbVendor=… -PtargetDbVendor=…`. Exit code 0
   means copied and verified, 1 means failure, and 2 means a plan error with nothing written.
 * Tables load in foreign key order with constraints left on, one parallel Batch step per table at
-  each level. Cycles are broken at nullable foreign keys with a second pass.
+  each level. A table with more than 250,000 rows is split by its numeric primary key, and its
+  parts are copied and verified in parallel. Cycles are broken at nullable foreign keys with a second pass.
 * PostgreSQL large objects are read with `lo_get` and written with `lo_from_bytea`, and missing
   large objects fail the plan before anything is written.
 * Timestamps are copied without a zone, so they don't shift.
@@ -84,8 +85,12 @@ adopters and tests the hard parts before the 6.0 changes go in. That version is 
 * Verification compares row counts and an order-independent hash of the normalized rows per table,
   then checks the generator positions.
 
-Still to build: the 6.0 generator profile, splitting and merging tables, restartable runs, and the
-6.0 schema itself.
+* `--resume` goes on with a copy that stopped. It reads from the two databases which tables and parts
+  are complete, and the verification of every row follows.
+* `--raw-events recent` copies only the raw events that the portal still has to count, and
+  `--raw-events older` copies the rest while 6.0 runs.
+
+Still to build: the 6.0 generator profile, splitting and merging tables, and the 6.0 schema itself.
 
 ### Consequences
 
@@ -133,7 +138,7 @@ sandbox blocks, and inserts after the copy didn't hit duplicate keys.
 * Good, because one tool handles any pair of supported vendors.
 * Good, because the rule interface can already express JSON text to native JSON, UUID types,
   zone-aware timestamps and renamed sequences.
-* Bad, because large sites need batching, parallel tables and restartable runs.
+* Bad, because large sites need batching, parallel tables and runs that can resume.
 
 ### In-place migrations per vendor, such as Flyway scripts for five vendors
 

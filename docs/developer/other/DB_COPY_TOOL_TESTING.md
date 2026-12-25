@@ -124,16 +124,23 @@ server.
 
 #### After a failed copy
 
-The tool is not restartable yet. A copy that stops part-way (exit 1, or a
-killed JVM) leaves in the target the chunks it had committed: the tables of
-the finished foreign-key levels, part of the table it was loading, nothing
-of the later levels, deferred foreign keys not filled in, and the ID
-generators not positioned. The source is only read. Run it again with
-`--clear-target`, which deletes the rows of every table the run loads (in
-one transaction, children first) and copies everything again; without it the
-plan refuses the non-empty target (exit 2). A copy that stopped during the
-verification has copied and positioned everything: `--verify-only` checks it
-again.
+A copy that stops part-way (exit 1, or a killed JVM) leaves in the target the
+chunks it had committed: the tables of the finished foreign-key levels, some
+of the tables or parts it was loading, nothing of the later levels, deferred
+foreign keys not filled in, and the ID generators not positioned. The source
+is only read. Without another option the plan refuses the non-empty target
+(exit 2).
+
+* `--resume` keeps what is complete, clears the rest and copies it. A part of
+  a split table is complete when both sides have the same number of rows, a
+  table in one part when its content is the same. The verification of every
+  row follows, and `--resume` refuses `--no-verify`.
+* `--clear-target` clears every table the run loads and starts over. On
+  PostgreSQL it unlinks the large objects in transactions of 1,000 first,
+  which takes about two minutes per million.
+
+A copy that stopped during the verification has copied and positioned
+everything: `--verify-only` checks it again.
 
 ## Mutation testing
 
