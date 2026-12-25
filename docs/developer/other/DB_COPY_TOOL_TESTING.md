@@ -140,7 +140,16 @@ is only read. Without another option the plan refuses the non-empty target
   which takes about two minutes per million.
 
 A copy that stopped during the verification has copied and positioned
-everything: `--verify-only` checks it again.
+everything. `--resume` keeps it all, checks it again and then notes the copy
+as finished in `UP_DB_MIGRATE`. `--verify-only` checks it too, but it writes
+nothing, so the copy stays unfinished.
+
+#### After a finished copy
+
+The tool's table `UP_DB_MIGRATE` then has a `FINISHED_AT` for the first copy,
+and `--resume` and `--clear-target` are refused (`HsqldbCopyTest`, and
+`CopyFaultIT` on each server). The tests of the older checks, which compare
+events and dates, delete the table first.
 
 ## Mutation testing
 

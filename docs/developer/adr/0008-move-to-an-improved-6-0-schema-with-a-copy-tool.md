@@ -47,7 +47,11 @@ database get to a better 6.0 schema without manual SQL on each vendor?
 
 Chosen option: "A new 6.0 schema, filled by a tool that copies a 5.17 database into it on any
 supported vendor", because it is the only option that leaves the old database untouched, works
-across vendors, and yields a schema identical to a fresh install.
+across vendors, and yields a schema identical to a fresh install, with one exception. The copy tool
+adds a small table of its own to the target, `UP_DB_MIGRATE`, and never drops it. So a migrated schema
+equals a fresh install plus this one table. The table says that a copy has finished, so that a repeated
+command can't delete what people changed in 6.0 since, and where the raw events were split. No table
+of the portal could hold that.
 
 The 6.0 schema has:
 
@@ -89,6 +93,9 @@ adopters and tests the hard parts before the 6.0 changes go in. That version is 
   are complete, and the verification of every row follows.
 * `--raw-events recent` copies only the raw events that the portal still has to count, and
   `--raw-events older` copies the rest while 6.0 runs.
+* The tool notes in `UP_DB_MIGRATE` when a copy starts and finishes. A finished one is copied over only
+  with `--clear-target --discard-target-changes`. When a migrated database is the source, the tool
+  leaves the table out.
 
 Still to build: the 6.0 generator profile, splitting and merging tables, and the 6.0 schema itself.
 
@@ -110,7 +117,8 @@ A required check, G-migrate, runs in uPortal-start's Integration workflow. It fi
 databases on old servers. `dbMigrate` copies each into a current server and verifies the copy. For
 some pairs the whole Playwright suite then runs on the copied portal. Each push runs a small set of
 pairs, and the nightly set includes each source version, each target and each pair of vendors.
-When the 6.0 schema exists, G-migrate also requires the copied schema to equal a fresh 6.0 install,
+When the 6.0 schema exists, G-migrate also requires the copied schema to equal a fresh 6.0 install
+plus `UP_DB_MIGRATE`,
 row counts and hashes to match after the documented transforms, and one insert per entity to
 succeed.
 

@@ -116,8 +116,9 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
 3. Practice on a restored backup of the 5.17 database, on the servers you will use. Run both
    copies below, sign in to the copied portal, and note how long each step took. Raise `--threads`
    up to the number of cores of the busier database server, as long as the copy gets faster. The
-   first copy refuses a target whose portal ran after the backup was made. In a practice run, add
-   `--discard-target-changes` to its `-PdbMigrateArgs`.
+   first copy refuses a target whose portal ran after the backup was made, and one that a copy has
+   finished in. In a practice run, add `--discard-target-changes` to its `-PdbMigrateArgs`. After
+   the last one, make the target new: repeat step 1 in an empty database.
 4. Keep the options that worked. `./gradlew dbMigrate -PdbMigrateDryRun` checks the plan and
    counts the rows without writing anything.
 
@@ -134,20 +135,17 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
    ```
 
    The recent events are the ones that the 5.17 portal had not yet counted for its statistics. The
-   6.0 portal counts them after it starts. The run prints their start date as the
-   option for the second copy. Write it down. If the 5.17 portal has never counted its events, the
-   run doesn't print a date and copies all of them, and you can leave out step 4.
+   6.0 portal counts them after it starts. The run reports their start date and keeps it in the
+   target for the second copy. If the 5.17 portal has never counted its events, the run copies all
+   of them and says so, and you can leave out step 4.
 3. When it reports `SUCCESS`, start 6.0 on the target. The portal is available again.
 4. Copy the older raw events while 6.0 runs:
 
    ```sh
    ./gradlew dbMigrate -PsourceDbVendor=postgres-16 -PtargetDbVendor=postgres-18 \
        -PdbMigrateSourceZone=America/New_York \
-       -PdbMigrateArgs='--raw-events older --raw-events-before 2026-12-19T06:00:12'
+       -PdbMigrateArgs='--raw-events older'
    ```
-
-   Give the date that the first copy printed, and never one that you look up in the database.
-   With a later date the copy could delete events of 6.0. It refuses a date that doesn't match.
 
    The portal doesn't read these events. Only your own reports on `UP_RAW_EVENTS` miss them until
    this copy is done. It leaves out the events that 6.0 will delete within a day, and counts
@@ -155,18 +153,23 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
    With a shorter one, 6.0 deletes events during the copy and the check reports them as missing.
    `--resume` then finishes it. Skip this step if you don't need the events.
 
+**The tool's own table**
+
+The tool adds a small table to the target, `UP_DB_MIGRATE`, with a row for each copy. Once the first
+copy has finished, the tool refuses to copy over that target, because people may have used it. Leave
+the table there. If you delete it, that protection is gone, and the second copy needs the start date
+of the recent events from the first copy's report, as in `--raw-events-before 2026-12-19T06:00:12`.
+The portal doesn't use the table, and a later copy from this database leaves it out.
+
 **If the first copy stops (6.0 not started yet)**
 
-**Warning:** this part is only for a target that people haven't used. `--resume` and
-`-PdbMigrateClearTarget` delete every row that differs from the 5.17 database. The tool refuses a
-target with signs of a portal, but don't rely on that. It can miss a portal that doesn't store
-events, or keeps them in another database (`RawEventsJdbcUrl`). When a 5.17 server was started again
-later, `-PdbMigrateClearTarget` misses a used target, and `--resume` misses one that nobody has
-visited for more than an hour, because 6.0 has deleted its raw events by then.
+**Warning:** start 6.0 for your users only after a first copy that reported `SUCCESS`. Until then,
+`--resume` and `-PdbMigrateClearTarget` delete every row that differs from the 5.17 database. The
+tool also looks for the events of a portal that ran on the target, but it can miss one.
 
 If the tool refuses and you're sure that nobody has used the target, make a new one: an empty
-database, `dataInit`, and one start and stop of 6.0, which creates the tables of the portlets. Then
-run step 2 on it. Don't add `--discard-target-changes` on the day.
+database, `dataInit`, and one start and stop of 6.0, which creates the tables of the portlets. In
+the old database, `dataInit` would leave `UP_DB_MIGRATE`. Then run step 2 on the new target. Don't add `--discard-target-changes` on the day.
 
 A copy that lost a database, or whose process was killed, never reports `SUCCESS`. Go on with it:
 
@@ -184,13 +187,12 @@ because `-PdbMigrateClearTarget` takes about two minutes for each million raw ev
 **If the second copy stops (6.0 is running)**
 
 **Warning:** never run the first copy again now. It would delete what people have changed in 6.0. Each
-command here has `--raw-events older` and the date of the first copy. Such a copy deletes only
-events that came from 5.17.
+command here has `--raw-events older`. Such a copy deletes only events that came from 5.17.
 
 ```sh
 ./gradlew dbMigrate -PsourceDbVendor=postgres-16 -PtargetDbVendor=postgres-18 \
     -PdbMigrateSourceZone=America/New_York \
-    -PdbMigrateArgs='--raw-events older --raw-events-before 2026-12-19T06:00:12 --resume'
+    -PdbMigrateArgs='--raw-events older --resume'
 ```
 
 If that reports a mismatch, use `--clear-target` in the place of `--resume` in the same command. It
@@ -200,8 +202,8 @@ starts the second copy over and leaves everything else in 6.0 alone.
 
 The copy only reads the 5.17 database. To go back, stop 6.0 and start the 5.17 portal on its old
 database again. What people changed in 6.0 is only in the new database. To try again after that,
-make a new target as in the first step above and run step 2 on it. The old target would be refused
-until 5.17 has newer events than 6.0 had. Keep the 5.17 database until the second copy has finished
+make a new target as in the first step above and run step 2 on it. The tool refuses the old one.
+Keep the 5.17 database until the second copy has finished
 and you're sure you won't go back.
 
 ## uPortal classes moved out of Spring's packages

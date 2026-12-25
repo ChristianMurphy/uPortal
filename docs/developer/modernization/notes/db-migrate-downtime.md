@@ -75,23 +75,29 @@ writes a field `responseStatus` into `PortletResourceExecutionEvent`, and that c
 * `--raw-events older` skips the events that the target's portal deletes within a day. It takes the
   `purgeDelay` from how far the source had purged. A target with a shorter one deletes more, and then
   the check fails although nothing is wrong. A later `--resume` recovers.
-* `--resume` and `--raw-events older` recognize a used target by its newest raw event, which has to
-  exist in the source. A portal that stored none, or whose events are all purged, isn't recognized
-  that way. An idle portal purges them all: its aggregator moves its date on without events, and the
-  purge follows an hour behind (`purgeDelay`). The dates of the statistics and events are compared
-  as well, and they miss a target when the 5.17 portal ran again later. When both happen,
-  `--resume` replaces what people changed in 6.0. An empty table is no sign by itself, because a copy
-  that stopped early leaves one too. `--clear-target` has only the dates.
+* Without its table `UP_DB_MIGRATE`, or when 6.0 was started after a first copy that never finished,
+  `--resume` and `--raw-events older` recognize a used target only by
+  its newest raw event, which has to exist in the source. A portal that stored none, or whose events
+  are all purged, isn't recognized that way. An idle portal purges them all: its aggregator moves its
+  date on without events, and the purge follows an hour behind (`purgeDelay`). The dates of the
+  statistics and events are compared as well, and they miss a target when the 5.17 portal ran again
+  later. `--clear-target` has only the dates.
+* `dataInit` doesn't drop `UP_DB_MIGRATE`. A target made new with `dataInit` in the same database is still
+  refused, and needs an empty database.
 * A target whose first start was later than the source's last event, such as in a rehearsal with an
   old backup and in G-migrate, needs `--discard-target-changes`.
 
-## The date of the second run
+## The tool's table
 
-The first version read the date from the source in both runs. If someone starts the 5.17 portal again
-after 6.0 is live, its aggregator moves that date on, and `--raw-events older --clear-target` would
-delete events of 6.0. The first run could have stored the date in the target, but no 5.17 table has
-a place for it that the portal and the verification ignore, and a new table is a schema change. So
-the first run prints the date, and the second one needs it and compares it with the source.
+The first version read the split date from the source in both runs. If someone starts the 5.17 portal
+again after 6.0 is live, its aggregator moves that date on, and `--raw-events older --clear-target`
+would delete events of 6.0. The second version printed the date, and the site had to give it to the
+second run, because no 5.17 table has a place for it that the portal and the verification ignore. The
+owner then agreed to a table of the tool's own (ADR 0008).
+
+`UP_DB_MIGRATE` has a row per copy, `FIRST` and `OLDER_RAW_EVENTS`, with `STARTED_AT`, `FINISHED_AT` and
+`RAW_EVENTS_FROM`. The dates are ISO text in UTC, so no database rounds or shifts them. A row is
+written before the copy changes anything else, and `FINISHED_AT` after everything has passed.
 
 Dates in the SQL are each database's own literals. With JDBC's `{ts '...'}`, MySQL's driver read a time
 that a daylight-saving change leaves out in the JVM's zone as another one. The copy then missed
@@ -109,3 +115,4 @@ The coordinator gives the numbers.
 | Data upgrade | A failed copy had to start over. **Built** (`feat(db-migrate)`): `--resume` |
 | Data upgrade | Raw events kept the portal off for hours although 6.0 doesn't read the old ones. **Built** (`feat(db-migrate)`): `--raw-events recent`, then `older` while 6.0 runs |
 | Data upgrade | The copy tool's closed connection pool could leave a connection open until the process ended, because Spring's data source reports a login timeout of 0. On SQL Server the tests then failed to drop their databases ("currently in use"). **Fixed** (`fix(db-migrate)`). `DataSourcesTest` fails before the fix |
+| Data upgrade | Nothing told the copy tool that a copy had finished, so a repeated command could replace what people had changed in 6.0 when the portal was idle and 5.17 ran again later. **Built** (`feat(db-migrate)`): one table of the tool's own, `UP_DB_MIGRATE`, agreed by the owner. The second raw events run takes its date from it |
