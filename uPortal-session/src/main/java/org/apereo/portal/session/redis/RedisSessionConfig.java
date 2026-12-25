@@ -21,6 +21,7 @@ import static org.apereo.portal.session.PortalSessionConstants.REDIS_STANDALONE_
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
@@ -37,6 +38,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.session.data.redis.RedisIndexedSessionRepository;
 import org.springframework.session.data.redis.config.ConfigureRedisAction;
+import org.springframework.session.data.redis.config.annotation.SpringSessionRedisConnectionFactory;
 import org.springframework.session.data.redis.config.annotation.web.http.EnableRedisIndexedHttpSession;
 
 @Configuration
@@ -115,12 +117,20 @@ public class RedisSessionConfig {
         return new HttpSessionEventPublisher();
     }
 
-    /** Spring Session takes this one instead of its own, which only sends CONFIG. */
+    /**
+     * Spring Session takes this one instead of its own, which only sends CONFIG. An overlay can
+     * have a second connection factory, so this finds the one for sessions as Spring Session does.
+     */
     @Bean
-    public ConfigureRedisAction configureRedisAction() {
-        return this.redisSkipConfigCommand
-                ? KeyspaceNotifications.skipped()
-                : new KeyspaceNotifications();
+    public ConfigureRedisAction configureRedisAction(
+            @SpringSessionRedisConnectionFactory
+                    ObjectProvider<RedisConnectionFactory> sessionConnections,
+            ObjectProvider<RedisConnectionFactory> connections) {
+        if (this.redisSkipConfigCommand) {
+            return KeyspaceNotifications.skipped();
+        }
+        final RedisConnectionFactory sessions = sessionConnections.getIfAvailable();
+        return new KeyspaceNotifications(sessions != null ? sessions : connections.getObject());
     }
 
     private RedisClusterConfiguration createClusterConfiguration() {

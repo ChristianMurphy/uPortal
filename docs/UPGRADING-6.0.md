@@ -413,6 +413,8 @@ If your overlay replaces `mvcServletContext.xml`, take over the bean `permission
   `notify-keyspace-events` to `Egx` in the settings of the service, and
   `org.apereo.portal.session.redis.skipconfigcommand=true` in `uPortal.properties`. The README of
   `uPortal-session` has a table of services.
+  The portal checks the parameter every 30 seconds and sets it again, because Redis forgets it
+  when it restarts. With `skipconfigcommand` it doesn't.
 * If your overlay defines its own `RedisConnectionFactory` with `JedisConnectionFactory`, add Jedis 3
   to the web application or move it to `LettuceConnectionFactory`.
 * The mode, window state and render parameters of a portlet now last from one page to the next. In

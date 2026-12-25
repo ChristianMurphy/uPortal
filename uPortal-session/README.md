@@ -78,7 +78,10 @@ Redis tells the portal when a session ends, if its parameter
 `notify-keyspace-events` allows it.  The parameter needs the letters `E`, `g`
 and `x`, so `Egx` is enough.  `A` stands for `g`, `x` and others, so `AKE` works
 too.  At the start, the portal adds the missing letters with the command
-`CONFIG`.
+`CONFIG`.  It checks them again every 30 seconds, because Redis forgets them
+when it restarts.  Sessions that end before that check are not reported.  In a
+cluster, the check needs all nodes: while one can't be reached, the portal
+doesn't set the letters on the others either.
 
 Many hosted services refuse `CONFIG`.  The portal then doesn't start, and the
 error names the setting for this case:

@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -33,6 +34,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.lettuce.core.RedisCommandExecutionException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
 import org.junit.After;
@@ -40,6 +42,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.RedisSystemException;
@@ -47,6 +50,7 @@ import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisServerCommands;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.session.data.redis.config.annotation.SpringSessionRedisConnectionFactory;
 
 /** Starts the session beans with a Redis that allows, refuses or doesn't answer CONFIG. */
 public class KeyspaceNotificationsTest {
@@ -186,6 +190,102 @@ public class KeyspaceNotificationsTest {
                     NestedExceptionUtils.getMostSpecificCause(error),
                     NestedExceptionUtils.getMostSpecificCause(e));
             assertFalse(e.getMessage(), e.getMessage().contains(SKIP));
+        }
+    }
+
+    @Test
+    public void thePortalSwitchesTheNotificationsOnAgainAfterARestartOfRedis() {
+        when(commands.getConfig(anyString()))
+                .thenReturn(notifications("Egx"))
+                .thenThrow(new RedisConnectionFailureException("Unable to connect to Redis"))
+                .thenReturn(notifications(""))
+                .thenReturn(notifications("Egx"));
+        final KeyspaceNotifications notifications =
+                new KeyspaceNotifications(redis, Duration.ofMillis(10));
+
+        notifications.configure(redis.getConnection());
+
+        try {
+            verify(commands, timeout(10_000)).setConfig("notify-keyspace-events", "Egx");
+            verify(commands, timeout(10_000).atLeast(5)).getConfig(anyString());
+            verify(commands).setConfig(any(), any());
+        } finally {
+            notifications.destroy();
+        }
+    }
+
+    @Test
+    public void aLaterRefusalIsLoggedOnceUntilItWorksAgain() {
+        final RedisSystemException refused =
+                answer("NOPERM User portal has no permissions to run the 'config|get' command");
+        when(commands.getConfig(anyString()))
+                .thenReturn(notifications("Egx"))
+                .thenThrow(refused, refused)
+                .thenReturn(notifications("Egx"))
+                .thenThrow(refused, refused)
+                .thenReturn(notifications("Egx"));
+        final KeyspaceNotifications notifications =
+                new KeyspaceNotifications(redis, Duration.ofMillis(10));
+
+        notifications.configure(redis.getConnection());
+
+        verify(commands, timeout(10_000).atLeast(8)).getConfig(anyString());
+        notifications.destroy();
+        assertEquals(2, log.list.size());
+        for (ILoggingEvent event : log.list) {
+            assertSame(Level.WARN, event.getLevel());
+            assertTrue(event.getFormattedMessage().contains("notify-keyspace-events to Egx"));
+            assertTrue(event.getFormattedMessage().contains(SKIP + "=true"));
+        }
+    }
+
+    @Test
+    public void everyNodeOfAClusterCounts() {
+        final Properties nodes = new Properties();
+        nodes.setProperty("10.0.0.1:7000.notify-keyspace-events", "Egx");
+        nodes.setProperty("10.0.0.2:7000.notify-keyspace-events", "K$K");
+        when(commands.getConfig(anyString())).thenReturn(nodes);
+
+        start(null);
+
+        verify(commands).setConfig("notify-keyspace-events", "$EKgx");
+    }
+
+    @Test
+    public void theConnectionForSessionsIsUsedWhenThereAreMore() {
+        final RedisConnectionFactory other = mock(RedisConnectionFactory.class);
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.setEnvironment(
+                    new MockEnvironment()
+                            .withProperty("org.apereo.portal.session.storetype", "redis"));
+            context.register(RedisSessionConfig.class);
+            context.registerBean("overlay", OverlayConnection.class, redis);
+            context.addBeanFactoryPostProcessor(
+                    beans -> {
+                        context.removeBeanDefinition("springSessionRedisMessageListenerContainer");
+                        context.removeBeanDefinition("redisConnectionFactory");
+                        beans.registerSingleton("redisConnectionFactory", other);
+                    });
+            when(commands.getConfig(anyString())).thenReturn(notifications(""));
+
+            context.refresh();
+        }
+
+        verify(commands).setConfig("notify-keyspace-events", "Egx");
+        verifyNoInteractions(other);
+    }
+
+    static class OverlayConnection {
+        private final RedisConnectionFactory redis;
+
+        OverlayConnection(RedisConnectionFactory redis) {
+            this.redis = redis;
+        }
+
+        @Bean
+        @SpringSessionRedisConnectionFactory
+        RedisConnectionFactory overlayConnectionFactory() {
+            return this.redis;
         }
     }
 }
