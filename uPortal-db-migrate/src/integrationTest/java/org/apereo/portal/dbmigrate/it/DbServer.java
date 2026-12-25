@@ -29,9 +29,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.testcontainers.containers.JdbcDatabaseContainer;
@@ -361,51 +359,21 @@ public final class DbServer {
                 admin("DROP DATABASE IF EXISTS " + db.name());
                 break;
             case SQLSERVER:
-                dropSqlServerDatabase(db);
+                try {
+                    admin(
+                            "ALTER DATABASE "
+                                    + db.name()
+                                    + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
+                            "DROP DATABASE " + db.name());
+                } catch (SQLException e) {
+                    throw new SQLException(e.getMessage() + databaseLocks(db), e);
+                }
                 break;
             case ORACLE:
                 dropOracleUser(db);
                 break;
             default:
                 throw new IllegalStateException(kind.toString());
-        }
-    }
-
-    /** DROP DATABASE: the database is in use. ALTER DATABASE: somebody has its single session. */
-    private static final Set<Integer> SQLSERVER_DATABASE_IN_USE = Set.of(3702, 5064);
-
-    /**
-     * A background task of SQL Server locks each database for a moment every few seconds, and
-     * SINGLE_USER doesn't end it. DROP DATABASE tries for 20 seconds and can meet it each time, so
-     * a few attempts, starting at another moment, are allowed. Once is enough for SINGLE_USER, and
-     * it can fail while the single session is taken.
-     */
-    private void dropSqlServerDatabase(TestDatabase db) throws SQLException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
-        boolean singleUser = false;
-        while (true) {
-            try {
-                if (!singleUser) {
-                    admin(
-                            "ALTER DATABASE "
-                                    + db.name()
-                                    + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE");
-                    singleUser = true;
-                }
-                admin("DROP DATABASE " + db.name());
-                return;
-            } catch (SQLException e) {
-                if (!SQLSERVER_DATABASE_IN_USE.contains(e.getErrorCode())
-                        || System.nanoTime() > deadline) {
-                    throw new SQLException(e.getMessage() + databaseLocks(db), e);
-                }
-            }
-            try {
-                Thread.sleep(250);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new SQLException("Interrupted while dropping " + db.name(), e);
-            }
         }
     }
 
