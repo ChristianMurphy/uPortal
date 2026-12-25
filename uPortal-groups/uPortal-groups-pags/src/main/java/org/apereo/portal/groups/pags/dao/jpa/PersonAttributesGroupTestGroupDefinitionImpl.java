@@ -102,7 +102,7 @@ public class PersonAttributesGroupTestGroupDefinitionImpl
     @Override
     public Set<IPersonAttributesGroupTestDefinition> getTests() {
         // Defensive copy...
-        return new HashSet<IPersonAttributesGroupTestDefinition>(tests);
+        return ExportOrder.of(tests, IPersonAttributesGroupTestDefinition::getId, Object::hashCode);
     }
 
     @Override
@@ -130,7 +130,7 @@ public class PersonAttributesGroupTestGroupDefinitionImpl
             throw new IllegalArgumentException(msg);
         }
         org.dom4j.Element elementTestGroup = DocumentHelper.createElement(new QName("test-group"));
-        for (IPersonAttributesGroupTestDefinition test : tests) {
+        for (IPersonAttributesGroupTestDefinition test : getTests()) {
             test.toElement(elementTestGroup);
         }
         parent.add(elementTestGroup);

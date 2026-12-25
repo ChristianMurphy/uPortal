@@ -18,8 +18,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupDefinition;
 import org.apereo.portal.groups.pags.dao.IPersonAttributesGroupTestDefinition;
@@ -142,5 +147,56 @@ public class PersonAttributesGroupDefinitionImplTest {
                                 testGroup, "affiliation", "tester", "staff")));
 
         assertTrue(testGroups.contains(testGroup));
+    }
+
+    /** The order that uPortal 5.17.9 exported these test groups in. */
+    @Test
+    public void testTestGroupsAreExportedInTheOrderOfUPortal5() throws Exception {
+        final Set<IPersonAttributesGroupTestGroupDefinition> testGroups = new LinkedHashSet<>();
+        for (int i = 0; i < 7; i++) {
+            final PersonAttributesGroupTestGroupDefinitionImpl testGroup =
+                    new PersonAttributesGroupTestGroupDefinitionImpl(a);
+            final Field id =
+                    PersonAttributesGroupTestGroupDefinitionImpl.class.getDeclaredField("id");
+            id.setAccessible(true);
+            id.setLong(testGroup, i);
+            final Set<IPersonAttributesGroupTestDefinition> tests = new LinkedHashSet<>();
+            for (String value :
+                    i % 3 == 1
+                            ? new String[] {"student" + i, "faculty" + i, "staff" + i, "x" + i}
+                            : new String[] {"value" + i}) {
+                tests.add(
+                        new PersonAttributesGroupTestDefinitionImpl(
+                                testGroup,
+                                "username",
+                                "org.apereo.portal.groups.pags.testers.StringEqualsTester",
+                                value));
+            }
+            testGroup.setTests(tests);
+            testGroups.add(testGroup);
+        }
+        a.setTestGroups(testGroups);
+
+        final Element parent = DocumentHelper.createElement("parent");
+        a.toElement(parent);
+
+        final List<String> exported = new ArrayList<>();
+        for (Element testGroup : parent.element("selection-test").elements()) {
+            final List<String> values = new ArrayList<>();
+            for (Element test : testGroup.elements()) {
+                values.add(test.elementText("test-value"));
+            }
+            exported.add(String.join(" ", values));
+        }
+        assertEquals(
+                Arrays.asList(
+                        "student1 staff1 faculty1 x1",
+                        "value6",
+                        "value5",
+                        "value3",
+                        "value2",
+                        "x4 staff4 faculty4 student4",
+                        "value0"),
+                exported);
     }
 }

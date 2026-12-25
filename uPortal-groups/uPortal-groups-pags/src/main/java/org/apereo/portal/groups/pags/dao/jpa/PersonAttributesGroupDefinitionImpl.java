@@ -161,7 +161,7 @@ public class PersonAttributesGroupDefinitionImpl implements IPersonAttributesGro
     public Set<IPersonAttributesGroupDefinition> getMembers() {
         // Defensive copy...
         assert (!this.members.contains(this));
-        return new HashSet<IPersonAttributesGroupDefinition>(members);
+        return ExportOrder.of(members, IPersonAttributesGroupDefinition::getId, Object::hashCode);
     }
 
     @Override
@@ -227,7 +227,11 @@ public class PersonAttributesGroupDefinitionImpl implements IPersonAttributesGro
     @Override
     public Set<IPersonAttributesGroupTestGroupDefinition> getTestGroups() {
         // Defensive copy...
-        return new HashSet<IPersonAttributesGroupTestGroupDefinition>(testGroups);
+        // The hash that a test group had in uPortal 5
+        return ExportOrder.of(
+                testGroups,
+                IPersonAttributesGroupTestGroupDefinition::getId,
+                testGroup -> 59 + testGroup.getTests().hashCode());
     }
 
     @Override
@@ -251,7 +255,7 @@ public class PersonAttributesGroupDefinitionImpl implements IPersonAttributesGro
         parent.addElement("description").addText(Objects.toString(getDescription(), ""));
         if (!members.isEmpty()) {
             org.dom4j.Element elementMembers = DocumentHelper.createElement(new QName("members"));
-            for (IPersonAttributesGroupDefinition member : members) {
+            for (IPersonAttributesGroupDefinition member : getMembers()) {
                 elementMembers.addElement("member-name").addText(member.getName());
             }
             parent.add(elementMembers);
@@ -260,7 +264,7 @@ public class PersonAttributesGroupDefinitionImpl implements IPersonAttributesGro
         if (!testGroups.isEmpty()) {
             org.dom4j.Element elementSelectionTest =
                     DocumentHelper.createElement(new QName("selection-test"));
-            for (IPersonAttributesGroupTestGroupDefinition testGroup : testGroups) {
+            for (IPersonAttributesGroupTestGroupDefinition testGroup : getTestGroups()) {
                 testGroup.toElement(elementSelectionTest);
             }
             parent.add(elementSelectionTest);
