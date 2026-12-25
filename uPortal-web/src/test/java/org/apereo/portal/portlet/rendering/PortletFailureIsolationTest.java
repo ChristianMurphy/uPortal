@@ -351,6 +351,10 @@ public class PortletFailureIsolationTest {
                         });
         final IPortletDefinition definition = portal.definition(closed);
         when(definition.getLifecycleState()).thenReturn(PortletLifecycleState.MAINTENANCE);
+        final AtomicReference<IPortletDefinitionParameter> parameter = new AtomicReference<>();
+        when(definition.getParameter(
+                        PortletLifecycleState.CUSTOM_MAINTENANCE_MESSAGE_PARAMETER_NAME))
+                .thenAnswer(invocation -> parameter.get());
         final AtomicReference<String> message = new AtomicReference<>();
         portal.script(
                 errorWindow(),
@@ -369,9 +373,7 @@ public class PortletFailureIsolationTest {
 
         final IPortletDefinitionParameter custom = mock(IPortletDefinitionParameter.class);
         when(custom.getValue()).thenReturn("Back at noon");
-        when(definition.getParameter(
-                        PortletLifecycleState.CUSTOM_MAINTENANCE_MESSAGE_PARAMETER_NAME))
-                .thenReturn(custom);
+        parameter.set(custom);
 
         assertEquals("in maintenance", portal.new Page(closed).content(closed));
         assertEquals("Back at noon", message.get());

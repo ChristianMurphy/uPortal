@@ -15,7 +15,6 @@
 package org.apereo.portal.portlet.rendering;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -26,7 +25,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
@@ -51,6 +52,7 @@ import org.apereo.portal.portlets.error.PortletErrorController;
 import org.apereo.portal.security.IPersonManager;
 import org.apereo.portal.user.IUserInstanceManager;
 import org.apereo.portal.utils.personalize.IPersonalizer;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -83,6 +85,10 @@ final class PortletExecutionFixture implements AutoCloseable {
             mock(IPortletEventCoordinationService.class);
     final ThreadPoolExecutor pool;
     private final List<CountDownLatch> latches = new ArrayList<>();
+    // The mocks look here. Changing a mock while a portlet thread uses it can break it
+    private final Map<IPortletWindowId, IPortletWindow> windows = new ConcurrentHashMap<>();
+    private final Map<IPortletWindowId, Portlet> portlets = new ConcurrentHashMap<>();
+    private final Map<IPortletWindowId, Integer> timeouts = new ConcurrentHashMap<>();
 
     PortletExecutionFixture(int threads, IPortletExecutionInterceptor... interceptors)
             throws Exception {
@@ -95,6 +101,9 @@ final class PortletExecutionFixture implements AutoCloseable {
     PortletExecutionFixture(ThreadPoolExecutor pool, IPortletExecutionInterceptor... interceptors)
             throws Exception {
         this.pool = pool;
+        when(windowRegistry.getPortletWindow(any(), any(IPortletWindowId.class)))
+                .thenAnswer(invocation -> windows.get(invocation.<IPortletWindowId>getArgument(1)));
+        renderPortlets();
         hungWorkers.setPortletThreadPool(pool);
         hungWorkers.afterPropertiesSet();
 
@@ -182,7 +191,6 @@ final class PortletExecutionFixture implements AutoCloseable {
         final IPortletDefinition definition = mock(IPortletDefinition.class);
         when(definition.getFName()).thenReturn(fname);
         when(definition.getTitle(any(String.class))).thenReturn("Title of " + fname);
-        when(definition.getTimeout()).thenReturn((int) TimeUnit.SECONDS.toMillis(PATIENCE_SECONDS));
         when(definition.getActionTimeout()).thenReturn(null);
         when(definition.getEventTimeout()).thenReturn(null);
         when(definition.getRenderTimeout()).thenReturn(null);
@@ -197,52 +205,52 @@ final class PortletExecutionFixture implements AutoCloseable {
         final IPortletWindow window = mock(IPortletWindow.class);
         when(window.getPortletWindowId()).thenReturn(windowId);
         when(window.getPortletEntity()).thenReturn(entity);
-        when(windowRegistry.getPortletWindow(any(), eq(windowId))).thenReturn(window);
+        when(definition.getTimeout()).thenAnswer(invocation -> timeouts.get(windowId));
+        bePatient(windowId);
         script(windowId, portlet);
+        windows.put(windowId, window);
         return windowId;
     }
 
     /** Publishes a portlet that won't answer in the short time it gets. */
     IPortletWindowId portletThatIsLate(String fname, Portlet portlet) throws Exception {
         final IPortletWindowId windowId = portlet(fname, portlet);
-        when(definition(windowId).getTimeout()).thenReturn(TIMEOUT);
+        timeouts.put(windowId, TIMEOUT);
         return windowId;
     }
 
     /** Gives the portlet all the time it needs from now on. */
     void bePatient(IPortletWindowId windowId) {
-        when(definition(windowId).getTimeout())
-                .thenReturn((int) TimeUnit.SECONDS.toMillis(PATIENCE_SECONDS));
+        timeouts.put(windowId, (int) TimeUnit.SECONDS.toMillis(PATIENCE_SECONDS));
     }
 
     /** Changes what the portlet of a window does. */
-    void script(IPortletWindowId windowId, Portlet portlet) throws Exception {
+    void script(IPortletWindowId windowId, Portlet portlet) {
+        portlets.put(windowId, portlet);
+    }
+
+    private void renderPortlets() throws Exception {
         doAnswer(
                         invocation -> {
                             final String markup =
-                                    portlet.run(
-                                            invocation.getArgument(1), invocation.getArgument(2));
+                                    portlets.get(invocation.<IPortletWindowId>getArgument(0))
+                                            .run(
+                                                    invocation.getArgument(1),
+                                                    invocation.getArgument(2));
                             final PortletOutputHandler output = invocation.getArgument(3);
                             output.getPrintWriter().write(markup);
                             return new PortletRenderResult("Dynamic title", null, 0, 1);
                         })
                 .when(renderer)
-                .doRenderMarkup(eq(windowId), any(), any(), any());
-        doAnswer(invocation -> run(portlet, invocation.getArgument(1), invocation.getArgument(2)))
-                .when(renderer)
-                .doAction(eq(windowId), any(), any());
-        doAnswer(invocation -> run(portlet, invocation.getArgument(1), invocation.getArgument(2)))
-                .when(renderer)
-                .doEvent(eq(windowId), any(), any(), any());
-        doAnswer(invocation -> run(portlet, invocation.getArgument(1), invocation.getArgument(2)))
-                .when(renderer)
-                .doServeResource(eq(windowId), any(), any(), any());
+                .doRenderMarkup(any(), any(), any(), any());
+        doAnswer(this::run).when(renderer).doAction(any(), any(), any());
+        doAnswer(this::run).when(renderer).doEvent(any(), any(), any(), any());
+        doAnswer(this::run).when(renderer).doServeResource(any(), any(), any(), any());
     }
 
-    private static long run(
-            Portlet portlet, HttpServletRequest request, HttpServletResponse response)
-            throws Exception {
-        portlet.run(request, response);
+    private long run(InvocationOnMock invocation) throws Exception {
+        portlets.get(invocation.<IPortletWindowId>getArgument(0))
+                .run(invocation.getArgument(1), invocation.getArgument(2));
         return 1L;
     }
 
