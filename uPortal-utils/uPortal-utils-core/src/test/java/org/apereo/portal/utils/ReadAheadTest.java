@@ -16,6 +16,7 @@ package org.apereo.portal.utils;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
 import java.util.ArrayList;
@@ -144,6 +145,29 @@ public class ReadAheadTest {
             assertEquals(List.of("bob"), find("bob"));
         }
         assertEquals(List.of(List.of("ann", "new", "bob"), List.of("new", "bob", "ann")), reads);
+    }
+
+    /** With many sign-ins, most of a full read would be dropped before anybody asks for it */
+    @Test
+    public void readsFewerPeopleWhileOthersSignIn() {
+        final List<String> names =
+                IntStream.range(0, 3000).mapToObj(i -> "p" + i).collect(Collectors.toList());
+        stored.addAll(names);
+        try (ReadAhead ahead = ReadAhead.of(names)) {
+            for (int i = 0; i < 1000; i++) {
+                assertEquals(List.of(names.get(i)), find(names.get(i)));
+                if (i % 20 == 0) {
+                    ReadAhead.changed();
+                }
+            }
+            final int read = reads.stream().mapToInt(List::size).sum();
+            assertTrue(read + " for 1000 people", read < 4000);
+
+            for (int i = 1000; i < 3000; i++) {
+                assertEquals(List.of(names.get(i)), find(names.get(i)));
+            }
+        }
+        assertEquals("As many as before", 500, reads.get(reads.size() - 2).size());
     }
 
     /** A sign-in empties the caches of the user and asks for the attributes again */

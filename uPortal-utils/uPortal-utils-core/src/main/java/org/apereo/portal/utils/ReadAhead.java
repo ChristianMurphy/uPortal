@@ -58,6 +58,12 @@ public final class ReadAhead implements AutoCloseable {
     /** Oracle takes no more than 1,000 values in a list */
     static final int CHUNK = 500;
 
+    /**
+     * After a change, reads start with so few and double. If people sign in all the time, most of a
+     * full read would be dropped before anybody asks for it.
+     */
+    private static final int CHUNK_AFTER_A_CHANGE = 10;
+
     private static final Logger LOGGER = LoggerFactory.getLogger(ReadAhead.class);
     private static final ThreadLocal<@Nullable ReadAhead> CURRENT = new ThreadLocal<>();
     private static final AtomicLong CHANGES = new AtomicLong();
@@ -145,19 +151,21 @@ public final class ReadAhead implements AutoCloseable {
         }
         Rows<T> rows = (Rows<T>) ahead.rowsBySource.get(source);
         if (rows == null || rows.changes != CHANGES.get()) {
-            rows = new Rows<>(CHANGES.get()); // Before the read
+            // Before the read
+            rows = new Rows<>(CHANGES.get(), rows == null ? CHUNK : CHUNK_AFTER_A_CHANGE);
             ahead.rowsBySource.put(source, rows);
         }
         if (!rows.names.contains(name)) {
             // From this name on, and then the ones before it that weren't read. In whatever order
-            // the names are asked for, no name is read twice and each read but the last is full
+            // the names are asked for, no name is read twice and each read but the last is full,
+            // until something changes
             final List<String> next =
                     Stream.concat(
                                     ahead.names.subList(position, ahead.names.size()).stream(),
                                     ahead.names.subList(0, position).stream())
                             .filter(Predicate.not(rows.names::contains))
                             .distinct()
-                            .limit(CHUNK)
+                            .limit(rows.chunk)
                             .collect(Collectors.toList());
             try {
                 rows.add(next, reader.apply(next));
@@ -197,6 +205,9 @@ public final class ReadAhead implements AutoCloseable {
         private final Set<String> names = new HashSet<>();
         private final Map<String, List<T>> rows = new HashMap<>();
 
+        /** How many names to read next. */
+        private int chunk;
+
         /**
          * The names of the rows by their plain form. Many databases find "Sam" for "sam", and a
          * table can have both.
@@ -206,12 +217,14 @@ public final class ReadAhead implements AutoCloseable {
         /** Whether a row has a name that a database can find for names we can't foresee. */
         private boolean uncertain;
 
-        private Rows(long changes) {
+        private Rows(long changes, int chunk) {
             this.changes = changes;
+            this.chunk = chunk;
         }
 
         private void add(List<String> read, Map<String, List<T>> found) {
             names.addAll(read);
+            chunk = Math.min(CHUNK, 2 * chunk);
             rows.putAll(found);
             for (final String name : found.keySet()) {
                 final String plain = plain(name);
