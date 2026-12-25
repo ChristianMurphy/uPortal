@@ -155,16 +155,19 @@ public final class TablePart {
 
     /** The WHERE condition on the source: the table's own filter and the key range; or null. */
     public String sourceCondition(Dialect d) {
-        String range = isWhole() ? null : range(d.quote(key.source().name()));
-        if (table.sourceFilter() == null) {
-            return range;
-        }
-        return range == null ? table.sourceFilter() : "(" + table.sourceFilter() + ") AND " + range;
+        return and(table.sourceFilter(), isWhole() ? null : range(d.quote(key.source().name())));
     }
 
-    /** The WHERE condition on the target; null for the whole table. */
+    /** The WHERE condition on the target, likewise. */
     public String targetCondition(Dialect d) {
-        return isWhole() ? null : range(d.quote(key.target().name()));
+        return and(table.targetFilter(), isWhole() ? null : range(d.quote(key.target().name())));
+    }
+
+    private static String and(String filter, String range) {
+        if (filter == null) {
+            return range;
+        }
+        return range == null ? filter : "(" + filter + ") AND " + range;
     }
 
     private String range(String column) {

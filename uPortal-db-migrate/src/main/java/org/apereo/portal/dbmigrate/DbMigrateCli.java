@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import org.apereo.portal.dbmigrate.plan.RawEvents;
 
 /**
  * Command line: {@code java -cp uPortal-db-migrate.jar:<jdbc drivers> \
@@ -50,6 +51,10 @@ public final class DbMigrateCli {
                     "  --include GLOB[,GLOB]   copy only matching tables (repeatable)",
                     "  --exclude GLOB[,GLOB]   do not copy matching tables (repeatable)",
                     "  --skip-raw-events       do not copy UP_RAW_EVENTS (raw portal event history)",
+                    "  --raw-events all|recent|older  recent: with everything else, only the raw events",
+                    "                          the portal still has to count; older: afterwards, only the",
+                    "                          other raw events, while 6.0 may already run on the target",
+                    "                          (default all)",
                     "  --rules FILE            extra mapping rules (repeatable; see RuleSet)",
                     "  --source-profile NAME   schema version of the source (default 5.17)",
                     "  --target-profile NAME   schema version of the target (default 6.0); a copy",
@@ -208,6 +213,9 @@ public final class DbMigrateCli {
                             MigrationOptions.MissingLobPolicy.valueOf(
                                     value.toUpperCase(Locale.ROOT).replace('-', '_')));
                     break;
+                case "--raw-events":
+                    o.rawEvents(RawEvents.Selection.valueOf(value.toUpperCase(Locale.ROOT)));
+                    break;
                 case "--batch-size":
                     o.batchSize(Integer.parseInt(value));
                     break;
@@ -229,6 +237,9 @@ public final class DbMigrateCli {
         }
         if (dryRun && verifyOnly) {
             throw new IllegalArgumentException("--dry-run and --verify-only exclude each other");
+        }
+        if (o.rawEvents() != RawEvents.Selection.ALL && o.skipRawEvents()) {
+            throw new IllegalArgumentException("--skip-raw-events excludes --raw-events");
         }
         if (o.resume() && (dryRun || verifyOnly || o.clearTarget() || !o.verify())) {
             throw new IllegalArgumentException(

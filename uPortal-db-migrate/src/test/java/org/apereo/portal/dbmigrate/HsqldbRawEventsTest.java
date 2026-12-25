@@ -1,0 +1,205 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.dbmigrate;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+
+/**
+ * The raw events in two runs: what the portal still has to count with everything else, while both
+ * portals are off, and the rest while 6.0 runs. The fixture's 30 events have the ids 1001 to 1030,
+ * a second apart, from 2026-10-10 12:00:01 on.
+ */
+public class HsqldbRawEventsTest {
+
+    private static final AtomicInteger N = new AtomicInteger();
+
+    private Connection sourceConnection;
+    private Connection targetConnection;
+    private JdbcTemplate source;
+    private JdbcTemplate target;
+    private Path rules;
+    private String sourceUrl;
+    private String targetUrl;
+    private String output;
+
+    @Before
+    public void setUp() throws Exception {
+        int n = N.incrementAndGet();
+        sourceUrl = "jdbc:hsqldb:mem:dbmig_raw_src_" + n;
+        targetUrl = "jdbc:hsqldb:mem:dbmig_raw_tgt_" + n;
+        sourceConnection = DriverManager.getConnection(sourceUrl, "SA", "");
+        targetConnection = DriverManager.getConnection(targetUrl, "SA", "");
+        source = new JdbcTemplate(new SingleConnectionDataSource(sourceConnection, true));
+        target = new JdbcTemplate(new SingleConnectionDataSource(targetConnection, true));
+        Fixture.createSchema(sourceConnection, Vendor.HSQLDB);
+        Fixture.insertRows(sourceConnection, Vendor.HSQLDB);
+        Fixture.createSchema(targetConnection, Vendor.HSQLDB);
+        for (JdbcTemplate db : Arrays.asList(source, target)) {
+            db.execute(
+                    "CREATE TABLE UP_EVENT_AGGR_STATUS (N BIGINT PRIMARY KEY,"
+                            + " LAST_EVENT_DATE TIMESTAMP, PROCESSING_TYPE VARCHAR(50))");
+        }
+        // The aggregator has counted the events before 12:00:21, ids 1001 to 1020
+        status(1, "AGGREGATION", "2026-10-10 12:00:21.4");
+        rules = Files.createTempFile("dbmig", ".rules");
+        Files.write(rules, Fixture.RULES.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        for (Connection c : Arrays.asList(sourceConnection, targetConnection)) {
+            try (Statement st = c.createStatement()) {
+                st.execute("SHUTDOWN");
+            }
+            c.close();
+        }
+        Files.deleteIfExists(rules);
+    }
+
+    private void status(int id, String type, String date) {
+        source.update("INSERT INTO UP_EVENT_AGGR_STATUS VALUES (?, ?, ?)", id, date, type);
+    }
+
+    private int run(String... extra) {
+        List<String> args =
+                new ArrayList<>(
+                        List.of(
+                                "--source-url=" + sourceUrl,
+                                "--source-user=SA",
+                                "--source-password=",
+                                "--target-url=" + targetUrl,
+                                "--target-user=SA",
+                                "--target-password=",
+                                "--rules=" + rules,
+                                "--part-rows=4"));
+        args.addAll(Arrays.asList(extra));
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
+        int status = DbMigrateCli.run(args.toArray(new String[0]), out, out);
+        output = bytes.toString(StandardCharsets.UTF_8);
+        System.out.println(output);
+        return status;
+    }
+
+    private long count(String condition) {
+        return target.queryForObject(
+                "SELECT COUNT(*) FROM UP_RAW_EVENTS WHERE " + condition, Long.class);
+    }
+
+    /** An event of the portal that now runs on the target. */
+    private void newEvent(long id) {
+        target.update(
+                "INSERT INTO UP_RAW_EVENTS (EVENT_ID, EVENT_DATA, \"TIMESTAMP\")"
+                        + " VALUES (?, '{}', TIMESTAMP '2026-10-11 08:00:00')",
+                id);
+    }
+
+    @Test
+    public void recentEventsFirstAndTheOlderOnesWhileThePortalRuns() {
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(10, count("EVENT_ID BETWEEN 1021 AND 1030"));
+        assertEquals(10, count("1 = 1"));
+        assertEquals(
+                20, target.queryForObject("SELECT COUNT(*) FROM UP_THING", Long.class).longValue());
+        assertTrue(output, output.contains("still only in the source"));
+        assertEquals(0, run("--raw-events=recent", "--verify-only"));
+
+        newEvent(5001);
+        target.execute("ALTER SEQUENCE UP_RAW_EVENTS_SEQ RESTART WITH 7001");
+        assertEquals(0, run("--raw-events=older"));
+        assertEquals(31, count("1 = 1"));
+        assertEquals(20, count("EVENT_ID <= 1020"));
+        assertEquals(0, run("--raw-events=older", "--verify-only"));
+        // The portal moves its generators itself
+        assertEquals("7001", nextRawEventId());
+    }
+
+    private String nextRawEventId() {
+        return target.queryForObject(
+                "SELECT NEXT_VALUE FROM INFORMATION_SCHEMA.SEQUENCES"
+                        + " WHERE SEQUENCE_NAME = 'UP_RAW_EVENTS_SEQ'",
+                String.class);
+    }
+
+    @Test
+    public void theFirstRunKeepsTheIdsOfTheEventsThatFollow() {
+        // Ids don't have to follow the time: each server takes a block of them. And after an
+        // import the generator can be behind the rows
+        source.update("UPDATE UP_RAW_EVENTS SET EVENT_ID = 9000 WHERE EVENT_ID = 1005");
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals("10000", nextRawEventId());
+    }
+
+    @Test
+    public void aMissingOlderEventFailsTheSecondRunsVerification() {
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(0, run("--raw-events=older"));
+        target.update("DELETE FROM UP_RAW_EVENTS WHERE EVENT_ID = 1003");
+        assertEquals(1, run("--raw-events=older", "--verify-only"));
+        assertEquals(0, run("--raw-events=older", "--resume"));
+        assertEquals(30, count("1 = 1"));
+    }
+
+    @Test
+    public void startingTheSecondRunOverLeavesTheOtherEventsAlone() {
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(0, run("--raw-events=older"));
+        newEvent(5001);
+        assertEquals("the older events are there", 2, run("--raw-events=older"));
+        assertEquals(0, run("--raw-events=older", "--clear-target"));
+        assertEquals(31, count("1 = 1"));
+    }
+
+    @Test
+    public void eventsThePortalIsAboutToDeleteStayBehind() {
+        source.update(
+                "UPDATE UP_RAW_EVENTS SET \"TIMESTAMP\" = TIMESTAMP '2026-10-08 12:00:00'"
+                        + " WHERE EVENT_ID <= 1005");
+        status(2, "PURGING", "2026-10-08 10:00:00");
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(0, run("--raw-events=older"));
+        // The portal deletes them during or after the run
+        assertEquals(0, count("EVENT_ID <= 1005"));
+        assertEquals(25, count("1 = 1"));
+        assertTrue(output, output.contains("Raw events before 2026-10-09 10:00:00"));
+    }
+
+    @Test
+    public void withoutAnAggregatedEventTheFirstRunCopiesAll() {
+        source.update("DELETE FROM UP_EVENT_AGGR_STATUS");
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(30, count("1 = 1"));
+        assertEquals(2, run("--raw-events=older"));
+    }
+}

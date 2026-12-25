@@ -33,6 +33,7 @@ public final class TableMapping {
     private final List<Object[]> addedRows = new ArrayList<>();
     private UnaryOperator<Object[]> rowEdit = UnaryOperator.identity();
     private String sourceFilter;
+    private String targetFilter;
     private long sourceRows = -1;
     private long targetRows = -1;
 
@@ -107,6 +108,18 @@ public final class TableMapping {
 
     public void sourceFilter(String filter) {
         this.sourceFilter = filter;
+    }
+
+    /**
+     * A WHERE condition that limits the run to some rows of the target, for a table that holds
+     * others too; or null when every row of the target has to come from this copy.
+     */
+    public String targetFilter() {
+        return targetFilter;
+    }
+
+    public void targetFilter(String filter) {
+        this.targetFilter = filter;
     }
 
     /** Changes each source row after it is read; the values are those of the sourced columns. */

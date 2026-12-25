@@ -53,12 +53,14 @@ public final class PostgresLargeObjects {
     }
 
     /** Rows whose column references a large object that no longer exists. */
-    public static String countDanglingSql(String qualifiedTable, ColumnType c, Dialect d) {
+    public static String countDanglingSql(
+            String qualifiedTable, ColumnType c, String filter, Dialect d) {
         return "SELECT count(*) FROM "
                 + qualifiedTable
                 + " WHERE NOT ("
                 + resolvableCondition(c, d)
-                + ")";
+                + ")"
+                + (filter == null ? "" : " AND " + filter);
     }
 
     /**

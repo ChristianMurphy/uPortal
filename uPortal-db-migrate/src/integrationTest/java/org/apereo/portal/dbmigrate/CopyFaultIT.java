@@ -689,6 +689,65 @@ public class CopyFaultIT {
         }
     }
 
+    /** Adds the table that says how far the aggregator counted, at the 20th of the 30 events. */
+    private static void aggregatorStatus(TestDatabase db, Vendor v) throws SQLException {
+        db.execute(
+                "CREATE TABLE UP_EVENT_AGGR_STATUS (N INTEGER NOT NULL PRIMARY KEY,"
+                        + " LAST_EVENT_DATE "
+                        + (v.isMySqlFamily() || v == Vendor.SQLSERVER ? "DATETIME" : "TIMESTAMP")
+                        + ", PROCESSING_TYPE VARCHAR(50))");
+    }
+
+    @Test
+    public void olderRawEventsArriveBesideTheOnesOfARunningPortal() throws Exception {
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            aggregatorStatus(s, Vendor.HSQLDB);
+            aggregatorStatus(t, vendor());
+            s.execute(
+                    "INSERT INTO UP_EVENT_AGGR_STATUS VALUES"
+                            + " (1, TIMESTAMP '2026-10-10 12:00:21.4', 'AGGREGATION')");
+            ToolRun recent = ToolRun.run(s, t, rules(), "--raw-events", "recent");
+            assertEquals(recent.toString(), DbMigrate.OK, recent.status);
+            assertEquals(10, count(t, "UP_RAW_EVENTS"));
+
+            // The portal on the target writes an event; then the older ones start over from
+            // nothing,
+            // which must not touch it
+            try (Connection c = t.connect();
+                    PreparedStatement ps =
+                            c.prepareStatement(
+                                    "INSERT INTO UP_RAW_EVENTS (EVENT_ID, EVENT_DATA, "
+                                            + (kind == Kind.POSTGRES
+                                                    ? "\"timestamp\""
+                                                    : Fixture.timestampColumn(vendor()))
+                                            + ") VALUES (9001, "
+                                            + (kind == Kind.POSTGRES
+                                                    ? "CAST(lo_from_bytea(0, 'x') AS text)"
+                                                    : "'x'")
+                                            + ", ?)")) {
+                ps.setObject(1, LocalDateTime.of(2026, 10, 11, 8, 0));
+                ps.executeUpdate();
+            }
+            for (String[] options :
+                    new String[][] {{"--clear-target"}, {"--clear-target"}, {"--resume"}}) {
+                ToolRun older =
+                        ToolRun.run(
+                                s,
+                                t,
+                                rules(),
+                                "--raw-events",
+                                "older",
+                                "--part-rows",
+                                "6",
+                                options[0]);
+                assertEquals(older.toString(), DbMigrate.OK, older.status);
+                assertEquals(31, count(t, "UP_RAW_EVENTS"));
+            }
+            assertEquals(1, t.scalar("SELECT COUNT(*) FROM UP_RAW_EVENTS WHERE EVENT_ID = 9001"));
+        }
+    }
+
     @Test
     public void aStoppedTargetServerFailsTheCopy() throws Exception {
         DbServer server = DbServer.dedicated(kind);
