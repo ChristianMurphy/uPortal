@@ -2350,6 +2350,12 @@ changes its own one, and the export writes a file for each. A member group (`<gr
 name too, so correct files that name it in other case. Where the database tells the names apart, nothing
 changes.
 
+**An export writes the key of a group that an import can't find by its name.** In 5.17 it always wrote the
+name. For a group from Grouper that is the display name, which Grouper doesn't look groups up by, so the import
+stopped. Now the file has the key, such as `grouper.test:lab`. The files of portlets, permissions and group
+memberships can all have such a key in place of a name. Local groups always have their name in the file, because
+their key is a number of one database. Old files work as before.
+
 **A search for a group shows a change at once.** A search kept its result for 300 s, also when a
 group in it was deleted. After an import that made a new group of the same name, the search in the
 REST API answered 500 until then. The results are now removed whenever a group is saved, imported

@@ -68,7 +68,7 @@
                                         <!-- All is well... -->
                                         <append-node>
                                             <principal>
-                                                <group>${jexl(GROUP.getName())}</group>
+                                                <group>${groovy(org.apereo.portal.io.GroupKeyOrLiteralPhrase.textFor(GROUP))}</group>
                                             </principal>
                                         </append-node>
                                     </otherwise>
@@ -137,7 +137,7 @@
                                                 <!-- All is well... -->
                                                 <append-node>
                                                     <target permission-type="${PERMISSION_TYPE}">
-                                                        <group>${jexl(GROUP.getName())}</group>
+                                                        <group>${groovy(org.apereo.portal.io.GroupKeyOrLiteralPhrase.textFor(GROUP))}</group>
                                                     </target>
                                                 </append-node>
                                             </otherwise>
