@@ -30,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.testcontainers.containers.JdbcDatabaseContainer;
@@ -359,21 +360,42 @@ public final class DbServer {
                 admin("DROP DATABASE IF EXISTS " + db.name());
                 break;
             case SQLSERVER:
-                try {
-                    admin(
-                            "ALTER DATABASE "
-                                    + db.name()
-                                    + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
-                            "DROP DATABASE " + db.name());
-                } catch (SQLException e) {
-                    throw new SQLException(e.getMessage() + databaseLocks(db), e);
-                }
+                dropSqlServerDatabase(db);
                 break;
             case ORACLE:
                 dropOracleUser(db);
                 break;
             default:
                 throw new IllegalStateException(kind.toString());
+        }
+    }
+
+    private static final int SQLSERVER_DATABASE_IN_USE = 3702;
+
+    /**
+     * A background task of SQL Server locks each database for a moment every five seconds, and
+     * SINGLE_USER doesn't end it. DROP DATABASE tries for 20 seconds and can meet it each time, so
+     * a few attempts, starting at another moment, are allowed.
+     */
+    private void dropSqlServerDatabase(TestDatabase db) throws SQLException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(90);
+        while (true) {
+            try {
+                admin(
+                        "ALTER DATABASE " + db.name() + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE",
+                        "DROP DATABASE " + db.name());
+                return;
+            } catch (SQLException e) {
+                if (e.getErrorCode() != SQLSERVER_DATABASE_IN_USE || System.nanoTime() > deadline) {
+                    throw new SQLException(e.getMessage() + databaseLocks(db), e);
+                }
+            }
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new SQLException("Interrupted while dropping " + db.name(), e);
+            }
         }
     }
 
