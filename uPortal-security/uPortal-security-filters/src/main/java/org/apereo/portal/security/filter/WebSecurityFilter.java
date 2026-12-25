@@ -103,10 +103,7 @@ public class WebSecurityFilter implements Filter {
         HttpServletResponse response = (HttpServletResponse) servletResponse;
 
         if (hstsEnabled) {
-            String declarations = null;
-            if (hstsMaxAgeSeconds > 0) {
-                declarations = "max-age=" + hstsMaxAgeSeconds + ";";
-            }
+            String declarations = "max-age=" + hstsMaxAgeSeconds + ";";
             if (hstsIncludeSubDomains) {
                 declarations += " includeSubdomains;";
             }

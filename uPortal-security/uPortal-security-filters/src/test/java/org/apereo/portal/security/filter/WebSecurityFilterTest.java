@@ -81,6 +81,19 @@ public class WebSecurityFilterTest {
         assertEquals("max-age=31536000", answer().getHeader("Strict-Transport-Security"));
     }
 
+    /** A browser that gets it forgets that the site wants HTTPS. */
+    @Test
+    public void anAgeOfZeroWithdrawsStrictTransportSecurity() throws Exception {
+        filter.setHstsEnabled(true);
+        filter.setHstsMaxAgeSeconds("0");
+        assertEquals("max-age=0", answer().getHeader("Strict-Transport-Security"));
+
+        filter.setHstsIncludeSubDomains(true);
+        assertEquals(
+                "max-age=0; includesubdomains",
+                answer().getHeader("Strict-Transport-Security").toLowerCase());
+    }
+
     @Test
     public void strictTransportSecurityCanIncludeSubdomains() throws Exception {
         filter.setHstsEnabled(true);
