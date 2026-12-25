@@ -77,8 +77,11 @@ writes a field `responseStatus` into `PortletResourceExecutionEvent`, and that c
   the check fails although nothing is wrong. A later `--resume` recovers.
 * `--resume` and `--raw-events older` recognize a used target by its newest raw event, which has to
   exist in the source. A portal that stored none, or whose events are all purged, isn't recognized
-  that way. The dates of the statistics and events are compared as well, and they miss a target
-  when the 5.17 portal ran again later. `--clear-target` has only the dates.
+  that way. An idle portal purges them all: its aggregator moves its date on without events, and the
+  purge follows an hour behind (`purgeDelay`). The dates of the statistics and events are compared
+  as well, and they miss a target when the 5.17 portal ran again later. When both happen,
+  `--resume` replaces what people changed in 6.0. An empty table is no sign by itself, because a copy
+  that stopped early leaves one too. `--clear-target` has only the dates.
 * A target whose first start was later than the source's last event, such as in a rehearsal with an
   old backup and in G-migrate, needs `--discard-target-changes`.
 
