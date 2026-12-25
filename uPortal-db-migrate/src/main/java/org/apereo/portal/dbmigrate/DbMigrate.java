@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -214,7 +215,12 @@ public final class DbMigrate {
         JdbcTemplate sourceJdbc = new JdbcTemplate(sourceDs);
         JdbcTemplate targetJdbc = new JdbcTemplate(targetDs);
         RawEvents.select(
-                plan, options.rawEvents(), options.rawEventsBefore(), sourceJdbc, targetJdbc);
+                plan,
+                options.rawEvents(),
+                options.rawEventsBefore(),
+                LocalDateTime.ofInstant(options.clock().instant(), ZoneOffset.UTC),
+                sourceJdbc,
+                targetJdbc);
         if (options.resume() && options.rawEvents() != RawEvents.Selection.OLDER) {
             RawEvents.refuseUsedTarget(plan, sourceJdbc, targetJdbc);
         }

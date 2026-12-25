@@ -18,6 +18,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -25,6 +26,9 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -94,6 +98,9 @@ public class HsqldbRawEventsTest {
     /** The date the first run printed; every second run gets it. */
     private String before = "2026-10-10T12:00:21";
 
+    /** An hour after the last event. */
+    private Instant now = Instant.parse("2026-10-10T13:00:00Z");
+
     private int run(String... extra) {
         List<String> args =
                 new ArrayList<>(
@@ -112,7 +119,14 @@ public class HsqldbRawEventsTest {
         }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         PrintStream out = new PrintStream(bytes, true, StandardCharsets.UTF_8);
-        int status = DbMigrateCli.run(args.toArray(new String[0]), out, out);
+        int status;
+        try {
+            MigrationOptions options = DbMigrateCli.parse(args.toArray(new String[0]));
+            status = new DbMigrate(options.clock(Clock.fixed(now, ZoneOffset.UTC)), out).run();
+        } catch (IllegalArgumentException | IOException e) {
+            out.println(e.getMessage());
+            status = DbMigrate.PLAN_ERROR;
+        }
         output = bytes.toString(StandardCharsets.UTF_8);
         System.out.println(output);
         return status;
@@ -198,7 +212,23 @@ public class HsqldbRawEventsTest {
         // The portal deletes them during or after the run
         assertEquals(0, count("EVENT_ID <= 1005"));
         assertEquals(25, count("1 = 1"));
-        assertTrue(output, output.contains("Raw events before 2026-10-09 10:00:00"));
+        // Purged up to 10:00 on the 8th when 12:00:21.4 was counted; it is 13:00 now, and a day
+        assertTrue(output, output.contains("Raw events before 2026-10-09 10:59:38"));
+    }
+
+    @Test
+    public void aLongDowntimeMovesTheEventsThatStayBehind() {
+        source.update(
+                "UPDATE UP_RAW_EVENTS SET \"TIMESTAMP\" = TIMESTAMP '2026-10-09 18:00:00'"
+                        + " WHERE EVENT_ID <= 1005");
+        status(2, "PURGING", "2026-10-08 10:00:00");
+        // Both portals were off for a day and a half. When the 6.0 portal has caught up, it deletes
+        // events up to the evening of the 9th, though it hasn't started to yet
+        now = Instant.parse("2026-10-12T00:00:00Z");
+        assertEquals(0, run("--raw-events=recent"));
+        assertEquals(0, run("--raw-events=older"));
+        assertEquals(0, count("EVENT_ID <= 1005"));
+        assertEquals("nothing left to copy", 10, count("1 = 1"));
     }
 
     @Test
