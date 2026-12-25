@@ -2656,9 +2656,15 @@ a local account with an email address, reset instructions were sent. Contact the
 nothing arrives."
 
 The portal doesn't send an email for an unknown user name or an account without an email
-address. A send that fails is logged at ERROR by `EmailPasswordResetNotificationImpl`, with the
+address. A send that fails is logged at ERROR by `UserAccountHelper`, with the
 account name and without the link. Administrators who watch the log for those lines can help
 users who report that nothing arrived. An account without an email address is logged at WARN.
+
+`EmailPasswordResetNotificationImpl` now throws a `MailSendException` when it can't send, so Tenant
+Manager's report says "Unable to send tenant admin email" where it said that the email was sent. That
+failure is logged at ERROR by `ResetPasswordTenantOperationsListener`, with the fname of the tenant. If your
+code calls it or `UserAccountHelper.sendLoginToken`, catch the exception. An `IPasswordResetNotification`
+of your own should throw one too.
 
 The flow now calls `UserAccountHelper.requestPasswordReset(request, userName)`. A site that
 overrides `forgot-password.xml` or `sendTokenSuccess.jsp` should take the new versions. The keys

@@ -16,6 +16,7 @@ package org.apereo.portal.portlets.account;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -38,6 +39,7 @@ import org.junit.Test;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
+import org.springframework.mail.MailException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
@@ -84,29 +86,21 @@ public class EmailPasswordResetNotificationImplTest {
                 sent.getValue().getRecipients(Message.RecipientType.TO)[0].toString());
     }
 
-    /** A failed send is logged at ERROR with the account name, and never the token. */
+    /** The caller learns of a failed send. The error has the account name, and never the token. */
     @Test
-    public void logsAFailedSendAtErrorWithoutTheToken() throws Exception {
+    public void reportsAFailedSendWithoutTheToken() throws Exception {
+        final URL url = resetUrl();
         doThrow(new MailSendException("Mail server connection failed"))
                 .when(mailSender)
                 .send(any(MimeMessage.class));
-        final Logger logger =
-                (Logger) LoggerFactory.getLogger(EmailPasswordResetNotificationImpl.class);
-        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        appender.start();
-        logger.addAppender(appender);
-        try {
-            notification.sendNotification(resetUrl(), account, Locale.US);
-        } finally {
-            logger.detachAppender(appender);
-        }
 
-        final ILoggingEvent error = appender.list.get(appender.list.size() - 1);
-        assertEquals(Level.ERROR, error.getLevel());
-        assertTrue(error.getFormattedMessage().contains("rhea"));
-        for (ILoggingEvent event : appender.list) {
-            assertFalse(event.getFormattedMessage(), event.getFormattedMessage().contains(TOKEN));
-        }
+        final MailException error =
+                assertThrows(
+                        MailException.class,
+                        () -> notification.sendNotification(url, account, Locale.US));
+
+        assertTrue(error.toString().contains("rhea"));
+        assertFalse(error.toString(), error.toString().contains(TOKEN));
     }
 
     @Test

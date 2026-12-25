@@ -634,6 +634,7 @@ public class UserAccountHelper {
         try {
             sendLoginToken(request, account);
         } catch (RuntimeException e) {
+            // The page stays the same, so this is how administrators learn
             log.error(
                     "Unable to send the password reset email for account " + account.getName(), e);
         }
@@ -643,6 +644,9 @@ public class UserAccountHelper {
         sendLoginToken(request, account, passwordResetNotification);
     }
 
+    /**
+     * @throws RuntimeException if the notification can't be sent
+     */
     public void sendLoginToken(
             HttpServletRequest request,
             ILocalAccountPerson account,
@@ -672,7 +676,7 @@ public class UserAccountHelper {
 
             notification.sendNotification(url, account, locale);
         } catch (MalformedURLException e) {
-            log.error(e);
+            throw new IllegalStateException("The request has no address for a link", e);
         }
     }
 

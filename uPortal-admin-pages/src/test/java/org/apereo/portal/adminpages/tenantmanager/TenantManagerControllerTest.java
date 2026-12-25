@@ -286,6 +286,29 @@ public class TenantManagerControllerTest {
         verify(service).deleteTenantByFName(eq("physics"), any());
     }
 
+    /** A mail that couldn't be sent doesn't change that groups were imported */
+    @Test
+    public void saysToWaitUnlessAStepAborts() throws Exception {
+        for (final Result result : List.of(Result.SUCCESS, Result.FAIL, Result.ABORT)) {
+            doAnswer(
+                            call -> {
+                                final List<TenantOperationResponse> steps = call.getArgument(4);
+                                steps.add(response(Result.SUCCESS, "Imported"));
+                                steps.add(response(result, "Mail"));
+                                return tenant;
+                            })
+                    .when(service)
+                    .createTenant(any(), any(), any(), any(), any());
+
+            send(add("New Name", "")).andExpect(redirectedUrl(URL + "/report"));
+
+            assertEquals(
+                    result.name(),
+                    result != Result.ABORT,
+                    show(get(URL + "/report")).text().contains("Wait five minutes"));
+        }
+    }
+
     @Test
     public void reportsAStepThatAbortsTheRemoval() throws Exception {
         doAnswer(

@@ -25,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -105,8 +106,7 @@ public class EmailPasswordResetNotificationImpl implements IPasswordResetNotific
             this.mailSender.send(helper.getMimeMessage());
 
         } catch (Exception e) {
-            // Forgot Password shows the same page either way, so this is how administrators learn
-            log.error(
+            throw new MailSendException(
                     "Unable to send the password reset email for account " + account.getName(), e);
         }
     }

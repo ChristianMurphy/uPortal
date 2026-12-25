@@ -44,17 +44,17 @@ public final class TenantReport implements Serializable {
         this.imported =
                 importing
                         && responses.stream()
-                                .allMatch(
+                                .noneMatch(
                                         response ->
                                                 response.getResult()
-                                                        == TenantOperationResponse.Result.SUCCESS);
+                                                        == TenantOperationResponse.Result.ABORT);
     }
 
     public String getOperation() {
         return operation;
     }
 
-    /** Whether groups were imported and every step succeeded. */
+    /** Whether groups were imported and no step aborted. */
     public boolean isImported() {
         return imported;
     }

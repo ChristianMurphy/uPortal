@@ -22,6 +22,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.spi.ThrowableProxyUtil;
+import ch.qos.logback.core.read.ListAppender;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetup;
 import jakarta.mail.Message.RecipientType;
@@ -72,6 +77,7 @@ import org.jsoup.nodes.Document;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.beans.factory.xml.XmlBeanDefinitionReader;
 import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
@@ -201,8 +207,80 @@ public class PasswordLinkMailTest {
         assertEquals(Set.of("mail", "loginToken", "loginTokenIssued"), savedAtSend.keySet());
     }
 
+    @Test
+    public void theReportSaysWhenTheMailCouldNotBeSent() {
+        accounts.put("tina", Map.of("mail", "tina@example.org"));
+        mailServer.stop();
+
+        assertReportsAFailedMail();
+    }
+
+    @Test
+    public void theReportSaysWhenThereIsNoLinkToSend() {
+        accounts.put("tina", Map.of("mail", "tina@example.org"));
+        request.setScheme("nosuch");
+
+        assertReportsAFailedMail();
+        assertEquals(0, mailServer.getReceivedMessages().length);
+    }
+
+    private void assertReportsAFailedMail() {
+        final TenantOperationResponse[] response = new TenantOperationResponse[1];
+        final String error =
+                loggedError(
+                        ResetPasswordTenantOperationsListener.class,
+                        () -> response[0] = tenantListener().onCreate(tenant()));
+
+        assertEquals(TenantOperationResponse.Result.FAIL, response[0].getResult());
+        assertEquals(
+                List.of("Unable to send tenant admin email to address tina@example.org"),
+                response[0].getMessages());
+        assertTrue(error, error.contains("physics_dept"));
+        assertNamesNoAddressAndNoToken(error, "tina");
+    }
+
+    /** The only error that the class logs meanwhile, with its stack trace */
+    private static String loggedError(Class<?> source, Runnable action) {
+        final Logger logger = (Logger) LoggerFactory.getLogger(source);
+        final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+        } finally {
+            logger.detachAppender(appender);
+        }
+        final List<ILoggingEvent> errors =
+                appender.list.stream().filter(event -> event.getLevel() == Level.ERROR).toList();
+        assertEquals(1, errors.size());
+        return errors.get(0).getFormattedMessage()
+                + "\n"
+                + ThrowableProxyUtil.asString(errors.get(0).getThrowableProxy());
+    }
+
+    private void assertNamesNoAddressAndNoToken(String error, String username) {
+        assertFalse(error, error.contains("@example.org"));
+        assertFalse(error, error.contains(accounts.get(username).get("loginToken")));
+    }
+
+    /** Forgot Password's page must not show that the account exists */
+    @Test
+    public void forgotPasswordHidesThatTheMailCouldNotBeSent() {
+        accounts.put("rhea", Map.of("mail", "rhea@example.org"));
+        mailServer.stop();
+
+        final String error =
+                loggedError(
+                        UserAccountHelper.class,
+                        () -> helper.requestPasswordReset(request, "rhea"));
+
+        assertTrue(error, error.contains("rhea"));
+        assertNamesNoAddressAndNoToken(error, "rhea");
+    }
+
     private static ITenant tenant() {
         final ITenant tenant = mock(ITenant.class);
+        when(tenant.getFname()).thenReturn("physics_dept");
         when(tenant.getAttribute(ResetPasswordTenantOperationsListener.ADMIN_CONTACT_USERNAME))
                 .thenReturn("tina");
         when(tenant.getAttribute(ResetPasswordTenantOperationsListener.ADMIN_CONTACT_EMAIL))

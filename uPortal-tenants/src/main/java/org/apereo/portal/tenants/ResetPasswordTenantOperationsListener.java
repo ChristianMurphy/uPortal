@@ -169,11 +169,7 @@ public final class ResetPasswordTenantOperationsListener extends AbstractTenantO
         try {
             sendResetPasswordEmail(tenant);
         } catch (Exception e) {
-            log.error(
-                    "Failed to send tenant admin email to address {} for tenant {}",
-                    tenant.getAttribute(ADMIN_CONTACT_EMAIL),
-                    tenant.getName(),
-                    e);
+            log.error("Failed to send the mail to the contact of tenant {}", tenant.getFname(), e);
             final TenantOperationResponse error =
                     new TenantOperationResponse(
                             this, TenantOperationResponse.Result.FAIL); // Just a warning
