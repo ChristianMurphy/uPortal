@@ -260,7 +260,7 @@ public final class DbMigrate {
                     m.key(), TablePart.split(m, options.partRows(), source.dialect(), sourceJdbc));
         }
         if (options.mode() == MigrationOptions.Mode.COPY) {
-            record.start(copy, split, options.clock().instant(), targetTx);
+            record.start(copy, plan, split, options.clock().instant(), targetTx);
             if (options.clearTarget()) {
                 log("Clearing " + plan.tables().size() + " target tables");
                 report.clearedRows = TargetCleaner.clear(plan, targetJdbc, targetTx);
@@ -302,6 +302,15 @@ public final class DbMigrate {
             report.generators.addAll(
                     GeneratorPositioner.run(plan, sourceJdbc, targetJdbc, targetTx, false));
         }
+        if (options.mode() == MigrationOptions.Mode.VERIFY_ONLY
+                && !older
+                && record.hasFirstCopy()
+                && !record.mayBeInUse()) {
+            // Whoever reads SUCCESS starts the portal, and nothing would then protect its data
+            report.errors.add(
+                    "The first copy into this target hasn't finished, whatever this check finds. "
+                            + FINISH_IT);
+        }
         if (options.verify() || options.mode() == MigrationOptions.Mode.VERIFY_ONLY) {
             long start = System.nanoTime();
             verify(plan, parts, sourceDs, targetDs);
@@ -333,9 +342,7 @@ public final class DbMigrate {
             return given;
         }
         if (!record.mayBeInUse()) {
-            plan.error(
-                    "The first copy into this target hasn't finished. If nobody has used the target"
-                            + " yet, go on with it: --raw-events recent --resume");
+            plan.error("The first copy into this target hasn't finished. " + FINISH_IT);
             return null;
         }
         LocalDateTime recorded = record.rawEventsFrom();
@@ -354,6 +361,14 @@ public final class DbMigrate {
         }
         return recorded;
     }
+
+    private static final String FINISH_IT =
+            "If nobody has used the target yet, run the first copy again with --resume: it keeps"
+                    + " what is complete, checks it and finishes. If people have used it, never run"
+                    + " the first copy again, because it would delete what they changed";
+
+    private static final String REHEARSAL =
+            ". For a rehearsal, see \"Plan the copy of a large database\" in UPGRADING-6.0.md";
 
     private static final String NEW_TARGET =
             "use a new target: an empty database, dataInit, and one start and stop of the portal,"
@@ -388,11 +403,26 @@ public final class DbMigrate {
                     "The copy into this target has finished (table "
                             + SchemaModel.RECORD_TABLE
                             + "), and people may have used it since. Another copy would delete what"
-                            + " they changed. For the other raw events, use --raw-events older. To"
-                            + " copy everything again, "
+                            + " they changed. "
+                            + (record.rawEventsFrom() == null
+                                    ? ""
+                                    : "For the other raw events, use --raw-events older. ")
+                            + "To copy everything again, "
                             + NEW_TARGET
-                            + ". Only in a rehearsal, with nothing to keep in the target, use"
-                            + " --clear-target --discard-target-changes");
+                            + REHEARSAL);
+            return;
+        }
+        if (record.hasFirstCopy()
+                && !record.firstCopyHasTheTablesOf(plan)
+                && !options.discardTargetChanges()
+                && (options.mode() == MigrationOptions.Mode.COPY || options.clearTarget())) {
+            plan.error(
+                    "The first copy into this target hasn't finished, and it had other tables than"
+                            + " this run. Finishing this one would leave the others incomplete. Use"
+                            + " the same --include, --exclude, --skip-raw-events and --rules as"
+                            + " before, or "
+                            + NEW_TARGET
+                            + REHEARSAL);
             return;
         }
         if (options.resume()) {
@@ -418,13 +448,7 @@ public final class DbMigrate {
             }
         } else if (options.clearTarget() && !options.discardTargetChanges()) {
             RawEvents.refuseNewerTarget(
-                    plan,
-                    "To be safe, "
-                            + NEW_TARGET
-                            + ". Only in a rehearsal, with nothing to keep in the target, add"
-                            + " --discard-target-changes",
-                    source,
-                    target);
+                    plan, "To be safe, " + NEW_TARGET + REHEARSAL, source, target);
         }
     }
 
@@ -463,8 +487,9 @@ public final class DbMigrate {
                                 + m.target().name()
                                 + " already has "
                                 + m.targetRows()
-                                + " rows; the target must be empty (or pass --clear-target, or"
-                                + " --resume to go on with a copy that stopped)");
+                                + " rows, and the target must be empty. Only if nobody has used it"
+                                + " yet, pass --clear-target, or --resume to go on with a copy that"
+                                + " stopped");
             }
         }
         checkSourceZone(plan, s);
@@ -850,6 +875,9 @@ public final class DbMigrate {
                                             + " a part with the right number of rows;"
                                             + " repeat this command with --clear-target"
                                             + " instead of --resume"
+                                            + (options.rawEvents() == RawEvents.Selection.OLDER
+                                                    ? ""
+                                                    : ", unless people have used the target")
                                     : ""));
         }
     }
