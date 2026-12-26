@@ -3720,6 +3720,7 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `/api/import` without a file | 400 |
 | `addFavorite` in `/api/layout` for an unknown portlet | 400 |
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
+| `POST` and the other writing methods to `/api/ajax-success`, `/api/marketplace/entry/{fname}.json`, `/api/assignments/...`, `/api/v5-5/permissions/assignments/users/{username}` and `/s/{service}` | 405. 5.x answered them like `GET`. `OPTIONS` answers 200 with `Allow`. A request with a session and without a CSRF token gets 403 first |
 | `/s/{service}` for a portlet that doesn't exist or that the user may not see | 404 |
 | Any address that Spring Security's firewall refuses, such as one with `%3B` | 400 |
 | An address with an encoded letter in its first part, such as `/%61pi/groups` | 400 |

@@ -181,7 +181,7 @@ public class PermissionsRESTController {
 
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
-    @RequestMapping("/assignments/principal/{principal}.json")
+    @RequestMapping(value = "/assignments/principal/{principal}.json", method = RequestMethod.GET)
     public ResponseEntity<Map<String, ?>> getAssignmentsForPrincipal(
             @PathVariable("principal") String principal,
             @RequestParam(value = "includeInherited", required = false) boolean includeInherited,
@@ -205,7 +205,9 @@ public class PermissionsRESTController {
      */
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
-    @RequestMapping("/v5-5/permissions/assignments/users/{username}")
+    @RequestMapping(
+            value = "/v5-5/permissions/assignments/users/{username}",
+            method = RequestMethod.GET)
     public ResponseEntity<Map<String, ?>> getAssignmentsForUser(
             @PathVariable("username") String username,
             @RequestParam(value = "includeInherited", required = false, defaultValue = "false")
@@ -225,7 +227,7 @@ public class PermissionsRESTController {
 
     @PreAuthorize(
             "(#entityType == 'person' and #id == authentication.name) or hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
-    @RequestMapping("/assignments/{entityType}/{id}.json")
+    @RequestMapping(value = "/assignments/{entityType}/{id}.json", method = RequestMethod.GET)
     public ResponseEntity<Map<String, ?>> getAssignmentsForEntity(
             @PathVariable("entityType") String entityType,
             @PathVariable("id") String id,
@@ -244,7 +246,7 @@ public class PermissionsRESTController {
 
     @PreAuthorize(
             "hasPermission('ALL', 'java.lang.String', new org.apereo.portal.spring.security.evaluator.AuthorizableActivity('UP_PERMISSIONS', 'VIEW_PERMISSIONS'))")
-    @RequestMapping("/assignments/target/{target}.json")
+    @RequestMapping(value = "/assignments/target/{target}.json", method = RequestMethod.GET)
     public ResponseEntity<Map<String, ?>> getAssignmentsOnTarget(
             @PathVariable("target") String target,
             @RequestParam(value = "includeInherited", required = false) boolean includeInherited,

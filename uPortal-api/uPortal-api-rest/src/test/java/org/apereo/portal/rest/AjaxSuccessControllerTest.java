@@ -15,10 +15,19 @@
 package org.apereo.portal.rest;
 
 import static org.junit.Assert.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.InjectMocks;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 public class AjaxSuccessControllerTest {
 
@@ -35,5 +44,18 @@ public class AjaxSuccessControllerTest {
         String body = ajaxSuccessController.sendJsonSuccess(null, null);
         String expectedResponse = "{\"success\":\"true\"}";
         assertEquals(expectedResponse, body);
+    }
+
+    @Test
+    public void answersReadingRequestsOnly() throws Exception {
+        final MockMvc mvc = MockMvcBuilders.standaloneSetup(ajaxSuccessController).build();
+        mvc.perform(get("/ajax-success"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("{\"success\":\"true\"}"));
+        mvc.perform(head("/ajax-success")).andExpect(status().isOk());
+        mvc.perform(options("/ajax-success"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Allow", "GET,HEAD,OPTIONS"));
+        mvc.perform(post("/ajax-success")).andExpect(status().isMethodNotAllowed());
     }
 }
