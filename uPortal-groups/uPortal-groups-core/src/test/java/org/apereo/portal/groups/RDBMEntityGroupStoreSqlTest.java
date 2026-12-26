@@ -99,8 +99,9 @@ public class RDBMEntityGroupStoreSqlTest {
                 "DELETE FROM UP_GROUP_MEMBERSHIP WHERE GROUP_ID = ? AND MEMBER_SERVICE = ? AND"
                         + " MEMBER_KEY = ? AND MEMBER_IS_GROUP = 'T'",
                 sql("getDeleteMemberGroupSql"));
+        assertEquals("DELETE FROM UP_GROUP WHERE GROUP_ID = ?", sql("getDeleteGroupSql"));
         assertEquals(
-                "DELETE FROM UP_GROUP_MEMBERSHIP WHERE GROUP_ID = ",
+                "DELETE FROM UP_GROUP_MEMBERSHIP WHERE GROUP_ID = ?",
                 sql("getDeleteMembersInGroupSql"));
         assertEquals(
                 "SELECT MEMBER_SERVICE, MEMBER_KEY FROM UP_GROUP_MEMBERSHIP WHERE GROUP_ID = ?"

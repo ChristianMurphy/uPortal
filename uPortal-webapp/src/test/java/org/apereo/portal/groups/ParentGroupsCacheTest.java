@@ -15,6 +15,8 @@
 package org.apereo.portal.groups;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -311,5 +313,17 @@ public class ParentGroupsCacheTest {
         publishing.deleteData("portlet");
 
         assertEquals(Collections.emptySet(), stored());
+    }
+
+    @Test
+    public void aDeletedGroupIsGoneAndTheOthersStay() throws Exception {
+        publishIn("Library");
+        run("INSERT INTO UP_GROUP_MEMBERSHIP VALUES ('News', 'local', '12', 'F')");
+
+        store.delete(store.find("Library"));
+
+        assertNull(store.find("Library"));
+        assertNotNull(store.find("News"));
+        assertEquals(Collections.singleton("News"), stored());
     }
 }
