@@ -5,6 +5,7 @@ dependencies {
     implementation project(':uPortal-utils:uPortal-utils-cache')
 
     compileOnly "${servletApiDependency}"
+    compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
 
     testImplementation "${servletApiDependency}"
 }
