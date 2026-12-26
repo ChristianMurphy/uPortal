@@ -22,11 +22,14 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.io.xml.IPortalDataHandlerService;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.IdentitySwapperManager;
 import org.apereo.portal.security.provider.PersonImpl;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.junit.After;
@@ -41,16 +44,27 @@ public class ImportExportControllerTest {
     private final IPortalDataHandlerService data = mock(IPortalDataHandlerService.class);
     private final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
     private final ImportExportController controller = new ImportExportController();
+    private final IUserIdentityStore users = mock(IUserIdentityStore.class);
+    private final IdentitySwapperManager swapper = mock(IdentitySwapperManager.class);
+    private final MockHttpServletRequest request = new MockHttpServletRequest();
     private MockedStatic<AuthorizationServiceFacade> authorization;
 
     @Before
     public void setUp() {
         final IPerson admin = new PersonImpl();
         admin.setUserName("admin");
+        admin.setID(1);
         final IPersonManager personManager = mock(IPersonManager.class);
         when(personManager.getPerson(any())).thenReturn(admin);
         controller.setPersonManager(personManager);
         controller.setPortalDataHandlerService(data);
+        controller.setUserIdentityStore(users);
+        controller.setIdentitySwapperManager(swapper);
+        // A database that finds a name in another case
+        when(users.getPortalUserId("admin")).thenReturn(1);
+        when(users.getPortalUserId("Admin")).thenReturn(1);
+        when(users.getPortalUserId("leaver")).thenReturn(2);
+        when(users.getPortalUserId("Leaver")).thenReturn(2);
 
         final AuthorizationServiceFacade facade = mock(AuthorizationServiceFacade.class);
         when(facade.newPrincipal("admin", IPerson.class)).thenReturn(principal);
@@ -69,9 +83,13 @@ public class ImportExportControllerTest {
     }
 
     private int delete(String type, String id) throws Exception {
+        return answer(type, id).getStatus();
+    }
+
+    private MockHttpServletResponse answer(String type, String id) throws Exception {
         final MockHttpServletResponse response = new MockHttpServletResponse();
-        controller.deleteEntity(type, id, new MockHttpServletRequest(), response);
-        return response.getStatus();
+        controller.deleteEntity(type, id, request, response);
+        return response;
     }
 
     @Test
@@ -87,8 +105,30 @@ public class ImportExportControllerTest {
     public void usersCannotDeleteThemselves() throws Exception {
         mayDelete("user");
 
+        assertEquals(403, delete("user", "admin"));
         assertEquals(403, delete("user", "Admin"));
         verify(data, never()).deleteData(any(), any());
+    }
+
+    @Test
+    public void usersCannotDeleteThemselvesWhileTheyActAsSomeoneElse() throws Exception {
+        mayDelete("user");
+        when(swapper.getOriginalUsername(request.getSession())).thenReturn("leaver");
+
+        assertEquals(403, delete("user", "Leaver"));
+        verify(data, never()).deleteData(any(), any());
+    }
+
+    @Test
+    public void saysWhyThePortalNeedsTheObject() throws Exception {
+        mayDelete("user");
+        when(data.deleteData("user", "staff-lo"))
+                .thenThrow(new InvalidInputException("The user staff-lo owns the fragment Staff"));
+
+        final MockHttpServletResponse response = answer("user", "staff-lo");
+
+        assertEquals(400, response.getStatus());
+        assertEquals("The user staff-lo owns the fragment Staff", response.getContentAsString());
     }
 
     @Test

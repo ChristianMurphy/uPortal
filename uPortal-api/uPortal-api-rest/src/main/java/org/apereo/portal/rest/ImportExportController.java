@@ -16,6 +16,7 @@ package org.apereo.portal.rest;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -29,12 +30,15 @@ import javax.xml.transform.stream.StreamResult;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.io.xml.IPortalDataHandlerService;
 import org.apereo.portal.io.xml.PortalDataKey;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.IdentitySwapperManager;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.xml.StaxUtils;
 import org.apereo.portal.xml.XmlUtilities;
@@ -61,6 +65,18 @@ public class ImportExportController {
     private IPersonManager personManager;
     private IPortalDataHandlerService portalDataHandlerService;
     private XmlUtilities xmlUtilities;
+    private IUserIdentityStore userIdentityStore;
+    private IdentitySwapperManager identitySwapperManager;
+
+    @Autowired
+    public void setUserIdentityStore(IUserIdentityStore userIdentityStore) {
+        this.userIdentityStore = userIdentityStore;
+    }
+
+    @Autowired
+    public void setIdentitySwapperManager(IdentitySwapperManager identitySwapperManager) {
+        this.identitySwapperManager = identitySwapperManager;
+    }
 
     @Autowired
     public void setXmlUtilities(XmlUtilities xmlUtilities) {
@@ -148,7 +164,8 @@ public class ImportExportController {
      * delete the "demo" user one might use the path /entity/user/demo.
      *
      * <p>Answers 404 if there is no such object, and 403 to users who ask to delete themselves, as
-     * User Administration does.
+     * User Administration does. A user who acts as someone else is both. If the portal needs the
+     * object, the answer is 400 with the reason as text.
      */
     @RequestMapping(value = "/entity/{entityType}/{entityId}", method = RequestMethod.DELETE)
     public void deleteEntity(
@@ -168,15 +185,39 @@ public class ImportExportController {
             return;
         }
 
-        if (USER_TYPE.equals(entityType) && entityId.equalsIgnoreCase(person.getUserName())) {
+        if (USER_TYPE.equals(entityType) && isCaller(entityId, person, request)) {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
 
-        final boolean deleted = portalDataHandlerService.deleteData(entityType, entityId);
+        final boolean deleted;
+        try {
+            deleted = portalDataHandlerService.deleteData(entityType, entityId);
+        } catch (InvalidInputException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            response.setContentType("text/plain;charset=UTF-8");
+            response.getWriter().print(e.getMessage());
+            return;
+        }
 
         response.setStatus(
                 deleted ? HttpServletResponse.SC_NO_CONTENT : HttpServletResponse.SC_NOT_FOUND);
+    }
+
+    /** Compares the ids, because some databases find a name in another case. */
+    private boolean isCaller(String userName, IPerson person, HttpServletRequest request) {
+        final Integer userId = userIdentityStore.getPortalUserId(userName);
+        if (userId == null) {
+            return false;
+        }
+        if (userId == person.getID()) {
+            return true;
+        }
+        final HttpSession session = request.getSession(false);
+        final String originalName =
+                session == null ? null : identitySwapperManager.getOriginalUsername(session);
+        return originalName != null
+                && userId.equals(userIdentityStore.getPortalUserId(originalName));
     }
 
     @RequestMapping(value = "/entity/{entityType}/{entityId}", method = RequestMethod.GET)
