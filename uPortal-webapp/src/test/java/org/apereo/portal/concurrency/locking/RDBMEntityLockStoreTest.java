@@ -40,7 +40,6 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
-import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -107,11 +106,7 @@ public class RDBMEntityLockStoreTest {
     }
 
     private void dropTable() {
-        try {
-            jdbc.execute("DROP TABLE UP_ENTITY_LOCK");
-        } catch (BadSqlGrammarException e) {
-            // There is none
-        }
+        jdbc.execute("DROP TABLE IF EXISTS UP_ENTITY_LOCK");
     }
 
     private String createTable() throws IOException {
