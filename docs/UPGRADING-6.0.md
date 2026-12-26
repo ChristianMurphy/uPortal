@@ -685,8 +685,28 @@ the same without a deployment. Neither looks for the other old names in the tabl
   the name in `org.apereo.portal.email.host`, which the old library didn't. If the two differ, the
   mail for Forgot Password isn't sent. The user sees the same page as always, and the portal writes the
   error to its log. Set the host to a name in the certificate. The default protocol, `smtp`, isn't affected.
+  See also [Encrypted mail](#encrypted-mail).
 * The Jakarta Tags replace JSTL 1.1. JSPs keep their `http://java.sun.com/jsp/jstl/...` addresses.
 * The Servlet, JSP and EL APIs come from Tomcat. Don't put them in the web application.
+
+### Encrypted mail
+
+The mail for Forgot Password and for a new tenant has a link that sets a password. Encrypt its way
+to the mail server with one of these:
+
+| Your mail server offers | Settings in `uPortal.properties` |
+| --- | --- |
+| STARTTLS, often on port 587 | `org.apereo.portal.email.starttls=true` and the port |
+| TLS from the start, often on port 465 | `org.apereo.portal.email.protocol=smtps` and the port |
+
+With `starttls=true` a mail isn't sent when the server doesn't offer STARTTLS. Both ways check the
+certificate: the JVM has to trust it, and it has to be for the name in `org.apereo.portal.email.host`.
+New are also `org.apereo.portal.email.username` and `org.apereo.portal.email.password`, for a server
+that asks for them. The portal logs a warning at the start if it would send these without encryption
+to another computer.
+
+If your overlay has its own `userContext.xml`, the settings `starttls`, `username` and `password` work
+only when its bean `passwordResetMailSender` is that of the new file.
 
 ### What else changes
 
