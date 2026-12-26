@@ -121,6 +121,14 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
    The tool uses it only while it inserts rows, and says at the start of the copy which way it goes.
    It still checks each row if the portal's tables have triggers, rules or deferrable unique keys of
    your own, because those would be left out too.
+
+   A managed service has no superuser for you. Amazon documents this setting for RDS, for a member of
+   `rds_superuser` or after the `GRANT` above
+   ([Turn off foreign keys on RDS](https://repost.aws/knowledge-center/rds-postgresql-foreign-keys)).
+   Its own migration service uses the setting to load Aurora as well.
+   There are reports that it works for the administrator on Azure Database for PostgreSQL, and that
+   Google Cloud SQL refuses it. We haven't tested the tool on these services. It tries the setting by
+   itself, and checks each row where the service refuses it.
 3. On a PostgreSQL source with many raw events, let the tool sign in as the owner of the 5.17
    database. A read-only account needs a `GRANT` on each large object, one per raw event, which
    takes about 45 seconds for a million.
