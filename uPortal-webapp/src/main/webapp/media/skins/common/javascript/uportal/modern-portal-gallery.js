@@ -264,7 +264,7 @@ class PortalGallery {
                         animation: spin 1s linear infinite;
                         margin-bottom: 15px;
                     "></div>
-                    ${this.messages.loading}
+                    <span class="loading-text"></span>
                 </div>
                 <style>
                     @keyframes spin {
@@ -273,6 +273,8 @@ class PortalGallery {
                     }
                 </style>
             `;
+            portletList.querySelector('.loading-text').textContent =
+                this.messages.loading;
         }
     }
 
@@ -808,16 +810,20 @@ class LayoutSelector {
         layoutElement.innerHTML = `
             <div class="ri-wrapper layout-wrapper">
                 <a class="ri-link layout-link" href="#">
-                    <div class="ri-titlebar layout-titlebar">${layout.columns.length} ${columnText}</div>
+                    <div class="ri-titlebar layout-titlebar"></div>
                     <div class="ri-content">
                         <div class="ri-icon layout-thumb" style="background: url(${this.options.portalContext}/media/skins/respondr/common/images/layout_${layoutString}.svg) top left no-repeat;">
                             <span>Thumbnail</span>
                         </div>
-                        <div class="ri-description layout-description">${layoutName}</div>
+                        <div class="ri-description layout-description"></div>
                     </div>
                 </a>
             </div>
         `;
+        layoutElement.querySelector('.layout-titlebar').textContent =
+            `${layout.columns.length} ${columnText}`;
+        layoutElement.querySelector('.layout-description').textContent =
+            layoutName;
 
         const linkElement = layoutElement.querySelector('.layout-link');
         if (linkElement) {
