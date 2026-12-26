@@ -11,6 +11,11 @@ class PortalGallery {
                 ? document.querySelector(container)
                 : container;
         this.options = {...this.defaults, ...options};
+        this.messages = {
+            ...this.defaults.messages,
+            ...this.messagesOnPage(),
+            ...this.options.messages,
+        };
         this.panes = new Map();
         this.isOpen = false;
         this.init();
@@ -21,7 +26,40 @@ class PortalGallery {
             isOpen: false,
             openSpeed: 500,
             closeSpeed: 50,
+            messages: {
+                add: 'Add',
+                use: 'Use',
+                dragToAdd: 'Drag to add content',
+                loading: 'Loading',
+                allCategories: 'ALL',
+                fullWidth: 'Full-width',
+                narrowWide: 'Narrow, wide',
+                even: 'Even',
+                wideNarrow: 'Wide, narrow',
+                narrowWideNarrow: 'Narrow, wide, narrow',
+                column: 'Column',
+                columns: 'Columns',
+            },
         };
+    }
+
+    /**
+     * The messages that gallery.jsp has in the user's language. Read them before the lists replace
+     * the sample portlets they are in.
+     */
+    messagesOnPage() {
+        const text = (selector) =>
+            this.container.querySelector(selector)?.textContent.trim();
+        const messages = {
+            add: text('.add-content .portlet-thumb-link'),
+            use: text('.use-content .portlet-thumb-link'),
+            dragToAdd: this.container.querySelector('.portlet-thumb-gripper')
+                ?.title,
+            loading: text('.gallery-loader'),
+        };
+        return Object.fromEntries(
+            Object.entries(messages).filter(([, message]) => message)
+        );
     }
 
     init() {
@@ -223,7 +261,7 @@ class PortalGallery {
                         animation: spin 1s linear infinite;
                         margin-bottom: 15px;
                     "></div>
-                    Loading portlets...
+                    ${this.messages.loading}
                 </div>
                 <style>
                     @keyframes spin {
@@ -340,7 +378,7 @@ class BrowseContentPane extends GalleryPane {
                 this.gallery,
                 {
                     portletListUrl: 'v4-3/dlm/portletRegistry.json',
-                    buttonText: 'Add',
+                    buttonText: this.gallery.messages.add,
                     buttonAction: 'add',
                     onLoad: () => {
                         const delay = Math.max(
@@ -385,7 +423,7 @@ class UseContentPane extends GalleryPane {
                 this.gallery,
                 {
                     portletListUrl: 'v4-3/dlm/portletRegistry.json',
-                    buttonText: 'Use',
+                    buttonText: this.gallery.messages.use,
                     buttonAction: 'use',
                     onLoad: () => {
                         const delay = Math.max(
@@ -488,6 +526,7 @@ class LayoutPane extends GalleryPane {
             );
             if (paneElement) {
                 this.layoutSelector = new LayoutSelector(paneElement, {
+                    messages: this.gallery.messages,
                     onLayoutSelect: (layout) => {
                         // Use the modern persistence component
                         const persistence =
@@ -672,15 +711,6 @@ class LayoutSelector {
             {nameKey: 'narrowWideNarrow', columns: [25, 50, 25]},
             {nameKey: 'even', columns: [25, 25, 25, 25]},
         ];
-        this.strings = {
-            fullWidth: 'Full-width',
-            narrowWide: 'Narrow, wide',
-            even: 'Even',
-            wideNarrow: 'Wide, narrow',
-            narrowWideNarrow: 'Narrow, wide, narrow',
-            column: 'Column',
-            columns: 'Columns',
-        };
         this.currentLayout = this.getCurrentLayout().slice();
         this.init();
     }
@@ -762,9 +792,9 @@ class LayoutSelector {
 
         const columnText =
             layout.columns.length === 1
-                ? this.strings.column
-                : this.strings.columns;
-        const layoutName = this.strings[layout.nameKey] || layout.nameKey;
+                ? this.options.messages.column
+                : this.options.messages.columns;
+        const layoutName = this.options.messages[layout.nameKey];
         const layoutString = layout.columns.join('-');
 
         layoutElement.innerHTML = `
