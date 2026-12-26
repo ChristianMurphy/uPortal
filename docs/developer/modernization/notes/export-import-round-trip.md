@@ -11,7 +11,7 @@ uPortal-start `a570f5e5b`).
 
 On HSQLDB and JDK 21, with the quickstart data, the fixture of the migration check and generated data. The
 database had 5,024 users, 1,037 groups, some of them nested, and 15,650 memberships. One group had 4,500
-people. The export took 41 seconds and the import 80.
+people. The export took 67 seconds and the import 72, on a machine with other work.
 
 | Fault of 5.17 | 6.0 before this branch | Now |
 | --- | --- | --- |
