@@ -53,6 +53,7 @@ End-to-end Playwright tests (TypeScript) also live in uPortal-start under `tests
 ./gradlew codenarcMain codenarcTest           # Groovy static analysis
 ./gradlew spotbugsMain                        # SpotBugs + FindSecBugs; fails on findings not in config/spotbugs/baseline/
 npx eslint . --report-unused-disable-directives --max-warnings 0   # lint JS; npm run format-js to fix
+npm run test-js                               # Vitest tests of the theme's scripts (uPortal-webapp/src/test/javascript)
 npm run lint-scss                             # lint SCSS
 npx remark -f *.md docs/**                    # lint Markdown
 .github/scripts/check-commit-messages.sh origin/master..HEAD  # check commit subjects (CI runs it)

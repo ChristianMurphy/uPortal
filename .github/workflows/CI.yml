@@ -196,6 +196,9 @@ jobs:
       - name: Lint JavaScript
         if: ${{ env.MAIN_CELL == 'true' }}
         run: ./gradlew -S --no-daemon --no-parallel :npm_run_lint-js
+      - name: Test the theme's JavaScript
+        if: ${{ env.MAIN_CELL == 'true' }}
+        run: ./gradlew -S --no-daemon --no-parallel :npm_run_test-js
       # Prototype only: the Gradle seed for new branches (.github/scripts/gradle-seed.sh), from a
       # push run of the integration branch or a staging branch. These steps run only when the
       # build, the tests, SpotBugs and the lint passed, and a new branch restores the seed only when
