@@ -113,16 +113,14 @@ Dates in the SQL are each database's own literals. With JDBC's `{ts '...'}`, MyS
 that a daylight-saving change leaves out in the JVM's zone as another one. The copy then missed
 events and still reported success. `CopyFaultIT` covers it.
 
-## Proposed LOG rows
+## LOG rows (MOD-I835 to MOD-I837, MOD-I844 to MOD-I847)
 
-The coordinator gives the numbers.
-
-| Area | Row |
-| --- | --- |
-| Data upgrade | The copy tool copied each table on one connection. A large campus waited 830 s of an 887 s copy for `UP_PORTLET_EXEC_AGGR`. **Fixed** (`perf(db-migrate)`): tables above 250,000 rows are copied and verified in key ranges. 395 s on 4 cores (`notes/db-migrate-downtime.md`) |
-| Data upgrade | `--clear-target` failed on a PostgreSQL target that held a copy of many raw events ("out of shared memory"), because it unlinked every large object in one transaction. It is also what the tool advised after a failed copy. **Fixed** (`fix(db-migrate)`). `CopyFaultIT` fails before the fix |
-| Data upgrade | `--clear-target` deleted `UP_PERSON_DIR` at 9.8 ms per row on PostgreSQL, because `UP_PERSON_ATTR` has no index on its foreign key. **Fixed** (`perf(db-migrate)`): one TRUNCATE. The missing index is still there for the portal's own deletes |
-| Data upgrade | A failed copy had to start over. **Built** (`feat(db-migrate)`): `--resume` |
-| Data upgrade | Raw events kept the portal off for hours although 6.0 doesn't read the old ones. **Built** (`feat(db-migrate)`): `--raw-events recent`, then `older` while 6.0 runs |
-| Data upgrade | The copy tool's closed connection pool could leave a connection open until the process ended, because Spring's data source reports a login timeout of 0. On SQL Server the tests then failed to drop their databases ("currently in use"). **Fixed** (`fix(db-migrate)`). `DataSourcesTest` fails before the fix |
-| Data upgrade | Nothing told the copy tool that a copy had finished, so a repeated command could replace what people had changed in 6.0 when the portal was idle and 5.17 ran again later. **Built** (`feat(db-migrate)`): one table of the tool's own, `UP_DB_MIGRATE`, agreed by the owner. The second raw events run takes its date from it |
+| ID | Area | What | State |
+| --- | --- | --- | --- |
+| MOD-I835 | Data upgrade | The copy tool copied each table on one connection. A large campus waited 830 s of an 887 s copy for `UP_PORTLET_EXEC_AGGR`. | **Fixed** (`perf(db-migrate)`): tables above 250,000 rows are copied and verified in key ranges. 395 s on 4 cores (`notes/db-migrate-downtime.md`). |
+| MOD-I836 | Data upgrade | `--clear-target` failed on a PostgreSQL target that held a copy of many raw events ("out of shared memory"), because it unlinked every large object in one transaction. It is also what the tool advised after a failed copy. | **Fixed** (`fix(db-migrate)`). `CopyFaultIT` fails before the fix. |
+| MOD-I837 | Data upgrade | `--clear-target` deleted `UP_PERSON_DIR` at 9.8 ms per row on PostgreSQL, because `UP_PERSON_ATTR` had no index on its foreign key. | **Fixed** (`perf(db-migrate)`): one TRUNCATE. 6.0 has the index since landing 48 (MOD-D73). |
+| MOD-I844 | Data upgrade | A failed copy had to start over. | **Built** (`feat(db-migrate)`): `--resume`. |
+| MOD-I845 | Data upgrade | Raw events kept the portal off for hours although 6.0 doesn't read the old ones. | **Built** (`feat(db-migrate)`): `--raw-events recent`, then `older` while 6.0 runs. |
+| MOD-I846 | Data upgrade | The copy tool's closed connection pool could leave a connection open until the process ended, because Spring's data source reports a login timeout of 0. On SQL Server the tests then failed to drop their databases ("currently in use"). | **Fixed** (`fix(db-migrate)`). `DataSourcesTest` fails before the fix. |
+| MOD-I847 | Data upgrade | Nothing told the copy tool that a copy had finished, so a repeated command could replace what people had changed in 6.0 when the portal was idle and 5.17 ran again later. | **Built** (`feat(db-migrate)`): one table of the tool's own, `UP_DB_MIGRATE`, agreed by the owner. The second raw events run takes its date from it. |
