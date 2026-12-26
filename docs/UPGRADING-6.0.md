@@ -2357,6 +2357,40 @@ first.
 **Your own code.** An `ILocalAccountDao` of your own needs `upgradePasswordHash` for the upgrade at
 sign-in. Without it, old hashes remain.
 
+## Tokens for soffits are encrypted with AES-256-GCM
+
+The portal sends a soffit signed tokens with the user, the preferences and the request, and encrypts
+them. 6.0 does this with AES-256-GCM. The setting
+`org.apereo.portal.soffit.jwt.encryptionPassword` stays, and so does the signature.
+
+The bundled portlets don't read these tokens. The API of the notification portlet takes the ID token, which
+is only signed and doesn't change.
+
+**Before you upgrade the portal, check your soffits.** A soffit reads the tokens with the version of
+`uPortal-soffit-renderer` that it was built with, and versions before 6.0 can't read the new ones.
+Do one of these:
+
+* Build your soffits with `uPortal-soffit-renderer` 6.0 first. They then read the tokens of 5.17 and
+  of 6.0.
+* Or put this in `uPortal.properties`, and remove it when all soffits have the new version:
+
+  ```properties
+  org.apereo.portal.soffit.jwt.encryptionFormat=uportal5
+  ```
+
+  The portal logs a warning at each start while it is set.
+
+The portal and the soffits of 6.0 read both formats, whatever the setting is. When one that writes the new
+format gets a token in the earlier one, it logs a warning, once after each start. A later major
+release will read and write only the new format. If you set
+`org.apereo.portal.soffit.jwt.encrypt=false`, nothing changes for you.
+
+A token is a JWE (RFC 7516) with the algorithms `A256KW` and `A256GCM`, and has the signed token
+in it. A soffit in another language can read it with a JOSE library. The key is 32 bytes of PBKDF2 with
+HMAC-SHA-512, 220,000 iterations, the password in Unicode normal form C and UTF-8, and the salt
+`org.apereo.portal/soffit-jwt`. The portal and each soffit make the key once, at the start. That takes
+a fraction of a second. A token is up to about 200 bytes longer than before.
+
 ## PostgreSQL: do not run `vacuumlo`
 
 On PostgreSQL, uPortal stores the raw event data (`UP_RAW_EVENTS.EVENT_DATA` and
