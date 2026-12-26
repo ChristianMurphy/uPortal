@@ -38,6 +38,7 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apereo.portal.adminpages.AdminPage;
 import org.apereo.portal.adminpages.AdminPagesMvc;
 import org.apereo.portal.adminpages.permissioneditor.PermissionEditor;
@@ -57,6 +58,7 @@ import org.apereo.portal.portlets.groupselector.EntityEnum;
 import org.apereo.portal.portlets.permissionsadmin.Assignment;
 import org.apereo.portal.portlets.permissionsadmin.IPermissionAdministrationHelper;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -188,6 +190,33 @@ public class PermissionEditorControllerTest {
         assertEquals(
                 "/uPortal/admin/demo-page/permissions?user=amy",
                 page.select("a:contains(Back)").attr("href"));
+    }
+
+    @Test
+    public void saysWhereTheMembersOfAGroupAre() throws Exception {
+        final Assignment again =
+                new Assignment(
+                        "3.local.1", group("local.1", "Students"), Assignment.Type.INHERIT_DENY);
+        again.setMembersAbove(true);
+        final Assignment staff = new Assignment("3.local.2", group("local.2", "Staff"));
+        when(tree.getAssignments(any(), any(), any(), any()))
+                .thenReturn(List.of(staff.addChild(again)));
+
+        assertEquals(
+                "Students Members are listed above",
+                show(URL + QUERY)
+                        .select("li li label")
+                        .first()
+                        .select(".principal-name, small")
+                        .stream()
+                        .map(Element::text)
+                        .collect(Collectors.joining(" ")));
+        assertEquals(1, show(URL + QUERY).select("small").size());
+
+        allow(true, false);
+        assertEquals(
+                "Students Members are listed above Inherit (Deny)",
+                show(URL + QUERY).select("li li").text());
     }
 
     @Test

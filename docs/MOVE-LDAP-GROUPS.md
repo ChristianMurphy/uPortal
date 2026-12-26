@@ -517,7 +517,9 @@ Leave the part that is already in `baseDn` out of `baseGroupDn`: `ou=groups`, an
 `ou=groups,dc=example,dc=edu`.
 
 **If your directory has no `memberOf`,** leave the `memberOf` line out, and add the settings in
-[Directories without memberOf](UPGRADING-6.0.md#directories-without-memberof).
+[Directories without memberOf](UPGRADING-6.0.md#directories-without-memberof). That section also has the
+setting for a directory that doesn't answer, `ldap.smartLdap.personFailurePauseSeconds`. Read there what can
+happen during an outage if you give a login to somebody else.
 
 ### 5. Upgrade, start and check
 

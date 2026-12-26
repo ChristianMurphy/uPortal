@@ -22,6 +22,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -32,6 +33,7 @@ import java.util.NoSuchElementException;
 import java.util.concurrent.TimeUnit;
 import javax.naming.AuthenticationException;
 import javax.naming.CommunicationException;
+import javax.naming.InterruptedNamingException;
 import org.junit.Test;
 import org.slf4j.Logger;
 
@@ -107,6 +109,41 @@ public class SourceGateTest {
         try (SourceGate.Question next = gate.ask()) {
             assertNotNull("The next one may ask at once", next);
             assertNull(gate.ask());
+        }
+    }
+
+    @Test
+    public void anInterruptedCallerSaysNothingOfTheSource() {
+        for (Exception interruption :
+                new Exception[] {new InterruptedNamingException(), new InterruptedException()}) {
+            fail(UNREACHABLE);
+            seconds(10);
+            try (SourceGate.Question first = gate.ask()) {
+                assertFalse(first.failed(new IllegalStateException(interruption)));
+                assertFalse(first.isAnswered());
+            }
+            try (SourceGate.Question next = gate.ask()) {
+                assertNotNull("The next one may ask at once", next);
+                assertNull(gate.ask());
+            }
+        }
+        verify(log, never()).info(anyString(), any(Object.class));
+    }
+
+    @Test
+    public void onlyTheSourceAnswers() {
+        try (SourceGate.Question question = gate.ask()) {
+            assertFalse(question.isAnswered());
+            question.failed(UNREACHABLE);
+            assertFalse(question.isAnswered());
+            question.failed(new IllegalStateException(new NoSuchElementException("full")));
+            assertFalse(question.isAnswered());
+            question.failed(new IllegalStateException(new AuthenticationException("49")));
+            assertTrue(question.isAnswered());
+        }
+        try (SourceGate.Question question = gate.ask()) {
+            question.answered();
+            assertTrue(question.isAnswered());
         }
     }
 

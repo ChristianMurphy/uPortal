@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,6 +69,7 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
     private static final String FAILED_TO_LOAD_TENANT_TEMPLATE = "failed.to.load.tenant.template";
     private static final String FAILED_TO_IMPORT_TENANT_TEMPLATE_DATA =
             "failed.to.import.tenant.template.data";
+    private static final String TENANT_NOT_CREATED = "tenant.not.created";
 
     private static final Set<PortalDataKey> KEYS_TO_IGNORE =
             new HashSet<>(
@@ -210,7 +212,12 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
 
     @Override
     public TenantOperationResponse onCreate(final ITenant tenant) {
-        return importWithResources(tenant, entityResourcesToImportOnCreate);
+        final TenantOperationResponse response =
+                importWithResources(tenant, entityResourcesToImportOnCreate);
+        if (response.getResult() == TenantOperationResponse.Result.ABORT) {
+            response.addMessage(createLocalizedMessage(TENANT_NOT_CREATED, null));
+        }
+        return response;
     }
 
     @Override
@@ -321,12 +328,13 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
         final Map<PortalDataKey, Set<BucketTuple>> importQueue;
         try {
             importQueue = prepareImportQueue(tenant, resources);
-        } catch (Exception e) {
+        } catch (TemplateException e) {
             final TenantOperationResponse error =
                     new TenantOperationResponse(this, TenantOperationResponse.Result.ABORT);
             error.addMessage(
                     createLocalizedMessage(
-                            FAILED_TO_LOAD_TENANT_TEMPLATE, new String[] {tenant.getName()}));
+                            FAILED_TO_LOAD_TENANT_TEMPLATE,
+                            new String[] {tenant.getName(), e.getFilename()}));
             return error;
         }
 
@@ -344,14 +352,14 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
          */
         try {
             importQueue(tenant, importQueue, importReport);
-        } catch (Exception e) {
+        } catch (TemplateException e) {
             final TenantOperationResponse error =
                     new TenantOperationResponse(this, TenantOperationResponse.Result.ABORT);
             error.addMessage(finalizeImportReport(importReport));
             error.addMessage(
                     createLocalizedMessage(
                             FAILED_TO_IMPORT_TENANT_TEMPLATE_DATA,
-                            new String[] {tenant.getName()}));
+                            new String[] {tenant.getName(), e.getFilename()}));
             return error;
         }
 
@@ -365,7 +373,7 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
 
     /** Loads dom4j Documents and sorts the entity files into the proper order for Import. */
     private Map<PortalDataKey, Set<BucketTuple>> prepareImportQueue(
-            final ITenant tenant, final Set<Resource> templates) throws Exception {
+            final ITenant tenant, final Set<Resource> templates) throws TemplateException {
         final Map<PortalDataKey, Set<BucketTuple>> result = new HashMap<>();
         Resource rsc = null;
         // Not shared, because a SAXReader can't read two documents at the same time
@@ -417,48 +425,89 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
                     "Failed to process the specified template:  {}",
                     (rsc != null ? rsc.getFilename() : "null"),
                     e);
-            throw e;
+            throw new TemplateException(rsc, e);
         }
         return result;
     }
 
-    /** Imports the specified entities in the proper order. */
+    /**
+     * Imports the specified entities in the proper order. The account of the contact comes after
+     * the others, except for those that belong to the account, such as a layout.
+     */
     private void importQueue(
             final ITenant tenant,
             final Map<PortalDataKey, Set<BucketTuple>> queue,
             final StringBuilder importReport)
-            throws Exception {
+            throws TemplateException {
 
         final StandardEvaluationContext ctx = new StandardEvaluationContext();
         ctx.setRootObject(new RootObjectImpl(tenant));
         IDataTemplatingStrategy templating = new SpELDataTemplatingStrategy(portalSpELService, ctx);
-        Document doc = null;
-        try {
-            for (PortalDataKey pdk : dataKeyImportOrder) {
-                Set<BucketTuple> bucket = queue.get(pdk);
-                if (bucket != null) {
-                    log.debug(
-                            "Importing the specified PortalDataKey tenant '{}':  {}",
-                            tenant.getName(),
-                            pdk.getName());
-                    for (BucketTuple tuple : bucket) {
-                        doc = tuple.getDocument();
-                        Source data =
-                                templating.processTemplates(
-                                        doc, tuple.getResource().getURL().toString());
-                        dataHandlerService.importData(data, pdk);
-                        importReport.append(createImportReportLineItem(pdk, tuple));
+        final Map<BucketTuple, PortalDataKey> contact = new LinkedHashMap<>();
+        for (PortalDataKey pdk : dataKeyImportOrder) {
+            Set<BucketTuple> bucket = queue.get(pdk);
+            if (bucket != null) {
+                log.debug(
+                        "Importing the specified PortalDataKey tenant '{}':  {}",
+                        tenant.getName(),
+                        pdk.getName());
+                for (BucketTuple tuple : bucket) {
+                    processTemplates(templating, tuple);
+                    if (belongsToContact(tenant, tuple)) {
+                        if ("user".equals(tuple.getDocument().getRootElement().getName())) {
+                            contact.put(tuple, pdk);
+                            continue;
+                        }
+                        importEntities(contact, importReport);
+                        contact.clear();
                     }
+                    importEntities(Collections.singletonMap(tuple, pdk), importReport);
                 }
             }
-
-        } catch (Exception e) {
-            log.error(
-                    "Failed to process the specified template document:\n{}",
-                    (doc != null ? doc.asXML() : "null"),
-                    e);
-            throw e;
         }
+        importEntities(contact, importReport);
+    }
+
+    private static void processTemplates(IDataTemplatingStrategy templating, BucketTuple tuple)
+            throws TemplateException {
+        try {
+            tuple.setData(
+                    templating.processTemplates(
+                            tuple.getDocument(), tuple.getResource().getURL().toString()));
+        } catch (Exception e) {
+            throw importFailure(tuple, e);
+        }
+    }
+
+    private void importEntities(
+            final Map<BucketTuple, PortalDataKey> entities, final StringBuilder importReport)
+            throws TemplateException {
+        for (Map.Entry<BucketTuple, PortalDataKey> entity : entities.entrySet()) {
+            final BucketTuple tuple = entity.getKey();
+            try {
+                dataHandlerService.importData(tuple.getData(), entity.getValue());
+            } catch (Exception e) {
+                throw importFailure(tuple, e);
+            }
+            importReport.append(createImportReportLineItem(entity.getValue(), tuple));
+        }
+    }
+
+    private static TemplateException importFailure(BucketTuple tuple, Exception cause) {
+        log.error(
+                "Failed to process the specified template document:\n{}",
+                tuple.getDocument().asXML(),
+                cause);
+        return new TemplateException(tuple.getResource(), cause);
+    }
+
+    /** Whether it is the account of the contact, or names it as its user. */
+    private static boolean belongsToContact(ITenant tenant, BucketTuple tuple) {
+        final String username = tuple.getDocument().getRootElement().attributeValue("username");
+        return username != null
+                && username.equalsIgnoreCase(
+                        tenant.getAttribute(
+                                ResetPasswordTenantOperationsListener.ADMIN_CONTACT_USERNAME));
     }
 
     private boolean evaluatePortalDataKeyMatch(Document doc, PortalDataKey pdk) {
@@ -554,9 +603,26 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
         }
     }
 
+    /** The file of the template that can't be read or imported. */
+    private static final class TemplateException extends Exception {
+        private static final long serialVersionUID = 1L;
+
+        private final String filename;
+
+        private TemplateException(Resource resource, Exception cause) {
+            super(cause);
+            this.filename = resource != null ? resource.getFilename() : "";
+        }
+
+        private String getFilename() {
+            return filename;
+        }
+    }
+
     private static final class BucketTuple {
         private final Resource resource;
         private final Document document;
+        private Source data;
 
         public BucketTuple(Resource resource, Document document) {
             this.resource = resource;
@@ -569,6 +635,15 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
 
         public Document getDocument() {
             return document;
+        }
+
+        /** What to import, once the templates in the document are processed. */
+        private Source getData() {
+            return data;
+        }
+
+        private void setData(Source data) {
+            this.data = data;
         }
     }
 

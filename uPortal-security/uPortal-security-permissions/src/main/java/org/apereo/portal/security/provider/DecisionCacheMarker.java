@@ -16,6 +16,7 @@ package org.apereo.portal.security.provider;
 
 import java.util.Optional;
 import java.util.UUID;
+import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.cache.CacheLookup;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
@@ -69,6 +70,9 @@ final class DecisionCacheMarker {
         // A plain put is enough. When two checks put a marker at once, the answers of the one whose
         // marker is replaced are computed again.
         final String created = UUID.randomUUID().toString();
+        // The change may have been on another node. No answer under the new marker may come from
+        // groups that were read ahead before it
+        ReadAhead.changed();
         cache.put(KEY, created);
         return created;
     }

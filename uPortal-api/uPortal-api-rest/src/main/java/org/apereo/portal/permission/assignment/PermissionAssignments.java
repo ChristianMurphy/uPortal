@@ -17,8 +17,11 @@ package org.apereo.portal.permission.assignment;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.apache.commons.lang.StringUtils;
+import org.apereo.portal.groups.CompositeEntityIdentifier;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
@@ -36,6 +39,7 @@ import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPermission;
 import org.apereo.portal.security.IPermissionStore;
 import org.apereo.portal.services.GroupService;
+import org.apereo.portal.utils.ReadAhead;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -112,9 +116,11 @@ public class PermissionAssignments {
                 }
             }
 
+            final List<UniquePermission> assignments = new ArrayList<>(directAssignments);
+            assignments.addAll(inheritedAssignments);
             int withoutHolder = 0;
-            for (Set<UniquePermission> assignments :
-                    List.of(directAssignments, inheritedAssignments)) {
+            // Each check and each name reads the holder and its groups
+            try (ReadAhead ahead = ReadAhead.of(getHolderKeys(assignments))) {
                 for (UniquePermission permission : assignments) {
                     JsonEntityBean holder =
                             groupListHelper.getEntityForPrincipal(permission.getIdentifier());
@@ -184,22 +190,48 @@ public class PermissionAssignments {
 
         List<JsonPermission> result = new ArrayList<>();
 
-        for (UniquePermission permission : directAssignments) {
-            if (p.hasPermission(
-                    permission.getOwner(), permission.getActivity(), permission.getIdentifier())) {
-                result.add(getPermissionForPrincipal(permission, entity));
-            }
-        }
-
-        for (UniquePermission permission : inheritedAssignments) {
-            if (p.hasPermission(
-                    permission.getOwner(), permission.getActivity(), permission.getIdentifier())) {
-                result.add(getPermissionForPrincipal(permission, entity));
+        final List<UniquePermission> assignments = new ArrayList<>(directAssignments);
+        assignments.addAll(inheritedAssignments);
+        // Each check and each name reads the target and its groups
+        try (ReadAhead ahead = ReadAhead.of(getTargetKeys(assignments))) {
+            for (UniquePermission permission : assignments) {
+                if (p.hasPermission(
+                        permission.getOwner(),
+                        permission.getActivity(),
+                        permission.getIdentifier())) {
+                    result.add(getPermissionForPrincipal(permission, entity));
+                }
             }
         }
         Collections.sort(result);
 
         return result;
+    }
+
+    /** The keys of the targets in their group service, such as 14 for local.14 or PORTLET_ID.14. */
+    private static List<String> getTargetKeys(List<UniquePermission> assignments) {
+        final Set<String> keys = new LinkedHashSet<>();
+        for (UniquePermission permission : assignments) {
+            final String target = permission.getIdentifier();
+            if (target != null) {
+                keys.add(new CompositeEntityIdentifier(target, IEntityGroup.class).getLocalKey());
+            }
+        }
+        return new ArrayList<>(keys);
+    }
+
+    /**
+     * The keys of the holders, such as {@code sam} for {@code 2.sam}. For a group it is the key in
+     * its group service, and a person's key can have a dot too, so this gives both.
+     */
+    private static List<String> getHolderKeys(List<UniquePermission> assignments) {
+        final Set<String> keys = new LinkedHashSet<>();
+        for (UniquePermission permission : assignments) {
+            final String key = StringUtils.substringAfter(permission.getIdentifier(), ".");
+            keys.add(key);
+            keys.add(new CompositeEntityIdentifier(key, IEntityGroup.class).getLocalKey());
+        }
+        return new ArrayList<>(keys);
     }
 
     /** The class of a group's entity type is the class of its members, such as {@code IPerson}. */

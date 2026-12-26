@@ -21,6 +21,7 @@ import jakarta.annotation.Resource;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -150,14 +151,15 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
             }
             account.setPassword(password);
             final Calendar lastPasswordChange = userType.getLastPasswordChange();
-            if (lastPasswordChange != null) {
-                account.setLastPasswordChange(lastPasswordChange.getTime());
-            }
+            account.setLastPasswordChange(
+                    lastPasswordChange != null ? lastPasswordChange.getTime() : null);
 
-            account.removeAttribute(username);
+            // The file has all attributes of the account, as an export writes them
+            final Map<String, List<String>> values = new LinkedHashMap<>();
             for (final Attribute attribute : attributes) {
-                account.setAttribute(attribute.getName(), attribute.getValues());
+                values.put(attribute.getName(), attribute.getValues());
             }
+            account.setAttributes(values);
 
             this.localAccountDao.updateAccount(account);
         }

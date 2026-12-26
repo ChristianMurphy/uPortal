@@ -196,6 +196,10 @@
     <primary-key>LAYOUT_ID</primary-key>
     <primary-key>USER_ID</primary-key>
     <primary-key>STRUCT_ID</primary-key>
+    <index>
+        <name>IDX_UP_LAYOUT_STRUCT__USER</name>
+        <column-ref>USER_ID</column-ref>
+    </index>
   </table>
 
   <table sinceMajor="2" sinceMinor="1">
@@ -357,6 +361,12 @@
     <not-null>MEMBER_SERVICE</not-null>
     <not-null>MEMBER_KEY</not-null>
     <not-null>MEMBER_IS_GROUP</not-null>
+    <index>
+        <name>IDX_UP_GROUP_MEMBERSHIP__KEY</name>
+        <column-ref>MEMBER_KEY</column-ref>
+        <column-ref>MEMBER_SERVICE</column-ref>
+        <column-ref>MEMBER_IS_GROUP</column-ref>
+    </index>
   </table>
 
   <!-- Used by the EntityCachingService to synchronize caches on multiple servers. -->

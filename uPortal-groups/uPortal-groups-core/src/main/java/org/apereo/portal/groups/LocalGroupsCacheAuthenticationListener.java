@@ -18,6 +18,8 @@ import java.util.Set;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.IAuthenticationListener;
+import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.cache.CacheLookup;
 import org.apereo.portal.utils.cache.SourceAwareCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +43,9 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
 
     private SourceAwareCache childrenCache;
 
+    /** The groups of a person as the group store read them */
+    private Cache storedGroupsCache;
+
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Autowired
@@ -51,6 +56,9 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
         setChildrenCache(
                 SourceAwareCache.require(
                         cacheManager, "org.apereo.portal.groups.EntityGroupImpl.children"));
+        setStoredGroupsCache(
+                CacheLookup.requireCache(
+                        cacheManager, RDBMEntityGroupStore.PARENT_GROUP_BY_ENTITY_CACHE_NAME));
     }
 
     public void setParentGroupsCache(SourceAwareCache parentGroupsCache) {
@@ -59,6 +67,10 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
 
     public void setChildrenCache(SourceAwareCache childrenCache) {
         this.childrenCache = childrenCache;
+    }
+
+    public void setStoredGroupsCache(Cache storedGroupsCache) {
+        this.storedGroupsCache = storedGroupsCache;
     }
 
     @Override
@@ -76,6 +88,7 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
          * parent-to-children.  We need to flush both.
          */
         final EntityIdentifier ei = user.getEntityIdentifier();
+        forgetStoredGroups(ei);
         final Cache.ValueWrapper cached = parentGroupsCache.get(ei);
         @SuppressWarnings("unchecked")
         final Set<IEntityGroup> parentGroups =
@@ -93,5 +106,16 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
                     Long.toBinaryString(System.currentTimeMillis() - timestamp),
                     parentGroups);
         }
+    }
+
+    /**
+     * Before the parent groups, which are made of these. A read of this person's groups that is
+     * under way doesn't store its answer.
+     */
+    private void forgetStoredGroups(EntityIdentifier user) {
+        final Integer type =
+                EntityTypesLocator.getEntityTypes().getEntityIDFromType(user.getType());
+        final String key = RDBMEntityGroupStore.parentGroupEntityCacheKey(user.getKey(), type);
+        ParentGroupsCacheGuard.memberChanged(user.getKey(), () -> storedGroupsCache.evict(key));
     }
 }

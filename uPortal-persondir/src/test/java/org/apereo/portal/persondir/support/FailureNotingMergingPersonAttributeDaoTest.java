@@ -16,6 +16,7 @@ package org.apereo.portal.persondir.support;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -37,6 +38,7 @@ import org.apereo.services.persondir.support.SimpleUsernameAttributeProvider;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 
 public class FailureNotingMergingPersonAttributeDaoTest {
 
@@ -113,6 +115,41 @@ public class FailureNotingMergingPersonAttributeDaoTest {
             assertTrue(failures.isEmpty());
         }
         verify(ldap, times(3)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    /** The account is "Zoe" and the database finds it for "zoe". The sign-in failed. */
+    @Test
+    public void aNameInAnotherCaseIsTheSamePerson() {
+        when(ldap.getPeopleWithMultivaluedAttributes(any(), any()))
+                .thenReturn(Collections.singleton(person("Zoe", "sn", "Smith")));
+
+        final IPersonAttributes zoe = dao.getPerson("zoe", null);
+
+        assertEquals("As the first source has it", "Zoe", zoe.getName());
+        assertEquals("Smith", zoe.getAttributeValue("sn"));
+        assertEquals("zoe@example.org", zoe.getAttributeValue("mail"));
+    }
+
+    @Test
+    public void anotherNameIsAnotherPerson() {
+        when(ldap.getPeopleWithMultivaluedAttributes(any(), any()))
+                .thenReturn(Collections.singleton(person("amy", "sn", "Smith")));
+
+        assertThrows(
+                IncorrectResultSizeDataAccessException.class, () -> dao.getPerson("zoe", null));
+    }
+
+    @Test
+    public void aSearchKeepsEachName() {
+        when(ldap.getPeopleWithMultivaluedAttributes(any(), any()))
+                .thenReturn(Collections.singleton(person("Zoe", "sn", "Smith")));
+
+        assertEquals(2, dao.getPeople(Collections.singletonMap("sn", "Smith"), null).size());
+    }
+
+    private static IPersonAttributes person(String name, String attribute, Object value) {
+        return new NamedPersonImpl(
+                name, Collections.singletonMap(attribute, Collections.singletonList(value)));
     }
 
     /** As Spring LDAP reports a refused connection and a missing answer */

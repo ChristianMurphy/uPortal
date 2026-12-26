@@ -23,8 +23,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.Validate;
+import org.apereo.portal.utils.ReadAhead;
 import org.apereo.services.persondir.IPersonAttributeDaoFilter;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.apereo.services.persondir.support.AbstractDefaultAttributePersonAttributeDao;
@@ -181,7 +183,7 @@ public class LocalAccountPersonAttributeDao extends AbstractDefaultAttributePers
                 this.getUsernameAttributeProvider();
 
         // Execute the query in the subclass
-        final List<ILocalAccountPerson> unmappedPeople = localAccountDao.getPeople(queryBuilder);
+        final List<ILocalAccountPerson> unmappedPeople = this.findPeople(queryBuilder);
         if (unmappedPeople == null) {
             return null;
         }
@@ -194,6 +196,22 @@ public class LocalAccountPersonAttributeDao extends AbstractDefaultAttributePers
         }
 
         return Collections.unmodifiableSet(mappedPeople);
+    }
+
+    private List<ILocalAccountPerson> findPeople(LocalAccountQuery query) {
+        if (query.getName() != null && query.getAttributes().isEmpty()) {
+            final List<ILocalAccountPerson> readAhead =
+                    ReadAhead.find(this, query.getName(), this::readPeople);
+            if (readAhead != null) {
+                return readAhead;
+            }
+        }
+        return localAccountDao.getPeople(query);
+    }
+
+    private Map<String, List<ILocalAccountPerson>> readPeople(List<String> usernames) {
+        return localAccountDao.getPeopleByName(usernames).stream()
+                .collect(Collectors.groupingBy(ILocalAccountPerson::getName));
     }
 
     protected LocalAccountQuery generateQuery(Map<String, List<Object>> query) {

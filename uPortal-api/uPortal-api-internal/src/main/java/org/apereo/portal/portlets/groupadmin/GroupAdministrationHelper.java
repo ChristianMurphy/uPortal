@@ -17,6 +17,7 @@ package org.apereo.portal.portlets.groupadmin;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -32,6 +33,7 @@ import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.RuntimeAuthorizationException;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.services.GroupService;
+import org.apereo.portal.utils.ReadAhead;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -90,9 +92,12 @@ public class GroupAdministrationHelper {
         form.setType(groupListHelper.getEntityType(group).toString());
 
         // add child groups to our group form bean
-        for (IGroupMember child : group.getChildren()) {
-            JsonEntityBean childBean = groupListHelper.getEntity(child);
-            form.addMember(childBean);
+        final Set<IGroupMember> children = group.getChildren();
+        try (ReadAhead ahead = ReadAhead.of(children.stream().map(IGroupMember::getKey).toList())) {
+            for (IGroupMember child : children) {
+                JsonEntityBean childBean = groupListHelper.getEntity(child);
+                form.addMember(childBean);
+            }
         }
 
         return form;

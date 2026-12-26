@@ -68,6 +68,7 @@ import org.apereo.portal.portlet.om.IPortletPreference;
 import org.apereo.portal.portlet.om.IPortletType;
 import org.apereo.portal.portlet.om.PortletLifecycleState;
 import org.apereo.portal.security.IPerson;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Fetch;
@@ -119,6 +120,8 @@ public class PortletDefinitionImpl implements IPortletDefinition {
             cascade = {CascadeType.ALL},
             fetch = FetchType.LAZY,
             orphanRemoval = true)
+    // A delete fills this set. It must not fill the sets of others with it
+    @BatchSize(size = 1)
     private Set<IPortletEntity> portletEntities = null;
 
     @OneToOne(

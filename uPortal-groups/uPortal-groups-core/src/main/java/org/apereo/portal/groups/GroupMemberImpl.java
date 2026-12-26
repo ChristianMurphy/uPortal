@@ -18,11 +18,14 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.portal.utils.cache.CacheKey;
 import org.apereo.portal.utils.cache.SourceAwareCache;
@@ -46,6 +49,9 @@ public abstract class GroupMemberImpl implements IGroupMember {
      * that underlies the <code>IGroupMember</code>.
      */
     private EntityIdentifier underlyingEntityIdentifier;
+
+    private static final long WARNING_PAUSE_NANOS = TimeUnit.MINUTES.toNanos(5);
+    private static final AtomicReference<Long> LAST_WARNING = new AtomicReference<>();
 
     private final SourceAwareCache parentGroupsCache;
     private final Logger logger = LoggerFactory.getLogger(getClass());
@@ -87,23 +93,41 @@ public abstract class GroupMemberImpl implements IGroupMember {
 
         final EntityIdentifier cacheKey = getUnderlyingEntityIdentifier();
         final Cache.ValueWrapper cached = parentGroupsCache.get(cacheKey);
-
-        if (cached == null) {
-            final long changes = ParentGroupsCacheGuard.changes();
-            try (SourceFailures.Recorder failures = SourceFailures.record()) {
-                final Set<IEntityGroup> groups = buildParentGroupsSet();
-                ParentGroupsCacheGuard.runIfUnchanged(
-                        () -> parentGroupsCache.put(cacheKey, groups, failures), changes);
-                return groups;
-            }
-        }
-
-        @SuppressWarnings("unchecked")
-        final Set<IEntityGroup> result = (Set<IEntityGroup>) cached.get();
-        return result;
+        return cached == null ? askForParentGroups(cacheKey) : groupsIn(cached);
     }
 
-    private synchronized Set<IEntityGroup> buildParentGroupsSet() throws GroupsException {
+    /**
+     * All guests share one member. The requests that waited here take the answer of the one before
+     * them, also an incomplete one. They ask again if a change kept that answer out of the cache.
+     */
+    private synchronized Set<IEntityGroup> askForParentGroups(EntityIdentifier cacheKey) {
+        final Cache.ValueWrapper cached = parentGroupsCache.get(cacheKey);
+        if (cached != null) {
+            return groupsIn(cached);
+        }
+        if (ReadAhead.covers(localKey(this))) {
+            return ReadAhead.keep(cacheKey, this::buildParentGroupsSet);
+        }
+        final long changes = ParentGroupsCacheGuard.changes();
+        try (SourceFailures.Recorder failures = SourceFailures.record()) {
+            final Set<IEntityGroup> groups = buildParentGroupsSet();
+            ParentGroupsCacheGuard.runIfUnchanged(
+                    getKey(), () -> parentGroupsCache.put(cacheKey, groups, failures), changes);
+            return groups;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Set<IEntityGroup> groupsIn(Cache.ValueWrapper cached) {
+        return (Set<IEntityGroup>) cached.get();
+    }
+
+    /** The key in the member's own group service, which is what a group store is asked for. */
+    static String localKey(IGroupMember member) {
+        return member.isGroup() ? ((IEntityGroup) member).getLocalKey() : member.getKey();
+    }
+
+    private Set<IEntityGroup> buildParentGroupsSet() throws GroupsException {
         logger.debug(
                 "Constructing containingGroups for member='{}'", getUnderlyingEntityIdentifier());
 
@@ -144,10 +168,45 @@ public abstract class GroupMemberImpl implements IGroupMember {
     /**
      * Answers if this <code>IGroupMember</code> is, recursively, a member of <code>IGroupMember
      * </code> gm.
+     *
+     * <p>Asks from the member upwards. A member has a few dozen containing groups, but a group near
+     * the top can have thousands of groups below it, more than the caches hold. When a source can't
+     * give the groups above a member, the portal looks down from the group as before.
      */
     @Override
     public boolean isDeepMemberOf(IEntityGroup group) throws GroupsException {
-        return isMemberOf(group) ? true : group.deepContains(this);
+        if (isMemberOf(group)) {
+            return true;
+        }
+        try {
+            for (IEntityGroup ancestor : getAncestorGroups()) {
+                if (ancestor.getKey().equals(group.getKey())) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (RuntimeException e) {
+            // Not only GroupsException, because the sources throw others too
+            warnThatLookingUpFailed(group, e);
+        }
+        return group.deepContains(this);
+    }
+
+    /** At most once in five minutes, because every page can ask. */
+    private void warnThatLookingUpFailed(IEntityGroup group, RuntimeException e) {
+        final long now = System.nanoTime();
+        final Long last = LAST_WARNING.get();
+        if ((last == null || now - last > WARNING_PAUSE_NANOS)
+                && LAST_WARNING.compareAndSet(last, now)) {
+            logger.warn(
+                    "A source can't give the groups above '{}', so the portal looks down from the"
+                            + " group '{}' as before. This is logged once in five minutes, also if it"
+                            + " happens for others: {}",
+                    getKey(),
+                    group.getKey(),
+                    e.getClass().getName());
+        }
+        logger.debug("A source can't give the groups above '{}'", getKey(), e);
     }
 
     /**

@@ -32,6 +32,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.commons.lang3.Validate;
+import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributeDaoFilter;
@@ -281,6 +282,7 @@ public class CachingPersonAttributeDao extends AbstractDefaultAttributePersonAtt
                         key -> {
                             // First, so that a reader with the old answer doesn't store it
                             this.readings.remove(key);
+                            ReadAhead.changed();
                             this.userInfoCache.evict(key);
                         });
     }

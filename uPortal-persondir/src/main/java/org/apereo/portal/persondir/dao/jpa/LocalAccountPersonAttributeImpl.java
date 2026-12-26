@@ -22,6 +22,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.OrderColumn;
@@ -38,7 +39,10 @@ import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 
 @Entity
-@Table(name = "UP_PERSON_ATTR")
+@Table(
+        name = "UP_PERSON_ATTR",
+        // The join column of LocalAccountPersonImpl.attributes, read at each sign-in
+        indexes = @Index(name = "IDX_UP_PERSON_ATTR__USER_DIR", columnList = "USER_DIR_ID"))
 @SequenceGenerator(
         name = "UP_PERSON_ATTR_GEN",
         sequenceName = "UP_PERSON_ATTR_SEQ",

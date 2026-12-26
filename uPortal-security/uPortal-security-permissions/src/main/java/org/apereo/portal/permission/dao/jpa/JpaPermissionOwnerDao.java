@@ -130,7 +130,9 @@ public class JpaPermissionOwnerDao extends BasePortalJpaDao implements IPermissi
         return findActivity(permissionOwner, activityFname);
     }
 
-    @PortalTransactionalReadOnly
+    // No transaction: each permission check calls this, and a commit visits every entity that the
+    // request has loaded
+    @OpenEntityManager(unitName = BasePortalJpaDao.PERSISTENCE_UNIT_NAME)
     @Override
     public IPermissionActivity getPermissionActivity(String ownerFname, String activityFname) {
         final IPermissionOwner permissionOwner = this.getPermissionOwner(ownerFname);

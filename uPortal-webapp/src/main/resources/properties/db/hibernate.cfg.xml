@@ -26,7 +26,7 @@
         <property name="hibernate.generate_statistics">true</property>
 
         <property name="hibernate.max_fetch_depth">3</property>
-        <property name="hibernate.default_batch_fetch_size">4</property>
+        <property name="hibernate.default_batch_fetch_size">16</property>
         <property name="hibernate.jdbc.batch_size">25</property>
         <property name="hibernate.id.new_generator_mappings">true</property>
         <!-- On Oracle, Hibernate 6 would create a temporary table for each entity when the portal starts.

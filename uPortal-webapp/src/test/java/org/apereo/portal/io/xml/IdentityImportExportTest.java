@@ -14,15 +14,27 @@
  */
 package org.apereo.portal.io.xml;
 
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.google.common.base.Function;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.apereo.portal.ICounterStore;
 import org.apereo.portal.io.xml.permission.ExternalPermissionOwner;
 import org.apereo.portal.io.xml.ssd.ExternalStylesheetDescriptor;
+import org.apereo.portal.io.xml.user.Attribute;
 import org.apereo.portal.io.xml.user.UserType;
+import org.apereo.portal.persondir.ILocalAccountDao;
+import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.apereo.portal.test.BasePortalJpaDaoTest;
 import org.apereo.portal.test.TimeZoneTestUtils;
 import org.apereo.portal.utils.Tuple;
@@ -83,6 +95,7 @@ public class IdentityImportExportTest extends BasePortalJpaDaoTest {
     @jakarta.annotation.Resource(name = "fragmentDefinitionExporter")
     private IDataExporter<Tuple<String, org.dom4j.Element>> fragmentDefinitionExporter;
 
+    @Autowired private ILocalAccountDao localAccountDao;
     @Autowired private ICounterStore counterStore;
     private int counter = 0;
 
@@ -195,6 +208,112 @@ public class IdentityImportExportTest extends BasePortalJpaDaoTest {
                     public String apply(UserType input) {
                         return input.getUsername();
                     }
+                });
+    }
+
+    /** An attribute that the file doesn't have goes, whoever set it. */
+    @Test
+    public void theFileOfAnExistingUserReplacesTheAttributes() {
+        importUser(
+                attribute("givenName", "Several"),
+                attribute("mail", "a@example.org", "b@example.org"),
+                attribute("department", "Physics", "Math"));
+        // As on the user's own account page
+        this.executeInTransaction(
+                () -> {
+                    final ILocalAccountPerson account = localAccountDao.getPerson("several");
+                    account.setAttribute("telephoneNumber", "1", "2", "3");
+                    return localAccountDao.updateAccount(account);
+                });
+
+        importUser(
+                attribute("title", "Dr"),
+                attribute("mail", "c@example.org", "d@example.org", "e@example.org"),
+                attribute("givenName", "Several"));
+
+        final Map<String, List<String>> expected = new HashMap<>();
+        expected.put("title", Arrays.asList("Dr"));
+        expected.put("mail", Arrays.asList("c@example.org", "d@example.org", "e@example.org"));
+        expected.put("givenName", Arrays.asList("Several"));
+        assertEquals(expected, exportedAttributes());
+
+        importUser();
+        assertEquals(new HashMap<>(), exportedAttributes());
+    }
+
+    /** The names of attributes are compared with their case. */
+    @Test
+    public void anAttributeWhoseNameHasAnotherCaseIsReplacedToo() {
+        importUser(attribute("telephoneNumber", "1"));
+
+        importUser(attribute("telephonenumber", "2"));
+
+        assertEquals(
+                Collections.singletonMap("telephonenumber", Arrays.asList("2")),
+                exportedAttributes());
+    }
+
+    @Test
+    public void aFileWithoutPasswordAndAttributesRemovesTheAccount() {
+        importUser(attribute("givenName", "Several"));
+        assertNotNull(this.execute(() -> localAccountDao.getPerson("several")));
+
+        importUserWithPassword(null);
+
+        assertNull(this.execute(() -> localAccountDao.getPerson("several")));
+    }
+
+    @Test
+    public void theImportOfAnExportRemovesADateThatTheExportDoesNotHave() {
+        importUser(attribute("givenName", "Several"));
+        final UserType exported = this.execute(() -> userExporter.exportData("several"));
+        this.executeInTransaction(
+                () -> {
+                    final ILocalAccountPerson account = localAccountDao.getPerson("several");
+                    account.setLastPasswordChange(new Date());
+                    return localAccountDao.updateAccount(account);
+                });
+
+        this.executeInTransaction(
+                () -> {
+                    userImporter.importData(exported);
+                    return null;
+                });
+
+        assertNull(this.execute(() -> userExporter.exportData("several").getLastPasswordChange()));
+    }
+
+    private void importUser(Attribute... attributes) {
+        importUserWithPassword("(MD5)hash", attributes);
+    }
+
+    private void importUserWithPassword(String password, Attribute... attributes) {
+        final UserType user = new UserType();
+        user.setUsername("several");
+        user.setPassword(password);
+        user.getAttributes().addAll(Arrays.asList(attributes));
+        this.executeInTransaction(
+                () -> {
+                    userImporter.importData(user);
+                    return null;
+                });
+    }
+
+    private static Attribute attribute(String name, String... values) {
+        final Attribute attribute = new Attribute();
+        attribute.setName(name);
+        attribute.getValues().addAll(Arrays.asList(values));
+        return attribute;
+    }
+
+    private Map<String, List<String>> exportedAttributes() {
+        return this.execute(
+                () -> {
+                    final Map<String, List<String>> attributes = new HashMap<>();
+                    for (Attribute attribute : userExporter.exportData("several").getAttributes()) {
+                        attributes.put(attribute.getName(), attribute.getValues());
+                    }
+                    return attributes;
                 });
     }
 

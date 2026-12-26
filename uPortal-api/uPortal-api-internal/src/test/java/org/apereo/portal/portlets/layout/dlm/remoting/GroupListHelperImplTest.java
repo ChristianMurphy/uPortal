@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
 import javax.naming.Name;
 import org.apereo.portal.EntityIdentifier;
@@ -12,16 +13,23 @@ import org.apereo.portal.IBasicEntity;
 import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.groups.GroupsException;
 import org.apereo.portal.groups.IEntityGroup;
+import org.apereo.portal.groups.IEntityNameFinder;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.groups.IIndividualGroupService;
 import org.apereo.portal.layout.dlm.remoting.GroupListHelperImpl;
 import org.apereo.portal.layout.dlm.remoting.JsonEntityBean;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlets.groupselector.EntityEnum;
+import org.apereo.portal.security.IPerson;
+import org.apereo.portal.services.AuthorizationServiceFacade;
+import org.apereo.portal.services.EntityNameFinderService;
+import org.apereo.portal.services.GroupService;
+import org.apereo.portal.utils.ReadAhead;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
 
@@ -36,6 +44,45 @@ public class GroupListHelperImplTest {
         entityGroup = Mockito.mock(IEntityGroup.class);
         groupMember = Mockito.mock(IGroupMember.class);
         MockitoAnnotations.initMocks(this);
+    }
+
+    /** The sources of people can then read them together. */
+    @Test
+    public void saysWhichMembersItIsGoingToAskFor() throws Exception {
+        final IGroupMember ann = Mockito.mock(IGroupMember.class);
+        final IGroupMember bob = Mockito.mock(IGroupMember.class);
+        Mockito.when(ann.getKey()).thenReturn("ann");
+        Mockito.when(bob.getKey()).thenReturn("bob");
+        Mockito.doReturn(IPerson.class).when(ann).getLeafType();
+        Mockito.doReturn(IPerson.class).when(bob).getLeafType();
+        final IEntityGroup group = Mockito.mock(IEntityGroup.class);
+        Mockito.when(group.getChildren()).thenReturn(Set.of(ann, bob));
+        final List<Boolean> covered = new ArrayList<>();
+        final IEntityNameFinder names = Mockito.mock(IEntityNameFinder.class);
+        Mockito.when(names.getName(Mockito.any()))
+                .thenAnswer(
+                        call -> {
+                            covered.add(ReadAhead.covers("ann") && ReadAhead.covers("bob"));
+                            return "Name";
+                        });
+        final EntityNameFinderService finders = Mockito.mock(EntityNameFinderService.class);
+        Mockito.when(finders.getNameFinder(IPerson.class)).thenReturn(names);
+        try (MockedStatic<GroupService> groups = Mockito.mockStatic(GroupService.class);
+                MockedStatic<EntityNameFinderService> service =
+                        Mockito.mockStatic(EntityNameFinderService.class);
+                MockedStatic<AuthorizationServiceFacade> authorization =
+                        Mockito.mockStatic(AuthorizationServiceFacade.class)) {
+            groups.when(() -> GroupService.findGroup("local.1")).thenReturn(group);
+            service.when(EntityNameFinderService::instance).thenReturn(finders);
+            authorization
+                    .when(AuthorizationServiceFacade::instance)
+                    .thenReturn(
+                            Mockito.mock(
+                                    AuthorizationServiceFacade.class, Mockito.RETURNS_DEEP_STUBS));
+
+            new GroupListHelperImpl().getEntity("group", "local.1", true);
+        }
+        assertEquals(List.of(true, true), covered);
     }
 
     @Test
