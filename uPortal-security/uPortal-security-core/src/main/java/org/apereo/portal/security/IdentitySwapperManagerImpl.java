@@ -32,6 +32,8 @@ public class IdentitySwapperManagerImpl implements IdentitySwapperManager {
             IdentitySwapperManagerImpl.class.getName() + ".SWAP_TARGET_PROFILE";
     private static final String SWAP_ORIGINAL_UID =
             IdentitySwapperManagerImpl.class.getName() + ".SWAP_ORIGINAL_UID";
+    private static final String SWAP_ORIGINAL_USER_ID =
+            IdentitySwapperManagerImpl.class.getName() + ".SWAP_ORIGINAL_USER_ID";
     private static final String SWAP_ORIGINAL_AUTH =
             IdentitySwapperManagerImpl.class.getName() + ".SWAP_ORIGINAL_AUTH";
 
@@ -134,6 +136,16 @@ public class IdentitySwapperManagerImpl implements IdentitySwapperManager {
     @Override
     public String getOriginalUsername(HttpSession session) {
         return (String) session.getAttribute(SWAP_ORIGINAL_UID);
+    }
+
+    @Override
+    public void setOriginalUserId(HttpSession session, int userId) {
+        session.setAttribute(SWAP_ORIGINAL_USER_ID, userId);
+    }
+
+    @Override
+    public Integer getOriginalUserId(HttpSession session) {
+        return (Integer) session.getAttribute(SWAP_ORIGINAL_USER_ID);
     }
 
     @Override

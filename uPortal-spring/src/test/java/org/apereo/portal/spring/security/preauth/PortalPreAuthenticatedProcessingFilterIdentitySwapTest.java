@@ -56,11 +56,13 @@ public class PortalPreAuthenticatedProcessingFilterIdentitySwapTest
         this.filter.setClearSecurityContextPriorToPortalAuthentication(true);
         this.requestIsForIdentitySwapLogin();
         this.requestedSessionIdIsValid();
+        when(this.person.getID()).thenReturn(7);
         // when
         this.filter.doFilter(this.request, this.response, this.filterChain);
         // then
         verify(this.identitySwapperManager)
                 .setOriginalUser(this.session, this.username, this.targetUsername, this.auth);
+        verify(this.identitySwapperManager).setOriginalUserId(this.session, 7);
     }
 
     @Test

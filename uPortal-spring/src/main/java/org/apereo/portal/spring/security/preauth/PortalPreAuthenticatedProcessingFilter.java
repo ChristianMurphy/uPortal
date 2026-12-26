@@ -416,17 +416,19 @@ public class PortalPreAuthenticatedProcessingFilter
     class IdentitySwapHelper {
         private String originalUsername;
         private String personName;
+        private int personId;
         private String targetProfile;
         private String targetUsername;
         private org.springframework.security.core.Authentication originalAuthenticationForSwap;
         private org.springframework.security.core.Authentication originalAuthenticationForUnswap;
 
-        IdentitySwapHelper(final HttpSession s, final String personName) {
+        IdentitySwapHelper(final HttpSession s, final IPerson person) {
             // must pull out session data during creation because session may later be invalidated
             this.originalAuthenticationForUnswap =
                     identitySwapperManager.getOriginalAuthentication(s);
             this.originalUsername = identitySwapperManager.getOriginalUsername(s);
-            this.personName = personName;
+            this.personName = person.getName();
+            this.personId = person.getID();
             this.targetUsername = identitySwapperManager.getTargetUsername(s);
             this.targetProfile = identitySwapperManager.getTargetProfile(s);
         }
@@ -472,6 +474,10 @@ public class PortalPreAuthenticatedProcessingFilter
             return null;
         }
 
+        public int getSwapFromUserId() {
+            return personId;
+        }
+
         public String getTargetProfile() {
             return targetProfile;
         }
@@ -490,7 +496,7 @@ public class PortalPreAuthenticatedProcessingFilter
             HttpSession s = request.getSession(false);
             if (s != null) {
                 final IPerson person = personManager.getPerson(request);
-                identitySwapHelper = new IdentitySwapHelper(s, person.getName());
+                identitySwapHelper = new IdentitySwapHelper(s, person);
                 if (identitySwapHelper.isSwapRequest()) {
                     identitySwapHelper.setOriginalAuthenticationForSwap(originalAuth);
                 }
@@ -522,6 +528,8 @@ public class PortalPreAuthenticatedProcessingFilter
                     identitySwapHelper.getSwapFromUid(),
                     identitySwapHelper.getSwapToUid(),
                     identitySwapHelper.getOriginalAuthenticationForSwap());
+            identitySwapperManager.setOriginalUserId(
+                    session, identitySwapHelper.getSwapFromUserId());
         } else {
             msgFormat = "Reverting swapped identity from '%s' to '%s'";
             if (identitySwapHelper.getOriginalAuthenticationForUnswap() != null) {

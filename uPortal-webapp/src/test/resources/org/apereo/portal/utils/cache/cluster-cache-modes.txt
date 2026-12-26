@@ -189,6 +189,7 @@ org.apereo.portal.skinManager.failureCache local
 org.apereo.portal.tenants.JpaTenant remove replace
 org.apereo.portal.tenants.JpaTenant.Query local
 org.apereo.portal.tenants.JpaTenant.attributes remove replace
+org.apereo.portal.url.RemovedUserSessionFilter.removedUserIds remove copy-replaced copy-new
 org.apereo.portal.utils.ResourceLoader.RESOURCE_URL_CACHE local
 org.apereo.portal.utils.ResourceLoader.RESOURCE_URL_NOT_FOUND_CACHE local
 org.apereo.portal.utils.cache.resource.CachingResourceLoader local

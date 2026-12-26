@@ -37,6 +37,7 @@
     <bean id="replacedSessionFilter" class="org.apereo.portal.url.ReplacedSessionFilter">
         <constructor-arg ref="replacedSessionIds" />
     </bean>
+    <bean id="removedUserSessionFilter" class="org.apereo.portal.url.RemovedUserSessionFilter" />
     <bean id="requireValidSessionFilter" class="org.apereo.portal.url.RequireValidSessionFilter" />
     <bean id="maxInactiveFilter" class="org.apereo.portal.url.MaxInactiveFilter" />
     <bean id="personalizationFilter" class="org.apereo.portal.utils.web.PersonalizationFilter" />

@@ -111,6 +111,15 @@ public interface IdentitySwapperManager {
      */
     String getOriginalUsername(HttpSession session);
 
+    /** Keeps the {@code USER_ID} of the original user for {@link #getOriginalUserId}. */
+    void setOriginalUserId(HttpSession session, int userId);
+
+    /**
+     * @return The {@code USER_ID} of the original user if the current user is an impersonation,
+     *     null if no impersonation is happening
+     */
+    Integer getOriginalUserId(HttpSession session);
+
     /**
      * @return the authentication for the original user
      */
