@@ -110,6 +110,41 @@ public class PortletsSearchStrategyTest {
         }
     }
 
+    @Test
+    public void findsTheWordsOfAQueryThatDoesNotParse() {
+        publish("network", "TCP/IP settings", null);
+        publish("menu", "Campus lunch menu", null);
+        index();
+
+        for (String query : List.of("TCP/IP", "tcp/ip ", "/tcp", "settings (tcp", "NOT) tcp/")) {
+            assertEquals(query, List.of("network"), search(query));
+        }
+        for (String query : List.of("\"campus lunch", "lunch\"", "*lunch", "lun[", "AND lunch")) {
+            assertEquals(query, List.of("menu"), search(query));
+        }
+    }
+
+    @Test
+    public void findsNothingForPunctuationThatDoesNotParse() {
+        publish("menu", "Campus lunch menu", null);
+        index();
+
+        for (String query : List.of("\"", "/", "(", "/ ")) {
+            assertEquals(query, List.of(), search(query));
+        }
+    }
+
+    @Test
+    public void keepsTheQuerySyntax() {
+        publish("menu", "Campus lunch menu", null);
+        publish("hours", "Campus hours", "When lunch is served");
+        index();
+
+        assertEquals(List.of("menu"), search("\"campus lunch\" "));
+        assertEquals(List.of("menu"), search("title:lunch"));
+        assertEquals(List.of("hours"), search("+campus -menu "));
+    }
+
     private void publish(String fname, String title, String description) {
         final IPortletDefinition portlet = mock(IPortletDefinition.class);
         when(portlet.getFName()).thenReturn(fname);

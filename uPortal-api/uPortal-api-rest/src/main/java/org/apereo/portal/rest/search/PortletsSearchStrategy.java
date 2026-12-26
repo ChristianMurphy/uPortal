@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -29,7 +30,9 @@ import org.apache.lucene.document.Document;
 import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexReader;
 import org.apache.lucene.queryparser.classic.MultiFieldQueryParser;
+import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.lucene.search.IndexSearcher;
+import org.apache.lucene.search.MatchNoDocsQuery;
 import org.apache.lucene.search.Query;
 import org.apache.lucene.search.TopDocs;
 import org.apache.lucene.store.Directory;
@@ -105,9 +108,7 @@ public class PortletsSearchStrategy implements ISearchStrategy {
         final Set<IPortletDefinition> favorites = getFavorites(request);
 
         try (IndexReader indexReader = DirectoryReader.open(directory)) {
-            final String queryString = query.endsWith(" ") ? query : query + "*";
-            // A parser keeps the state of the query it reads, so each search needs its own
-            final Query q = new MultiFieldQueryParser(FIELDS, analyzer).parse(queryString);
+            final Query q = parse(query);
             final IndexSearcher searcher = new IndexSearcher(indexReader);
             final TopDocs topDocs = searcher.search(q, 50);
             Arrays.stream(topDocs.scoreDocs)
@@ -159,6 +160,23 @@ public class PortletsSearchStrategy implements ISearchStrategy {
         }
 
         return result;
+    }
+
+    private Query parse(String query) throws ParseException {
+        // The user may still be typing the last word, unless a space follows it
+        final String suffix = query.endsWith(" ") ? "" : "*";
+        // A parser keeps the state of the query it reads, so each search needs its own
+        final MultiFieldQueryParser parser = new MultiFieldQueryParser(FIELDS, analyzer);
+        try {
+            return parser.parse(query + suffix);
+        } catch (ParseException e) {
+            // Not in the query syntax, such as TCP/IP or an open quote. Search for its words. AND,
+            // OR and NOT are operators only in upper case.
+            logger.debug("Searching for the words of query='{}'", query, e);
+            final String words =
+                    query.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ").trim();
+            return words.isEmpty() ? new MatchNoDocsQuery() : parser.parse(words + suffix);
+        }
     }
 
     private Map<String, Object> getPortletAttrs(
