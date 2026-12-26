@@ -40,7 +40,14 @@ public class StoredPasswordHashesTest {
 
     /** What a site or another program may have put into the column. */
     private static final String[] UNKNOWN = {
-        "", "LOCKED", "secret", "{pbkdf2-sha256-10000001}" + "00".repeat(48)
+        "",
+        "LOCKED",
+        "secret",
+        "(MD5)",
+        "(MD5)LOCKE",
+        "(SHA256)LOCKE",
+        "(SHA256)AAAAAAAAAAA=",
+        "{pbkdf2-sha256-10000001}" + "00".repeat(48)
     };
 
     private final IPortalPasswordService service = new PortalPasswordServiceImpl();

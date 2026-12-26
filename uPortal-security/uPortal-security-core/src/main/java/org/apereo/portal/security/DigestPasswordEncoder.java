@@ -49,10 +49,22 @@ class DigestPasswordEncoder implements PasswordEncoder {
         return SHA256_PREFIX + Base64.getEncoder().encodeToString(stored);
     }
 
-    /** Whether the hash has one of the two formats. */
+    /** Whether this has one of the two formats: a prefix, then a salt and a digest in Base64. */
     boolean reads(String encoded) {
-        return encoded != null
-                && (encoded.startsWith(MD5_PREFIX) || encoded.startsWith(SHA256_PREFIX));
+        final String prefix;
+        if (encoded != null && encoded.startsWith(MD5_PREFIX)) {
+            prefix = MD5_PREFIX;
+        } else if (encoded != null && encoded.startsWith(SHA256_PREFIX)) {
+            prefix = SHA256_PREFIX;
+        } else {
+            return false;
+        }
+        try {
+            final String body = encoded.substring(prefix.length());
+            return Base64.getMimeDecoder().decode(body).length > SALT_BYTES;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     @Override
