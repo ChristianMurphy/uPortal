@@ -68,8 +68,8 @@ connection only if the last test is a few seconds old.
 
 The nightly run 51969154004 had three flaky tests, and a font explains one of them, probably two. For
 `portal-administration.spec.ts` the trace shows that the page's load event waited 30 seconds for
-`fonts.gstatic.com`. For `popular-portlets.spec.ts` there is no trace. Every request to the portal was
-answered there, and only the load event was missing. Every page linked the font Oxygen, which no rule
+`fonts.gstatic.com`. For `popular-portlets.spec.ts` there is no trace. There the
+portal answered every request, and the load event was missing. Every page linked the font Oxygen, which no rule
 used, and every page for people who are signed in loaded an icon font for one icon in the quickstart's
 `feedback-navigation`. Both are gone. MOD-I213, a load event that didn't come, may have been the
 same. Nobody checked its old traces.
