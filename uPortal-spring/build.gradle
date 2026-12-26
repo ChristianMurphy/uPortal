@@ -17,6 +17,7 @@ dependencies {
     compileOnly "${servletApiDependency}"
 
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
+    testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"
     testImplementation "${servletApiDependency}"
 
     compileOnly "org.projectlombok:lombok:${lombokVersion}"

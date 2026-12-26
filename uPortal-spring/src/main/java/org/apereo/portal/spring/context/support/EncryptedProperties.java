@@ -14,28 +14,56 @@
  */
 package org.apereo.portal.spring.context.support;
 
+import java.util.List;
 import java.util.Properties;
-import org.apereo.portal.soffit.service.PasswordBasedTextEncryptor;
+import org.apereo.portal.soffit.service.AesTextEncryptor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Properties whose values may be encrypted: {@code ENC(...)} around a text that {@link
- * PasswordBasedTextEncryptor} reads. That is what jasypt's {@code EncryptableProperties} read, so
- * values that a site encrypted with jasypt's command line tools stay as they are. A value is
- * decrypted when something asks for it.
+ * PropertyEncryptor} reads. That includes what jasypt's {@code EncryptableProperties} read, so
+ * values that a site encrypted with jasypt's command line tools can stay. A value is decrypted when
+ * something asks for it.
  */
 class EncryptedProperties extends Properties {
 
     private static final long serialVersionUID = 1L;
 
-    private static final String PREFIX = "ENC(";
-    private static final String SUFFIX = ")";
+    private static final Logger log = LoggerFactory.getLogger(EncryptedProperties.class);
 
-    private final transient PasswordBasedTextEncryptor encryptor;
+    static final String PREFIX = "ENC(";
+    static final String SUFFIX = ")";
+
+    private final transient PropertyEncryptor encryptor;
 
     EncryptedProperties(Properties properties, String key) {
-        encryptor = new PasswordBasedTextEncryptor();
-        encryptor.setPassword(key);
+        encryptor = new PropertyEncryptor(key);
         putAll(properties);
+        final List<String> old =
+                properties.stringPropertyNames().stream()
+                        .filter(name -> hasOldFormat(properties.getProperty(name)))
+                        .sorted()
+                        .toList();
+        if (!old.isEmpty()) {
+            log.warn(
+                    "The values of these properties have the earlier format of jasypt: {}."
+                            + " UPGRADING-6.0 says how to encrypt them again",
+                    old);
+        }
+    }
+
+    private static boolean hasOldFormat(String value) {
+        final String encrypted = encryptedText(value);
+        return encrypted != null && !AesTextEncryptor.isEncryptedText(encrypted);
+    }
+
+    /** What is in ENC(...), or null if the value isn't encrypted */
+    private static String encryptedText(String value) {
+        final String trimmed = value == null ? "" : value.trim();
+        return trimmed.startsWith(PREFIX) && trimmed.endsWith(SUFFIX)
+                ? trimmed.substring(PREFIX.length(), trimmed.length() - SUFFIX.length())
+                : null;
     }
 
     @Override
@@ -50,13 +78,12 @@ class EncryptedProperties extends Properties {
     }
 
     private String decrypt(Object name, String value) {
-        final String trimmed = value == null ? "" : value.trim();
-        if (!trimmed.startsWith(PREFIX) || !trimmed.endsWith(SUFFIX)) {
+        final String encrypted = encryptedText(value);
+        if (encrypted == null) {
             return value;
         }
         try {
-            return encryptor.decrypt(
-                    trimmed.substring(PREFIX.length(), trimmed.length() - SUFFIX.length()));
+            return encryptor.decrypt(encrypted);
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(
                     "The value of the property "
@@ -64,8 +91,8 @@ class EncryptedProperties extends Properties {
                             + " can't be decrypted with the key in "
                             + PortalPropertySourcesPlaceholderConfigurer
                                     .JAYSYPT_ENCRYPTION_KEY_VARIABLE
-                            + ". It must be made with jasypt's default algorithm and"
-                            + " stringOutputType, and without an ivGenerator",
+                            + ". If it was made with jasypt, it must have jasypt's default algorithm"
+                            + " and stringOutputType, and no ivGenerator",
                     e);
         }
     }
