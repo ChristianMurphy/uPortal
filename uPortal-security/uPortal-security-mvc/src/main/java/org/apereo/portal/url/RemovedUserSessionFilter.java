@@ -24,6 +24,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apereo.portal.UserRemovedEvent;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.IdentitySwapperManager;
 import org.apereo.portal.utils.cache.CacheLookup;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
@@ -36,8 +37,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * portal can't render a page for such a session, because the layout has no user. The request goes
  * on without a session, as a guest's.
  *
- * <p>The cache holds the ids of the removed users and copies them to the other servers. A person
- * who comes back under the same name gets a new id, so their new session stays.
+ * <p>The cache holds the ids and the names of the removed users with the time of the removal, and
+ * copies them to the other servers that run then. A person who comes back under the same name gets
+ * a new id, so their new session stays.
  */
 @Slf4j
 public class RemovedUserSessionFilter extends OncePerRequestFilter {
@@ -46,6 +48,12 @@ public class RemovedUserSessionFilter extends OncePerRequestFilter {
             "org.apereo.portal.url.RemovedUserSessionFilter.removedUserIds";
 
     private Cache removedUserIds;
+    private IdentitySwapperManager identitySwapperManager;
+
+    @Autowired
+    public void setIdentitySwapperManager(IdentitySwapperManager identitySwapperManager) {
+        this.identitySwapperManager = identitySwapperManager;
+    }
 
     @Autowired
     public void setCacheManager(CacheManager cacheManager) {
@@ -56,7 +64,9 @@ public class RemovedUserSessionFilter extends OncePerRequestFilter {
     public void onUserRemoved(UserRemovedEvent event) {
         final Integer userId = event.getUserId();
         if (userId != null) {
-            removedUserIds.put(userId, Boolean.TRUE);
+            final long now = System.currentTimeMillis();
+            removedUserIds.put(userId, now);
+            removedUserIds.put(event.getUserName(), now);
         }
     }
 
@@ -65,12 +75,29 @@ public class RemovedUserSessionFilter extends OncePerRequestFilter {
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         final HttpSession session = request.getSession(false);
-        if (session != null
-                && session.getAttribute(IPersonManager.PERSON_SESSION_KEY) instanceof IPerson person
-                && removedUserIds.get(person.getID()) != null) {
-            log.info("Ended a session of {}, who was removed", person.getUserName());
-            session.invalidate();
+        if (session != null) {
+            try {
+                if (isOfRemovedUser(session)) {
+                    log.info("Ended the session of a user who was removed");
+                    session.invalidate();
+                }
+            } catch (IllegalStateException e) {
+                log.debug("Another request has ended the session", e);
+            }
         }
         chain.doFilter(request, response);
+    }
+
+    private boolean isOfRemovedUser(HttpSession session) {
+        if (session.getAttribute(IPersonManager.PERSON_SESSION_KEY) instanceof IPerson person
+                && removedUserIds.get(person.getID()) != null) {
+            return true;
+        }
+        // Someone who acts as another user. The session has only their name, which a new user can
+        // have too. The session of the new one starts after the removal.
+        final String originalName = identitySwapperManager.getOriginalUsername(session);
+        final Long removed =
+                originalName == null ? null : removedUserIds.get(originalName, Long.class);
+        return removed != null && session.getCreationTime() <= removed;
     }
 }

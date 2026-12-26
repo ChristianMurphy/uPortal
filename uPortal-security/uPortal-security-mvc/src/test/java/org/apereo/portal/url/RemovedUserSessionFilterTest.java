@@ -17,11 +17,15 @@ package org.apereo.portal.url;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.apereo.portal.UserRemovedEvent;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.IdentitySwapperManager;
 import org.apereo.portal.security.provider.PersonImpl;
 import org.junit.Before;
 import org.junit.Test;
@@ -35,8 +39,11 @@ public class RemovedUserSessionFilterTest {
 
     private final RemovedUserSessionFilter filter = new RemovedUserSessionFilter();
 
+    private final IdentitySwapperManager swapper = mock(IdentitySwapperManager.class);
+
     @Before
     public void setUp() {
+        filter.setIdentitySwapperManager(swapper);
         filter.setCacheManager(new ConcurrentMapCacheManager());
         filter.onUserRemoved(new UserRemovedEvent(this, "leaver", 7, List.of()));
     }
@@ -72,6 +79,42 @@ public class RemovedUserSessionFilterTest {
         final MockHttpSession session = sessionOf(8);
         send(session);
         assertEquals(false, session.isInvalid());
+    }
+
+    @Test
+    public void endsASessionInWhichTheRemovedUserActsAsSomeoneElse() throws Exception {
+        final MockHttpSession session = sessionOf(8);
+        when(swapper.getOriginalUsername(session)).thenReturn("leaver");
+        filter.onUserRemoved(new UserRemovedEvent(this, "leaver", 7, List.of()));
+
+        send(session);
+
+        assertTrue(session.isInvalid());
+    }
+
+    @Test
+    public void keepsTheLaterSessionOfANewUserWhoActsAsSomeoneElse() throws Exception {
+        Thread.sleep(5); // The session has to start after the removal
+        final MockHttpSession session = sessionOf(8);
+        when(swapper.getOriginalUsername(session)).thenReturn("leaver");
+
+        send(session);
+
+        assertEquals(false, session.isInvalid());
+    }
+
+    /** Of two parallel requests, the second finds a session that the first has ended. */
+    @Test
+    public void goesOnWhenAnotherRequestHasEndedTheSession() throws Exception {
+        final MockHttpSession session = sessionOf(7);
+        session.invalidate();
+        final HttpServletRequest request = mock(HttpServletRequest.class);
+        when(request.getSession(false)).thenReturn(session);
+        final MockFilterChain chain = new MockFilterChain();
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+        assertNotNull(chain.getRequest());
     }
 
     @Test

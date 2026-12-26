@@ -131,10 +131,10 @@ final class PortalCacheKeys {
                 "org.apereo.portal.groups.EntityGroupImpl.children.incomplete",
                 Arrays.asList(group(false), group(true)));
 
-        // The USER_ID
+        // The USER_ID and the USER_NAME
         keys.put(
                 "org.apereo.portal.url.RemovedUserSessionFilter.removedUserIds",
-                Arrays.asList(112));
+                Arrays.asList(112, "student"));
 
         // Hibernate's keys here are table names
         keys.put("default-update-timestamps-region", Arrays.asList("UP_USER"));
