@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.Document;
@@ -29,8 +30,13 @@ import org.apache.lucene.document.TextField;
 import org.apache.lucene.index.IndexWriter;
 import org.apache.lucene.index.IndexWriterConfig;
 import org.apache.lucene.index.Term;
+import org.apache.lucene.search.BooleanClause;
+import org.apache.lucene.search.BooleanQuery;
+import org.apache.lucene.search.MatchAllDocsQuery;
+import org.apache.lucene.search.TermInSetQuery;
 import org.apache.lucene.store.Directory;
 import org.apache.lucene.store.FSDirectory;
+import org.apache.lucene.util.BytesRef;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletDefinitionParameter;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
@@ -79,6 +85,7 @@ public class PortalSearchIndexer {
         try (IndexWriter indexWriter = new IndexWriter(directory, indexWriterConfig)) {
             final List<IPortletDefinition> portlets = portletRegistry.getAllPortletDefinitions();
             portlets.forEach(portlet -> indexPortlet(portlet, indexWriter));
+            removeOtherPortlets(portlets, indexWriter);
         } catch (Exception e) {
             logger.error("Unable to update index", e);
         }
@@ -92,10 +99,29 @@ public class PortalSearchIndexer {
         return directory instanceof FSDirectory;
     }
 
+    /** Unique identifier, hashed to eliminate special character concerns, such as hyphens */
+    private static String hashFname(IPortletDefinition portlet) {
+        return Hashing.sha256().hashString(portlet.getFName(), StandardCharsets.UTF_8).toString();
+    }
+
+    /** Removes the portlets that were deleted since they were indexed. */
+    private void removeOtherPortlets(List<IPortletDefinition> portlets, IndexWriter indexWriter)
+            throws IOException {
+        final List<BytesRef> ids =
+                portlets.stream()
+                        .map(portlet -> new BytesRef(hashFname(portlet)))
+                        .collect(Collectors.toList());
+        indexWriter.deleteDocuments(
+                new BooleanQuery.Builder()
+                        .add(new MatchAllDocsQuery(), BooleanClause.Occur.MUST)
+                        .add(
+                                new TermInSetQuery(LUCENE_DOC_ID_FIELD, ids),
+                                BooleanClause.Occur.MUST_NOT)
+                        .build());
+    }
+
     private void indexPortlet(IPortletDefinition portlet, IndexWriter indexWriter) {
-        // Unique identifier, hashed to eliminate special character concerns, such as hyphens
-        final String fnameHash =
-                Hashing.sha256().hashString(portlet.getFName(), StandardCharsets.UTF_8).toString();
+        final String fnameHash = hashFname(portlet);
         try {
             final Document doc = new Document();
             doc.add(new TextField(LUCENE_DOC_ID_FIELD, fnameHash, Field.Store.YES));
