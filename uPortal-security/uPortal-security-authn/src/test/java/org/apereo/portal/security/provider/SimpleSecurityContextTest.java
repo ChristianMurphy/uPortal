@@ -153,19 +153,18 @@ public class SimpleSecurityContextTest {
         assertTrue(signIn("admin", "admin"));
     }
 
-    /** Making a hash and checking one take the same time, and each sign-in does one of the two. */
+    /** The password service takes the same time for each wrong password, if it is asked. */
     @Test
-    public void everySignInDoesTheSameWork() throws Exception {
+    public void everySignInAsksThePasswordServiceOnce() throws Exception {
         account("admin", OLD_HASH);
         account("disabled", null);
 
         assertFalse(signIn("admin", "wrong"));
-        verify(passwordService, times(1)).encryptPassword("wrong");
+        verify(passwordService, times(1)).validatePassword("wrong", OLD_HASH);
         assertFalse(signIn("disabled", "wrong"));
-        verify(passwordService, times(2)).encryptPassword("wrong");
+        verify(passwordService, times(1)).validatePassword("wrong", null);
         assertFalse(signIn("nobody", "wrong"));
-        verify(passwordService, times(3)).encryptPassword("wrong");
-        assertFalse(signIn("zoe", "wrong"));
-        verify(passwordService, times(3)).encryptPassword("wrong");
+        verify(passwordService, times(2)).validatePassword("wrong", null);
+        verify(passwordService, never()).encryptPassword(anyString());
     }
 }

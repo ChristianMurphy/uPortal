@@ -22,7 +22,10 @@ import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -30,9 +33,15 @@ import org.junit.Test;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Reads the password hashes that uPortal 5 stored, made with jasypt 1.9.3. */
 public class StoredPasswordHashesTest {
+
+    /** What a site or another program may have put into the column. */
+    private static final String[] UNKNOWN = {
+        "", "LOCKED", "secret", "{pbkdf2-sha256-10000001}" + "00".repeat(48)
+    };
 
     private final IPortalPasswordService service = new PortalPasswordServiceImpl();
     private final Properties made = load();
@@ -90,9 +99,15 @@ public class StoredPasswordHashesTest {
         assertFalse(service.validatePassword("secret", null));
     }
 
-    @Test(expected = IllegalArgumentException.class)
+    @Test
     public void anUnknownFormatIsRefused() {
-        service.validatePassword("secret", "secret");
+        for (final String unknown : UNKNOWN) {
+            assertFalse(unknown, service.validatePassword("secret", unknown));
+            assertFalse(
+                    unknown,
+                    new PortalPasswordServiceImpl("sha256", 600_000)
+                            .validatePassword("secret", unknown));
+        }
     }
 
     @Test
@@ -121,7 +136,7 @@ public class StoredPasswordHashesTest {
                         service.encryptPassword(made.getProperty("accented.password"))));
     }
 
-    /** The count is in the name, so that these hashes can be read when it is raised. */
+    /** The count is in the name, so that these hashes can be read when the setting is raised. */
     @Test
     public void aStoredNewHashIsRead() {
         assertTrue(
@@ -132,7 +147,8 @@ public class StoredPasswordHashesTest {
 
     @Test
     public void theHashOfUPortal5CanBeKept() {
-        final IPortalPasswordService likeUPortal5 = new PortalPasswordServiceImpl("sha256");
+        final IPortalPasswordService likeUPortal5 =
+                new PortalPasswordServiceImpl("sha256", 600_000);
 
         final String hash = likeUPortal5.encryptPassword("Zoe\u0308");
         assertTrue(hash.startsWith("(SHA256)"));
@@ -147,20 +163,13 @@ public class StoredPasswordHashesTest {
                 likeUPortal5.validatePassword("secret", service.encryptPassword("secret")));
     }
 
-    /** Starts a context with the setting, or without it, and returns a new hash. */
-    private static String hashInAContext(String setting) {
+    /** Starts a context with the settings and returns a new hash. */
+    private static String hashInAContext(Map<String, Object> settings) {
         try (AnnotationConfigApplicationContext context =
                 new AnnotationConfigApplicationContext()) {
-            if (setting != null) {
-                context.getEnvironment()
-                        .getPropertySources()
-                        .addFirst(
-                                new MapPropertySource(
-                                        "portal.properties",
-                                        Collections.singletonMap(
-                                                "org.apereo.portal.security.passwordHash",
-                                                setting)));
-            }
+            context.getEnvironment()
+                    .getPropertySources()
+                    .addFirst(new MapPropertySource("portal.properties", settings));
             context.register(PortalPasswordServiceImpl.class);
             context.refresh();
             return context.getBean("portalPasswordService", IPortalPasswordService.class)
@@ -168,9 +177,13 @@ public class StoredPasswordHashesTest {
         }
     }
 
+    private static String hashInAContext(String setting) {
+        return hashInAContext(Map.of("org.apereo.portal.security.passwordHash", setting));
+    }
+
     @Test
     public void theSettingChoosesTheHash() {
-        assertTrue(hashInAContext(null).startsWith("{pbkdf2-sha256-600000}"));
+        assertTrue(hashInAContext(Map.of()).startsWith("{pbkdf2-sha256-600000}"));
         assertTrue(hashInAContext("pbkdf2").startsWith("{pbkdf2-sha256-600000}"));
         assertTrue(hashInAContext("sha256").startsWith("(SHA256)"));
         assertTrue(hashInAContext(" SHA256 ").startsWith("(SHA256)"));
@@ -191,5 +204,98 @@ public class StoredPasswordHashesTest {
         assertTrue(service.isUpgradeNeeded(made.getProperty("ascii.sha256")));
         assertFalse(service.isUpgradeNeeded(service.encryptPassword("secret")));
         assertFalse(service.isUpgradeNeeded(null));
+    }
+
+    @Test
+    public void theNumberOfIterationsIsASetting() {
+        final String name = "org.apereo.portal.security.passwordHash.iterations";
+        assertTrue(hashInAContext(Map.of(name, "700000")).startsWith("{pbkdf2-sha256-700000}"));
+
+        for (final String bad : new String[] {"599999", "10000001"}) {
+            final BeanCreationException e =
+                    assertThrows(
+                            BeanCreationException.class, () -> hashInAContext(Map.of(name, bad)));
+            assertEquals(
+                    name + " must be from 600000 to 10000000, but is " + bad,
+                    e.getMostSpecificCause().getMessage());
+        }
+    }
+
+    @Test
+    public void aRaisedNumberOfIterationsReplacesHashesWithFewer() {
+        final IPortalPasswordService raised = new PortalPasswordServiceImpl("pbkdf2", 700_000);
+        final String fewer = service.encryptPassword("secret");
+        final String more = raised.encryptPassword("secret");
+
+        assertTrue(raised.validatePassword("secret", fewer));
+        assertTrue(raised.isUpgradeNeeded(fewer));
+        assertTrue(service.validatePassword("secret", more));
+        assertFalse("a lower setting keeps the hash", service.isUpgradeNeeded(more));
+    }
+
+    @Test
+    public void aNewHashWithAnotherFormIsRefused() {
+        final String hash = service.encryptPassword("secret");
+        final String digits = hash.substring(hash.indexOf('}') + 1);
+        for (final String other :
+                new String[] {
+                    "{pbkdf2-sha256-10000001}" + digits,
+                    "{pbkdf2-sha256-0}" + digits,
+                    "{pbkdf2-sha512-600000}" + digits,
+                    hash.substring(1),
+                    hash.substring(0, hash.length() - 2),
+                    hash.substring(0, hash.length() - 2) + "zz"
+                }) {
+            assertFalse(other, service.validatePassword("secret", other));
+        }
+    }
+
+    /** Checking a hash takes its iterations, and the rest up to the setting comes on top. */
+    @Test
+    public void aWrongPasswordTakesTheSameTimeWhateverIsStored() {
+        final List<Integer> spent = new ArrayList<>();
+        final IPortalPasswordService raised = recording("pbkdf2", spent);
+
+        assertFalse(raised.validatePassword("wrong", null));
+        assertFalse(raised.validatePassword("wrong", made.getProperty("ascii.md5")));
+        assertFalse(raised.validatePassword("wrong", made.getProperty("ascii.sha256")));
+        assertFalse(raised.validatePassword("wrong", service.encryptPassword("secret")));
+        assertFalse(raised.validatePassword("wrong", raised.encryptPassword("secret")));
+        assertEquals(List.of(700_000, 700_000, 700_000, 100_000), spent);
+
+        spent.clear();
+        for (final String unknown : UNKNOWN) {
+            assertFalse(raised.validatePassword("wrong", unknown));
+        }
+        assertEquals(Collections.nCopies(UNKNOWN.length, 700_000), spent);
+
+        spent.clear();
+        assertTrue(raised.validatePassword("secret", service.encryptPassword("secret")));
+        assertEquals(List.of(), spent);
+    }
+
+    /** One hash of uPortal 5 each time, which has no count of PBKDF2. */
+    @Test
+    public void aWrongPasswordTakesTheSameTimeWithTheHashOfUPortal5() {
+        final List<Integer> spent = new ArrayList<>();
+        final IPortalPasswordService likeUPortal5 = recording("sha256", spent);
+
+        assertFalse(likeUPortal5.validatePassword("wrong", made.getProperty("ascii.sha256")));
+        assertEquals("checking it is the hash", List.of(), spent);
+        assertFalse(likeUPortal5.validatePassword("wrong", null));
+        for (final String unknown : UNKNOWN) {
+            assertFalse(likeUPortal5.validatePassword("wrong", unknown));
+        }
+        assertEquals(Collections.nCopies(UNKNOWN.length + 1, 0), spent);
+    }
+
+    /** A service that notes the iterations of the hashes that it only makes for the time. */
+    private static IPortalPasswordService recording(String format, List<Integer> spent) {
+        return new PortalPasswordServiceImpl(format, 700_000) {
+            @Override
+            void spend(PasswordEncoder encoder, String password) {
+                spent.add(encoder instanceof Pbkdf2HashEncoder pbkdf2 ? pbkdf2.getIterations() : 0);
+            }
+        };
     }
 }

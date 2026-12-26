@@ -2288,7 +2288,12 @@ date of the last password change doesn't change. An account whose owner never si
 old hash.
 
 The new hash is slow to compute on purpose, so a sign-in with a user name and password costs the
-server a fraction of a second of CPU time. A site that signs users in through LDAP pays this too if
+server a fraction of a second of CPU time. 600,000 iterations are what OWASP advises. To use more, set
+`org.apereo.portal.security.passwordHash.iterations`, up to 10,000,000. The time grows with the
+number. A sign-in then also replaces a hash that has fewer. A lower setting is refused at the start,
+and if you go back to a lower one, the hashes with more stay as they are.
+
+A site that signs users in through LDAP pays this too if
 the local context (`SimpleSecurityContextFactory`) also runs, because the portal computes a hash
 even when there is no local account with that name. Turn the local context off in
 `security.properties` if you don't need it.
@@ -2304,10 +2309,9 @@ org.apereo.portal.security.passwordHash=sha256
 ```
 
 Then a sign-in replaces no hash, and new and changed passwords get an `(SHA256)` hash as in uPortal
-5, which that CAS server reads. These hashes are weaker. The portal logs a warning at the start.
-If some users already have a new hash, a wrong password for them is refused about 0.2 s later than
-for the others. The time of the answer then tells an attacker which accounts have a new hash. New
-passwords for those users end this, and so does removing the setting.
+5, which that CAS server reads. The portal logs a warning at the start. If some users already have a
+new hash, checking a password takes about 0.2 s longer for them, until they get a new password or you
+remove the setting.
 Move CAS to a user store of its own, or change the other program to read the new format. Remove the
 setting after that. The new format is the prefix and then, in hexadecimal, a salt of 16 bytes and the 32 bytes
 of PBKDF2 with HMAC-SHA-256. The password is in Unicode normal form C and UTF-8.
@@ -2320,9 +2324,9 @@ query finds them:
 SELECT USER_NAME FROM UP_PERSON_DIR WHERE ENCRPTD_PSWD LIKE '{pbkdf2%'
 ```
 
-uPortal 5 can't read a new hash. Keep the database backup from before the upgrade if you may go
-back, or reset the passwords there. uPortal 5 also refuses these hashes in user files that 6.0
-exports.
+uPortal 5.17 without the patch for these hashes can't check a new hash. Its import takes a user file that
+6.0 exported, but the user can't sign in with that hash. Keep the database backup from before the upgrade
+if you may go back, or reset the passwords there.
 
 **Encrypted property values.** Values in `ENC(...)` that you encrypted with jasypt and the key in
 `UP_JASYPT_KEY` work as before, and so do new ones made with jasypt's command line tool in its

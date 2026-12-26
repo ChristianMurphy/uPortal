@@ -15,22 +15,16 @@
 package org.apereo.portal.security;
 
 import java.text.Normalizer;
-import java.util.HashMap;
-import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
-import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder.SecretKeyFactoryAlgorithm;
 import org.springframework.stereotype.Component;
 
 /**
- * Hashes the passwords of local accounts with Spring Security's {@link DelegatingPasswordEncoder},
- * whose hashes start with the name of their algorithm in braces. The hashes that uPortal 5 stored
- * can still be checked.
+ * Hashes the passwords of local accounts with PBKDF2. The hashes that uPortal 5 stored can still be
+ * checked.
  */
 @Component("portalPasswordService")
 public class PortalPasswordServiceImpl implements IPortalPasswordService {
@@ -38,51 +32,38 @@ public class PortalPasswordServiceImpl implements IPortalPasswordService {
     /** Which hash a password gets: {@code pbkdf2}, or {@code sha256} as in uPortal 5. */
     public static final String PASSWORD_HASH_PROPERTY = "org.apereo.portal.security.passwordHash";
 
+    /** How many iterations of PBKDF2 a new hash gets. */
+    public static final String ITERATIONS_PROPERTY =
+            "org.apereo.portal.security.passwordHash.iterations";
+
     private static final Logger logger = LoggerFactory.getLogger(PortalPasswordServiceImpl.class);
 
-    private static final int ITERATIONS = 600_000;
-    private static final int SALT_BYTES = 16;
-
-    /**
-     * The name in front of a new hash. It has everything that is needed to check the hash. To raise
-     * the number of iterations, encode under a new name and keep this one for the stored hashes.
-     *
-     * <p>PBKDF2 takes a password of any length, where bcrypt stops at 72 bytes.
-     */
-    private static final String PBKDF2 = "pbkdf2-sha256-" + ITERATIONS;
-
-    private final PasswordEncoder uPortal5Encoder = new DigestPasswordEncoder();
-    private final DelegatingPasswordEncoder encoder;
+    private final DigestPasswordEncoder uPortal5Encoder = new DigestPasswordEncoder();
+    private final Pbkdf2HashEncoder encoder;
     private final Format format;
 
-    /** Makes new hashes with PBKDF2. */
+    /** Makes new hashes with PBKDF2 and the default number of iterations. */
     public PortalPasswordServiceImpl() {
-        this(Format.PBKDF2.name());
+        this(Format.PBKDF2.name(), Pbkdf2HashEncoder.DEFAULT_ITERATIONS);
     }
 
     /**
      * With {@code sha256}, new and changed passwords get the hash of uPortal 5, and a sign-in
      * replaces no hash. Another program that reads the hashes from the database may need this.
+     *
+     * @param iterations for new hashes. A sign-in replaces a hash that has fewer
      */
     @Autowired
     public PortalPasswordServiceImpl(
-            @Value("${" + PASSWORD_HASH_PROPERTY + ":pbkdf2}") String format) {
+            @Value("${" + PASSWORD_HASH_PROPERTY + ":pbkdf2}") String format,
+            @Value("${" + ITERATIONS_PROPERTY + ":" + Pbkdf2HashEncoder.DEFAULT_ITERATIONS + "}")
+                    int iterations) {
         this.format = Format.of(format);
         if (this.format == Format.SHA256) {
             logger.warn(
-                    "{} is sha256. Passwords get the weaker hash of uPortal 5.",
-                    PASSWORD_HASH_PROPERTY);
+                    "{} is sha256. Passwords get the hash of uPortal 5.", PASSWORD_HASH_PROPERTY);
         }
-        final Map<String, PasswordEncoder> encoders = new HashMap<>();
-        encoders.put(
-                PBKDF2,
-                new Pbkdf2PasswordEncoder(
-                        "",
-                        SALT_BYTES,
-                        ITERATIONS,
-                        SecretKeyFactoryAlgorithm.PBKDF2WithHmacSHA256));
-        encoder = new DelegatingPasswordEncoder(PBKDF2, encoders);
-        encoder.setDefaultPasswordEncoderForMatches(uPortal5Encoder);
+        encoder = Pbkdf2HashEncoder.withSetting(ITERATIONS_PROPERTY, iterations);
     }
 
     @Override
@@ -92,15 +73,49 @@ public class PortalPasswordServiceImpl implements IPortalPasswordService {
 
     @Override
     public boolean validatePassword(String cleartext, String encrypted) {
+        if (cleartext == null) {
+            return false;
+        }
+        final String password = normalize(cleartext);
         // If local account has no password, do not allow login.
-        return cleartext != null
-                && encrypted != null
-                && encoder.matches(normalize(cleartext), encrypted);
+        final boolean valid;
+        if (Pbkdf2HashEncoder.iterationsOf(encrypted) > 0) {
+            valid = encoder.matches(password, encrypted);
+        } else if (uPortal5Encoder.reads(encrypted)) {
+            valid = uPortal5Encoder.matches(password, encrypted);
+        } else {
+            valid = false;
+            if (encrypted != null) {
+                logger.warn("A stored password has an unknown format and was refused");
+            }
+        }
+        if (!valid) {
+            spendTheRest(password, encrypted);
+        }
+        return valid;
+    }
+
+    /** A refused password takes as long as making a new hash, whatever is stored. */
+    private void spendTheRest(String password, String encrypted) {
+        final int iterations = Pbkdf2HashEncoder.iterationsOf(encrypted);
+        if (format == Format.PBKDF2) {
+            if (iterations < encoder.getIterations()) {
+                spend(new Pbkdf2HashEncoder(encoder.getIterations() - iterations), password);
+            }
+        } else if (iterations == 0 && !uPortal5Encoder.reads(encrypted)) {
+            spend(uPortal5Encoder, password);
+        }
+    }
+
+    /* package-private for testing */ void spend(PasswordEncoder encoder, String password) {
+        encoder.encode(password);
     }
 
     @Override
     public boolean isUpgradeNeeded(String encrypted) {
-        return format == Format.PBKDF2 && encrypted != null && encoder.upgradeEncoding(encrypted);
+        return format == Format.PBKDF2
+                && encrypted != null
+                && Pbkdf2HashEncoder.iterationsOf(encrypted) < encoder.getIterations();
     }
 
     private enum Format {

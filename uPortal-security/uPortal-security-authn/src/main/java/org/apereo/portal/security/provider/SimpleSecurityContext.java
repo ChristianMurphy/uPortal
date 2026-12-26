@@ -71,22 +71,19 @@ public class SimpleSecurityContext extends ChainingSecurityContext implements IS
                 final String loginPassword =
                         new String(this.myOpaqueCredentials.credentialstring, UTF_8);
                 final String hash = account == null ? null : account.getPassword();
+                // Also without an account, so that the answer takes the same time
                 final boolean valid = passwordService.validatePassword(loginPassword, hash);
-
-                // A new hash takes much longer to make or check than an old one.  Make one also
-                // when there is nothing to check, so that the time of the answer is about the same.
-                String newHash = null;
-                if (hash == null || passwordService.isUpgradeNeeded(hash)) {
-                    newHash = passwordService.encryptPassword(loginPassword);
-                }
 
                 if (account != null) {
 
                     // if the password provided at login matches the hashed
                     // account password, authenticate the user
                     if (valid) {
-                        if (newHash != null) {
-                            upgrade(accountStore, account, newHash);
+                        if (passwordService.isUpgradeNeeded(hash)) {
+                            upgrade(
+                                    accountStore,
+                                    account,
+                                    passwordService.encryptPassword(loginPassword));
                         }
 
                         // Some databases find "sam" for "Sam". Groups, permissions and caches
