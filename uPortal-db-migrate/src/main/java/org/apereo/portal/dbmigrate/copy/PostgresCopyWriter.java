@@ -57,9 +57,19 @@ final class PostgresCopyWriter implements ItemWriter<Object[]> {
                         + " FROM STDIN";
     }
 
-    static boolean supports(TableMapping m) {
+    /** Whether COPY may load the table: every column, and no rule, which COPY would ignore. */
+    static boolean supports(TableMapping m, Dialect d, JdbcTemplate target) {
         return m.columns().stream()
-                .allMatch(c -> PostgresCopyText.supports(c.pair().target(), c.pair().logical()));
+                        .allMatch(
+                                c ->
+                                        PostgresCopyText.supports(
+                                                c.pair().target(), c.pair().logical()))
+                && Boolean.FALSE.equals(
+                        target.queryForObject(
+                                "SELECT EXISTS (SELECT 1 FROM pg_rewrite WHERE ev_class ="
+                                        + " CAST(? AS regclass))",
+                                Boolean.class,
+                                d.qualify(m.target().name())));
     }
 
     @Override

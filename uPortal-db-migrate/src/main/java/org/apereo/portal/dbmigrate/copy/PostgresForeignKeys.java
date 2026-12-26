@@ -15,16 +15,13 @@
 package org.apereo.portal.dbmigrate.copy;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.apereo.portal.dbmigrate.Vendor;
 import org.apereo.portal.dbmigrate.plan.MigrationPlan;
 import org.apereo.portal.dbmigrate.plan.TableMapping;
 import org.apereo.portal.dbmigrate.schema.Dialect;
-import org.apereo.portal.dbmigrate.schema.ForeignKey;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -37,18 +34,50 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SuppressFBWarnings(
         value = "SQL_INJECTION_SPRING_JDBC",
         justification =
-                "Table and column names come from the database's own metadata, quoted by"
-                        + " Dialect.quote and Dialect.qualify; the other values are parameters.")
+                "Table and column names come from the database's own catalog, quoted by its format"
+                        + " function or by Dialect.qualify; the other values are parameters.")
 public final class PostgresForeignKeys {
 
     /** For one transaction: triggers don't fire, and those are what checks the keys. */
     private static final String SKIP = "SET LOCAL session_replication_role = replica";
 
+    /**
+     * What else would not happen: a trigger of the site's, on the table or on a partition; the
+     * check of a unique key that is deferrable, which is a trigger too; and a rule.
+     */
+    private static final String MORE_THAN_FOREIGN_KEYS =
+            "WITH t AS (SELECT CAST(CAST(? AS regclass) AS oid) AS id UNION"
+                    + " SELECT CAST(relid AS oid) FROM pg_partition_tree(CAST(? AS regclass)))"
+                    + " SELECT EXISTS (SELECT 1 FROM pg_trigger g LEFT JOIN pg_constraint k"
+                    + " ON k.oid = g.tgconstraint WHERE g.tgrelid IN (SELECT id FROM t)"
+                    + " AND (NOT g.tgisinternal OR k.contype IS DISTINCT FROM 'f'))"
+                    + " OR EXISTS (SELECT 1 FROM pg_rewrite WHERE ev_class IN (SELECT id FROM t))";
+
+    /**
+     * A count of the rows without a parent for each enforced key of a table. With MATCH FULL, a key
+     * must not be null in part either. PostgreSQL 18 has keys that are not enforced.
+     */
+    private static final String CHECKS =
+            "SELECT k.conname, format('SELECT COUNT(*) FROM %s c WHERE (%s AND NOT EXISTS (SELECT 1"
+                    + " FROM %s p WHERE %s))%s', CAST(k.conrelid AS regclass),"
+                    + " string_agg(format('c.%I IS NOT NULL', c.attname), ' AND '),"
+                    + " CAST(k.confrelid AS regclass),"
+                    + " string_agg(format('p.%I = c.%I', p.attname, c.attname), ' AND '),"
+                    + " CASE k.confmatchtype WHEN 'f' THEN format(' OR num_nulls(%s) BETWEEN 1 AND"
+                    + " %s', string_agg(format('c.%I', c.attname), ', '), COUNT(*) - 1) ELSE ''"
+                    + " END) FROM pg_constraint k CROSS JOIN LATERAL unnest(k.conkey, k.confkey)"
+                    + " AS u(ck, pk) JOIN pg_attribute c ON c.attrelid = k.conrelid AND c.attnum ="
+                    + " u.ck JOIN pg_attribute p ON p.attrelid = k.confrelid AND p.attnum = u.pk"
+                    + " WHERE k.contype = 'f' AND k.conrelid = CAST(? AS regclass)"
+                    + " AND COALESCE(to_jsonb(k) ->> 'conenforced', 'true') = 'true'"
+                    + " GROUP BY k.oid, k.conname, k.conrelid, k.confrelid, k.confmatchtype"
+                    + " ORDER BY k.conname";
+
     private PostgresForeignKeys() {}
 
     /**
-     * Whether the copy may leave the checks out: the user has the right to, and no table has a
-     * trigger of the site's, which would not fire either.
+     * Whether the copy may leave the checks out: the user has the right to, and nothing else would
+     * be left out with them.
      */
     public static boolean canSkip(MigrationPlan plan, JdbcTemplate target, TransactionTemplate tx) {
         if (plan.target().vendor() != Vendor.POSTGRESQL) {
@@ -56,13 +85,9 @@ public final class PostgresForeignKeys {
         }
         Dialect d = plan.target().dialect();
         for (TableMapping m : plan.tables()) {
-            Boolean triggers =
-                    target.queryForObject(
-                            "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE NOT tgisinternal"
-                                    + " AND tgrelid = CAST(? AS regclass))",
-                            Boolean.class,
-                            d.qualify(m.target().name()));
-            if (Boolean.TRUE.equals(triggers)) {
+            String table = d.qualify(m.target().name());
+            if (Boolean.TRUE.equals(
+                    target.queryForObject(MORE_THAN_FOREIGN_KEYS, Boolean.class, table, table))) {
                 return false;
             }
         }
@@ -92,35 +117,17 @@ public final class PostgresForeignKeys {
         }
         Dialect d = plan.target().dialect();
         for (TableMapping m : plan.tables()) {
-            for (ForeignKey fk : m.target().foreignKeys()) {
-                List<String> conditions = new ArrayList<>();
-                List<String> join = new ArrayList<>();
-                for (int i = 0; i < fk.columns().size(); i++) {
-                    String column = "c." + d.quote(fk.columns().get(i));
-                    conditions.add(column + " IS NOT NULL");
-                    join.add("p." + d.quote(fk.referencedColumns().get(i)) + " = " + column);
-                }
-                Long rows =
-                        target.queryForObject(
-                                "SELECT COUNT(*) FROM "
-                                        + d.qualify(m.target().name())
-                                        + " c WHERE "
-                                        + String.join(" AND ", conditions)
-                                        + " AND NOT EXISTS (SELECT 1 FROM "
-                                        + d.qualify(fk.referencedTable())
-                                        + " p WHERE "
-                                        + String.join(" AND ", join)
-                                        + ")",
-                                Long.class);
+            List<String[]> checks =
+                    target.query(
+                            CHECKS,
+                            (rs, n) -> new String[] {rs.getString(1), rs.getString(2)},
+                            d.qualify(m.target().name()));
+            for (String[] check : checks) {
+                Long rows = target.queryForObject(check[1], Long.class);
                 if (rows != null && rows > 0) {
                     out.merge(
                             m,
-                            rows
-                                    + " rows refer by "
-                                    + fk.columns().stream().collect(Collectors.joining(", "))
-                                    + " to rows that "
-                                    + fk.referencedTable()
-                                    + " doesn't have",
+                            rows + " rows violate the foreign key " + check[0],
                             (a, b) -> a + "; " + b);
                 }
             }

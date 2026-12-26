@@ -33,7 +33,9 @@ import org.springframework.transaction.PlatformTransactionManager;
  * Builds the Spring Batch steps that copy tables: a chunk-oriented step per part, reading with a
  * {@link JdbcCursorItemReader} (forward-only, with a fetch size, so memory stays bounded by one
  * chunk whatever the table size) and writing with a {@link JdbcBatchItemWriter} (one batched INSERT
- * and one target transaction per chunk). Column values go through {@link ValueCodec}.
+ * and one target transaction per chunk), or into PostgreSQL with a {@link PostgresCopyWriter} (one
+ * COPY per chunk) where that can load the table. Column values go through {@link ValueCodec}, for
+ * COPY through {@link org.apereo.portal.dbmigrate.types.PostgresCopyText}.
  */
 public final class TableCopier {
 
@@ -225,7 +227,7 @@ public final class TableCopier {
         JdbcTemplate jdbc = new JdbcTemplate(target);
         if (targetDialect.vendor() == Vendor.POSTGRESQL) {
             ItemWriter<Object[]> load =
-                    PostgresCopyWriter.supports(m)
+                    PostgresCopyWriter.supports(m, targetDialect, jdbc)
                             ? new PostgresCopyWriter(m, targetDialect, jdbc, insert)
                             : insert;
             return chunk -> {

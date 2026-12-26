@@ -19,10 +19,13 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import org.apereo.portal.dbmigrate.Vendor;
+import org.apereo.portal.dbmigrate.schema.Column;
 import org.apereo.portal.dbmigrate.types.ColumnType.Family;
 import org.junit.Test;
 
@@ -49,7 +52,7 @@ public class PostgresCopyTextTest {
 
     @Test
     public void values() {
-        assertEquals("1", text(true, Family.BOOLEAN));
+        assertEquals("t", text(true, Family.BOOLEAN));
         assertEquals("-7", text(-7L, Family.INTEGER));
         assertEquals("1000", text(new BigDecimal("1E+3"), Family.DECIMAL));
         assertEquals("0.30000000000000004", text(0.1 + 0.2, Family.DOUBLE));
@@ -62,6 +65,22 @@ public class PostgresCopyTextTest {
         assertEquals(
                 "2026-03-08 02:15-05:00",
                 text(OffsetDateTime.parse("2026-03-08T02:15:00-05:00"), Family.TIMESTAMP_TZ));
+    }
+
+    private static boolean supports(int jdbc, String type, Family logical) {
+        return PostgresCopyText.supports(
+                ColumnType.classify(Vendor.POSTGRESQL, Column.of("C", jdbc, type, 19, 0), false),
+                logical);
+    }
+
+    @Test
+    public void onlyValuesOfTheColumnsOwnType() {
+        assertTrue(supports(Types.BIGINT, "int8", Family.INTEGER));
+        assertFalse("1.00", supports(Types.BIGINT, "int8", Family.DECIMAL));
+        assertFalse("5.0", supports(Types.BIGINT, "int8", Family.DOUBLE));
+        assertFalse(supports(Types.INTEGER, "int4", Family.BOOLEAN));
+        assertFalse(supports(Types.OTHER, "uuid", Family.OTHER));
+        assertFalse(supports(Types.BIGINT, "oid", Family.BINARY));
     }
 
     @Test
