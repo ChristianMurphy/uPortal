@@ -56,4 +56,36 @@ stringData:
   read the directory.
 * It reads the files at the start only.
 
-`UP_SECRETS_DIR` itself has to be an environment variable.
+`UP_JASYPT_KEY` and `UP_SECRETS_DIR` themselves have to be environment variables.
+
+## 3. An encrypted value in a properties file
+
+Use this when a secret has to stay in a properties file, such as one in a Git repository. The value is then
+`ENC(...)`, and the portal gets the key from the environment variable `UP_JASYPT_KEY`. The key is again a
+secret that you have to keep somewhere else, so this only helps if few people and servers have it.
+
+Encrypt a value with the portal's own class. It asks for the value, so the value isn't in the history of the
+shell. In uPortal-start:
+
+```console
+$ export UP_JASYPT_KEY    # with your key in it, a long random value
+$ java -cp ".gradle/tomcat/webapps/uPortal/WEB-INF/lib/*" \
+    org.apereo.portal.spring.context.support.PropertyEncryptor
+```
+
+The result goes into the file as it is:
+
+```properties
+hibernate.connection.password=ENC(eyJwMmMiOjIyMDAwMCwi...)
+```
+
+The value is a JWE (RFC 7516) with the algorithms `PBES2-HS512+A256KW` and `A256GCM`: AES-256 with a key made
+from yours with 220,000 iterations of PBKDF2 and a random salt. Each value takes a fraction of a second at the
+start.
+
+Values that you made with jasypt for uPortal 5 can still be read, with the same key. The portal logs their
+names at the start, because their encryption is weak. Encrypt them again. If the repository is or was public,
+change the secret itself too.
+
+`ENC(...)` works in properties files and in the files of `UP_SECRETS_DIR`. It doesn't work in other environment
+variables.

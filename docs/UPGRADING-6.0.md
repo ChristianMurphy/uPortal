@@ -2335,17 +2335,28 @@ may go back, or reset the passwords there. uPortal 5 also refuses these hashes i
 6.0 exports.
 
 **Encrypted property values.** Values in `ENC(...)` that you encrypted with jasypt and the key in
-`UP_JASYPT_KEY` work as before, and so do new ones made with jasypt's command line tool in its
-default settings. A value made with a random IV (`ivGeneratorClassName`), hexadecimal output
-(`stringOutputType=hexadecimal`) or another algorithm can't be decrypted. uPortal 5 couldn't read
-those either. The error now has the property's name.
+`UP_JASYPT_KEY` work as before. A value made with a random IV (`ivGeneratorClassName`), hexadecimal
+output (`stringOutputType=hexadecimal`) or another algorithm can't be decrypted. uPortal 5 couldn't
+read those either. The error now has the property's name.
+
+These values have an old encryption, DES with a key made through MD5. Jasypt's last release is from
+2019, and its repository was archived in 2025. The portal logs a warning with the names of the
+properties. You have two better ways:
+
+* Take the secret out of the file. [Passwords and keys of the portal](sysadmin/secrets.md) says how to
+  use an environment variable or a file for each secret, as Kubernetes, Docker and Amazon ECS give
+  them. A directory for such files is new in 6.0.
+* Encrypt the value again with AES-256-GCM. The same page has the command. uPortal 5 can't read the
+  new values.
 
 **Soffits.** `uPortal-soffit-core` no longer brings jasypt. Add `org.jasypt:jasypt` to your build if
 your own code uses it. The encryption of the tokens is new, see
 [Tokens for soffits are encrypted with AES-256-GCM](#tokens-for-soffits-are-encrypted-with-aes-256-gcm).
 
-**Your own `securityContext.xml`.** The bean `stringEncryptionService` has new class names. The
-properties `password`, `algorithm`, `provider` and `keyObtentionIterations` are the same, and the
+**Your own `securityContext.xml`.** The bean `stringEncryptionService` has a new class name. In uPortal's
+own file it now has only the property `password`, and encrypts with AES-256-GCM. Copy it from there. If
+your code stores texts that it encrypted with this service, keep the inner bean and give it the new
+class name. The properties `password`, `algorithm`, `provider` and `keyObtentionIterations` are the same, and the
 format too:
 
 | Before | 6.0 |

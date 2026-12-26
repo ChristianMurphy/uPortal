@@ -19,6 +19,9 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,6 +32,7 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.core.env.PropertiesPropertySource;
@@ -184,6 +188,45 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         expected.put("a", "https://example.org/a");
         expected.put("b.c", "plain");
         assertEquals(expected, propConfig.getPropertiesStartingWith("site."));
+    }
+
+    /** The value was made with this version. A later one has to read it. */
+    @Test
+    public void valuesEncryptedWithAesAreRead() throws IOException {
+        props.setProperty(
+                "secret",
+                "ENC(eyJwMmMiOjIyMDAwMCwicDJzIjoiekgzQ1VlQnNUOHhDbEFTLTJ5NUtTeVF1MGFYdXZSeUFGS25HXzgwR1RIUzB5aTI2VTdrc3dvbkQ3YlFiQ2lzVER4UzV3NFQ3Z253Yk9maUJ0eDBOcXciLCJhbGciOiJQQkVTMi1IUzUxMitBMjU2S1ciLCJlbmMiOiJBMjU2R0NNIn0.DJjOTcl779CXEemc8avL4kro0sAa4WbSA1j_SlM0MhOhCOu8ch_pzg.4-U0Q4KS94XpVAol.HXK5NDiH.aniKWkCDO0ObdRi3b6RIhg)");
+        props.setProperty("jasypt", "ENC(oZmRK3mEJJdiw95guAEIsg==)");
+        props.setProperty(
+                "new", "ENC(" + new PropertyEncryptor("CHANGEME").encrypt("Zoë 李小龍 😀") + ")");
+        propConfig.setProperties(props);
+
+        final Logger logger = (Logger) LoggerFactory.getLogger(EncryptedProperties.class);
+        final ListAppender<ILoggingEvent> log = new ListAppender<>();
+        log.start();
+        logger.addAppender(log);
+        final Properties merged = propConfig.mergeProperties("CHANGEME", null);
+        logger.detachAppender(log);
+
+        assertEquals("secret", merged.getProperty("secret"));
+        assertEquals("secret", merged.getProperty("jasypt"));
+        assertEquals("Zoë 李小龍 😀", merged.getProperty("new"));
+        assertEquals(1, log.list.size());
+        assertTrue(log.list.get(0).getFormattedMessage().contains("jasypt: [jasypt]."));
+
+        final Properties other = propConfig.mergeProperties("another key", null);
+        assertThrows(IllegalArgumentException.class, () -> other.getProperty("secret"));
+    }
+
+    @Test
+    public void aChangedValueIsRefused() {
+        final PropertyEncryptor encryptor = new PropertyEncryptor("CHANGEME");
+        final String value = encryptor.encrypt("a longer secret");
+        final int text = value.lastIndexOf('.', value.lastIndexOf('.') - 1) + 1;
+        final char first = value.charAt(text);
+        final String changed =
+                value.substring(0, text) + (first == 'A' ? 'B' : 'A') + value.substring(text + 1);
+        assertThrows(IllegalArgumentException.class, () -> encryptor.decrypt(changed));
     }
 
     /** As Kubernetes mounts a secret: links to files in a directory that is replaced as a whole. */

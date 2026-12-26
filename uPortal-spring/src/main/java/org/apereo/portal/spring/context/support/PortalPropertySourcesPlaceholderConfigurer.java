@@ -47,7 +47,7 @@ import org.springframework.util.CollectionUtils;
  *       has completed
  *   <li>Force configuration setting ignoreResourceNotFound=true and (safely) ignore noisy WARNings
  *       in the log concerning missing properties files that are optional
- *   <li>Provide support for encrypted property values, in the format of Jasypt
+ *   <li>Provide support for encrypted property values, see {@link PropertyEncryptor}
  *   <li>Read properties from a directory with one file for each, as Kubernetes and Docker mount
  *       secrets
  * </ul>
