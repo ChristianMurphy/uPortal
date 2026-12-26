@@ -61,3 +61,76 @@ They had jasypt's format: DES with a key from one password and 1000 rounds of MD
   GreenMail.
 * **Not a setting:** a password for Sentinel itself, and a CA file for mail. The mail server's
   certificate has to be one that the JVM trusts.
+
+## 4. Secrets and encrypted property values
+
+* **Jasypt.** The last release is 1.9.3 of May 2019. Its repository was archived on 2025-11-07.
+  `jasypt-spring-boot` is maintained, but it is for Spring Boot and builds on jasypt. uPortal has its
+  own reader of jasypt's format, so nothing depends on jasypt, except uPortal-start's
+  `perf.gradle`, which this branch changes.
+* **Environment variables** already replaced settings, through Spring. A test keeps that, and
+  `docs/sysadmin/secrets.md` advises them first. The bean `propertyResolver` doesn't see them. The page
+  lists the settings that this affects.
+* **`UP_SECRETS_DIR`** has one file for each setting, as Kubernetes and Docker mount secrets. The test
+  has the links and hidden directories that Kubernetes makes.
+* **New `ENC(...)` values** are JWEs with `PBES2-HS512+A256KW` and `A256GCM`. jjwt makes them, so there is
+  no new library, and other JOSE tools can read them. Each value has a salt of its own, because these
+  values often are in a repository. The tokens for soffits can't have that at a fair price.
+  220,000 iterations are OWASP's number. jjwt refuses more than 300,000 for this algorithm.
+* **The passwords that the portal keeps for portlets** during a session are encrypted with
+  `AesTextEncryptor` too.
+
+## 5. TLS
+
+`docs/sysadmin/tls.md`. A small server with the Tomcat 11.0.30 of uPortal-start ran on both JDKs, with
+Node.js 22 (OpenSSL 3.5) as the client, and the JDKs were clients of a Node.js server:
+
+| Offered | Java 21.0.13 | Java 25.0.5 |
+| --- | --- | --- |
+| X25519MLKEM768 only, to Tomcat | refused | accepted |
+| X25519 only, to Tomcat | accepted | accepted |
+| TLS 1.1, to Tomcat | refused | refused |
+| Java as the client of a server with X25519MLKEM768 only | refused | accepted |
+| `jdk.tls.namedGroups` with SecP384r1MLKEM1024 | not tried | accepted |
+
+In Tomcat's `groups`, `X25519` in capitals was ignored with a warning, and `x25519` worked. Colons
+between the names didn't work.
+
+NSA's document about CNSA 2.0 couldn't be opened from here (403). The page says nothing about its content.
+
+## 6. Other places
+
+| Place | What it uses | Done |
+| --- | --- | --- |
+| `PortalImplicitNamingStrategy` | MD5 for the names of constraints that existing databases have | stays |
+| `AwsS3DynamicSkinService` | MD5 for the checksum that S3 checks | stays |
+| Names of aggregated skin files | MD5 of the content | stays |
+| `DistributedLayoutManager` | `java.util.Random` for a cache key | stays |
+| `CasAssertionSecurityContext` | RSA with PKCS #1 padding, for the password that CAS sends. The format is that of CAS | stays |
+| `ZeroLeggedOAuthInterceptor` | HMAC-SHA-1 of OAuth 1.0 | stays |
+| `PasswordBasedTextEncryptor` | The old format of jasypt, for reading, and for writing only if a site sets it | stays |
+| Demo accounts, `perf.gradle` | `(MD5)` hashes, which 5.17 reads too. A sign-in replaces them | stay, and jasypt is gone from `perf.gradle` |
+
+The settings of the cluster and the tokens for a password reset belong to other branches and weren't looked at
+here.
+
+## Proposed LOG rows
+
+* MOD-I? (Security): the number of iterations of a password hash was fixed. **Fixed**: a setting, from
+  600,000 up.
+* MOD-I? (Security): uPortal 5.17 can't read the hashes of 6.0, so a site can't go back without new
+  passwords. **Prepared**: a patch for 5.17 and its CAS server, not pushed.
+* MOD-I? (Soffit): the tokens for soffits had the format of jasypt with DES. **Fixed**: AES-256-GCM. A soffit with an
+  older renderer needs a new build or the setting `uportal5`.
+* MOD-I? (Sessions): the connection to Redis had no setting for TLS or a user name. **Fixed.**
+* MOD-I? (Mail): the portal couldn't use STARTTLS or sign in to a mail server. **Fixed.**
+* MOD-I? (Configuration): secrets couldn't come from files, and `ENC(...)` had only the format of jasypt. **Fixed.**
+* MOD-I618: `perf.gradle` no longer uses jasypt. **Fixed.**
+* MOD-I? (Docs): no page said what TLS a portal has on Java 21 and 25. **Added.**
+
+## What is left
+
+* A soffit built with the renderer of 5.17 against a portal of 6.0, and one of 6.0, in a running portal.
+* Redis with TLS as a cluster or with Sentinel, against real servers.
+* The JDBC options in `tls.md`, with a running portal.
+* `uportal5` and the reader of jasypt's format can go in a later major release.
