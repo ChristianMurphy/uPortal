@@ -47,6 +47,10 @@ On HSQLDB and JDK 21, with Chromium 1243:
   the API for CSRF, entities and session timeouts pass (27 tests).
 * `RemovalOfAUserTest`, `RootContextImportExportTest`, `ImportExportControllerTest`,
   `RemovedUserSessionFilterTest` and `GroupsCacheAuthenticationListenerTest` have new tests.
+* `dataDelete -Dtype=user` ran beside a portal where the user was signed in. The next page of that session was
+  the guest's.
+* The HTTP replay against 5.17 passes (uPortal-start run 51901260374), and so do the `CI` runs of both
+  repositories (51901237139 and 51901241048).
 * `ClusterCacheInvalidationTest` checks each region of `cache-regions.properties` on two linked caches, also
   the new one.
 
@@ -65,12 +69,14 @@ answer 404 for null. It also needs these changes:
 
 * `DELETE /api/entity/permission-owner/{name}` still throws `UnsupportedOperationException` (part of
   MOD-I650).
-* `dataDelete` and `deleteUser` run outside the portal, so a running portal doesn't hear of the removal.
+* `dataDelete` and `deleteUser` tell a running portal of the removal only while the cache cluster is on, as it
+  is by default.
 * `cluster=local` keeps the attributes of a person in each server's own cache. Another server can show the
   attributes of a removed user for up to 15 minutes, as in a search for people.
 * The removal of a tenant leaves the owner of its second fragment, `{fname}-respondr-lo`, because the
   configuration never listed that user.
-* No test removes a user on one server and sends the session's next request to another one.
+* No test removes a user on one server and sends the session's next request to another one. The run of
+  `dataDelete` above took the same way.
 
 ## Proposed LOG rows
 

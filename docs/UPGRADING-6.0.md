@@ -3752,9 +3752,10 @@ permission `DELETE` of the owner `UP_SYSTEM` on the target `user`, as before.
 | The caller's own name | 403 |
 | A guest user name, or `system` | 400. The portal needs these users |
 
-If the user is signed in, their session ends with its next request, on every server of a cluster. After
-`dataDelete` or `deleteUser` in the portal shell, the running portal doesn't know that the user is gone. The
-pages of an open session then answer 500 until it ends. While the portal runs, use the REST API.
+If the user is signed in, their session ends with its next request, on every server of a cluster. This is
+also so after `dataDelete`, or `deleteUser` in the portal shell, because these tools join the cluster. A portal with
+`org.apereo.portal.cache.cluster.enabled=false` doesn't hear of a removal by a tool. The pages of an open
+session there answer 500 until it ends. Use the REST API in that case.
 
 The next sign-in of a person from LDAP or CAS creates a new and empty portal user. User Administration still deletes only the local account and says what stays.
 
