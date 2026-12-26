@@ -157,6 +157,8 @@ import org.springframework.stereotype.Repository;
             throw new IllegalArgumentException(msg);
         }
 
-        getEntityManager().remove(tenant);
+        // The rollback of an earlier step in the same request detaches the tenant
+        final EntityManager entityManager = getEntityManager();
+        entityManager.remove(entityManager.contains(tenant) ? tenant : entityManager.merge(tenant));
     }
 }
