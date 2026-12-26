@@ -63,6 +63,13 @@ public class IdentitySwapperManagerImplTest {
     }
 
     @Test
+    public void keepsTheIdOfTheOriginalUser() {
+        assertNull(manager.getOriginalUserId(session));
+        manager.setOriginalUserId(session, 7);
+        assertEquals(Integer.valueOf(7), manager.getOriginalUserId(session));
+    }
+
+    @Test
     public void refusesATargetWithoutPermission() {
         assertThrows(
                 RuntimeAuthorizationException.class,
