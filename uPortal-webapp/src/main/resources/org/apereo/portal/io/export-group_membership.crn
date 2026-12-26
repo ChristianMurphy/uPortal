@@ -37,7 +37,7 @@
         <name>${GROUP_NAME}</name>
         <entity-type>${ENTITY_TYPE_NAME}</entity-type>
         <creator>${CREATOR_ID}</creator>
-        <description>${DESCRIPTION}</description>
+        <description>${groovy(DESCRIPTION == null ? '' : DESCRIPTION)}</description>
         <children/>
     </append-node>
     

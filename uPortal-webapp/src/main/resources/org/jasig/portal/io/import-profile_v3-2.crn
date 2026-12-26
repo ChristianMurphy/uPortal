@@ -52,7 +52,7 @@
                             INSERT INTO up_user_profile(user_id, profile_id, profile_fname, profile_name, description, layout_id, structure_ss_id, theme_ss_id) 
                             VALUES(?, ?, ?, ?, ?, ?, ?, ?)
                         </insert-statement>
-                        <update-parameter value="${valueOf(description)}"/>
+                        <update-parameter value="${groovy(Attributes.NODE.valueOf('description') == 'null' ? '' : Attributes.NODE.valueOf('description'))}"/>
                         <update-parameter value="${groovy(STRUCTURE_STYLESHEET_ID.intValue())}"/>
                         <update-parameter value="${groovy(THEME_STYLESHEET_ID.intValue())}"/>
                         <update-parameter value="${USER_ID}"/>
@@ -61,7 +61,7 @@
                         <insert-parameter value="${org.apereo.portal.io.SequenceGeneratorPhrase(UP_SS_THEME)}"/>
                         <insert-parameter value="${valueOf(fname)}"/>
                         <insert-parameter value="${valueOf(name)}"/>
-                        <insert-parameter value="${valueOf(description)}"/>
+                        <insert-parameter value="${groovy(Attributes.NODE.valueOf('description') == 'null' ? '' : Attributes.NODE.valueOf('description'))}"/>
                         <insert-parameter value="${groovy(1.intValue())}"/>
                         <insert-parameter value="${groovy(STRUCTURE_STYLESHEET_ID.intValue())}"/>
                         <insert-parameter value="${groovy(THEME_STYLESHEET_ID.intValue())}"/>

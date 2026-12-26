@@ -731,6 +731,30 @@ public class RootContextImportExportTest {
                 + "\"/></profile>";
     }
 
+    @Test
+    public void aMissingDescriptionIsNotExportedAsAWord() throws Exception {
+        importData(group("Undescribed", "x", "<literal>amy</literal>"));
+        execute("UPDATE UP_GROUP SET DESCRIPTION = NULL WHERE GROUP_NAME = 'Undescribed'");
+        final String group = exported("Undescribed");
+        assertTrue(group, group.contains("<description/>"));
+
+        execute("INSERT INTO UP_USER (USER_ID, USER_NAME) VALUES (8899, 'undescribed')");
+        importData(stylesheetDescriptor("RTUndescribed", "classpath:/layout/structure.xsl"));
+        importData(profile("undescribed", "plain", "RTUndescribed", "RTUndescribed"));
+        execute("UPDATE UP_USER_PROFILE SET DESCRIPTION = NULL WHERE USER_ID = 8899");
+        final String profile = exportToFile("profile", "undescribed|plain");
+        assertTrue(profile, profile.contains("<description/>"));
+
+        // The second is what an older export wrote
+        for (final String description :
+                List.of("<description/>", "<description>null</description>")) {
+            importData(group.replace("<description/>", description));
+            importData(profile.replace("<description/>", description));
+            assertEquals(group, exported("Undescribed"));
+            assertEquals(profile, exportToFile("profile", "undescribed|plain"));
+        }
+    }
+
     /**
      * A user's layout of one tab with two columns and a portlet in each is exported, a second
      * import swaps the two portlets between the columns, and the first file imported again puts the

@@ -45,7 +45,8 @@
         <with-attribute key="ENTITY_TYPE" value="${valueOf(entity-type)}">
         <with>
             <attribute key="CREATOR">${valueOf(creator)}</attribute>
-            <attribute key="DESCRIPTION">${valueOf(description)}</attribute>
+            <!-- An export could write the word null for a group without a description -->
+            <attribute key="DESCRIPTION">${groovy(Attributes.NODE.valueOf('description') == 'null' ? '' : Attributes.NODE.valueOf('description'))}</attribute>
             <attribute key="ENTITY_TYPE_NAME">${ENTITY_TYPE}</attribute>
             <attribute key="GROUP_NAME">${valueOf(name)}</attribute>
             <subtasks>
