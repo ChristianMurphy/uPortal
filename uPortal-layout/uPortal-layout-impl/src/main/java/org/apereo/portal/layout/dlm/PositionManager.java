@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpression;
@@ -407,8 +408,11 @@ public class PositionManager {
              */
             final XPathFactory xpathFactory = XPathFactory.newInstance();
             final XPath xpath = xpathFactory.newXPath();
-            final String findPlaceholderXpath =
-                    ".//*[local-name()='position' and @name='" + ni.getId() + "']";
+            // The id to find, in both expressions
+            final AtomicReference<String> id = new AtomicReference<>(ni.getId());
+            xpath.setXPathVariableResolver(
+                    name -> "id".equals(name.getLocalPart()) ? id.get() : null);
+            final String findPlaceholderXpath = ".//*[local-name()='position' and @name=$id]";
             final XPathExpression findPlaceholder = xpath.compile(findPlaceholderXpath);
             final NodeList findPlaceholderList =
                     (NodeList) findPlaceholder.evaluate(positionSet, XPathConstants.NODESET);
@@ -417,7 +421,9 @@ public class PositionManager {
                     LOG.warn(
                             "Node not found for XPathExpression=\""
                                     + findPlaceholderXpath
-                                    + "\" in positionSet="
+                                    + "\" with id="
+                                    + id
+                                    + " in positionSet="
                                     + XmlUtilitiesImpl.toString(positionSet));
                     return true;
                 case 1:
@@ -427,11 +433,16 @@ public class PositionManager {
                     LOG.warn(
                             "More than one node found for XPathExpression=\""
                                     + findPlaceholderXpath
-                                    + "\" in positionSet="
+                                    + "\" with id="
+                                    + id
+                                    + " in positionSet="
                                     + XmlUtilitiesImpl.toString(positionSet));
                     return true;
             }
             final Element placeholder = (Element) findPlaceholderList.item(0); // At last
+
+            final String unmaskPlaceholderXpath = ".//*[@ID=$id]";
+            final XPathExpression unmaskPlaceholder = xpath.compile(unmaskPlaceholderXpath);
 
             for (Element nextPlaceholder =
                             (Element)
@@ -456,9 +467,7 @@ public class PositionManager {
                  * Next task:  we have to find the non-placeholder representation of
                  * the nextSiblingPlaceholder within the compViewParent
                  */
-                final String unmaskPlaceholderXpath =
-                        ".//*[@ID='" + nextPlaceholder.getAttribute("name") + "']";
-                final XPathExpression unmaskPlaceholder = xpath.compile(unmaskPlaceholderXpath);
+                id.set(nextPlaceholder.getAttribute("name"));
                 final NodeList unmaskPlaceholderList =
                         (NodeList)
                                 unmaskPlaceholder.evaluate(compViewParent, XPathConstants.NODESET);
@@ -503,7 +512,9 @@ public class PositionManager {
                         LOG.warn(
                                 "More than one node found for XPathExpression=\""
                                         + unmaskPlaceholderXpath
-                                        + "\" in compViewParent");
+                                        + "\" with id="
+                                        + id
+                                        + " in compViewParent");
                         return true;
                 }
             }
