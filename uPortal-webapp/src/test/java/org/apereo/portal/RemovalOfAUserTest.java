@@ -19,10 +19,13 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.apereo.portal.layout.dao.IStylesheetUserPreferencesDao;
 import org.apereo.portal.persondir.ILocalAccountDao;
+import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.apereo.portal.portlet.dao.IPortletEntityDao;
 import org.apereo.portal.security.IAuthorizationService;
 import org.apereo.portal.security.IPerson;
@@ -30,11 +33,13 @@ import org.apereo.portal.security.PersonFactory;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
 import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** UP_GROUP.GROUP_ID is a text column, so the ID of a group need not be a number. */
 public class RemovalOfAUserTest {
@@ -51,6 +56,7 @@ public class RemovalOfAUserTest {
     private EmbeddedDatabase dataSource;
     private JdbcTemplate jdbc;
     private RDBMUserIdentityStore identityStore;
+    private ILocalAccountDao accounts;
 
     @Before
     public void setUp() {
@@ -92,7 +98,8 @@ public class RemovalOfAUserTest {
         identityStore.setPlatformTransactionManager(new DataSourceTransactionManager(dataSource));
         identityStore.setPortletEntityDao(mock(IPortletEntityDao.class));
         identityStore.setStylesheetUserPreferencesDao(mock(IStylesheetUserPreferencesDao.class));
-        identityStore.setLocalAccountDao(mock(ILocalAccountDao.class));
+        accounts = mock(ILocalAccountDao.class);
+        identityStore.setLocalAccountDao(accounts);
         identityStore.setAuthorizationService(mock(IAuthorizationService.class));
     }
 
@@ -213,6 +220,79 @@ public class RemovalOfAUserTest {
 
         verify(ratings).removeUserData(STUDENT);
         verify(lists).removeUserData(STUDENT);
+    }
+
+    @Test
+    public void tellsAfterTheCommitWhoIsRemovedFromWhichGroups() {
+        jdbc.update("INSERT INTO UP_GROUP VALUES ('library-staff', 2)");
+        jdbc.update("INSERT INTO UP_GROUP_MEMBERSHIP VALUES ('library-staff', ?, 'F')", STUDENT);
+        final List<UserRemovedEvent> events = new ArrayList<>();
+        final TransactionTemplate outer =
+                new TransactionTemplate(new DataSourceTransactionManager(dataSource));
+        identityStore.setEventPublisher(event -> events.add((UserRemovedEvent) event));
+
+        outer.executeWithoutResult(
+                status -> {
+                    identityStore.removePortalUID(STUDENT);
+                    assertEquals(List.of(), events);
+                });
+
+        assertEquals(1, events.size());
+        assertEquals(STUDENT, events.get(0).getUserName());
+        assertEquals(Integer.valueOf(7), events.get(0).getUserId());
+        assertEquals(List.of("library-staff"), events.get(0).getGroupIds());
+    }
+
+    /** MariaDB, MySQL and SQL Server find a name in another case. This column does too. */
+    @Test
+    public void findsTheStoredNameForANameInAnotherCase() {
+        ignoreTheCaseOfNames();
+        final List<String> removed = new ArrayList<>();
+        identityStore.setEventPublisher(
+                event -> removed.add(((UserRemovedEvent) event).getUserName()));
+        jdbc.update(
+                "INSERT INTO UP_PERMISSION VALUES (2, ?, 'UP_USERS', 'EDIT_USER', 'x')", STUDENT);
+
+        identityStore.removePortalUID("STUDENT");
+
+        assertEquals(List.of(STUDENT), removed);
+        assertEquals(List.of(), jdbc.queryForList("SELECT * FROM UP_PERMISSION"));
+        assertEquals(
+                List.of(STAFF), jdbc.queryForList("SELECT USER_NAME FROM UP_USER", String.class));
+    }
+
+    @Test
+    public void refusesAGuestInAnotherCase() {
+        ignoreTheCaseOfNames();
+        jdbc.update("INSERT INTO UP_USER VALUES (1, 'guest')");
+
+        for (final String name : List.of("guest", "GUEST")) {
+            assertThrows(IllegalArgumentException.class, () -> identityStore.removePortalUID(name));
+        }
+    }
+
+    private void ignoreTheCaseOfNames() {
+        jdbc.execute("ALTER TABLE UP_USER ALTER COLUMN USER_NAME VARCHAR_IGNORECASE(100)");
+    }
+
+    /** An account that was made for a person who hasn't signed in yet. */
+    @Test
+    public void removesALocalAccountWithoutAPortalUser() {
+        final ILocalAccountPerson account = mock(ILocalAccountPerson.class);
+        when(account.getName()).thenReturn("new");
+        when(accounts.getPerson("new")).thenReturn(account);
+
+        identityStore.removePortalUID("new");
+
+        verify(accounts).deleteAccount(account);
+        assertEquals(2, jdbc.queryForList("SELECT USER_NAME FROM UP_USER", String.class).size());
+    }
+
+    @Test
+    public void refusesANameWithoutAUser() {
+        assertThrows(
+                EmptyResultDataAccessException.class,
+                () -> identityStore.removePortalUID("nobody"));
     }
 
     /** A user that is half removed can't be removed again, because the first step fails then. */

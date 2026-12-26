@@ -18,13 +18,15 @@ import com.google.common.collect.ImmutableSet;
 import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.Set;
+import org.apereo.portal.UserRemovedEvent;
 import org.apereo.portal.events.LogoutEvent;
 import org.apereo.portal.utils.ReadAhead;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationListener;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** Purges cache entries tagged for a specific user when they login or logout */
+/** Purges cache entries tagged for a specific user when they login or logout, or are removed */
 @Component
 public class UsernameTaggedCacheEntryPurger implements ApplicationListener<LogoutEvent> {
     public static final String TAG_TYPE = "username";
@@ -50,6 +52,11 @@ public class UsernameTaggedCacheEntryPurger implements ApplicationListener<Logou
     public void onApplicationEvent(LogoutEvent event) {
         final String userName = event.getUserName();
         purgeTaggedCacheEntries(userName);
+    }
+
+    @EventListener
+    public void onUserRemoved(UserRemovedEvent event) {
+        purgeTaggedCacheEntries(event.getUserName());
     }
 
     public void purgeTaggedCacheEntries(final String username) {

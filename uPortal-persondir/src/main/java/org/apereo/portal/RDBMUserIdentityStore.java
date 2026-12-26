@@ -19,6 +19,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -46,8 +47,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.dao.support.DataAccessUtils;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcOperations;
@@ -57,6 +60,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionCallbackWithoutResult;
 import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -110,6 +115,7 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     private Cache userLockCache;
     private IAuthorizationService authorizationService;
     private List<IUserDataRemover> userDataRemovers = List.of();
+    private ApplicationEventPublisher eventPublisher = event -> {};
 
     @Autowired
     public void setPortletEntityDao(@Qualifier("persistence") IPortletEntityDao portletEntityDao) {
@@ -137,6 +143,11 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     @Autowired(required = false)
     public void setUserDataRemovers(@Lazy List<IUserDataRemover> userDataRemovers) {
         this.userDataRemovers = userDataRemovers;
+    }
+
+    @Autowired
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
     }
 
     @Autowired
@@ -179,25 +190,33 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     }
 
     @Override
-    public void removePortalUID(final String userName) {
+    public void removePortalUID(final String requestedName) {
         this.transactionOperations.execute(
                 new TransactionCallbackWithoutResult() {
                     @Override
                     protected void doInTransactionWithoutResult(TransactionStatus arg0) {
-                        if (PersonFactory.getGuestUsernames().contains(userName)) {
+                        // A local account gets its row in UP_USER at the first sign-in
+                        final Integer userId = getPortalUserId(requestedName);
+                        final ILocalAccountPerson person = localAccountDao.getPerson(requestedName);
+
+                        // Some databases find a name in another case. The rest needs the stored one
+                        final Set<String> names = new LinkedHashSet<>();
+                        if (userId != null) {
+                            names.add(getPortalUserName(userId));
+                        }
+                        if (person != null) {
+                            names.add(person.getName());
+                        }
+                        if (isGuest(requestedName, userId)) {
                             throw new IllegalArgumentException(
                                     "CANNOT RESET LAYOUT FOR A GUEST USER");
                         }
+                        if (names.isEmpty()) {
+                            throw new EmptyResultDataAccessException("No user " + requestedName, 1);
+                        }
+                        final String userName = names.iterator().next();
 
-                        // Primary keys: a row has one, and no row throws (MOD-I225)
-                        final int userId =
-                                Objects.requireNonNull(
-                                        jdbcOperations.queryForObject(
-                                                "SELECT USER_ID FROM UP_USER WHERE USER_NAME=?",
-                                                Integer.class,
-                                                userName),
-                                        "No USER_ID in UP_USER for " + userName);
-
+                        // A primary key: a row has one, and no row throws (MOD-I225)
                         final int type =
                                 Objects.requireNonNull(
                                         jdbcOperations.queryForObject(
@@ -243,44 +262,64 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                                     groupId);
                         }
 
-                        jdbcOperations.update(
-                                "DELETE FROM UP_USER            WHERE USER_ID = ?", userId);
-                        jdbcOperations.update(
-                                "DELETE FROM UP_USER_LAYOUT     WHERE USER_ID = ?", userId);
-                        jdbcOperations.update(
-                                "DELETE FROM UP_USER_PROFILE    WHERE USER_ID = ?", userId);
-                        jdbcOperations.update(
-                                "DELETE FROM UP_LAYOUT_PARAM    WHERE USER_ID = ?", userId);
-                        jdbcOperations.update(
-                                "DELETE FROM UP_LAYOUT_STRUCT   WHERE USER_ID = ?", userId);
-                        jdbcOperations.update(
-                                "DELETE FROM UP_USER_LOCALE     WHERE USER_ID = ?", userId);
-
-                        // Purge all portlet entity data
-                        final Set<IPortletEntity> portletEntities =
-                                portletEntityDao.getPortletEntitiesForUser(userId);
-                        for (final IPortletEntity portletEntity : portletEntities) {
-                            portletEntityDao.deletePortletEntity(portletEntity);
-                        }
-
-                        // Purge all stylesheet preference data
-                        final List<? extends IStylesheetUserPreferences> stylesheetUserPreferences =
-                                stylesheetUserPreferencesDao.getStylesheetUserPreferencesForUser(
-                                        userId);
-                        for (final IStylesheetUserPreferences stylesheetUserPreference :
-                                stylesheetUserPreferences) {
-                            stylesheetUserPreferencesDao.deleteStylesheetUserPreferences(
-                                    stylesheetUserPreference);
+                        if (userId != null) {
+                            removeDataOf(userId);
                         }
 
                         for (final IUserDataRemover remover : userDataRemovers) {
                             remover.removeUserData(userName);
                         }
 
-                        final ILocalAccountPerson person = localAccountDao.getPerson(userName);
                         if (person != null) {
                             localAccountDao.deleteAccount(person);
                         }
+
+                        for (final String name : names) {
+                            publishAfterCommit(
+                                    new UserRemovedEvent(
+                                            RDBMUserIdentityStore.this, name, userId, groupIds));
+                        }
+                    }
+                });
+    }
+
+    private boolean isGuest(String userName, Integer userId) {
+        final List<String> guests = PersonFactory.getGuestUsernames();
+        return guests.contains(userName)
+                || userId != null
+                        && guests.stream().anyMatch(guest -> userId.equals(getPortalUserId(guest)));
+    }
+
+    private void removeDataOf(int userId) {
+        jdbcOperations.update("DELETE FROM UP_USER            WHERE USER_ID = ?", userId);
+        jdbcOperations.update("DELETE FROM UP_USER_LAYOUT     WHERE USER_ID = ?", userId);
+        jdbcOperations.update("DELETE FROM UP_USER_PROFILE    WHERE USER_ID = ?", userId);
+        jdbcOperations.update("DELETE FROM UP_LAYOUT_PARAM    WHERE USER_ID = ?", userId);
+        jdbcOperations.update("DELETE FROM UP_LAYOUT_STRUCT   WHERE USER_ID = ?", userId);
+        jdbcOperations.update("DELETE FROM UP_USER_LOCALE     WHERE USER_ID = ?", userId);
+
+        // Purge all portlet entity data
+        final Set<IPortletEntity> portletEntities =
+                portletEntityDao.getPortletEntitiesForUser(userId);
+        for (final IPortletEntity portletEntity : portletEntities) {
+            portletEntityDao.deletePortletEntity(portletEntity);
+        }
+
+        // Purge all stylesheet preference data
+        final List<? extends IStylesheetUserPreferences> stylesheetUserPreferences =
+                stylesheetUserPreferencesDao.getStylesheetUserPreferencesForUser(userId);
+        for (final IStylesheetUserPreferences stylesheetUserPreference :
+                stylesheetUserPreferences) {
+            stylesheetUserPreferencesDao.deleteStylesheetUserPreferences(stylesheetUserPreference);
+        }
+    }
+
+    private void publishAfterCommit(UserRemovedEvent event) {
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        eventPublisher.publishEvent(event);
                     }
                 });
     }
