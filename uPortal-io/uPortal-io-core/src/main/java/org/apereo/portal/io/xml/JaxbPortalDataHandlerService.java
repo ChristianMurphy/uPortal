@@ -1127,7 +1127,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
     }
 
     @Override
-    public void deleteData(String typeId, String dataId) {
+    public boolean deleteData(String typeId, String dataId) {
         final IDataDeleter<Object> dataDeleter = this.portalDataDeleters.get(typeId);
         if (dataDeleter == null) {
             throw new IllegalArgumentException("No IDataDeleter exists for: " + typeId);
@@ -1139,6 +1139,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
         } else {
             logger.info("No data " + dataId + " of type " + typeId + " exists to delete");
         }
+        return data != null;
     }
 
     /**

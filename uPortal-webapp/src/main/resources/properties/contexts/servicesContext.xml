@@ -254,7 +254,8 @@
                     <bean p:type="portlet-definition" p:sysid="#{'$'}{tenant.fname}-logo" class="org.apereo.portal.tenants.TemplateDataTenantOperationsListener$DeleteTuple" />
                     <bean p:type="portlet-definition" p:sysid="#{'$'}{tenant.fname}-skin" class="org.apereo.portal.tenants.TemplateDataTenantOperationsListener$DeleteTuple" />
                     <bean p:type="user" p:sysid="#{'$'}{tenant.fname}-lo" class="org.apereo.portal.tenants.TemplateDataTenantOperationsListener$DeleteTuple" />
-                    <bean p:type="user" p:sysid="#{'$'}{tenant.attributesMap['adminContactUsername']}" class="org.apereo.portal.tenants.TemplateDataTenantOperationsListener$DeleteTuple" />
+                    <!-- Not the user in adminContactUsername: a person who may have rights in another
+                         tenant or in the portal. An administrator can delete the user -->
                     <!-- TODO:  Find a way to identify and delete 'orphaned' portlets -->
                 </list>
             </property>
