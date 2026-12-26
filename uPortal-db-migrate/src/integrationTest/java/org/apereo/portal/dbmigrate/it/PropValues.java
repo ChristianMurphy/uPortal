@@ -513,6 +513,10 @@ public final class PropValues {
                         "  a",
                         "'; DROP TABLE UP_PROP; --",
                         "\\",
+                        // What COPY takes for a NULL, for its end and for a tab
+                        "\\N",
+                        "\\.",
+                        "\\t",
                         "%_\"",
                         "עברית",
                         "中文",

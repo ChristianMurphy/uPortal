@@ -30,10 +30,14 @@ public final class PostgresCopyText {
 
     private PostgresCopyText() {}
 
-    /** Whether COPY can load a column: not a large object, which only a function call creates. */
+    /**
+     * Whether COPY can load a column. A large object needs a function call. And COPY reads a value
+     * only as the column's own type, where INSERT also converts, such as 1.00 for a bigint.
+     */
     public static boolean supports(ColumnType target, Family logical) {
         return target.vendor() == Vendor.POSTGRESQL
                 && !target.postgresLargeObject()
+                && logical == target.family()
                 && logical != Family.OTHER;
     }
 
@@ -55,8 +59,7 @@ public final class PostgresCopyText {
         }
         switch (logical) {
             case BOOLEAN:
-                // Valid for a boolean column and for an integer one
-                out.append((Boolean) v ? '1' : '0');
+                out.append((Boolean) v ? 't' : 'f');
                 break;
             case INTEGER:
             case DECIMAL:

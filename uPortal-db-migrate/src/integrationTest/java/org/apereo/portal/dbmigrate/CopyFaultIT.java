@@ -719,28 +719,79 @@ public class CopyFaultIT {
             ToolRun run = ToolRun.run(s, t, rules());
             assertEquals(run.toString(), DbMigrate.OK, run.status);
             assertTrue(run.output, run.output.contains("checked after the copy"));
+            // A copy that stopped before its check, and then goes on as a user without the right
+            t.execute("UPDATE UP_DB_MIGRATE SET FINISHED_AT = NULL");
+            s.execute(
+                    "SET DATABASE REFERENTIAL INTEGRITY FALSE",
+                    "UPDATE UP_THING SET TYPE_ID = 99 WHERE THING_ID = 7",
+                    "SET DATABASE REFERENTIAL INTEGRITY TRUE");
+            t.execute(
+                    "BEGIN; SET LOCAL session_replication_role = replica;"
+                            + " UPDATE up_thing SET type_id = 99 WHERE thing_id = 7; COMMIT");
+            run = asPlainUser(s, t, "--resume");
+            assertEquals(run.toString(), DbMigrate.FAILED, run.status);
+            assertEquals("kept, not copied again", 0, run.table("UP_THING").copiedRows);
+            assertTrue(run.output, run.table("UP_THING").error.contains("violate the foreign key"));
         }
-        String user = "plain_" + System.nanoTime();
         try (TestDatabase s = source();
                 TestDatabase t = target()) {
-            t.execute(
-                    "CREATE USER " + user + " PASSWORD 'x'",
-                    "GRANT ALL ON SCHEMA public TO " + user,
-                    "DO $$ DECLARE r record; BEGIN FOR r IN SELECT oid, relkind FROM pg_class WHERE"
-                            + " relnamespace = 'public'::regnamespace AND relkind IN ('r', 'S')"
-                            + " LOOP EXECUTE format('ALTER %s %s OWNER TO "
-                            + user
-                            + "', CASE r.relkind WHEN 'r' THEN 'TABLE' ELSE 'SEQUENCE' END,"
-                            + " r.oid::regclass); END LOOP; END $$");
-            try {
-                ToolRun run =
-                        ToolRun.run(s, t, rules(), "--target-user", user, "--target-password", "x");
-                assertEquals(run.toString(), DbMigrate.OK, run.status);
-                assertTrue(run.output, run.output.contains("checked for each row"));
-            } finally {
-                t.execute("REASSIGN OWNED BY " + user + " TO CURRENT_USER");
-                t.execute("DROP OWNED BY " + user, "DROP USER " + user);
-            }
+            ToolRun run = asPlainUser(s, t);
+            assertEquals(run.toString(), DbMigrate.OK, run.status);
+            assertTrue(run.output, run.output.contains("checked for each row"));
+        }
+    }
+
+    /** Runs the tool as the owner of the tables, who is no superuser. */
+    private ToolRun asPlainUser(TestDatabase s, TestDatabase t, String... options)
+            throws Exception {
+        String user = "plain_" + System.nanoTime();
+        t.execute(
+                "CREATE USER " + user + " PASSWORD 'x'",
+                "GRANT ALL ON SCHEMA public TO " + user,
+                "DO $$ DECLARE r record; BEGIN FOR r IN SELECT oid, relkind FROM pg_class WHERE"
+                        + " relnamespace = 'public'::regnamespace AND relkind IN ('r', 'S')"
+                        + " LOOP EXECUTE format('ALTER %s %s OWNER TO "
+                        + user
+                        + "', CASE r.relkind WHEN 'r' THEN 'TABLE' ELSE 'SEQUENCE' END,"
+                        + " r.oid::regclass); END LOOP; FOR r IN SELECT oid FROM pg_largeobject_metadata LOOP EXECUTE"
+                        + " format('ALTER LARGE OBJECT %s OWNER TO "
+                        + user
+                        + "', r.oid); END LOOP; END $$");
+        try {
+            List<String> args =
+                    new ArrayList<>(List.of("--target-user", user, "--target-password", "x"));
+            args.addAll(Arrays.asList(options));
+            return ToolRun.run(s, t, rules(), args.toArray(new String[0]));
+        } finally {
+            t.execute("REASSIGN OWNED BY " + user + " TO CURRENT_USER");
+            t.execute("DROP OWNED BY " + user, "DROP USER " + user);
+        }
+    }
+
+    @Test
+    public void aFailedChunkLeavesNoneOfItsRows() throws Exception {
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            addCounters(s, 100);
+            t.execute("ALTER TABLE UP_SEQUENCE ADD CONSTRAINT ck_f CHECK (SEQUENCE_VALUE <> 50)");
+            ToolRun run = ToolRun.run(s, t, rules(), "--batch-size", "20", "--threads", "1");
+            assertFailedClosed(run);
+            long rows = count(t, "UP_SEQUENCE");
+            assertTrue(rows + " rows", rows < 102 && rows % 20 == 0);
+            assertEquals(0, count(t, "UP_SEQUENCE WHERE SEQUENCE_NAME = 'COUNTER_50'"));
+        }
+    }
+
+    @Test
+    public void aCharacterPostgresCannotStoreFailsTheCopy() throws Exception {
+        Assume.assumeTrue("the others store U+0000", kind == Kind.POSTGRES);
+        try (TestDatabase s = source();
+                TestDatabase t = target()) {
+            s.execute("UPDATE UP_THING SET TITLE = 'a' || CHAR(0) || 'b' WHERE THING_ID = 5");
+            ToolRun run = ToolRun.run(s, t, rules());
+            assertFailedClosed(run);
+            assertNotNull(run.toString(), run.table("UP_THING").error);
+            assertEquals(0, count(t, "UP_THING"));
         }
     }
 

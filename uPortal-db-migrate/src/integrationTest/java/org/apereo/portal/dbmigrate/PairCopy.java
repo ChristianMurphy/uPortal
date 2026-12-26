@@ -80,10 +80,18 @@ final class PairCopy {
     final Kind target;
     final List<PropColumn> columns;
 
-    PairCopy(Kind source, Kind target) {
+    /** Without the columns that keep a table from PostgreSQL's COPY. */
+    private final boolean bulk;
+
+    PairCopy(Kind source, Kind target, boolean bulk) {
         this.source = source;
         this.target = target;
+        this.bulk = bulk;
         this.columns = PropColumn.forPair(source, target);
+        if (bulk) {
+            columns.removeAll(
+                    EnumSet.of(PropColumn.LOB_TEXT, PropColumn.LOB_DATA, PropColumn.GUID));
+        }
     }
 
     /** Every ordered pair of the run's servers; HSQLDB only as a source. */
@@ -96,7 +104,10 @@ final class PairCopy {
                 }
                 // Same vendor: PostgreSQL only (old to new server, and its own types)
                 if (s != t || s == Kind.POSTGRES) {
-                    out.add(new PairCopy(s, t));
+                    out.add(new PairCopy(s, t, false));
+                    if (t == Kind.POSTGRES) {
+                        out.add(new PairCopy(s, t, true));
+                    }
                 }
             }
         }
@@ -120,6 +131,15 @@ final class PairCopy {
                 TestDatabase t = DbServer.shared(target).create("pt_" + target.id())) {
             createTable(s, source, columns);
             createTable(t, target, columns);
+            if (bulk) {
+                t.execute(
+                        "CREATE TABLE my_statements (q text)",
+                        "CREATE FUNCTION my_statement() RETURNS trigger LANGUAGE plpgsql AS $$"
+                                + " BEGIN INSERT INTO my_statements VALUES (current_query());"
+                                + " RETURN NULL; END $$",
+                        "CREATE TRIGGER q AFTER INSERT ON up_prop FOR EACH STATEMENT EXECUTE"
+                                + " FUNCTION my_statement()");
+            }
             insert(s, source, columns, rows);
             Map<Long, Map<PropColumn, Object>> sourceValues = read(s, source, columns);
             checkSourceKeptTheValues(rows, sourceValues, problems);
@@ -147,6 +167,9 @@ final class PairCopy {
                 problems.addAll(differences);
                 problems.add(tail(run.output));
                 return problems;
+            }
+            if (bulk && t.scalar("SELECT COUNT(*) FROM my_statements WHERE q LIKE 'COPY%'") == 0) {
+                problems.add(this + ": no COPY");
             }
             Map<Long, Map<PropColumn, Object>> targetValues = read(t, target, columns);
             Set<PropColumn> changed = EnumSet.noneOf(PropColumn.class);

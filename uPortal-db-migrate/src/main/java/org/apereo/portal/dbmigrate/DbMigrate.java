@@ -284,7 +284,8 @@ public final class DbMigrate {
                                 : "Foreign keys are checked for each row, which takes about twice"
                                         + " as long as after the copy. That needs a superuser, or"
                                         + " GRANT SET ON PARAMETER session_replication_role, and"
-                                        + " tables without triggers");
+                                        + " tables without triggers, rules and deferrable unique"
+                                        + " keys of the site's own");
             }
             try (CopyJob job = new CopyJob()) {
                 TableCopier copier =
