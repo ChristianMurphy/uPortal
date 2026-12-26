@@ -83,7 +83,7 @@ class PortletBrowser {
     onPortletSelect(portlet) {
         if (this.options.buttonAction === 'use') {
             // "Use It" functionality - redirect to portlet's maximized view
-            window.location = `/uPortal/p/${portlet.fname}`;
+            window.location = `${this.gallery.options.portalContext}/p/${portlet.fname}`;
             return;
         }
 
@@ -137,7 +137,7 @@ class PortletBrowser {
         const persistence = new window.ModernLayoutPreferencesPersistence(
             document.body,
             {
-                saveLayoutUrl: '/uPortal/api/layout',
+                saveLayoutUrl: this.gallery.options.layoutPersistenceUrl,
             }
         );
 
@@ -162,7 +162,7 @@ class PortletRegistry {
     async load() {
         return new Promise((resolve) => {
             up.jQuery.ajax({
-                url: '/uPortal/api/portletList',
+                url: this.url,
                 success: (data) => {
                     this.processRegistryData(data);
                     resolve();
