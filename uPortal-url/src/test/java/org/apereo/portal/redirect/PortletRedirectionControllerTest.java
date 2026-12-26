@@ -16,6 +16,8 @@ package org.apereo.portal.redirect;
 
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -96,5 +98,14 @@ public class PortletRedirectionControllerTest {
     @Test
     public void unknownServiceIsNotFound() throws Exception {
         mvc.perform(get("/s/nothing/here").servletPath("/s")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    public void onlyReadingRequestsAreRedirected() throws Exception {
+        mvc.perform(head("/s/person/jdoe").servletPath("/s"))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrl("https://example.org/find?username=jdoe"));
+        mvc.perform(post("/s/person/jdoe").servletPath("/s"))
+                .andExpect(status().isMethodNotAllowed());
     }
 }
