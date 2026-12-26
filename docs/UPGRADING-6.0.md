@@ -2392,6 +2392,8 @@ Other settings of jasypt, such as `ivGenerator`, `saltGenerator` and `stringOutp
 replacement. If your bean has one, the portal doesn't start, and the error has the setting's name.
 Remove it. The service encrypts only passwords that the portal keeps in memory during a session, so
 no stored value is lost, unless your own code stores texts that it encrypted with this service.
+With only the property `password`, the service also reads the default format of uPortal 5. A cached password that
+can't be decrypted isn't passed to portlets until the user signs in again.
 Texts with a random IV or in hexadecimal can't be decrypted by 6.0. Decrypt them with uPortal 5
 first.
 

@@ -24,15 +24,19 @@ import org.apereo.portal.soffit.service.PasswordBasedTextEncryptor;
 public class PasswordBasedStringEncryptionService implements IStringEncryptionService {
 
     private AesTextEncryptor aesEncryptor;
+    private PasswordBasedTextEncryptor uPortal5Encryptor;
     private PasswordBasedTextEncryptor encryptor;
 
     /**
-     * Encrypts with AES-256-GCM.
+     * Encrypts with AES-256-GCM. A text in the default format of uPortal 5 can be read too: a
+     * session can have one from a server with that version.
      *
      * @since 6.0
      */
     public void setPassword(String password) {
         this.aesEncryptor = new AesTextEncryptor(password, "string-encryption-service");
+        this.uPortal5Encryptor = new PasswordBasedTextEncryptor();
+        this.uPortal5Encryptor.setPassword(password);
     }
 
     /** Encrypts in the format of jasypt, for a site that stores such values. */
@@ -58,8 +62,11 @@ public class PasswordBasedStringEncryptionService implements IStringEncryptionSe
         if (this.encryptor != null) {
             return this.encryptor.decrypt(cryptotext);
         }
-        return cryptotext == null || cryptotext.isEmpty()
-                ? cryptotext
-                : this.aesEncryptor.decrypt(cryptotext);
+        if (cryptotext == null || cryptotext.isEmpty()) {
+            return cryptotext;
+        }
+        return AesTextEncryptor.isEncryptedText(cryptotext)
+                ? this.aesEncryptor.decrypt(cryptotext)
+                : this.uPortal5Encryptor.decrypt(cryptotext);
     }
 }

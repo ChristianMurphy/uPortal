@@ -19,6 +19,7 @@ import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.portlet.PortletRequest;
 import org.apache.commons.lang.Validate;
 import org.apache.pluto.container.PortletContainerException;
@@ -53,6 +54,7 @@ public class CachedPasswordUserInfoService implements UserInfoService {
     private IPortalRequestUtils portalRequestUtils;
     private IStringEncryptionService stringEncryptionService;
     protected final Logger log = LoggerFactory.getLogger(getClass());
+    private final AtomicBoolean decryptionFailed = new AtomicBoolean();
 
     /**
      * @param portalRequestUtils the portalRequestUtils to set
@@ -131,7 +133,7 @@ public class CachedPasswordUserInfoService implements UserInfoService {
         this.stringEncryptionService = stringEncryptionService;
     }
 
-    private boolean decryptPassword = false;
+    private volatile boolean decryptPassword = false;
 
     /**
      * Set whether the password should be decrypted before adding it to the user info map.
@@ -186,7 +188,7 @@ public class CachedPasswordUserInfoService implements UserInfoService {
             log.debug(password != null ? "Have a non-null password" : "password was null");
             if (this.decryptPassword && password != null) {
                 log.debug("Attempting to decrypt password");
-                password = stringEncryptionService.decrypt(password);
+                password = decrypt(password);
                 log.debug(
                         "Password decryption complete, password is length {}",
                         password != null ? password.length() : "is null");
@@ -200,6 +202,25 @@ public class CachedPasswordUserInfoService implements UserInfoService {
             }
         }
         return userInfo;
+    }
+
+    /**
+     * @return null if the text can't be decrypted, such as after a change of the key. The portlet
+     *     then gets no password, as when none is cached
+     */
+    private String decrypt(String password) {
+        try {
+            return stringEncryptionService.decrypt(password);
+        } catch (RuntimeException e) {
+            if (decryptionFailed.getAndSet(true)) {
+                log.debug("A cached password can't be decrypted", e);
+            } else {
+                log.warn(
+                        "A cached password can't be decrypted, so portlets don't get it. The user's"
+                                + " next sign-in caches it again. More of these are logged at DEBUG");
+            }
+            return null;
+        }
     }
 
     /**

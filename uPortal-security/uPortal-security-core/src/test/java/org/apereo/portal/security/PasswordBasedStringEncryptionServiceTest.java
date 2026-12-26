@@ -57,6 +57,18 @@ public class PasswordBasedStringEncryptionServiceTest {
         assertNull(service.decrypt(service.encrypt(null)));
     }
 
+    /** As a session has it that a server with uPortal 5 made. */
+    @Test
+    public void withAPasswordItReadsTheFormatOfUPortal5Too() {
+        final PasswordBasedStringEncryptionService service =
+                new PasswordBasedStringEncryptionService();
+        service.setPassword("CHANGEME");
+        assertEquals("secret", service.decrypt("oZmRK3mEJJdiw95guAEIsg=="));
+        service.setPassword("another");
+        assertThrows(
+                IllegalArgumentException.class, () -> service.decrypt("oZmRK3mEJJdiw95guAEIsg=="));
+    }
+
     @Test
     public void readsWhatJasyptWrote() {
         final IStringEncryptionService service = service("keyObtentionIterations", "1000");

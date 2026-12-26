@@ -15,18 +15,25 @@
 package org.apereo.portal.portlet.container.services;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import javax.portlet.PortletRequest;
 import org.apache.pluto.container.PortletWindow;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.ISecurityContext;
+import org.apereo.portal.security.IStringEncryptionService;
 import org.apereo.portal.security.provider.NotSoOpaqueCredentials;
 import org.apereo.portal.url.IPortalRequestUtils;
 import org.apereo.portal.user.IUserInstance;
@@ -68,15 +75,48 @@ public class CachedPasswordUserInfoServiceTest {
 
     @Test
     public void passesTheCachedPassword() throws Exception {
-        final NotSoOpaqueCredentials credentials = mock(NotSoOpaqueCredentials.class);
-        when(credentials.getCredentials()).thenReturn("secret");
-        final ISecurityContext securityContext = mock(ISecurityContext.class);
-        when(securityContext.getOpaqueCredentials()).thenReturn(credentials);
-        when(person.getSecurityContext()).thenReturn(securityContext);
+        cachePassword("secret");
 
         final Map<String, String> userInfo = service.getUserInfo(portletRequest, portletWindow);
 
         assertEquals(Collections.singletonMap("password", "secret"), userInfo);
+    }
+
+    @Test
+    public void aPasswordThatCannotBeDecryptedIsAsNone() throws Exception {
+        cachePassword("text of another key");
+        final IStringEncryptionService encryption = mock(IStringEncryptionService.class);
+        when(encryption.decrypt("text of another key"))
+                .thenThrow(new IllegalArgumentException("another key"));
+        service.setStringEncryptionService(encryption);
+        service.setDecryptPassword(true);
+        final Logger logger = (Logger) service.log;
+        final ListAppender<ILoggingEvent> log = new ListAppender<>();
+        log.start();
+        logger.addAppender(log);
+
+        try {
+            assertTrue(service.getUserInfo(portletRequest, portletWindow).isEmpty());
+            assertTrue(service.getUserInfo(portletRequest, portletWindow).isEmpty());
+        } finally {
+            logger.detachAppender(log);
+        }
+
+        final List<String> warnings =
+                log.list.stream()
+                        .filter(event -> event.getLevel() == Level.WARN)
+                        .map(ILoggingEvent::getFormattedMessage)
+                        .toList();
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertFalse(warnings.get(0), warnings.get(0).contains("text of another key"));
+    }
+
+    private void cachePassword(String password) {
+        final NotSoOpaqueCredentials credentials = mock(NotSoOpaqueCredentials.class);
+        when(credentials.getCredentials()).thenReturn(password);
+        final ISecurityContext securityContext = mock(ISecurityContext.class);
+        when(securityContext.getOpaqueCredentials()).thenReturn(credentials);
+        when(person.getSecurityContext()).thenReturn(securityContext);
     }
 
     /** A person can have no security context, for example one created from an OIDC ID token. */

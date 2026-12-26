@@ -19,6 +19,7 @@ dependencies {
 
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')
     testImplementation project(':uPortal-pluto:uPortal-pluto-portlet-api')
+    testImplementation "ch.qos.logback:logback-classic:${logbackVersion}"
     testImplementation "${servletApiDependency}"
 
     compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugsVersion}"
