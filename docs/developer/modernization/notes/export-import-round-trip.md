@@ -57,7 +57,7 @@ tasks.findByPath(':overlays:uPortal:prepareSkinResources')?.mustRunAfter(
 
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |
-| MOD-I? | Tools | A data tool that ran for more than two minutes ran the portal's scheduled tasks, which delete and count events, also in 5.17. | **Fixed** (`test/export-import-round-trip-2`): the tools start the portal's context without them. |
-| MOD-I? | Import and export | A group or profile without a description got the word `null`. | **Fixed** (`test/export-import-round-trip-2`). |
-| MOD-I? | Import and export | The import of a group with 100,000 members takes 11 minutes, because each new member copies the whole set. | Open, low. `EntityGroupImpl.primAddMember`. |
-| MOD-I? | Tests | No test compared a database with the import of its export. | **Done**: `tests/db/round-trip.sh`, in the workflow Migration equivalence. |
+| MOD-I875 | Tools | A data tool that ran for more than two minutes ran the portal's scheduled tasks, which delete and count events, also in 5.17. | **Fixed** (`test/export-import-round-trip-2`): the tools start the portal's context without them. |
+| MOD-I876 | Import and export | A group or profile without a description got the word `null`. | **Fixed** (`test/export-import-round-trip-2`). |
+| MOD-I877 | Import and export | The import of a group with 100,000 members takes 11 minutes, because each new member copies the whole set. | Open, low. `EntityGroupImpl.primAddMember`. |
+| MOD-I878 | Tests | No test compared a database with the import of its export. | **Done**: `tests/db/round-trip.sh`, in the workflow Migration equivalence. |

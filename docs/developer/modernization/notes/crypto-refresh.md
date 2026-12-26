@@ -124,18 +124,18 @@ between the names didn't work.
 
 ## Proposed LOG rows
 
-* MOD-I? (Security): the number of iterations of a password hash was fixed. **Fixed**: a setting, from
+* MOD-I865 (Security): the number of iterations of a password hash was fixed. **Fixed**: a setting, from
   600,000 up.
-* MOD-I? (Security): uPortal 5.17 can't read the hashes of 6.0, so a site can't go back without new
+* MOD-I866 (Security): uPortal 5.17 can't read the hashes of 6.0, so a site can't go back without new
   passwords. **Fixed** for 5.17 and its CAS server on the
   branch `fix/read-newer-password-hashes`.
-* MOD-I? (Soffit): the tokens for soffits had the format of jasypt. **Fixed**: AES-256-GCM. A soffit with an
+* MOD-I867 (Soffit): the tokens for soffits had the format of jasypt. **Fixed**: AES-256-GCM. A soffit with an
   older renderer needs a new build or the setting `uportal5`.
-* MOD-I? (Sessions): the connection to Redis had no setting for TLS or a user name. **Fixed.**
-* MOD-I? (Mail): the portal couldn't use STARTTLS or sign in to a mail server. **Fixed.**
-* MOD-I? (Configuration): secrets couldn't come from files, and `ENC(...)` had only the format of jasypt. **Fixed.**
+* MOD-I868 (Sessions): the connection to Redis had no setting for TLS or a user name. **Fixed.**
+* MOD-I869 (Mail): the portal couldn't use STARTTLS or sign in to a mail server. **Fixed.**
+* MOD-I870 (Configuration): secrets couldn't come from files, and `ENC(...)` had only the format of jasypt. **Fixed.**
 * MOD-I618: `perf.gradle` no longer uses jasypt. **Fixed.**
-* MOD-I? (Docs): no page said what TLS a portal has on Java 21 and 25. **Added.**
+* MOD-I871 (Docs): no page said what TLS a portal has on Java 21 and 25. **Added.**
 
 ## Later
 

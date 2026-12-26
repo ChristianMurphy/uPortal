@@ -55,7 +55,7 @@ They were cherry-picked in a scratch worktree and not compiled there.
 
 | Row | Area | Text | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Search | Portlet searches that ran in parallel could return nothing, because all requests shared one Lucene query parser. 5.17 has it too | **Fixed** on `fix/portlet-search-2`. (`notes/portlet-search.md`) |
-| MOD-I? | Search | A search such as `TCP/IP`, or with an open quote, returned no portlets. 5.17 has it too | **Fixed** on `fix/portlet-search-2`. (`notes/portlet-search.md`) |
-| MOD-I? | Search | A deleted portlet was never removed from the search files, and its match hid every lower one. 5.17 has it too | **Fixed** on `fix/portlet-search-2`. (`notes/portlet-search.md`) |
-| MOD-I? | Search | A search whose last word has a hyphen, such as `e-mail`, finds nothing until a space follows it. 5.17 has it too | **Open.** (`notes/portlet-search.md`) |
+| MOD-I880 | Search | Portlet searches that ran in parallel could return nothing, because all requests shared one Lucene query parser. 5.17 has it too | **Fixed** on `fix/portlet-search-2`. (`notes/portlet-search.md`) |
+| MOD-I881 | Search | A search such as `TCP/IP`, or with an open quote, returned no portlets. 5.17 has it too | **Fixed** on `fix/portlet-search-2`. (`notes/portlet-search.md`) |
+| MOD-I882 | Search | A deleted portlet was never removed from the search files, and its match hid every lower one. 5.17 has it too | **Fixed** on `fix/portlet-search-2`. (`notes/portlet-search.md`) |
+| MOD-I883 | Search | A search whose last word has a hyphen, such as `e-mail`, finds nothing until a space follows it. 5.17 has it too | **Open.** (`notes/portlet-search.md`) |

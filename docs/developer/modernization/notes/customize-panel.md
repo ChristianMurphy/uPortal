@@ -85,9 +85,9 @@ They were cherry-picked in a scratch worktree and not run there. The browser tes
 
 | Row | Area | Text | Status |
 | --- | --- | --- | --- |
-| MOD-I? | Gallery | A portlet dragged from the Customize panel onto the page wasn't added, and "Add to my Layout" did nothing. 5.17 has it too | **Fixed** on `fix/customize-panel-2`. (`notes/customize-panel.md`) |
-| MOD-I? | Gallery | A search or category in the Customize panel was empty after paging. 5.17 has it too | **Fixed** on `fix/customize-panel-2`. (`notes/customize-panel.md`) |
-| MOD-I? | Gallery | The Customize panel was English for everyone and used `/uPortal` as a fixed path. 5.17 has it too | **Fixed** on `fix/customize-panel-2`. (`notes/customize-panel.md`) |
-| MOD-I? | Tests | The theme's scripts had no unit test | **Started** on `fix/customize-panel-2` with Vitest. (`notes/customize-panel.md`) |
-| MOD-I? | Gallery | The arrows of the Customize panel have no accessible name | **Open.** (`notes/customize-panel.md`) |
-| MOD-I? | UI | The entity selector has a fixed `/uPortal` path for PAGS groups | **Open.** (`notes/customize-panel.md`) |
+| MOD-I884 | Gallery | A portlet dragged from the Customize panel onto the page wasn't added, and "Add to my Layout" did nothing. 5.17 has it too | **Fixed** on `fix/customize-panel-2`. (`notes/customize-panel.md`) |
+| MOD-I885 | Gallery | A search or category in the Customize panel was empty after paging. 5.17 has it too | **Fixed** on `fix/customize-panel-2`. (`notes/customize-panel.md`) |
+| MOD-I886 | Gallery | The Customize panel was English for everyone and used `/uPortal` as a fixed path. 5.17 has it too | **Fixed** on `fix/customize-panel-2`. (`notes/customize-panel.md`) |
+| MOD-I887 | Tests | The theme's scripts had no unit test | **Started** on `fix/customize-panel-2` with Vitest. (`notes/customize-panel.md`) |
+| MOD-I888 | Gallery | The arrows of the Customize panel have no accessible name | **Open.** (`notes/customize-panel.md`) |
+| MOD-I889 | UI | The entity selector has a fixed `/uPortal` path for PAGS groups | **Open.** (`notes/customize-panel.md`) |

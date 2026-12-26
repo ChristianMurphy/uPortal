@@ -35,4 +35,4 @@ the stored second, as before. This matters only with `org.apereo.portal.concurre
 
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |
-| MOD-I? | Build | The SpotBugs baseline had entries for code that is gone, and some that small changes make unnecessary. | **Done** (`chore/spotbugs-hygiene-2`): 18 fewer entries. |
+| MOD-I879 | Build | The SpotBugs baseline had entries for code that is gone, and some that small changes make unnecessary. | **Done** (`chore/spotbugs-hygiene-2`): 18 fewer entries. |

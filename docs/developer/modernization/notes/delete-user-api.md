@@ -77,6 +77,6 @@ On HSQLDB and JDK 21, with Chromium 1243:
 | ID | Area | Finding | Resolution |
 | --- | --- | --- | --- |
 | MOD-I650 | API | (the existing row) | **Fixed** (`fix/delete-user-api-2`): the call removes the user and ends the open sessions. An unknown name gets 404. The delete of a permission owner gets 400. |
-| MOD-I? | Tenants | The removal of a tenant has an entry for the contact. | **Fixed** (`fix/delete-user-api-2`): the entry for the contact is gone. |
-| MOD-I? | Import/Export | The Delete page doesn't ask before it deletes, doesn't show the answer, and its form can't be clicked. | **Fixed** (`fix/delete-user-api-2`). |
-| MOD-I? | Users | `removePortalUID` failed for a local account whose owner never signed in. | **Fixed** (`fix/delete-user-api-2`). |
+| MOD-I872 | Tenants | The removal of a tenant has an entry for the contact. | **Fixed** (`fix/delete-user-api-2`): the entry for the contact is gone. |
+| MOD-I873 | Import/Export | The Delete page doesn't ask before it deletes, doesn't show the answer, and its form can't be clicked. | **Fixed** (`fix/delete-user-api-2`). |
+| MOD-I874 | Users | `removePortalUID` failed for a local account whose owner never signed in. | **Fixed** (`fix/delete-user-api-2`). |
