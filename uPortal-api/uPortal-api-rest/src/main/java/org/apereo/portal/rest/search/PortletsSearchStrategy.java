@@ -119,6 +119,10 @@ public class PortletsSearchStrategy implements ISearchStrategy {
                                     final IPortletDefinition portlet =
                                             portletDefinitionRegistry.getPortletDefinitionByFname(
                                                     document.get(SearchField.FNAME.getValue()));
+                                    if (portlet == null) {
+                                        // Deleted since the index was last updated
+                                        return;
+                                    }
                                     final String scoreStr = Float.toString(scoreDoc.score);
                                     final String hashKey =
                                             document.getField(

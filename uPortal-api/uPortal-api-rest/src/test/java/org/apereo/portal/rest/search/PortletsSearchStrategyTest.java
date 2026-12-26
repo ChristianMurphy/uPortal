@@ -145,6 +145,18 @@ public class PortletsSearchStrategyTest {
         assertEquals(List.of("hours"), search("+campus -menu "));
     }
 
+    @Test
+    public void aPortletDeletedSinceTheLastIndexingDoesNotHideOthers() {
+        publish("deleted", "Lunch lunch lunch", null);
+        publish("menu", "Campus menu", "What is for lunch this week");
+        index();
+        assertEquals(List.of("deleted", "menu"), search("lunch"));
+
+        when(registry.getPortletDefinitionByFname("deleted")).thenReturn(null);
+
+        assertEquals(List.of("menu"), search("lunch"));
+    }
+
     private void publish(String fname, String title, String description) {
         final IPortletDefinition portlet = mock(IPortletDefinition.class);
         when(portlet.getFName()).thenReturn(fname);
