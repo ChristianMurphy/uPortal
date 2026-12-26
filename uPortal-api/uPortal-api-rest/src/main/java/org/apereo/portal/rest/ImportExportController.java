@@ -54,6 +54,8 @@ import org.springframework.web.multipart.MultipartFile;
 @Controller
 public class ImportExportController {
 
+    private static final String USER_TYPE = "user";
+
     final Log log = LogFactory.getLog(getClass());
 
     private IPersonManager personManager;
@@ -144,6 +146,9 @@ public class ImportExportController {
      * <p>The path for this method is /entity/type/identifier. The identifier generally a string
      * that may be used as a unique identifier, but is dependent on the entity type. For example, to
      * delete the "demo" user one might use the path /entity/user/demo.
+     *
+     * <p>Answers 404 if there is no such object, and 403 to users who ask to delete themselves, as
+     * User Administration does.
      */
     @RequestMapping(value = "/entity/{entityType}/{entityId}", method = RequestMethod.DELETE)
     public void deleteEntity(
@@ -163,10 +168,15 @@ public class ImportExportController {
             return;
         }
 
-        // get the task associated with exporting this entity type
-        portalDataHandlerService.deleteData(entityType, entityId);
+        if (USER_TYPE.equals(entityType) && entityId.equalsIgnoreCase(person.getUserName())) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
 
-        response.setStatus(HttpServletResponse.SC_NO_CONTENT);
+        final boolean deleted = portalDataHandlerService.deleteData(entityType, entityId);
+
+        response.setStatus(
+                deleted ? HttpServletResponse.SC_NO_CONTENT : HttpServletResponse.SC_NOT_FOUND);
     }
 
     @RequestMapping(value = "/entity/{entityType}/{entityId}", method = RequestMethod.GET)

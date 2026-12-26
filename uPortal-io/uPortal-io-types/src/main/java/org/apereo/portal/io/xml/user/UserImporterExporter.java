@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.apereo.portal.ICounterStore;
+import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.io.xml.AbstractJaxbDataHandler;
 import org.apereo.portal.io.xml.IPortalData;
 import org.apereo.portal.io.xml.IPortalDataType;
@@ -35,6 +37,8 @@ import org.apereo.portal.io.xml.SimpleStringPortalData;
 import org.apereo.portal.jpa.BasePortalJpaDao;
 import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.persondir.ILocalAccountPerson;
+import org.apereo.portal.security.PersonFactory;
+import org.apereo.portal.security.SystemPerson;
 import org.apereo.portal.utils.SafeFilenameUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.support.DataAccessUtils;
@@ -55,6 +59,7 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
     private DataSource dataSource;
     private ILocalAccountDao localAccountDao;
     private ICounterStore counterStore;
+    private IUserIdentityStore userIdentityStore;
 
     @Autowired
     public void setUserPortalDataType(UserPortalDataType userPortalDataType) {
@@ -64,6 +69,11 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
     @Autowired
     public void setCounterStore(ICounterStore counterStore) {
         this.counterStore = counterStore;
+    }
+
+    @Autowired
+    public void setUserIdentityStore(IUserIdentityStore userIdentityStore) {
+        this.userIdentityStore = userIdentityStore;
     }
 
     @Resource(name = BasePortalJpaDao.PERSISTENCE_UNIT_NAME)
@@ -232,9 +242,30 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
         return SafeFilenameUtils.makeSafeFilename(data.getUsername());
     }
 
+    /**
+     * Removes the user with everything that {@link IUserIdentityStore#removePortalUID} removes. The
+     * portal doesn't work without its guests and its own user, so they stay.
+     */
     @Transactional
     @Override
-    public ExternalUser deleteData(String id) {
-        return null;
+    public UserType deleteData(String id) {
+        if (PersonFactory.getGuestUsernames().contains(id)
+                || SystemPerson.INSTANCE.getUserName().equals(id)) {
+            throw new InvalidInputException("The portal needs the user " + id);
+        }
+        if (this.userIdentityStore.getPortalUserId(id) == null
+                && this.localAccountDao.getPerson(id) == null) {
+            return null;
+        }
+
+        final UserType user = this.exportData(id);
+        try {
+            this.userIdentityStore.removePortalUID(id);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Can't remove the user " + id, e);
+        }
+        return user;
     }
 }

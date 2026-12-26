@@ -133,15 +133,12 @@ tables of the bundled portlets. Read them with SQL.
 | Way | What it deletes |
 | --- | --- |
 | User Administration, Remove | The local account with its password and attributes. The page lists what stays |
-| `deleteUser` of the portal shell, `portalShellBuildHelper.deleteUser('data-delete', '<user name>')` | The local account, `UP_USER`, layout, profiles, language, portlet preferences, theme settings, permissions and memberships |
-| `dataDelete` with the type `user`, or `DELETE /api/entity/user/<user name>` | Nothing, although it reports success. It is an open issue, MOD-I650 in the [log](../developer/modernization/LOG.md) |
+| `deleteUser` of the portal shell, `portalShellBuildHelper.deleteUser('data-delete', '<user name>')` | The local account, `UP_USER`, layout, profiles, language, portlet preferences, theme settings, permissions, memberships, ratings, portlet lists and profile choice |
+| `DELETE /api/entity/user/<user name>`, or `dataDelete` with the type `user` | The same as `deleteUser`. The API also ends the sessions of the user |
 
-uPortal-start has no Gradle task for `deleteUser`. After it, these rows are still there. Delete them
-with SQL after a backup:
+uPortal-start has no Gradle task for `deleteUser`. After each of the last two, these rows are still
+there. Delete them with SQL after a backup:
 
-* `UP_PORTLET_RATING`, by `USER_NAME`
-* `UP_PORTLET_LIST`, by `OWNER_USERNAME`, and its rows in `UP_PORTLET_LIST_ITEM` first
-* `UP_PROFILE_SELECTION`, by `USERNAME`
 * `UP_ANALYTICS_EVENTS`, by `USER_NAME`, if you turned it on
 * the tables of the bundled portlets
 

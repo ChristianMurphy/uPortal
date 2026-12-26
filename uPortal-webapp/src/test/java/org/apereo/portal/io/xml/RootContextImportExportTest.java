@@ -17,6 +17,7 @@ package org.apereo.portal.io.xml;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -57,6 +58,8 @@ import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.groups.ComponentGroupServiceDescriptor;
 import org.apereo.portal.groups.CompositeEntityIdentifier;
 import org.apereo.portal.groups.EntityGroupImpl;
@@ -73,6 +76,7 @@ import org.apereo.portal.io.PropertiesFilesIsIncludedUser;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
+import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.registry.IPortletTypeRegistry;
@@ -524,6 +528,34 @@ public class RootContextImportExportTest {
             // HSQLDB, PostgreSQL and Oracle: the names are two separate groups.
             importData(group("hall", "second", "<literal>bob</literal>"));
             assertEquals(Arrays.asList("Hall first [amy]", "hall second [bob]"), groups("hall"));
+        }
+    }
+
+    @Test
+    public void aDeletedUserIsGone() throws Exception {
+        final String user =
+                "<user xmlns=\"https://source.jasig.org/schemas/uportal/io/user\" version=\"4.0\""
+                        + " username=\"leaver\"><default-user>defaultTemplateUser</default-user>"
+                        + "<password>(MD5)x</password></user>";
+        importData(user);
+        final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
+        final ILocalAccountDao accounts = context.getBean(ILocalAccountDao.class);
+        final IUserIdentityStore users = context.getBean(IUserIdentityStore.class);
+        assertNotNull(accounts.getPerson("leaver"));
+        assertNotNull(users.getPortalUserId("leaver"));
+
+        assertTrue(data.deleteData("user", "leaver"));
+
+        assertNull(accounts.getPerson("leaver"));
+        assertNull(users.getPortalUserId("leaver"));
+        assertFalse(data.deleteData("user", "leaver"));
+    }
+
+    @Test
+    public void theUsersThatThePortalNeedsCannotBeDeleted() {
+        final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
+        for (final String name : List.of("guest", "system")) {
+            assertThrows(InvalidInputException.class, () -> data.deleteData("user", name));
         }
     }
 

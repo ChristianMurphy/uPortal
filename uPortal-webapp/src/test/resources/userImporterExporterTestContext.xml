@@ -21,8 +21,8 @@
 -->
 <!--
     UserImporterExporterConcurrencyTest's context: the user importer behind the portal's
-    transaction proxy, on the portal database and its JPA transaction manager. The counter store
-    and the local account DAO are mocks.
+    transaction proxy, on the portal database and its JPA transaction manager. The counter store,
+    the local account DAO and the identity store are mocks.
 
     On HSQLDB the test runs on a database of its own with MVCC transactions, as uPortal-start's
     HSQLDB server runs. The uportal.test.db.* properties select another database instead.
@@ -64,6 +64,9 @@
     </bean>
     <bean id="localAccountDao" class="org.apereo.portal.spring.MockitoFactoryBean">
         <constructor-arg value="org.apereo.portal.persondir.ILocalAccountDao" />
+    </bean>
+    <bean id="userIdentityStore" class="org.apereo.portal.spring.MockitoFactoryBean">
+        <constructor-arg value="org.apereo.portal.IUserIdentityStore" />
     </bean>
 
     <import resource="classpath:sharedJpaTestContext.xml"/>

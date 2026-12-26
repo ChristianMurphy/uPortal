@@ -1,0 +1,107 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.rest;
+
+import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import org.apereo.portal.io.xml.IPortalDataHandlerService;
+import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IPermission;
+import org.apereo.portal.security.IPerson;
+import org.apereo.portal.security.IPersonManager;
+import org.apereo.portal.security.provider.PersonImpl;
+import org.apereo.portal.services.AuthorizationServiceFacade;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.mockito.MockedStatic;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+public class ImportExportControllerTest {
+
+    private final IPortalDataHandlerService data = mock(IPortalDataHandlerService.class);
+    private final IAuthorizationPrincipal principal = mock(IAuthorizationPrincipal.class);
+    private final ImportExportController controller = new ImportExportController();
+    private MockedStatic<AuthorizationServiceFacade> authorization;
+
+    @Before
+    public void setUp() {
+        final IPerson admin = new PersonImpl();
+        admin.setUserName("admin");
+        final IPersonManager personManager = mock(IPersonManager.class);
+        when(personManager.getPerson(any())).thenReturn(admin);
+        controller.setPersonManager(personManager);
+        controller.setPortalDataHandlerService(data);
+
+        final AuthorizationServiceFacade facade = mock(AuthorizationServiceFacade.class);
+        when(facade.newPrincipal("admin", IPerson.class)).thenReturn(principal);
+        authorization = mockStatic(AuthorizationServiceFacade.class);
+        authorization.when(AuthorizationServiceFacade::instance).thenReturn(facade);
+    }
+
+    @After
+    public void tearDown() {
+        authorization.close();
+    }
+
+    private void mayDelete(String type) {
+        when(principal.hasPermission(IPermission.PORTAL_SYSTEM, IPermission.DELETE_ACTIVITY, type))
+                .thenReturn(true);
+    }
+
+    private int delete(String type, String id) throws Exception {
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        controller.deleteEntity(type, id, new MockHttpServletRequest(), response);
+        return response.getStatus();
+    }
+
+    @Test
+    public void saysWhetherThereWasSomethingToDelete() throws Exception {
+        mayDelete("user");
+        when(data.deleteData("user", "leaver")).thenReturn(true);
+
+        assertEquals(204, delete("user", "leaver"));
+        assertEquals(404, delete("user", "nobody"));
+    }
+
+    @Test
+    public void usersCannotDeleteThemselves() throws Exception {
+        mayDelete("user");
+
+        assertEquals(403, delete("user", "Admin"));
+        verify(data, never()).deleteData(any(), any());
+    }
+
+    @Test
+    public void somethingElseCanHaveTheUsersName() throws Exception {
+        mayDelete("portlet-definition");
+        when(data.deleteData("portlet-definition", "admin")).thenReturn(true);
+
+        assertEquals(204, delete("portlet-definition", "admin"));
+    }
+
+    @Test
+    public void deletingNeedsThePermission() throws Exception {
+        assertEquals(401, delete("user", "leaver"));
+        verify(data, never()).deleteData(any(), any());
+    }
+}

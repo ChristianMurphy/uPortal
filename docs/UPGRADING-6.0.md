@@ -3720,6 +3720,7 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `/api/import` without a file | 400 |
 | `addFavorite` in `/api/layout` for an unknown portlet | 400 |
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
+| `DELETE /api/entity/{type}/{id}` for something that doesn't exist | 404, where 5.x answered 204. See [The REST API deletes users](#the-rest-api-deletes-users) |
 | `/s/{service}` for a portlet that doesn't exist or that the user may not see | 404 |
 | Any address that Spring Security's firewall refuses, such as one with `%3B` | 400 |
 | An address with an encoded letter in its first part, such as `/%61pi/groups` | 400 |
@@ -3730,6 +3731,37 @@ doesn't exist. It now answers 404.
 An `fname` or a permission owner with a character that no `fname` can have, such as an apostrophe, is now
 an unknown one. Each address answers as it does for any other unknown `fname`. The code of a site that calls
 `getPortletDefinitionByFname` or `getPermissionOwner` with such a name gets `null` and not an exception.
+
+## The REST API deletes users
+
+In 4.x and 5.x, `DELETE /api/entity/user/{name}` answered 204, but the user stayed. `dataDelete` with
+the type `user` had the same fault. In 6.0 both remove the user from the portal:
+
+* the local account with its password and attributes
+* the layout, the profiles, the language, and the preferences in portlets and themes
+* the permissions of the user and on the user, and the memberships in the portal's own groups
+* the ratings, lists of portlets and choice of profile
+
+Check scripts that call it. A call that did nothing before removes the user now. The caller needs the
+permission `DELETE` of the owner `UP_SYSTEM` on the target `user`, as before.
+
+| Request | Answer |
+| --- | --- |
+| A user who exists | 204 |
+| An unknown name | 404 |
+| The caller's own name | 403 |
+| A guest user name, or `system` | 400. The portal needs these users |
+
+If the user is signed in, their session ends with its next request, on every server of a cluster. After
+`dataDelete` or `deleteUser` in the portal shell, the running portal doesn't know that the user is gone. The
+pages of an open session then answer 500 until it ends. While the portal runs, use the REST API.
+
+The next sign-in of a person from LDAP or CAS creates a new and empty portal user. User Administration still deletes only the local account and says what stays.
+
+Removing a tenant now removes the user `{fname}-lo`, the owner of the tenant's fragment. It keeps the user in
+`adminContactUsername`, as before, because that person can have rights elsewhere in the portal. If your site
+has its own `servicesContext.xml`, remove the entry for `adminContactUsername` from
+`entitiesToRemoveOnDelete`. With that entry, removing the tenant deletes that person.
 
 ## Rating a portlet needs a sign-in
 
