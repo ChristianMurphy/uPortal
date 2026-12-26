@@ -14,7 +14,6 @@
  */
 package org.apereo.portal.rest.search;
 
-import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -24,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import org.apache.lucene.analysis.Analyzer;
 import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.document.Document;
 import org.apache.lucene.index.DirectoryReader;
@@ -60,7 +60,10 @@ public class PortletsSearchStrategy implements ISearchStrategy {
 
     private static final String RESULT_TYPE_NAME = "portlets";
 
-    private MultiFieldQueryParser queryParser;
+    private static final String[] FIELDS =
+            Arrays.stream(SearchField.values()).map(SearchField::getValue).toArray(String[]::new);
+
+    private final Analyzer analyzer = new StandardAnalyzer();
 
     private boolean displayScore;
 
@@ -90,15 +93,6 @@ public class PortletsSearchStrategy implements ISearchStrategy {
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
-    @PostConstruct
-    public void init() {
-        final String[] fields =
-                Arrays.stream(SearchField.values())
-                        .map(SearchField::getValue)
-                        .toArray(String[]::new);
-        queryParser = new MultiFieldQueryParser(fields, new StandardAnalyzer());
-    }
-
     @Override
     public String getResultTypeName() {
         return RESULT_TYPE_NAME;
@@ -112,7 +106,8 @@ public class PortletsSearchStrategy implements ISearchStrategy {
 
         try (IndexReader indexReader = DirectoryReader.open(directory)) {
             final String queryString = query.endsWith(" ") ? query : query + "*";
-            final Query q = queryParser.parse(queryString);
+            // A parser keeps the state of the query it reads, so each search needs its own
+            final Query q = new MultiFieldQueryParser(FIELDS, analyzer).parse(queryString);
             final IndexSearcher searcher = new IndexSearcher(indexReader);
             final TopDocs topDocs = searcher.search(q, 50);
             Arrays.stream(topDocs.scoreDocs)
