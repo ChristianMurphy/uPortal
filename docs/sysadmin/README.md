@@ -5,3 +5,4 @@
 
 ## Security
 * [Passwords and keys of the portal](secrets.md)
+* [Encrypted connections (TLS)](tls.md)

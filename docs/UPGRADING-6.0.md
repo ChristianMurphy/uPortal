@@ -758,6 +758,14 @@ If you have portlets or other Java code of your own, check these changes between
   writes and reads an ordinary space. uPortal itself doesn't use the
   localized formats.
 
+### TLS with Java 21 and 25
+
+On Java 25.0.5 or later, connections with TLS 1.3 use the key exchange X25519MLKEM768 if the other side has it.
+It protects recorded traffic from future quantum computers. Java 21.0.13 doesn't have it. Old versions of TLS
+are off in both. [Encrypted connections (TLS)](sysadmin/tls.md) has the details, and the settings for Tomcat,
+CAS, LDAP and the databases. If you set `jdk.tls.namedGroups` for 5.17, remove it, or it turns the new key exchange
+off.
+
 ## uPortal-start runs Tomcat 11
 
 uPortal-start installs Tomcat 11 for uPortal 6 instead of 8.5. For your site:
