@@ -2352,17 +2352,28 @@ uPortal 5.17 without the patch for these hashes can't check a new hash. Its impo
 if you may go back, or reset the passwords there.
 
 **Encrypted property values.** Values in `ENC(...)` that you encrypted with jasypt and the key in
-`UP_JASYPT_KEY` work as before, and so do new ones made with jasypt's command line tool in its
-default settings. A value made with a random IV (`ivGeneratorClassName`), hexadecimal output
-(`stringOutputType=hexadecimal`) or another algorithm can't be decrypted. uPortal 5 couldn't read
-those either. The error now has the property's name.
+`UP_JASYPT_KEY` work as before. A value made with a random IV (`ivGeneratorClassName`), hexadecimal
+output (`stringOutputType=hexadecimal`) or another algorithm can't be decrypted. uPortal 5 couldn't
+read those either. The error now has the property's name.
 
-**Soffits.** The encrypted tokens have the same format as before, so soffits built with an older
-`uPortal-soffit-renderer` can read them. `uPortal-soffit-core` no longer brings jasypt. Add
-`org.jasypt:jasypt` to your build if your own code uses it.
+The format of new values is a JWE with AES-256-GCM. The portal logs a warning with the names of the
+properties that have the earlier format of jasypt. To replace such a value, do one of these:
 
-**Your own `securityContext.xml`.** The bean `stringEncryptionService` has new class names. The
-properties `password`, `algorithm`, `provider` and `keyObtentionIterations` are the same, and the
+* Take the secret out of the file. [Passwords and keys of the portal](sysadmin/secrets.md) says how to
+  use an environment variable or a file for each secret, as Kubernetes, Docker and Amazon ECS give
+  them. A directory for such files is new in 6.0.
+* Encrypt the value again with AES-256-GCM. The same page has the command. Do this in `uPortal.properties`
+  only. uPortal 5 can't read the new values, and neither can the bundled portlets, which read
+  `global.properties` too.
+
+**Soffits.** `uPortal-soffit-core` no longer brings jasypt. Add `org.jasypt:jasypt` to your build if
+your own code uses it. The encryption of the tokens is new, see
+[Tokens for soffits are encrypted with AES-256-GCM](#tokens-for-soffits-are-encrypted-with-aes-256-gcm).
+
+**Your own `securityContext.xml`.** The bean `stringEncryptionService` has a new class name. In uPortal's
+own file it now has only the property `password`, and encrypts with AES-256-GCM. Copy it from there. If
+your code stores texts that it encrypted with this service, keep the inner bean and give it the new
+class name. The properties `password`, `algorithm`, `provider` and `keyObtentionIterations` are the same, and the
 format too:
 
 | Before | 6.0 |
