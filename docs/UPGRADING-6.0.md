@@ -568,6 +568,10 @@ If your overlay replaces `mvcServletContext.xml`, take over the bean `permission
   when it restarts. With `skipconfigcommand` it doesn't.
 * With a Redis cluster, each portal server opens one more connection to each master, to hear when a
   session ends.
+* The connection can use TLS, also with a certificate of the portal's own. The portal can sign in to
+  Redis with a user name. Set `org.apereo.portal.session.redis.tls.enabled=true`. The README
+  of `uPortal-session` has the other settings. Without TLS, the portal logs a warning at the start when
+  Redis is on another computer.
 * If your overlay defines its own `RedisConnectionFactory` with `JedisConnectionFactory`, add Jedis 3
   to the web application or move it to `LettuceConnectionFactory`.
 * The mode, window state and render parameters of a portlet now last from one page to the next. In
