@@ -123,9 +123,9 @@ public final class TargetCleaner {
     /**
      * The tables to empty with one TRUNCATE, by target table key. A DELETE makes PostgreSQL look up
      * each row in every table that references it, which reads that whole table when the foreign key
-     * has no index (UP_PERSON_ATTR), and leaves dead rows that slow the copy down. TRUNCATE names
-     * every table that references one of its tables, so a table that another one outside the copy
-     * references isn't among them. The other vendors have no TRUNCATE like it.
+     * has no index (UP_PERSON_ATTR in 5.17), and leaves dead rows that slow the copy down. TRUNCATE
+     * names every table that references one of its tables, so a table that another one outside the
+     * copy references isn't among them. The other vendors have no TRUNCATE like it.
      */
     static Map<String, TableMapping> truncatable(MigrationPlan plan, List<TablePart> parts) {
         Map<String, TableMapping> out = new TreeMap<>();
