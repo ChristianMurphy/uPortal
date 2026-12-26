@@ -111,6 +111,14 @@ public class PositionManagerReparentTest {
     }
 
     @Test
+    public void anIdMayHaveAnApostrophe() throws Exception {
+        final String node = folder("amy&apos;s", "1", true);
+        final String view = folder("bob&apos;s", "1", false);
+        assertTrue(mustStay(node, view, "amy&apos;s", "bob&apos;s"));
+        assertFalse(mustStay(node, view, "bob&apos;s", "amy&apos;s"));
+    }
+
+    @Test
     public void otherNodesMayMove() throws Exception {
         final String node = folder("u1l1s2", "1", true);
         assertFalse(mustStay(node, folder("u1l1s3", "1", true), "u1l1s2", "u1l1s3"));

@@ -315,6 +315,14 @@ public class JsonAnswersGoldenTest {
             record(mvc, "one", get(path));
             record(mvc, "none", get(path + "?includeInherited=true"));
         }
+        for (final String path :
+                List.of(
+                        "/assignments/principal/3.local.1.json",
+                        "/v5-5/permissions/assignments/users/jdoe",
+                        "/assignments/person/jdoe.json",
+                        "/assignments/target/3.local.1.json")) {
+            record(mvc, "only reads", post(path));
+        }
         record(mvc, "unknown", get("/assignments/principal/none.json"));
         record(mvc, "unknown", get("/v5-5/permissions/assignments/users/nobody"));
         record(mvc, "unknown", get("/assignments/person/nobody.json"));
@@ -383,6 +391,7 @@ public class JsonAnswersGoldenTest {
 
             when(service.mayBrowsePortlet(principal, portlet)).thenReturn(true);
             record(mvc, "allowed", get("/marketplace/entry/news.json"));
+            record(mvc, "only reads", post("/marketplace/entry/news.json"));
             record(mvc, "null", get("/marketplace/news/getRating"));
             record(mvc, "without a review", post("/marketplace/news/rating/3"));
             record(mvc, "with a review", post("/marketplace/news/rating/3").param("review", "Gut"));

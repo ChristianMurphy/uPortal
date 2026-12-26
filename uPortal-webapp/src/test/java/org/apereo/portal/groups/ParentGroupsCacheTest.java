@@ -326,4 +326,15 @@ public class ParentGroupsCacheTest {
         assertNotNull(store.find("News"));
         assertEquals(Collections.singleton("News"), stored());
     }
+
+    @Test
+    public void theKeyOfADeletedGroupMayHaveAnApostrophe() throws Exception {
+        run("INSERT INTO UP_GROUP VALUES ('O''Brien', 'x', 1, 'Brien', '')");
+        run("INSERT INTO UP_GROUP_MEMBERSHIP VALUES ('O''Brien', 'local', '12', 'F')");
+
+        store.delete(store.find("O'Brien"));
+
+        assertNull(store.find("O'Brien"));
+        assertEquals(Collections.emptySet(), stored());
+    }
 }
