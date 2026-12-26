@@ -32,6 +32,7 @@ import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.persondir.ImpersonationStatusPersonAttributeDao;
 import org.apereo.portal.persondir.LocalAccountPersonAttributeDao;
 import org.apereo.portal.persondir.PortalRootPersonAttributeDao;
+import org.apereo.portal.persondir.UserTablePersonAttributeDao;
 import org.apereo.portal.persondir.support.AdditionalDescriptors;
 import org.apereo.portal.persondir.support.AdditionalDescriptorsPersonAttributeDao;
 import org.apereo.portal.persondir.support.FailureNotingMergingPersonAttributeDao;
@@ -337,11 +338,15 @@ public class PersonDirectoryConfiguration {
         result.setQueryAttributeMapping(
                 Collections.singletonMap(USERNAME_ATTRIBUTE, USERNAME_COLUMN_NAME));
         final Map<String, Set<String>> resultAttributeMapping = new HashMap<>();
-        resultAttributeMapping.put(
-                USERNAME_COLUMN_NAME,
+        final Set<String> usernameAttributes =
                 Stream.of(USERNAME_ATTRIBUTE, UID_ATTRIBUTE, USER_LOGIN_ID_ATTRIBUTE)
-                        .collect(Collectors.toSet()));
+                        .collect(Collectors.toSet());
+        resultAttributeMapping.put(USERNAME_COLUMN_NAME, usernameAttributes);
         result.setResultAttributeMapping(resultAttributeMapping);
-        return result;
+
+        final UserTablePersonAttributeDao readAhead =
+                new UserTablePersonAttributeDao(result, personDb, usernameAttributes);
+        readAhead.setUsernameAttributeProvider(getUsernameAttributeProvider());
+        return readAhead;
     }
 }

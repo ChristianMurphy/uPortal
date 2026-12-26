@@ -41,9 +41,11 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Function;
 import org.apereo.portal.cache.invalidation.CacheRegion;
 import org.apereo.portal.cache.invalidation.InvalidatingCache;
 import org.apereo.portal.cache.invalidation.InvalidatingCacheManager;
+import org.apereo.portal.utils.ReadAhead;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributeDaoFilter;
@@ -391,6 +393,22 @@ public class CachingPersonAttributeDaoTest {
 
         // student was loaded twice, staff once
         verify(delegate, times(3)).getPeopleWithMultivaluedAttributes(any(), any());
+    }
+
+    @Test
+    public void removeUserAttributesDropsWhatWasReadAhead() {
+        final List<List<String>> reads = new ArrayList<>();
+        final Function<List<String>, Map<String, List<String>>> reader =
+                names -> {
+                    reads.add(new ArrayList<>(names));
+                    return Collections.emptyMap();
+                };
+        try (ReadAhead ahead = ReadAhead.of(Arrays.asList("student", "faculty"))) {
+            ReadAhead.find(this, "student", reader);
+            dao.removeUserAttributes("faculty");
+            ReadAhead.find(this, "faculty", reader);
+        }
+        assertEquals(2, reads.size());
     }
 
     @Test

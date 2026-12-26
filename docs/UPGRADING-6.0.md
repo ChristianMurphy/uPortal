@@ -1922,8 +1922,10 @@ isn't Gregorian or Buddhist, such as `ar-SA` and `fa-IR`, dates are now Gregoria
 ## Hibernate 6.6
 
 uPortal now runs on Hibernate ORM 6.6 instead of 4.3.11, and on version 3.1 of the JPA API. An
-existing database upgrades in place: no SQL needs to be run, and new rows keep the identifiers the
-old ones were given. For the second-level cache, see [Ehcache 2 is gone](#ehcache-2-is-gone).
+existing database upgrades in place. Hibernate doesn't need any SQL for that, and new rows keep the
+identifiers the old ones were given. The only statements to run create
+[indexes](#create-the-new-indexes-on-an-existing-database). For the second-level cache, see
+[Ehcache 2 is gone](#ehcache-2-is-gone).
 
 uPortal keeps every database on the schema and identifier generation it had under Hibernate
 4.3. The settings that do this are in `hibernate.properties` (a "freeze block"), together with
@@ -2584,6 +2586,22 @@ unknown value stops the portal at startup.
 always sending guests to `/Login`. If you wired it in your own Spring files, set `loginUrl`, or
 use `login.refUrlEncoder=local` instead.
 
+## Users can sign in with their name in another case
+
+MariaDB, MySQL and SQL Server find the local account `student` for `Student`. With that spelling, users
+who had signed in before got the sign-in page again, although the password was right. Now they are
+signed in, and the session has the name of the account. On PostgreSQL, Oracle and HSQLDB the case
+still has to match.
+
+Depending on its collation, such a database also finds the account for a name with other accents or
+with spaces at the end. The session has the name of the account then too.
+
+Groups and permissions that name a user in another case than the account no longer apply to that
+user. Write them with the name of the account.
+
+A sign-in with `REMOTE_USER` in another case than the local account still fails on these databases.
+Have the web server or the identity provider send the name as the account has it.
+
 ## Requests sent just before a sign-in
 
 A sign-in ends the browser's session and starts a new one. Requests that the page sent before
@@ -2867,6 +2885,47 @@ The key isn't stored. A script or skin that builds a key itself from a group or 
 that compares keys it saved from 5.x, must use the new form. Code that only passes on the key the
 API returned keeps working.
 
+## Create the new indexes on an existing database
+
+uPortal 6.0 has three more indexes. Without them, some databases read a whole table to find the
+groups of a person, the attributes of a local account or the layout nodes of a user. A database that
+6.0 created has them, also when the copy tool filled it. The portal doesn't add them to a
+database that you upgrade in place. Create them there while the portal is stopped. The statements
+are the same on every database:
+
+```sql
+CREATE INDEX IDX_UP_GROUP_MEMBERSHIP__KEY ON UP_GROUP_MEMBERSHIP (MEMBER_KEY, MEMBER_SERVICE, MEMBER_IS_GROUP);
+CREATE INDEX IDX_UP_PERSON_ATTR__USER_DIR ON UP_PERSON_ATTR (USER_DIR_ID);
+CREATE INDEX IDX_UP_LAYOUT_STRUCT__USER ON UP_LAYOUT_STRUCT (USER_ID);
+```
+
+With 200,000 group memberships and 300,000 layout nodes, all three together took about a second.
+
+This query lists those that your database has. It should return three rows:
+
+| Database | Query |
+| --- | --- |
+| PostgreSQL | `SELECT indexname FROM pg_indexes WHERE lower(indexname) IN (<names>)` |
+| MySQL, MariaDB | `SELECT DISTINCT index_name FROM information_schema.statistics WHERE table_schema = DATABASE() AND lower(index_name) IN (<names>)` |
+| SQL Server | `SELECT name FROM sys.indexes WHERE lower(name) IN (<names>)` |
+| Oracle | `SELECT index_name FROM user_indexes WHERE lower(index_name) IN (<names>)` |
+| HSQLDB | `SELECT DISTINCT index_name FROM information_schema.system_indexinfo WHERE lower(index_name) IN (<names>)` |
+
+In place of `<names>`, write:
+
+```text
+'idx_up_group_membership__key', 'idx_up_person_attr__user_dir', 'idx_up_layout_struct__user'
+```
+
+If you added an index of your own on the same columns, you need only one of the two. Oracle refuses a
+second one with ORA-01408. Drop yours first, or keep it and skip the statement. MySQL and MariaDB
+replace the index they made for the foreign key of `UP_PERSON_ATTR`, so the old one is gone
+afterwards.
+
+On SQL Server, create all three as well. The one on `UP_GROUP_MEMBERSHIP` helps little for now, because
+the JDBC driver sends text as `nvarchar` and the columns are `varchar`. It takes full effect when the
+columns become `nvarchar` (MOD-D44).
+
 ## Size the database's connection limit
 
 uPortal's three pools (`PortalDb`, `RawEventsDb`, `AggrEventsDb`) can each open 100 connections,
@@ -2976,6 +3035,27 @@ still lack the preferences of the user's own portlets.
 A portlet that isn't on the layout, such as one the user opened by its address, can have preferences
 too. An export leaves them out with a warning, and an import no longer deletes them. In 5.17
 `dataExport` stopped at such a user, and an import in the browser deleted them.
+
+## The import of a user replaces all attributes
+
+The import of a `*.user.xml` file now removes the attributes of the user's local account that the file
+doesn't have. The export writes all of them, so the import of an export restores the account. In 5.17 such
+an attribute stayed, also when a group or a fragment's audience depended on it. The import compares names
+with their case, so `telephonenumber` in the file replaces a stored `telephoneNumber`.
+
+This includes attributes that users set in Password Management, such as a phone number. If you import the
+files of existing users again, such as those in your `data` directory, export these users first and copy what
+you want to keep into your files. A file with a password and no attributes removes all of them. As before, a
+file with neither removes the account, also when it is the export of an account that has neither.
+
+The date of the last password change goes too, if the file has none. A link for a new password that a user
+hasn't used yet stops working, unless the file has the `loginToken` and `loginTokenIssued` of the account.
+
+Users who are signed in keep their old attributes in their session until they sign in again. Elsewhere, such
+as in the membership of a PAGS group, the old attributes can count for about 20 more minutes.
+
+Tenant Manager imports the contact's account from `tenant-admin.user.xml` when you add a tenant and when you
+update one. If the contact already has an account, attributes that this file doesn't have go too.
 
 ## A data export goes on after a failure
 
@@ -3375,6 +3455,9 @@ These things work differently:
 * The answer to that question lists the targets of the permission that was asked for. The portlet listed
   every permission of the person or group. A link leads to all of them.
 * The permission editor has a Save button. The portlet stored each choice at once.
+* In the permission editor a group is still below each group that it is in, but only the first place on the
+  page has its members. The other ones say "Members are listed above". `/api/permissionAssignmentMap` and
+  `/api/updatePermission` answer the same way, with `"membersAbove": true` at the other places.
 * The list of assignments has one field that filters by principal and target, and 50 rows on a page.
 
 The flow `WEB-INF/flows/permissions-administration/` and the context
@@ -3545,7 +3628,7 @@ and `custom-group`. The flow `entity-selector` stays for the portlets that still
 
 The Tenant Manager portlet is now a server-rendered page at `/uPortal/admin/tenant-manager`. The points
 under "Toggle Resources Aggregation is an admin page" apply to it as well. `TenantService`, the
-tenants, their template data and the settings in `servicesContext.xml` stay as they are.
+tenants and the settings in `servicesContext.xml` stay as they are.
 
 * The JSPs in `WEB-INF/jsp/TenantManager/` and the context `TenantManager-portlet.xml` are gone. A site
   that changed a JSP moves its change to a copy of the template in `admin-pages/tenant-manager/`.
@@ -3555,8 +3638,17 @@ tenants, their template data and the settings in `servicesContext.xml` stay as t
 * A new tenant can't have the name or the fname of another one, also when the names differ only in
   upper and lower case or in the spaces around them.
 * When a step aborts, what the steps before it did stays. After an aborted "Add a Tenant" the list doesn't
-  have the tenant, and you repair it by adding the tenant again. After an aborted removal the tenant is
-  still in the list, without its logo, its skin and the owner account of its layout. Remove it again.
+  have the tenant, and you repair it by adding the tenant again with the same name and fname. After an
+  aborted removal the tenant is still in the list, without its logo, its skin and the owner account of its
+  layout. Remove it again.
+* The report of an aborted import says which file failed. Correct the cause, and then add the tenant again.
+  The account of the contact is now imported after the other files, or right before the first file that
+  belongs to that user, such as a layout in your own template.
+* The tenant files that uPortal brings now need only the `data/base` files of uPortal-start. They named the
+  group "Respondr Theme Users" and the portlets `weather` and `calendar`, and without one of these no tenant
+  could be added. The second fragment is now for all members of the tenant, and the first tab has the portlet
+  `favorites`. Your own files, in the place that
+  `org.apereo.portal.tenants.TemplateDataTenantOperationsListener.templateLocation` names, stay as they are.
 * When a step aborts an update, the tenant keeps its attributes. `TenantService.updateTenant` gives
   the `ITenantOperationsListener` classes a copy of the tenant and returns that copy.
 * The report shows the messages of your own `ITenantOperationsListener` classes as text. It keeps the
@@ -3761,6 +3853,26 @@ SmartLDAP can also find a person's groups by the members that each group lists. 
 `ldap.smartLdap.personGroupsFrom=members`, and then:
 
 * If the groups name people by DN, set `ldap.smartLdap.personFilter`, such as `(uid={0})`.
+
+  When the directory can't be reached, the portal doesn't repeat this search for 10 seconds for people whose DN it
+  has found in the last 24 hours. They keep their groups. This helps when people sign in one after another. We
+  tested four sign-ins with a hanging directory. They took 251 seconds together before, and 16 seconds now. Those who
+  sign in at the moment when the directory stops still wait. So do guests and people who sign in for the first time, and
+  they don't get groups from the directory. Known people also keep their groups when only their own search has no
+  answer, such as when all connections are in use.
+
+  Somebody who is removed from the directory during the outage keeps the groups until it is back, or until 24 hours
+  after the last search that found them. Take care when you give a login to somebody else. A new owner who first signs
+  in during an outage within those 24 hours gets the groups of the previous one. Each
+  portal server remembers 10,000 people, and forgets those first who haven't been looked up for the longest time.
+
+  Somebody who was removed from a group shortly before the outage can keep that group too, if the portal hasn't read
+  the groups since. It reads them every 900 seconds (`ldap.smartLdap.groupsTreeRefreshIntervalSeconds`). They then
+  keep it until the directory is back, or until 24 hours after the last search that found them. When the directory is back, they lose it after the portal has read the
+  groups again and its caches have expired.
+
+  To change the 10 seconds, set `ldap.smartLdap.personFailurePauseSeconds`. With `0`, every search waits, and nobody
+  keeps groups this way.
 * With `posixGroup`, the members are user names. Set `ldap.smartLdap.membershipAttributeName=memberUid`.
 
 ## The older LDAP group store is removed
@@ -3788,6 +3900,36 @@ java.lang.ClassNotFoundException: org.apereo.portal.groups.ldap.LDAPGroupStoreFa
 The store also found people in the directory by name. Without it, the people search uses the portal's
 person attribute sources.
 
+## Desktop Device Access has the desktop browsers
+
+The PAGS group "Desktop Device Access" of uPortal-start was the wrong way round: phones were in it, and
+desktop browsers weren't. Now desktop browsers are in it, and phones aren't. A request without a `User-Agent`
+header still counts as a desktop. "Mobile Device Access" stays as it was. Of the tablets, iPads count as desktops, and
+Android tablets as mobile devices.
+
+The fault was in `PropertyInvertedRegexTester`. A PAGS group of your own with this tester turns around too. A person
+with a value that matches the pattern is now out, and a person whose values don't match is in.
+
+uPortal-start uses the group for nothing, but your data may. Export it before you upgrade, and search the files:
+
+```shell
+./gradlew dataExport -Ddir=/tmp/portal-data
+grep -rlE 'Desktop Device Access|PropertyInvertedRegexTester' /tmp/portal-data
+```
+
+Check that the export succeeded before you search. In 5.17 it stops after a type that fails, and the rest is missing.
+
+* A fragment, a permission or a portlet that names "Desktop Device Access" now reaches the desktop browsers. If you
+  set it up to work with the old behavior, use "Mobile Device Access" there.
+* For another PAGS group with this tester, `PropertyRegexTester` is the closest to the old behavior. It gives another
+  answer for people who have several values of the attribute, or none. It adds people who have a value that matches
+  the pattern and one that doesn't, and it leaves out people who have no value.
+* The group's own file and the one of "PAGS Root", which contains it, can stay as they are.
+
+Then search your portlets for `isUserInRole("Desktop Device Access")` and for the group's name in `portlet.xml`.
+
+A browser can send any `User-Agent`. Use these groups to choose what people see, not to protect something.
+
 ## Grouper
 
 When the Grouper server doesn't answer, the portal now leaves it out for 30 seconds after the first call that
@@ -3805,3 +3947,35 @@ and the first page during an outage waits that long: about 93 seconds in our tes
 In the files of fragments and portlets, write the full name of a Grouper group with its folders, such as
 `test:lab`, not its display name. The portal looks people up by their subject identifier, so the login name must
 be one.
+
+These places now read the groups of the person from Grouper:
+
+- the audiences of fragments
+- the roles of portlets
+- the skins for groups
+- the groups in the Google Analytics settings
+- the role of the background preference for mobile devices
+
+Before, they also looked through the members of the group, where Grouper gives the name of each subject
+instead of the login name. The portal still looks through the members of a group to tell who is a portal
+administrator, and in the group functions of the XSLT files. In the places of the list, some answers change:
+
+- A person now belongs to a local group that contains one of their Grouper groups. Before, that worked only where
+  the subject's name was the login name. These people may now see tabs meant for the local group. Before you
+  upgrade, look at your local groups that contain a Grouper group, and at the fragments with such a group as
+  their audience.
+- A person no longer belongs to a group only because their login name is the name of a subject in it. If your
+  login names are subject names but not subject identifiers, add them as identifiers in the subject source.
+- With `uportal.stem`, groups outside that folder no longer count, even if a local group contains them.
+- After you rename a group in Grouper, replace the old name in the local groups that contain it.
+- A person is missing from a Grouper group for as long as Grouper is away. uPortal 5 could still find them for
+  a while in a stored list of the group's members. The portal keeps the saved layouts of these people during
+  the outage. The portal chooses a skin for groups once for each session. After a sign-in during the outage,
+  the default skin stays until the next sign-in.
+
+The same places change for groups in files. There, a person listed only in a file that the portal skips, such as
+`staff.txt` or `staff~`, no longer belongs to the group of its folder.
+
+They change for groups in the database too, if the database ignores case. MariaDB, MySQL and SQL Server usually
+do. A person who is listed in a local group with another spelling, such as `JDoe` for `jdoe`, was already
+in that group. Now they also belong to the groups above it.

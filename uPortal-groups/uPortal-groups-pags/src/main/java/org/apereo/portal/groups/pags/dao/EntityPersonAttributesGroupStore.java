@@ -22,6 +22,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.groups.EntityImpl;
 import org.apereo.portal.groups.EntityTestingGroupImpl;
@@ -101,6 +102,14 @@ public class EntityPersonAttributesGroupStore
 
     @Override
     public boolean contains(IEntityGroup group, IGroupMember member) {
+        return contains(group, member, () -> convertEntityToGroupDef(group));
+    }
+
+    /**
+     * @param definition reads the definition of the group, if the answer isn't in the cache
+     */
+    private boolean contains(
+            IEntityGroup group, IGroupMember member, Supplier<PagsGroup> definition) {
 
         /*
          * This method has the potential to be called A LOT, especially if
@@ -136,7 +145,7 @@ public class EntityPersonAttributesGroupStore
                     member.getLeafType().getSimpleName());
 
             boolean computed = false; // default
-            final PagsGroup groupDef = convertEntityToGroupDef(group);
+            final PagsGroup groupDef = definition.get();
             if (member.isGroup()) {
                 final String key = ((IEntityGroup) member).getLocalKey();
                 computed = groupDef.hasMember(key);
@@ -274,7 +283,8 @@ public class EntityPersonAttributesGroupStore
         List<IEntityGroup> results = new ArrayList<IEntityGroup>();
         for (IPersonAttributesGroupDefinition pagsGroup : pagsGroups) {
             IEntityGroup group = convertPagsGroupToEntity(pagsGroup);
-            if (contains(group, member)) {
+            // Not by the name of the group, which is a query for each definition
+            if (contains(group, member, () -> initGroupDef(pagsGroup))) {
                 results.add(group);
             }
         }

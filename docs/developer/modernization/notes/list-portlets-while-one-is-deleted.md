@@ -11,7 +11,7 @@ The method ran one cached query for the definitions. That fails in two cases:
 
 | Case | Error |
 | --- | --- |
-| A delete is committed after the query gave its rows and before Hibernate read the preferences, which come in batches of four | `EntityNotFoundException` for `PortletPreferencesImpl` |
+| A delete is committed after the query gave its rows and before Hibernate read the preferences, which come in batches | `EntityNotFoundException` for `PortletPreferencesImpl` |
 | Another server deleted a portlet, and this server's cached query result still has it | `EntityNotFoundException` for `PortletDefinitionImpl` |
 
 5.17 has the same code. On `master` at `657741e9b` (5.17.10-SNAPSHOT, Hibernate 4.3.11, JDK 11) the
@@ -35,7 +35,7 @@ empty cache.
 
 Before the first read, all caches were cleared. The times are the medians of 11 reads on HSQLDB in
 memory, where a statement costs almost nothing. I didn't measure on a database across a network. Most of the
-statements that are left read the lifecycle of four portlets each (`default_batch_fetch_size`).
+statements that are left read the lifecycle of several portlets each (`default_batch_fetch_size`).
 
 `byMultipleIds` needs one entity manager for the whole method, which `@OpenEntityManager` gives it in the
 portal. The test contexts of the second-level cache now switch that aspect on too.

@@ -30,6 +30,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.unboundid.ldap.listener.InMemoryDirectoryServer;
 import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
+import jakarta.servlet.Filter;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -98,6 +99,7 @@ import org.springframework.cache.CacheManager;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.ldap.core.support.LdapContextSource;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.oxm.Unmarshaller;
 import org.springframework.test.util.AopTestUtils;
@@ -1324,7 +1326,7 @@ public class RootContextImportExportTest {
     }
 
     /** Binds a request of the user, or of an administrator who impersonates the user. */
-    private static void startRequest(String username, boolean impersonated) {
+    private static MockHttpServletRequest startRequest(String username, boolean impersonated) {
         final IPerson user = PersonFactory.createPerson();
         user.setUserName(username);
         final MockHttpServletRequest request = new MockHttpServletRequest();
@@ -1336,6 +1338,7 @@ public class RootContextImportExportTest {
                             "admin");
         }
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        return request;
     }
 
     private static Object impersonating(String username) {
@@ -1393,6 +1396,75 @@ public class RootContextImportExportTest {
         return ((com.github.benmanes.caffeine.cache.Cache<?, ?>) cache.getNativeCache())
                 .asMap()
                 .size();
+    }
+
+    /** The definitions are the ones of uPortal-start. */
+    @Test
+    public void aDeviceIsEitherADesktopOrMobile() throws Exception {
+        createUser("mia");
+        importData(deviceGroup("Desktop Device Access", "PropertyInvertedRegexTester"));
+        importData(deviceGroup("Mobile Device Access", "PropertyRegexTester"));
+
+        assertEquals(
+                "[Desktop Device Access]",
+                deviceGroupsOf("mia", "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Firefox/140.0"));
+        assertEquals(
+                "[Mobile Device Access]",
+                deviceGroupsOf("mia", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)"));
+        assertEquals(
+                "[Mobile Device Access]",
+                deviceGroupsOf(
+                        "mia", "Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile Safari/537.36"));
+        assertEquals(
+                "an iPad",
+                "[Desktop Device Access]",
+                deviceGroupsOf(
+                        "mia", "Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X) Mobile/15E148"));
+        assertEquals("no header", "[Desktop Device Access]", deviceGroupsOf("mia", null));
+    }
+
+    private static String deviceGroup(String name, String tester) {
+        return "<pags-group script=\"classpath://org/jasig/portal/io/import-pags-group_v4-1.crn\"><name>"
+                + name
+                + "</name><description>"
+                + name
+                + "</description><selection-test><test-group><test>"
+                + "<attribute-name>agentDevice</attribute-name>"
+                + "<tester-class>org.apereo.portal.groups.pags.testers."
+                + tester
+                + "</tester-class><test-value>"
+                + "org.apereo.portal.http.header.userAgent.mobile.regex.pattern"
+                + "</test-value></test></test-group></selection-test></pags-group>";
+    }
+
+    /** What the person is in during a request with that User-Agent header. */
+    private static String deviceGroupsOf(String username, String userAgent) throws Exception {
+        final CacheManager caches = context.getBean(CacheManager.class);
+        caches.getCacheNames().forEach(name -> caches.getCache(name).clear());
+        final MockHttpServletRequest request = startRequest(username, false);
+        request.setRemoteUser(username);
+        if (userAgent != null) {
+            request.addHeader("User-Agent", userAgent);
+        }
+        final Set<String> groups = new TreeSet<>();
+        try {
+            context.getBean("requestAttributeSourceFilter", Filter.class)
+                    .doFilter(
+                            request,
+                            new MockHttpServletResponse(),
+                            (req, res) -> {
+                                for (IEntityGroup group :
+                                        GroupService.getEntity(username, IPerson.class)
+                                                .getParentGroups()) {
+                                    if (group.getName().endsWith(" Device Access")) {
+                                        groups.add(group.getName());
+                                    }
+                                }
+                            });
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+        return groups.toString();
     }
 
     @Test

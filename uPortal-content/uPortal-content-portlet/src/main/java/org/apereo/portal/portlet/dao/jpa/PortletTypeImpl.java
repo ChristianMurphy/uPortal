@@ -29,6 +29,7 @@ import java.io.Serializable;
 import java.util.Set;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.om.IPortletType;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.NaturalId;
@@ -68,6 +69,8 @@ public class PortletTypeImpl implements Serializable, IPortletType {
             cascade = {CascadeType.ALL},
             fetch = FetchType.LAZY,
             orphanRemoval = true)
+    // A delete fills this set. It must not fill the sets of others with it
+    @BatchSize(size = 1)
     private transient Set<IPortletDefinition> portletDefinitions = null;
 
     @NaturalId

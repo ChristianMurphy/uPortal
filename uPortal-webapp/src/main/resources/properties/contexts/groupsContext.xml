@@ -59,6 +59,7 @@
         <property name="pageSize" value="${ldap.smartLdap.pageSize:500}"/>
         <property name="groupsTreeRefreshIntervalSeconds" value="${ldap.smartLdap.groupsTreeRefreshIntervalSeconds:900}"/>
         <property name="groupsTreeFailurePauseSeconds" value="${ldap.smartLdap.groupsTreeFailurePauseSeconds:10}"/>
+        <property name="personFailurePauseSeconds" value="${ldap.smartLdap.personFailurePauseSeconds:10}"/>
         <!--
          | The org.springframework.ldap.core.AttributesMapper that reads the entry of a group.
          +-->

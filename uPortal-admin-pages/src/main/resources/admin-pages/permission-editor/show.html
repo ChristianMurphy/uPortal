@@ -50,11 +50,12 @@
     <input type="hidden" name="shown" th:if="${editor.shown}" th:value="${editor.shown}">
 </th:block>
 
-<!--/* The name labels the choice. A principal in two groups is in the tree twice */-->
+<!--/* The name labels the choice. A principal in two groups is in the tree twice, with its members at the first place */-->
 <ul th:fragment="level(assignments)" class="assignments">
     <li th:each="assignment : ${assignments}">
         <label th:if="${editor.editable}" class="assignment">
             <span class="principal-name" th:text="${assignment.principal.name}">Everyone</span>
+            <small th:if="${assignment.membersAbove}" th:text="#{admin.permission-editor.members.above}">Members are listed above</small>
             <select name="change" class="form-control">
                 <option th:value="${editor.change(assignment, 'INHERIT')}" th:selected="${editor.has(assignment, 'INHERIT')}" th:text="${#messages.msg(assignment.type.name() == 'INHERIT_GRANT' ? 'inherit.grant' : assignment.type.name() == 'INHERIT_DENY' ? 'inherit.deny' : 'inherit')}">Inherit</option>
                 <option th:value="${editor.change(assignment, 'GRANT')}" th:selected="${editor.has(assignment, 'GRANT')}" th:text="#{grant}">Grant</option>
@@ -63,6 +64,7 @@
         </label>
         <span th:unless="${editor.editable}" class="assignment">
             <span class="principal-name" th:text="${assignment.principal.name}">Everyone</span>
+            <small th:if="${assignment.membersAbove}" th:text="#{admin.permission-editor.members.above}">Members are listed above</small>
             <span th:text="${#messages.msg(assignment.type.name().toLowerCase().replace('_', '.'))}">Grant</span>
         </span>
         <th:block th:unless="${assignment.children.isEmpty()}">

@@ -16,16 +16,39 @@ package org.apereo.portal.groups;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
 import java.util.Collections;
+import org.apereo.portal.EntityTypes;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
+import org.apereo.portal.spring.locator.EntityTypesLocator;
 import org.apereo.portal.utils.cache.SourceAwareCache;
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
+import org.mockito.MockedStatic;
 import org.springframework.cache.Cache;
 import org.springframework.cache.concurrent.ConcurrentMapCache;
 
 public class GroupsCacheAuthenticationListenerTest {
+
+    private MockedStatic<EntityTypesLocator> entityTypes;
+
+    @Before
+    public void setUp() {
+        final EntityTypes types = mock(EntityTypes.class);
+        when(types.getEntityIDFromType(IPerson.class)).thenReturn(2);
+        entityTypes = mockStatic(EntityTypesLocator.class);
+        entityTypes.when(EntityTypesLocator::getEntityTypes).thenReturn(types);
+    }
+
+    @After
+    public void tearDown() {
+        entityTypes.close();
+    }
 
     @Test
     public void testUserAuthenticated() {
@@ -52,13 +75,40 @@ public class GroupsCacheAuthenticationListenerTest {
                 new SourceAwareCache(parentGroupsCache, new ConcurrentMapCache("incomplete")));
         listener.setChildrenCache(
                 new SourceAwareCache(childrenCache, new ConcurrentMapCache("incomplete")));
+        final Cache storedGroupsCache = new ConcurrentMapCache("storedGroupsCache");
+        storedGroupsCache.put("mock.person:2", Collections.singletonList(group));
+        storedGroupsCache.put("other.person:2", Collections.singletonList(otherGroup));
+        listener.setStoredGroupsCache(storedGroupsCache);
         listener.userAuthenticated(person);
 
         // The user's parent groups and those groups' children are purged
         assertNull(parentGroupsCache.get(person.getEntityIdentifier()));
         assertNull(childrenCache.get(group.getUnderlyingEntityIdentifier()));
+        // So are the groups that the store read for the user
+        assertNull(storedGroupsCache.get("mock.person:2"));
         // Another user's entries stay
+        assertNotNull(storedGroupsCache.get("other.person:2"));
         assertNotNull(parentGroupsCache.get(other.getEntityIdentifier()));
         assertNotNull(childrenCache.get(otherGroup.getUnderlyingEntityIdentifier()));
+    }
+
+    /** Even if the parent groups aren't in the cache, as after an eviction. */
+    @Test
+    public void forgetsTheStoredGroupsWithoutParentGroupsInTheCache() {
+        final IPerson person = PersonFactory.createPerson();
+        person.setAttribute(IPerson.USERNAME, "mock.person");
+        final Cache storedGroupsCache = new ConcurrentMapCache("storedGroupsCache");
+        storedGroupsCache.put("mock.person:2", Collections.emptyList());
+        final LocalGroupsCacheAuthenticationListener listener =
+                new LocalGroupsCacheAuthenticationListener();
+        listener.setParentGroupsCache(
+                new SourceAwareCache(
+                        new ConcurrentMapCache("parentGroupsCache"),
+                        new ConcurrentMapCache("incomplete")));
+        listener.setStoredGroupsCache(storedGroupsCache);
+
+        listener.userAuthenticated(person);
+
+        assertNull(storedGroupsCache.get("mock.person:2"));
     }
 }

@@ -16,8 +16,13 @@ package org.apereo.portal.permission.assignment;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.layout.dlm.remoting.IGroupListHelper;
@@ -57,10 +62,15 @@ public class PermissionAssignmentTree {
         this.authorizationService = authorizationService;
     }
 
-    /** The roots of the tree that holds these principals. An unknown principal is left out. */
+    /**
+     * The roots of the tree that holds these principals, in the order of the page. An unknown
+     * principal is left out. A group is below each group that it is in, but only the first place on
+     * the page has its members. The other ones say {@link Assignment#isMembersAbove()}.
+     */
     public List<Assignment> getAssignments(
             Collection<String> principals, String owner, String activity, String target) {
         final List<Assignment> assignments = new ArrayList<>();
+        final Map<String, Assignment> placed = new HashMap<>();
         for (final String principal : principals) {
             final JsonEntityBean bean = groupListHelper.getEntityForPrincipal(principal);
             if (bean == null) {
@@ -71,9 +81,37 @@ public class PermissionAssignmentTree {
                     getAssignmentType(
                             groupListHelper.getPrincipalForEntity(bean), owner, activity, target);
             placeInHierarchy(
-                    new Assignment(principal, bean, type), assignments, owner, activity, target);
+                    new Assignment(principal, bean, type),
+                    assignments,
+                    placed,
+                    owner,
+                    activity,
+                    target);
         }
-        return assignments;
+        final Set<Assignment> listed = new HashSet<>();
+        return assignments.stream()
+                .sorted()
+                .map(root -> listMembersOnce(root, listed))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Copies the tree in the order of the page. In the original a group is the same object at each
+     * place.
+     */
+    private Assignment listMembersOnce(Assignment original, Set<Assignment> listed) {
+        final Assignment result =
+                new Assignment(
+                        original.getPrincipalId(), original.getPrincipal(), original.getType());
+        final Set<Assignment> members = original.getChildren();
+        if (listed.add(original)) {
+            for (Assignment member : members) {
+                result.addChild(listMembersOnce(member, listed));
+            }
+        } else {
+            result.setMembersAbove(!members.isEmpty());
+        }
+        return result;
     }
 
     /**
@@ -110,9 +148,13 @@ public class PermissionAssignmentTree {
         logger.warn("No person or group for a requested principal, so it is left out");
     }
 
+    /**
+     * @param placed the people and groups in the tree, by {@link #keyOf}
+     */
     private void placeInHierarchy(
             Assignment a,
             List<Assignment> hierarchy,
+            Map<String, Assignment> placed,
             String owner,
             String activity,
             String target) {
@@ -129,11 +171,8 @@ public class PermissionAssignmentTree {
 
         // Don't add another node if the specified Assignment
         // is already in the hierarchy somewhere...
-        for (Assignment root : hierarchy) {
-            Assignment duplicate = root.findDescendantOrSelfIfExists(a.getPrincipal());
-            if (duplicate != null) {
-                return;
-            }
+        if (placed.containsKey(keyOf(a.getPrincipal()))) {
+            return;
         }
 
         // To proceed, we need to know about the containing
@@ -155,16 +194,11 @@ public class PermissionAssignmentTree {
                 EntityEnum beanType = EntityEnum.getEntityEnum(group.getLeafType(), true);
 
                 JsonEntityBean bean = new JsonEntityBean(group, beanType);
-                Assignment parent = null;
-                for (Assignment root : hierarchy) {
-                    parent = root.findDescendantOrSelfIfExists(bean);
-                    if (parent != null) {
-                        // We found one...
-                        parent.addChild(a);
-                        break;
-                    }
-                }
-                if (parent == null) {
+                Assignment parent = placed.get(keyOf(bean));
+                if (parent != null) {
+                    // We found one...
+                    parent.addChild(a);
+                } else {
                     // We weren't able to integrate this node into the existing
                     // hierarchy;  we have to dig deeper, until we either (1)
                     // find a match, or (2) reach a root;  type is INHERIT,
@@ -175,13 +209,18 @@ public class PermissionAssignmentTree {
                             getAssignmentType(principal, owner, activity, target);
                     parent = new Assignment(principal.getPrincipalString(), bean, assignmentType);
                     parent.addChild(a);
-                    placeInHierarchy(parent, hierarchy, owner, activity, target);
+                    placeInHierarchy(parent, hierarchy, placed, owner, activity, target);
                 }
             }
         } else {
             // This member is a root...
             hierarchy.add(a);
         }
+        placed.put(keyOf(a.getPrincipal()), a);
+    }
+
+    private static String keyOf(JsonEntityBean principal) {
+        return principal.getEntityTypeAsString() + "." + principal.getId();
     }
 
     private Assignment.Type getAssignmentType(

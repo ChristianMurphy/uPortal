@@ -40,11 +40,6 @@ public class PropertyInvertedRegexTester extends InvertedRegexTester {
         setPattern(definition.getAttributeName(), definition.getTestValue());
     }
 
-    @Override
-    public boolean test(String att) {
-        return !pattern.matcher(att).matches();
-    }
-
     private void setPattern(String attribute, String propertyName) {
         String regexExpression = PropertiesManager.getProperty(propertyName, "");
         if (StringUtils.isBlank(regexExpression)) {

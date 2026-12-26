@@ -50,6 +50,8 @@ import org.apereo.portal.portlet.om.PortletCategory;
 import org.apereo.portal.portlet.registry.IPortletDefinitionRegistry;
 import org.apereo.portal.portlet.registry.PortletCategoryRegistryImpl;
 import org.apereo.portal.security.IAuthorizationPrincipal;
+import org.apereo.portal.security.IPerson;
+import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
@@ -72,6 +74,7 @@ public class ParentGroupsCacheTest {
     private static final String PORTLET = "12";
 
     private final List<MockedStatic<?>> statics = new ArrayList<>();
+    private final CacheManager cacheManager = new ConcurrentMapCacheManager();
     private Connection database;
     private RDBMEntityGroupStore store;
     private ReferenceIndividualGroupService service;
@@ -99,7 +102,7 @@ public class ParentGroupsCacheTest {
         when(types.getEntityIDFromType(any())).thenReturn(1);
         doReturn(IPortletDefinition.class).when(types).getEntityTypeFromID(anyInt());
         final ApplicationContext context = mock(ApplicationContext.class);
-        when(context.getBean(CacheManager.class)).thenReturn(new ConcurrentMapCacheManager());
+        when(context.getBean(CacheManager.class)).thenReturn(cacheManager);
         statically(EntityTypesLocator.class)
                 .when(EntityTypesLocator::getEntityTypes)
                 .thenReturn(types);
@@ -250,6 +253,34 @@ public class ParentGroupsCacheTest {
         assertEquals(Collections.singleton("Development"), shown());
         assertEquals(new TreeSet<>(Arrays.asList("Development", "Library")), stored());
         assertEquals(new TreeSet<>(Arrays.asList("Development", "Library")), shown());
+    }
+
+    /** The groups of the person change just before the sign-in, for example in the database. */
+    @Test
+    public void aReaderDoesntStoreWhatItReadBeforeASignIn() throws SQLException {
+        run("INSERT INTO UP_GROUP_MEMBERSHIP VALUES ('Library', 'local', 'jdoe', 'F')");
+        final IPerson person = PersonFactory.createPerson();
+        person.setAttribute(IPerson.USERNAME, "jdoe");
+        final LocalGroupsCacheAuthenticationListener signIn =
+                new LocalGroupsCacheAuthenticationListener();
+        signIn.setCacheManager(cacheManager);
+        afterNextQuery =
+                () -> {
+                    try {
+                        run("UPDATE UP_GROUP_MEMBERSHIP SET GROUP_ID = 'News'");
+                    } catch (SQLException e) {
+                        throw new IllegalStateException(e);
+                    }
+                    signIn.userAuthenticated(person);
+                };
+
+        assertEquals(Collections.singleton("Library"), groupsOf("jdoe"));
+        assertEquals(Collections.singleton("News"), groupsOf("jdoe"));
+    }
+
+    private static Set<String> groupsOf(String userName) {
+        return new EntityImpl(userName, IPerson.class)
+                .getParentGroups().stream().map(IEntityGroup::getName).collect(Collectors.toSet());
     }
 
     /** An import commits the category before the portlet, so a reader can miss the portlet. */

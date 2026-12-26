@@ -19,6 +19,7 @@ import jakarta.annotation.Resource;
 import java.util.Collections;
 import java.util.Set;
 import org.apereo.portal.events.LogoutEvent;
+import org.apereo.portal.utils.ReadAhead;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationListener;
 import org.springframework.stereotype.Component;
@@ -52,6 +53,8 @@ public class UsernameTaggedCacheEntryPurger implements ApplicationListener<Logou
     }
 
     public void purgeTaggedCacheEntries(final String username) {
+        // First, so that a reader with the old attributes doesn't store them
+        ReadAhead.changed();
         if (!ignoredUserNames.contains(username)) {
             final CacheEntryTag tag = createCacheEntryTag(username);
             this.taggedCacheEntryPurger.purgeCacheEntries(tag);

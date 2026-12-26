@@ -22,6 +22,7 @@ import java.util.NoSuchElementException;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import javax.naming.CommunicationException;
+import javax.naming.InterruptedNamingException;
 import javax.naming.ServiceUnavailableException;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -158,13 +159,24 @@ public final class SourceGate {
     /** One question to the source. */
     public final class Question implements AutoCloseable {
         private final long answersBefore;
+        private volatile boolean answered;
 
         private Question(long answersBefore) {
             this.answersBefore = answersBefore;
         }
 
         public void answered() {
+            answered = true;
             sourceAnswered();
+        }
+
+        /**
+         * @return whether the source answered this question, even if with an error. It didn't if
+         *     the source couldn't be reached, the pool of connections was full, or the thread was
+         *     interrupted.
+         */
+        public boolean isAnswered() {
+            return answered;
         }
 
         /**
@@ -184,6 +196,10 @@ public final class SourceGate {
                     cause = cause.getCause(), depth++) {
                 if (isUnreachable(cause)) {
                     return SourceGate.this.notReached(this, cause);
+                }
+                if (cause instanceof InterruptedNamingException
+                        || cause instanceof InterruptedException) {
+                    return false; // The caller stopped waiting
                 }
                 if (cause instanceof NoSuchElementException) {
                     // A pool of connections. A new one that fails its test had no answer from the

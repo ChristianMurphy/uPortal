@@ -14,6 +14,8 @@
  */
 package org.apereo.portal.persondir;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 
@@ -94,4 +96,22 @@ public interface ILocalAccountDao {
      * @return
      */
     public Set<String> getCurrentAttributeNames();
+
+    /**
+     * The accounts that {@link #getPeople(LocalAccountQuery)} finds for one name after the other,
+     * read at once. Like it, this leaves out an account without attributes. An implementation that
+     * can't read them at once can leave this method as it is.
+     *
+     * @param names at most 1,000
+     * @since 6.0
+     */
+    default List<ILocalAccountPerson> getPeopleByName(Collection<String> names) {
+        final List<ILocalAccountPerson> people = new ArrayList<>();
+        for (final String name : names) {
+            final LocalAccountQuery query = new LocalAccountQuery();
+            query.setUserName(name);
+            people.addAll(getPeople(query));
+        }
+        return people;
+    }
 }

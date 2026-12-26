@@ -19,20 +19,27 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import javax.naming.Name;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.EntityTypes;
+import org.apereo.portal.groups.EntityImpl;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.groups.pags.dao.jpa.PagsGroupService;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
+import org.apereo.portal.spring.locator.EntityTypesLocator;
 import org.apereo.portal.spring.locator.PersonAttributeDaoLocator;
 import org.apereo.portal.utils.SourceFailures;
 import org.apereo.services.persondir.IPersonAttributeDao;
@@ -59,7 +66,13 @@ public class EntityPersonAttributesGroupStoreCacheTest {
     public void setUp() {
         cacheManager =
                 new ConcurrentMapCacheManager(
-                        PREFIX + "entityGroup", PREFIX + "pagsGroup", PREFIX + "membership");
+                        PREFIX + "entityGroup",
+                        PREFIX + "pagsGroup",
+                        PREFIX + "membership",
+                        "org.apereo.portal.groups.GroupMemberImpl.parentGroups",
+                        "org.apereo.portal.groups.GroupMemberImpl.parentGroups.incomplete",
+                        "org.apereo.portal.groups.EntityGroupImpl.children",
+                        "org.apereo.portal.groups.EntityGroupImpl.children.incomplete");
         dao = mock(IPersonAttributesGroupDefinitionDao.class);
         final ApplicationContext context = mock(ApplicationContext.class);
         when(context.getBean(CacheManager.class)).thenReturn(cacheManager);
@@ -146,6 +159,33 @@ public class EntityPersonAttributesGroupStoreCacheTest {
                                 new MembershipCacheKey(
                                         group.getEntityIdentifier(),
                                         zoe.getUnderlyingEntityIdentifier())));
+    }
+
+    @Test
+    public void readsNoDefinitionByNameToFindTheGroupsOfAPerson() {
+        final Set<IPersonAttributesGroupDefinition> definitions = new HashSet<>();
+        for (int i = 0; i < 100; i++) {
+            final IPersonAttributesGroupDefinition definition = definition("Group " + i);
+            when(dao.getPersonAttributesGroupDefinitionByName("Group " + i))
+                    .thenReturn(Collections.singleton(definition));
+            definitions.add(definition);
+        }
+        when(dao.getPersonAttributesGroupDefinitions()).thenReturn(definitions);
+        final EntityTypes types = mock(EntityTypes.class);
+        when(types.getEntityIDFromType(any())).thenReturn(1);
+        final IPersonAttributeDao people = mock(IPersonAttributeDao.class);
+
+        try (MockedStatic<EntityTypesLocator> typesLocator = mockStatic(EntityTypesLocator.class);
+                MockedStatic<PersonAttributeDaoLocator> locator =
+                        mockStatic(PersonAttributeDaoLocator.class)) {
+            typesLocator.when(EntityTypesLocator::getEntityTypes).thenReturn(types);
+            locator.when(PersonAttributeDaoLocator::getPersonAttributeDao).thenReturn(people);
+            store.findParentGroups(new EntityImpl("zoe", IPerson.class));
+        }
+
+        verify(people, times(100)).getPerson("zoe", null);
+        verify(dao, times(1)).getPersonAttributesGroupDefinitions();
+        verify(dao, never()).getPersonAttributesGroupDefinitionByName(any());
     }
 
     @Test(expected = IllegalStateException.class)

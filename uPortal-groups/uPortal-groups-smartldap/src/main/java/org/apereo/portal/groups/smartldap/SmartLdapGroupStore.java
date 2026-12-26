@@ -16,17 +16,20 @@ package org.apereo.portal.groups.smartldap;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.Resource;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -49,6 +52,7 @@ import org.apereo.portal.groups.ILockableEntityGroup;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.utils.SourceFailures;
+import org.apereo.portal.utils.SourceGate;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.apereo.services.persondir.IPersonAttributes;
 import org.danann.cernunnos.Task;
@@ -125,6 +129,86 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
 
     public void setPersonBaseDn(String personBaseDn) {
         this.personBaseDn = personBaseDn;
+    }
+
+    private volatile long personFailurePauseSeconds = 10; // default
+
+    /**
+     * How long nobody searches the directory for a person whose DN is known after it couldn't be
+     * reached. Zero turns this off.
+     */
+    public void setPersonFailurePauseSeconds(long personFailurePauseSeconds) {
+        this.personFailurePauseSeconds = personFailurePauseSeconds;
+        this.personGate = newPersonGate();
+    }
+
+    private volatile SourceGate personGate = newPersonGate();
+
+    private SourceGate newPersonGate() {
+        return new SourceGate(
+                "SmartLdap",
+                Duration.ofSeconds(personFailurePauseSeconds),
+                () -> nanoTime.getAsLong(),
+                LoggerFactory.getLogger(SmartLdapGroupStore.class));
+    }
+
+    private static final int MAX_KNOWN_DNS = 10_000;
+
+    /** A login can get a new owner, so nobody is known for longer than this. */
+    private static final long KNOWN_DN_NANOS = TimeUnit.DAYS.toNanos(1);
+
+    /**
+     * The DNs that the directory gave last, for the time when it can't be reached. "bob" and "BOB"
+     * share an entry, so if the directory no longer has one of them, neither is known. Only the
+     * login that was searched gets the DN, because some directories tell the two apart.
+     */
+    private final Map<String, KnownDn> knownDns =
+            Collections.synchronizedMap(
+                    new LinkedHashMap<String, KnownDn>(16, 0.75f, true) {
+                        @Override
+                        protected boolean removeEldestEntry(Map.Entry<String, KnownDn> eldest) {
+                            return size() > MAX_KNOWN_DNS;
+                        }
+                    });
+
+    private static final class KnownDn {
+        private final String username;
+        private final String dn; // Null if the last search didn't find the person
+        private final long searchedAt;
+
+        private KnownDn(String username, String dn, long searchedAt) {
+            this.username = username;
+            this.dn = dn;
+            this.searchedAt = searchedAt;
+        }
+
+        /** This, unless the other comes from a search that started later. */
+        private KnownDn orNewer(KnownDn other) {
+            return other.searchedAt - searchedAt > 0 ? other : this;
+        }
+    }
+
+    /**
+     * @param dn null if the directory doesn't have the person
+     * @param searchedAt when the search started, so a slow old answer doesn't replace a newer one
+     */
+    private void remember(String username, String dn, long searchedAt) {
+        final String key = username.toLowerCase(Locale.ROOT);
+        final KnownDn found = new KnownDn(username, dn, searchedAt);
+        if (dn == null) {
+            knownDns.computeIfPresent(key, (k, known) -> found.orNewer(known));
+        } else {
+            knownDns.merge(key, found, (known, same) -> found.orNewer(known));
+        }
+    }
+
+    private String getKnownDn(String username) {
+        final KnownDn known = knownDns.get(username.toLowerCase(Locale.ROOT));
+        return known != null
+                        && known.username.equals(username)
+                        && nanoTime.getAsLong() - known.searchedAt < KNOWN_DN_NANOS
+                ? known.dn
+                : null;
     }
 
     private final AtomicBoolean unknownDnLogged = new AtomicBoolean();
@@ -437,21 +521,44 @@ public final class SmartLdapGroupStore implements IEntityGroupStore {
             return null;
         }
         final String filter = personFilter.replace("{0}", LdapEncoder.filterEncode(username));
-        try {
-            final List<String> dns =
-                    new SmartLdapSearch(ldapContext, pageSize).findDns(personBaseDn, filter);
-            if (dns.size() > 1) {
-                log.warn(
-                        "SmartLDAP gives no groups to '{}', because more than one entry matches {}",
-                        username,
-                        filter);
+        final long searchedAt = nanoTime.getAsLong();
+        final List<String> dns;
+        try (SourceGate.Question question = personGate.ask()) {
+            if (question == null) {
+                final String knownDn = getKnownDn(username);
+                if (knownDn != null) {
+                    SourceFailures.repeat(Collections.singleton("SmartLdap"));
+                    return knownDn;
+                }
             }
-            return dns.size() == 1 ? dns.get(0) : null;
-        } catch (RuntimeException e) {
-            // Not the same as a person without a DN
-            SourceFailures.add("SmartLdap", e);
-            return null;
+            try {
+                dns = new SmartLdapSearch(ldapContext, pageSize).findDns(personBaseDn, filter);
+                if (question != null) {
+                    question.answered();
+                }
+            } catch (RuntimeException e) {
+                // Not the same as a person without a DN
+                if (question != null && question.failed(e)) {
+                    SourceFailures.repeat(Collections.singleton("SmartLdap")); // The gate logged it
+                } else {
+                    SourceFailures.add("SmartLdap", e);
+                }
+                final boolean answered = question == null || question.isAnswered();
+                return answered || personFailurePauseSeconds <= 0 ? null : getKnownDn(username);
+            }
         }
+        if (dns.size() == 1) {
+            remember(username, dns.get(0), searchedAt);
+            return dns.get(0);
+        }
+        remember(username, null, searchedAt);
+        if (dns.size() > 1) {
+            log.warn(
+                    "SmartLDAP gives no groups to '{}', because more than one entry matches {}",
+                    username,
+                    filter);
+        }
+        return null;
     }
 
     private Set<IEntityGroup> getParentGroups(String key, Set<IEntityGroup> groups) {
