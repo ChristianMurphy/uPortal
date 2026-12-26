@@ -91,33 +91,14 @@ class PortletBrowser {
         this.addPortletToPage(portlet);
     }
 
+    /** The user dropped the portlet before another one, or into a column */
     onPortletDrop(portlet, method, targetID) {
-        // Handle drag and drop portlet addition
-        const options = {
+        this.saveNewPortlet({
             action: 'addPortlet',
             channelID: portlet.id,
             elementID: targetID,
             position: method,
-        };
-
-        // Use the existing persistence component
-        if (window.up && window.up.LayoutPreferencesPersistence) {
-            const persistence = window.up.LayoutPreferencesPersistence(
-                document.body,
-                {
-                    saveLayoutUrl: '/uPortal/api/layout',
-                }
-            );
-
-            persistence.update(options, (data) => {
-                if (data.error) {
-                    console.error('Error adding portlet:', data.error);
-                } else {
-                    // Reload page to show new portlet
-                    window.location.reload();
-                }
-            });
-        }
+        });
     }
 
     addPortletToPage(portlet) {
@@ -149,7 +130,10 @@ class PortletBrowser {
             options.elementID = getActiveTabId();
         }
 
-        // Use the modern persistence component
+        this.saveNewPortlet(options);
+    }
+
+    async saveNewPortlet(options) {
         const persistence = new window.ModernLayoutPreferencesPersistence(
             document.body,
             {
@@ -157,14 +141,14 @@ class PortletBrowser {
             }
         );
 
-        persistence.update(options, (data) => {
-            if (data.error) {
-                console.error('Error adding portlet:', data.error);
-            } else {
-                // Reload page to show new portlet
-                window.location.reload();
-            }
-        });
+        try {
+            await persistence.update(options);
+        } catch {
+            // The user has seen the message by now
+            return;
+        }
+        // Reload page to show new portlet
+        window.location.reload();
     }
 }
 
