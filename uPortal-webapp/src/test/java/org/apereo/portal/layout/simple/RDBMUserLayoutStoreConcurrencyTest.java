@@ -103,11 +103,15 @@ public class RDBMUserLayoutStoreConcurrencyTest {
         jdbcTemplate = new JdbcTemplate(dataSource);
         runSql(
                 "CREATE TABLE UP_USER (USER_ID integer NOT NULL, USER_NAME varchar(100),"
-                        + " NEXT_STRUCT_ID integer, LST_CHAN_UPDT_DT timestamp,"
+                        + " USER_DFLT_LAY_ID integer, NEXT_STRUCT_ID integer,"
+                        + " LST_CHAN_UPDT_DT timestamp,"
                         + " PRIMARY KEY (USER_ID))");
         runSql(
                 "CREATE TABLE UP_USER_PROFILE (USER_ID integer NOT NULL,"
                         + " PROFILE_ID integer NOT NULL, LAYOUT_ID integer,"
+                        + " PROFILE_FNAME varchar(100), PROFILE_NAME varchar(100),"
+                        + " DESCRIPTION varchar(100), STRUCTURE_SS_ID integer,"
+                        + " THEME_SS_ID integer,"
                         + " PRIMARY KEY (USER_ID, PROFILE_ID))");
         runSql(
                 "CREATE TABLE UP_USER_LAYOUT (LAYOUT_ID integer NOT NULL,"
@@ -353,7 +357,6 @@ public class RDBMUserLayoutStoreConcurrencyTest {
     @Test
     public void testFirstLoadTakesOneConnectionAtATime() {
         makeNewUser();
-        jdbcTemplate.execute("ALTER TABLE UP_USER ADD COLUMN USER_DFLT_LAY_ID integer");
         jdbcTemplate.update("UPDATE UP_USER SET USER_DFLT_LAY_ID=?", LAYOUT_ID);
         jdbcTemplate.update("UPDATE UP_USER SET NEXT_STRUCT_ID=5 WHERE USER_ID=?", SYSTEM_USER_ID);
         assertLoadsWithOneConnection(0);
@@ -371,15 +374,6 @@ public class RDBMUserLayoutStoreConcurrencyTest {
      */
     @Test
     public void testFirstProfileTakesOneConnectionAtATime() throws Exception {
-        for (final String column :
-                Arrays.asList(
-                        "PROFILE_FNAME varchar(100)",
-                        "PROFILE_NAME varchar(100)",
-                        "DESCRIPTION varchar(100)",
-                        "STRUCTURE_SS_ID integer",
-                        "THEME_SS_ID integer")) {
-            jdbcTemplate.execute("ALTER TABLE UP_USER_PROFILE ADD COLUMN " + column);
-        }
         jdbcTemplate.update("DELETE FROM UP_USER_PROFILE");
         jdbcTemplate.update(
                 "INSERT INTO UP_USER_PROFILE (USER_ID, PROFILE_ID, LAYOUT_ID, PROFILE_FNAME,"
@@ -432,7 +426,6 @@ public class RDBMUserLayoutStoreConcurrencyTest {
     @Test
     public void testFirstLoadKeepsALargerStructId() throws Exception {
         makeNewUser();
-        jdbcTemplate.execute("ALTER TABLE UP_USER ADD COLUMN USER_DFLT_LAY_ID integer");
         jdbcTemplate.update("UPDATE UP_USER SET USER_DFLT_LAY_ID=?", LAYOUT_ID);
         jdbcTemplate.update("UPDATE UP_USER SET NEXT_STRUCT_ID=5 WHERE USER_ID=?", SYSTEM_USER_ID);
         jdbcTemplate.update("UPDATE UP_USER SET NEXT_STRUCT_ID=4 WHERE USER_ID=?", USER_ID);
@@ -454,7 +447,6 @@ public class RDBMUserLayoutStoreConcurrencyTest {
     @Test
     public void testFirstLoadSetsAMissingStructId() {
         makeNewUser();
-        jdbcTemplate.execute("ALTER TABLE UP_USER ADD COLUMN USER_DFLT_LAY_ID integer");
         jdbcTemplate.update("UPDATE UP_USER SET USER_DFLT_LAY_ID=?", LAYOUT_ID);
         jdbcTemplate.update("UPDATE UP_USER SET NEXT_STRUCT_ID=5 WHERE USER_ID=?", SYSTEM_USER_ID);
         jdbcTemplate.update("UPDATE UP_USER SET NEXT_STRUCT_ID=NULL WHERE USER_ID=?", USER_ID);
