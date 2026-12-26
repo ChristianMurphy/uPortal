@@ -18,6 +18,12 @@ public interface IPortalPasswordService {
 
     String encryptPassword(String cleartext);
 
+    /**
+     * Whether the password is the one of the stored hash. A refused password takes the same time
+     * whatever is stored. A hash with an unknown format is refused.
+     *
+     * @param encrypted the stored hash, or null if there is no account or it has no password
+     */
     boolean validatePassword(String cleartext, String encrypted);
 
     /**

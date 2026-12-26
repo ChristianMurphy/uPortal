@@ -49,6 +49,12 @@ class DigestPasswordEncoder implements PasswordEncoder {
         return SHA256_PREFIX + Base64.getEncoder().encodeToString(stored);
     }
 
+    /** Whether the hash has one of the two formats. */
+    boolean reads(String encoded) {
+        return encoded != null
+                && (encoded.startsWith(MD5_PREFIX) || encoded.startsWith(SHA256_PREFIX));
+    }
+
     @Override
     public boolean matches(CharSequence password, String encoded) {
         if (encoded.startsWith(MD5_PREFIX)) {
