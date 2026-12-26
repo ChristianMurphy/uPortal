@@ -12,7 +12,7 @@ a portal on one server. `docs/several-instances.md` in uPortal-start is the page
 | 2. Checks for load balancers | Done. `/health-check/ready` and `/health-check/live` |
 | 3. Warm-up | Done, part of `ready`. First sign-in under load 0.8 s in place of 8 s |
 | 4. AOT cache of Java 25 | Measured and left out |
-| 5. Dump in place of `dataInit` | Done for six databases. SQL Server was not run here |
+| 5. Dump in place of `dataInit` | Done for six databases |
 | 6. Connections and sessions | In the docs page |
 | 7. Test under load | Done, on k3s. No request failed |
 | 8. Docs page | Done. The ECS part was not run |
@@ -62,12 +62,16 @@ About 8 %, for 204 MB on disk (58 MB compressed), a database in the image build 
 * `tests/scaling/scale.sh`: 5,792 requests, 0 failed. With `--fault no-pre-stop` 42 of 3,616 failed. With
   `--fault no-warm-up` 0 of 4,976 failed, and the first sign-ins took 8.2 s and 8.7 s.
 * `etc/db/dump.sh`: same tables, rows and generators as `dataInit` on PostgreSQL 18, MariaDB 12.3,
-  MySQL 9.7, Oracle 23 and HSQLDB.
+  MySQL 9.7, Oracle 23 and HSQLDB, and in CI also on SQL Server 2025.
+* uPortal-start `Docker images` run 51926994147 on `ed877073`: the images, the dumps of all six databases
+  and the scaling test passed (6,572 requests, 0 failed). uPortal `CI` run 51926983530 on `968fd102`
+  passed.
+* `docker run --user 1000 --read-only`: the portal starts and a user signs in once `temp`, `work`, `logs`
+  and `webapps/uPortal/WEB-INF/index` can be written.
 
 ## Open
 
 * ECS and Fargate, and the autoscaler's rules under real load.
-* SQL Server's container crashes on the machine of this work. The nightly job covers it.
 * "In the cluster" means that the server has joined one. `ready` can't tell that a second one exists.
 * `esbuild-java-bundle-original`, a jar of 28 MB, is in seven webapps, about 200 MB of the image. A new
   node pulls it before its first instance starts.
