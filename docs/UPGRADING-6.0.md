@@ -3188,6 +3188,11 @@ tasks once they had worked for two minutes: counting and deleting events, deleti
 state of portlets. So a long export changed the database that it read. The tools now leave these tasks to the
 portal.
 
+## A group or profile without a description
+
+`dataExport` writes an empty `<description/>` for a group or a profile without a description. Files of older
+exports have the word `null` there. The import takes that word as no description.
+
 ## A data export goes on after a failure
 
 When `dataExport` can't export an item, it logs the failure and goes on with the other items and types. At

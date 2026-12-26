@@ -61,7 +61,7 @@
                                             <append-node>
                                                 <name>${PROFILE_NAME}</name>
                                                 <fname>${PROFILE_FNAME}</fname>  
-                                                <description>${DESCRIPTION}</description>  
+                                                <description>${groovy(DESCRIPTION == null ? '' : DESCRIPTION)}</description>  
                                                 <structure name="${groovy(structureStylesheetDesc.getName())}"/>  
                                                 <theme name="${groovy(themeStylesheetDesc.getName())}"/> 
                                             </append-node>
