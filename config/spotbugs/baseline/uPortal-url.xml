@@ -7,7 +7,6 @@
 -->
 <FindBugsFilter>
     <Match><Class name="org.apereo.portal.redirect.PortletRedirectionController"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.redirect.PortletRedirectionController"/><Method name="redirectExtra"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
     <Match><Class name="org.apereo.portal.redirect.PortletRedirectionController"/><Method name="redirectExtra"/><Bug pattern="UNVALIDATED_REDIRECT"/></Match>
     <Match><Class name="org.apereo.portal.url.BaseEncodedStringBuilder"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.url.GuestSessionExpirationInterceptor"/><Method name="preHandle"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>

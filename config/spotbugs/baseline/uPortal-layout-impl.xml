@@ -22,7 +22,6 @@
     <Match><Class name="org.apereo.portal.layout.dlm.MissingPortletDefinition$MissingPortletDefinitionId"/><Field name="id"/><Bug pattern="SS_SHOULD_BE_STATIC"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.NodeReferenceFactory"/><Method name="getPathrefFromNoderef"/><Bug pattern="DM_BOXED_PRIMITIVE_FOR_PARSING"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.ParameterEditManager"/><Method name="addParmEditDirective"/><Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/></Match>
-    <Match><Class name="org.apereo.portal.layout.dlm.PositionManager"/><Method name="isNotReparentable"/><Bug pattern="XPATH_INJECTION"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.PositionManager$NodeInfoComparator"/><Bug pattern="SE_COMPARATOR_SHOULD_BE_SERIALIZABLE"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.RDBMDistributedLayoutStore"/><Method name="saveStructure"/><Bug pattern="DM_NUMBER_CTOR"/></Match>
     <Match><Class name="org.apereo.portal.layout.dlm.providers.AttributeEvaluator"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
