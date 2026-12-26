@@ -1,7 +1,7 @@
 # Scaling setup
 
-Branch `perf/scaling-setup` in uPortal, from `6a0b4169`, and in uPortal-start, from `perf/first-setup`
-at `8fb893f`. The owner asked for smooth autoscaling on Kubernetes, ECS and Fargate, without a cost for
+Branch `perf/scaling-setup-2` in uPortal and uPortal-start, from `staging/landing-51`. The commits were
+made on `perf/scaling-setup` and replayed. The owner asked for smooth autoscaling on Kubernetes, ECS and Fargate, without a cost for
 a portal on one server. `docs/several-instances.md` in uPortal-start is the page for sites.
 
 ## Result
@@ -65,7 +65,9 @@ About 8 %, for 204 MB on disk (58 MB compressed), a database in the image build 
   MySQL 9.7, Oracle 23 and HSQLDB, and in CI also on SQL Server 2025.
 * uPortal-start `Docker images` run 51926994147 on `ed877073`: the images, the dumps of all six databases
   and the scaling test passed (6,572 requests, 0 failed). uPortal `CI` run 51926983530 on `968fd102`
-  passed.
+  passed. After the replay, `Docker images` run 51933800696 on `dc0f1338` (6,018 requests, 0 failed) and
+  the `CI` runs 51933794590 (uPortal) and 51933796984 (uPortal-start) passed.
+* The demo image was ready after 33 s with a dump, and after 211 s without one.
 * `docker run --user 1000 --read-only`: the portal starts and a user signs in once `temp`, `work`, `logs`
   and `webapps/uPortal/WEB-INF/index` can be written.
 
