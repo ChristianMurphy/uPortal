@@ -259,7 +259,9 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
                             tuple.getSysid(), PortalSpELServiceImpl.TemplateParserContext.INSTANCE);
             final String sysid = x.getValue(ctx, String.class);
             try {
-                dataHandlerService.deleteData(tuple.getType(), sysid);
+                if (!dataHandlerService.deleteData(tuple.getType(), sysid)) {
+                    continue; // The report has only what this removal deleted
+                }
                 successfulEntitiesMessage
                         .append("\n  <li><span class=\"label label-info\">")
                         .append(tuple.getType())

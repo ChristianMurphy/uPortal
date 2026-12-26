@@ -42,6 +42,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.TransactionStatus;
 
 /**
  * What {@link TenantService} stores. A step before the one that stores the tenant does its own
@@ -60,6 +61,7 @@ public class TenantServiceDatabaseTest extends BasePortalJpaDaoTest {
     private final TenantService service = new TenantService();
     private final List<TenantOperationResponse> responses = new ArrayList<>();
     private Result importResult = Result.SUCCESS;
+    private boolean rollBack;
 
     @Before
     public void setUp() {
@@ -103,6 +105,19 @@ public class TenantServiceDatabaseTest extends BasePortalJpaDaoTest {
                 });
         assertTrue(tenants().isEmpty());
         assertTrue(responses.stream().allMatch(r -> r.getResult() == Result.SUCCESS));
+    }
+
+    /** The rollback takes the tenant out of the persistence context. */
+    @Test
+    public void removesTheTenantAfterAStepRolledBack() {
+        create();
+        rollBack = true;
+        execute(
+                () -> {
+                    service.deleteTenantByFName(FNAME, responses);
+                    return null;
+                });
+        assertTrue(tenants().isEmpty());
     }
 
     @Test
@@ -204,6 +219,9 @@ public class TenantServiceDatabaseTest extends BasePortalJpaDaoTest {
                             getEntityManager()
                                     .createQuery("SELECT t FROM JpaTenant t")
                                     .getResultList());
+            if (rollBack) {
+                transactionOperations.executeWithoutResult(TransactionStatus::setRollbackOnly);
+            }
             return new TenantOperationResponse(this, importResult);
         }
     }
