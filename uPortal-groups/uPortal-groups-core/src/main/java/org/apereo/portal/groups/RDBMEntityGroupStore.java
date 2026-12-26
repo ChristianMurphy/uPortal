@@ -311,8 +311,10 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
                     + MEMBER_MEMBER_KEY_COLUMN
                     + ", "
                     + MEMBER_IS_GROUP_COLUMN;
+    private static final String DELETE_GROUP_SQL =
+            "DELETE FROM " + GROUP_TABLE + " WHERE " + GROUP_ID_COLUMN + EQ + "?";
     private static final String DELETE_MEMBERS_IN_GROUP_SQL =
-            "DELETE FROM " + MEMBER_TABLE + " WHERE " + GROUP_ID_COLUMN + EQ;
+            "DELETE FROM " + MEMBER_TABLE + " WHERE " + GROUP_ID_COLUMN + EQ + "?";
     private static final String DELETE_MEMBER_GROUP_SQL =
             "DELETE FROM "
                     + MEMBER_TABLE
@@ -966,13 +968,8 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
     /**
      * @return String
      */
-    private static String getDeleteGroupSql(IEntityGroup group) {
-        StringBuffer buff = new StringBuffer(100);
-        buff.append("DELETE FROM ");
-        buff.append(GROUP_TABLE);
-        buff.append(" WHERE ");
-        buff.append(GROUP_ID_COLUMN + EQ + sqlQuote(group.getLocalKey()));
-        return buff.toString();
+    private static String getDeleteGroupSql() {
+        return DELETE_GROUP_SQL;
     }
 
     /**
@@ -994,13 +991,6 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
      */
     private static String getDeleteMembersInGroupSql() {
         return DELETE_MEMBERS_IN_GROUP_SQL;
-    }
-
-    /**
-     * @return String
-     */
-    private static String getDeleteMembersInGroupSql(IEntityGroup group) {
-        return getDeleteMembersInGroupSql() + sqlQuote(group.getLocalKey());
     }
 
     /**
@@ -1246,26 +1236,12 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
      */
     private void primDelete(IEntityGroup group) throws SQLException {
         Connection conn = null;
-        String deleteGroupSql = getDeleteGroupSql(group);
-        String deleteMembershipSql = getDeleteMembersInGroupSql(group);
 
         try {
             conn = RDBMServices.getConnection();
-            Statement stmnt = conn.createStatement();
             setAutoCommit(conn, false);
-
-            try {
-                if (LOG.isDebugEnabled())
-                    LOG.debug("RDBMEntityGroupStore.primDelete(): " + deleteMembershipSql);
-
-                stmnt.executeUpdate(deleteMembershipSql);
-
-                if (LOG.isDebugEnabled())
-                    LOG.debug("RDBMEntityGroupStore.primDelete(): " + deleteGroupSql);
-                stmnt.executeUpdate(deleteGroupSql);
-            } finally {
-                stmnt.close();
-            }
+            deleteByGroupId(conn, getDeleteMembersInGroupSql(), group.getLocalKey());
+            deleteByGroupId(conn, getDeleteGroupSql(), group.getLocalKey());
             commit(conn);
             // The members aren't known here, so forget every parent group
             ParentGroupsCacheGuard.changed(
@@ -1284,6 +1260,16 @@ public class RDBMEntityGroupStore implements IEntityGroupStore, IGroupConstants 
             } finally {
                 RDBMServices.releaseConnection(conn);
             }
+        }
+    }
+
+    private static void deleteByGroupId(Connection conn, String sql, String groupId)
+            throws SQLException {
+        if (LOG.isDebugEnabled())
+            LOG.debug("RDBMEntityGroupStore.primDelete(): " + sql + " (" + groupId + ")");
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, groupId);
+            ps.executeUpdate();
         }
     }
 
