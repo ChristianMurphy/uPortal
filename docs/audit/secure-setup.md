@@ -52,7 +52,7 @@ If you use `REMOTE_USER`, let users reach Tomcat only through the web server tha
 ## HTTPS and cookies
 
 uPortal-start's Tomcat listens on plain HTTP. Put TLS on a proxy in front of it or on a Tomcat
-connector.
+connector. [Encrypted connections (TLS)](../sysadmin/tls.md) has an example, and what Java 21 and 25 do.
 
 | Setting | Default | In production |
 | --- | --- | --- |
@@ -104,8 +104,8 @@ data](personal-data.md#logs) lists what each file has.
 
 ## Network
 
-* Encrypt the connection to the database with the options of your JDBC driver in
-  `hibernate.connection.url`.
+* Encrypt the connections to the database, Redis and the mail server. [Encrypted connections
+  (TLS)](../sysadmin/tls.md#the-portal-to-other-systems) has the settings.
 * Use `ldaps` in `ldap.defaultLdapContext.url`.
 * Keep the ports of JGroups (7800 and the ones after it), Redis, the database and Tomcat's shutdown
   port on a private network. A portal of one server can set
