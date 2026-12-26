@@ -25,6 +25,7 @@ import org.springframework.beans.factory.xml.XmlBeanDefinitionReader;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.WebApplicationContextUtils;
 
@@ -199,6 +200,19 @@ public class PortalApplicationContextLocator implements ServletContextListener {
     }
 
     /**
+     * The scheduled tasks belong to the running portal. In a command line tool that runs longer
+     * than their initial delay, they would aggregate and delete events during an export.
+     */
+    static void removeScheduledTasks(GenericApplicationContext context) {
+        // The context itself answers only after its refresh
+        for (final String name :
+                context.getDefaultListableBeanFactory()
+                        .getBeanNamesForType(ScheduledTaskRegistrar.class, true, false)) {
+            context.removeBeanDefinition(name);
+        }
+    }
+
+    /**
      * Creator class that knows how to instantiate the lazily initialized portal application context
      * if needed
      */
@@ -227,6 +241,8 @@ public class PortalApplicationContextLocator implements ServletContextListener {
             reader.setDocumentReaderClass(LazyInitByDefaultBeanDefinitionDocumentReader.class);
             reader.loadBeanDefinitions("/properties/contexts/*.xml");
             reader.loadBeanDefinitions("/properties/contextOverrides/*.xml");
+
+            removeScheduledTasks(genericApplicationContext);
 
             genericApplicationContext.refresh();
             genericApplicationContext.registerShutdownHook();
