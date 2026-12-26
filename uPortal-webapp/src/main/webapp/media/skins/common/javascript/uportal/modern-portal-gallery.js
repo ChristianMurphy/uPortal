@@ -26,6 +26,9 @@ class PortalGallery {
             isOpen: false,
             openSpeed: 500,
             closeSpeed: 50,
+            portalContext: '/uPortal',
+            layoutPersistenceUrl: '/uPortal/api/layout',
+            channelRegistryUrl: '/uPortal/api/portletList',
             messages: {
                 add: 'Add',
                 use: 'Use',
@@ -377,7 +380,7 @@ class BrowseContentPane extends GalleryPane {
                 pane,
                 this.gallery,
                 {
-                    portletListUrl: 'v4-3/dlm/portletRegistry.json',
+                    portletListUrl: this.gallery.options.channelRegistryUrl,
                     buttonText: this.gallery.messages.add,
                     buttonAction: 'add',
                     onLoad: () => {
@@ -422,7 +425,7 @@ class UseContentPane extends GalleryPane {
                 pane,
                 this.gallery,
                 {
-                    portletListUrl: 'v4-3/dlm/portletRegistry.json',
+                    portletListUrl: this.gallery.options.channelRegistryUrl,
                     buttonText: this.gallery.messages.use,
                     buttonAction: 'use',
                     onLoad: () => {
@@ -471,13 +474,16 @@ class SkinPane extends GalleryPane {
             );
             if (paneElement) {
                 this.skinSelector = new SkinSelector(paneElement, {
+                    portalContext: this.gallery.options.portalContext,
                     onSelectSkin: (skin) => {
                         // Use the modern persistence component
                         const persistence =
                             new window.ModernLayoutPreferencesPersistence(
                                 document.body,
                                 {
-                                    saveLayoutUrl: '/uPortal/api/layout',
+                                    saveLayoutUrl:
+                                        this.gallery.options
+                                            .layoutPersistenceUrl,
                                 }
                             );
 
@@ -526,6 +532,7 @@ class LayoutPane extends GalleryPane {
             );
             if (paneElement) {
                 this.layoutSelector = new LayoutSelector(paneElement, {
+                    portalContext: this.gallery.options.portalContext,
                     messages: this.gallery.messages,
                     onLayoutSelect: (layout) => {
                         // Use the modern persistence component
@@ -533,7 +540,9 @@ class LayoutPane extends GalleryPane {
                             new window.ModernLayoutPreferencesPersistence(
                                 document.body,
                                 {
-                                    saveLayoutUrl: '/uPortal/api/layout',
+                                    saveLayoutUrl:
+                                        this.gallery.options
+                                            .layoutPersistenceUrl,
                                 }
                             );
 
@@ -590,7 +599,7 @@ class SkinSelector {
         // Try to load skinList.xml from respondr skin directory
         try {
             const response = await fetch(
-                '/uPortal/media/skins/respondr/skinList.xml'
+                `${this.options.portalContext}/media/skins/respondr/skinList.xml`
             );
             if (response.ok) {
                 const xmlText = await response.text();
@@ -624,7 +633,7 @@ class SkinSelector {
                     key,
                     name,
                     description: description || name,
-                    thumbnailPath: `/uPortal/media/skins/respondr/${key}/thumb.gif`,
+                    thumbnailPath: `${this.options.portalContext}/media/skins/respondr/${key}/thumb.gif`,
                 });
             }
         }
@@ -637,8 +646,7 @@ class SkinSelector {
                 key: 'defaultSkin',
                 name: 'Default Skin',
                 description: 'Basic responsive skin',
-                thumbnailPath:
-                    '/uPortal/media/skins/respondr/defaultSkin/thumb.gif',
+                thumbnailPath: `${this.options.portalContext}/media/skins/respondr/defaultSkin/thumb.gif`,
             },
         ];
     }
@@ -802,7 +810,7 @@ class LayoutSelector {
                 <a class="ri-link layout-link" href="#">
                     <div class="ri-titlebar layout-titlebar">${layout.columns.length} ${columnText}</div>
                     <div class="ri-content">
-                        <div class="ri-icon layout-thumb" style="background: url(/uPortal/media/skins/respondr/common/images/layout_${layoutString}.svg) top left no-repeat;">
+                        <div class="ri-icon layout-thumb" style="background: url(${this.options.portalContext}/media/skins/respondr/common/images/layout_${layoutString}.svg) top left no-repeat;">
                             <span>Thumbnail</span>
                         </div>
                         <div class="ri-description layout-description">${layoutName}</div>
