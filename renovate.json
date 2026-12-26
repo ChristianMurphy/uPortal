@@ -62,9 +62,15 @@
     },
     {
       "groupName": "Vite+ and Vitest",
-      "matchFileNames": ["uPortal-webcomponents/package.json"],
-      "matchPackageNames": ["vite-plus", "@vitest/browser", "@vitest/browser-playwright", "@vitest/coverage-v8", "playwright"],
-      "description": "vite-plus bundles Vite and Vitest; the Vitest browser packages and Playwright must move with it (MOD-D20)."
+      "matchFileNames": ["package.json", "uPortal-webcomponents/package.json"],
+      "matchPackageNames": ["vite-plus", "vitest", "@vitest/browser", "@vitest/browser-playwright", "@vitest/coverage-v8", "playwright"],
+      "description": "vite-plus bundles Vite and Vitest; the Vitest browser packages and Playwright must move with it (MOD-D20). The theme's unit tests in the root project use the same Vitest."
+    },
+    {
+      "matchFileNames": ["package.json"],
+      "matchPackageNames": ["jsdom"],
+      "allowedVersions": "< 30",
+      "description": "jsdom 30 needs Node.js 24.15, and the build has 24.11.1 (nodejsVersion). Remove this when the build has it."
     },
     {
       "groupName": "XState",
