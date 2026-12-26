@@ -15,40 +15,53 @@
 package org.apereo.portal.concurrency.locking;
 
 import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.Timestamp;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.sql.DataSource;
 import org.apereo.portal.EntityTypes;
 import org.apereo.portal.IBasicEntity;
 import org.apereo.portal.concurrency.IEntityLock;
 import org.apereo.portal.jdbc.RDBMServices;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.test.golden.DatabaseVendor;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.MockedStatic;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabase;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseBuilder;
-import org.springframework.jdbc.datasource.embedded.EmbeddedDatabaseType;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-/** What the store finds and deletes, on a database. */
+/**
+ * What the store finds and deletes, on HSQLDB or on the database of the uportal.test.db.*
+ * properties, with the types of the columns that the portal has there.
+ */
 public class RDBMEntityLockStoreTest {
 
     private interface Page extends IBasicEntity {}
 
     private interface Note extends IBasicEntity {}
 
+    private interface Unknown extends IBasicEntity {}
+
     private static final Date PAST = new Date(1_000_000_000_123L);
     private static final Date NOW = new Date(1_500_000_000_000L);
     private static final Date FUTURE = new Date(2_000_000_000_456L);
 
-    private EmbeddedDatabase database;
+    private DataSource database;
+    private JdbcTemplate jdbc;
     private MockedStatic<RDBMServices> services;
     private MockedStatic<EntityTypesLocator> locator;
     private RDBMEntityLockStore store;
@@ -56,15 +69,13 @@ public class RDBMEntityLockStoreTest {
     @Before
     public void setUp() throws Exception {
         database =
-                new EmbeddedDatabaseBuilder()
-                        .generateUniqueName(true)
-                        .setType(EmbeddedDatabaseType.HSQL)
-                        .build();
-        new JdbcTemplate(database)
-                .execute(
-                        "CREATE TABLE UP_ENTITY_LOCK (ENTITY_TYPE_ID INTEGER,"
-                                + " ENTITY_KEY VARCHAR(255), LOCK_TYPE INTEGER,"
-                                + " EXPIRATION_TIME TIMESTAMP, LOCK_OWNER VARCHAR(255))");
+                new DriverManagerDataSource(
+                        System.getProperty("uportal.test.db.url", "jdbc:hsqldb:mem:lockStoreTest"),
+                        System.getProperty("uportal.test.db.username", "sa"),
+                        System.getProperty("uportal.test.db.password", ""));
+        jdbc = new JdbcTemplate(database);
+        dropTable();
+        jdbc.execute(createTable());
         final EntityTypes types = mock(EntityTypes.class);
         when(types.getEntityIDFromType(Page.class)).thenReturn(1);
         when(types.getEntityIDFromType(Note.class)).thenReturn(2);
@@ -74,6 +85,12 @@ public class RDBMEntityLockStoreTest {
         locator.when(EntityTypesLocator::getEntityTypes).thenReturn(types);
         services = mockStatic(RDBMServices.class);
         services.when(RDBMServices::getConnection).thenAnswer(call -> database.getConnection());
+        services.when(() -> RDBMServices.releaseConnection(any()))
+                .thenAnswer(
+                        call -> {
+                            call.<Connection>getArgument(0).close();
+                            return null;
+                        });
 
         store = new RDBMEntityLockStore();
         insert(1, "a", 0, FUTURE, "amy");
@@ -86,18 +103,47 @@ public class RDBMEntityLockStoreTest {
     public void tearDown() {
         services.close();
         locator.close();
-        database.shutdown();
+        dropTable();
+    }
+
+    private void dropTable() {
+        try {
+            jdbc.execute("DROP TABLE UP_ENTITY_LOCK");
+        } catch (BadSqlGrammarException e) {
+            // There is none
+        }
+    }
+
+    private String createTable() throws IOException {
+        final String file =
+                switch (DatabaseVendor.of(database)) {
+                    case HSQLDB -> "hsqldb";
+                    case POSTGRESQL -> "postgres-16";
+                    case MYSQL -> "mysql-8.4";
+                    case MARIADB -> "mariadb-11.4";
+                    case SQLSERVER -> "sqlserver-2022";
+                    case ORACLE -> "oracle-23";
+                };
+        try (InputStream ddl =
+                getClass()
+                        .getResourceAsStream("/org/apereo/portal/hibernate/ddl/" + file + ".sql")) {
+            return new String(ddl.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .filter(line -> line.startsWith("create table UP_ENTITY_LOCK "))
+                    .findFirst()
+                    .orElseThrow()
+                    .replaceFirst(";\\s*$", "");
+        }
     }
 
     private void insert(int type, String key, int lockType, Date expiration, String owner) {
-        new JdbcTemplate(database)
-                .update(
-                        "INSERT INTO UP_ENTITY_LOCK VALUES (?, ?, ?, ?, ?)",
-                        type,
-                        key,
-                        lockType,
-                        new java.sql.Timestamp(expiration.getTime()),
-                        owner);
+        jdbc.update(
+                "INSERT INTO UP_ENTITY_LOCK VALUES (?, ?, ?, ?, ?)",
+                type,
+                key,
+                lockType,
+                new Timestamp(expiration.getTime()),
+                owner);
     }
 
     private static List<String> describe(IEntityLock[] locks) {
@@ -118,10 +164,13 @@ public class RDBMEntityLockStoreTest {
         assertEquals(
                 List.of("Note a", "Page a"), describe(store.find(null, "a", null, null, null)));
         assertEquals(List.of("Page a"), describe(store.find(null, null, 0, null, null)));
-        assertEquals(
-                List.of("Note a", "Page c"), describe(store.find(null, null, null, PAST, null)));
+        if (!wholeSecondsOnly()) {
+            assertEquals(
+                    List.of("Note a", "Page c"),
+                    describe(store.find(null, null, null, PAST, null)));
+            assertEquals(List.of("Page c"), describe(store.find(Page.class, "c", 1, PAST, "amy")));
+        }
         assertEquals(List.of("Page b"), describe(store.find(null, null, null, null, "O'Brien")));
-        assertEquals(List.of("Page c"), describe(store.find(Page.class, "c", 1, PAST, "amy")));
     }
 
     @Test
@@ -143,5 +192,25 @@ public class RDBMEntityLockStoreTest {
         assertEquals(List.of("Note a", "Page a", "Page b"), all());
         store.deleteExpired(NOW);
         assertEquals(List.of("Page a", "Page b"), all());
+    }
+
+    /** A class that isn't in UP_ENTITY_TYPE. */
+    @Test
+    public void anUnknownTypeHasNoLocks() throws Exception {
+        assertEquals(List.of(), describe(store.find(Unknown.class, null, null, null, null)));
+        assertEquals(
+                List.of(), describe(store.findUnexpired(NOW, Unknown.class, null, null, null)));
+        store.deleteExpired(NOW, Unknown.class, null);
+        assertEquals(4, all().size());
+    }
+
+    /** The column of MariaDB and MySQL has no fractions of a second. */
+    private boolean wholeSecondsOnly() {
+        return jdbc.queryForObject(
+                                        "SELECT EXPIRATION_TIME FROM UP_ENTITY_LOCK WHERE LOCK_OWNER = 'bob'",
+                                        Timestamp.class)
+                                .getTime()
+                        % 1000
+                == 0;
     }
 }

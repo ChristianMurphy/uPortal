@@ -421,7 +421,7 @@ public class RDBMEntityLockStore implements IEntityLockStore {
                                 + "?");
         parameters.add(new Timestamp(expiration.getTime()));
         if (entityType != null) {
-            addCondition(buff, parameters, ENTITY_TYPE_COLUMN, typeId(entityType));
+            addTypeCondition(buff, parameters, entityType);
         }
         addCondition(buff, parameters, ENTITY_KEY_COLUMN, entityKey);
 
@@ -441,8 +441,15 @@ public class RDBMEntityLockStore implements IEntityLockStore {
         }
     }
 
-    private static Integer typeId(Class entityType) {
-        return EntityTypesLocator.getEntityTypes().getEntityIDFromType(entityType);
+    /** A type without an id has no locks. */
+    private static void addTypeCondition(
+            StringBuilder sql, List<Object> parameters, Class entityType) {
+        final Integer id = EntityTypesLocator.getEntityTypes().getEntityIDFromType(entityType);
+        if (id == null) {
+            sql.append(" AND 1 = 0");
+        } else {
+            addCondition(sql, parameters, ENTITY_TYPE_COLUMN, id);
+        }
     }
 
     /** Adds {@code AND column = ?} with the value, unless the value is null. */
@@ -576,7 +583,7 @@ public class RDBMEntityLockStore implements IEntityLockStore {
             Integer lockType,
             String lockOwner) {
         if (entityType != null) {
-            addCondition(sql, parameters, ENTITY_TYPE_COLUMN, typeId(entityType));
+            addTypeCondition(sql, parameters, entityType);
         }
         addCondition(sql, parameters, ENTITY_KEY_COLUMN, entityKey);
         addCondition(sql, parameters, LOCK_TYPE_COLUMN, lockType);
