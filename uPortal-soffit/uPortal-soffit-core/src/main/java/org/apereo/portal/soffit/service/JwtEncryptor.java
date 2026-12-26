@@ -15,6 +15,8 @@
 package org.apereo.portal.soffit.service;
 
 import jakarta.annotation.PostConstruct;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
@@ -23,8 +25,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Wrapper for code to encrypt and decrypt JWT tokens. The spec is evolving, so this implementation
- * is expected to change.
+ * Encrypts and decrypts the signed tokens that the portal sends to soffits. A token is a JWE with
+ * AES-256-GCM. Up to 5.17 it had the format of jasypt, which can still be read. It can also be
+ * written, for soffits that were built with an older version of {@code uPortal-soffit-renderer}.
  *
  * @since 5.7.0
  */
@@ -38,6 +41,13 @@ public class JwtEncryptor {
             "org.apereo.portal.soffit.jwt.encryptionPassword";
     public static final String DEFAULT_ENCRYPTION_PASSWORD = "CHANGEME";
 
+    /** What to write: {@code aes256gcm}, or {@code uportal5}. Both can be read. */
+    public static final String ENCRYPTION_FORMAT_PROPERTY =
+            "org.apereo.portal.soffit.jwt.encryptionFormat";
+
+    @Value("${" + ENCRYPTION_FORMAT_PROPERTY + ":aes256gcm}")
+    private String encryptionFormat;
+
     @Value("${" + ENCRYPTION_PASSWORD_PROPERTY + ":" + DEFAULT_ENCRYPTION_PASSWORD + "}")
     private String encryptionPassword;
 
@@ -49,11 +59,10 @@ public class JwtEncryptor {
     @Value("${" + ENCRYPT_JWT_YN + ":" + DEFAULT_ENCRYPT_JWT_YN + "}")
     private boolean encryptJwtYN;
 
-    /*
-     * NOTE:  Soffits read the tokens with the version of uPortal they were built with, so
-     * the algorithm and the format can't change on this side alone.
-     */
-    final PasswordBasedTextEncryptor textEncryptor = new PasswordBasedTextEncryptor();
+    private final PasswordBasedTextEncryptor uPortal5Encryptor = new PasswordBasedTextEncryptor();
+    private final AtomicBoolean uPortal5TokenLogged = new AtomicBoolean();
+    private AesTextEncryptor encryptor;
+    private volatile boolean writeUPortal5Format;
 
     @PostConstruct
     public void init() {
@@ -69,13 +78,51 @@ public class JwtEncryptor {
                         "Property {} is using the default value;  please change it",
                         ENCRYPTION_PASSWORD_PROPERTY);
             }
-            textEncryptor.setPassword(encryptionPassword);
+            encryptor = new AesTextEncryptor(encryptionPassword, "soffit-jwt");
+            uPortal5Encryptor.setPassword(encryptionPassword);
+            writeUPortal5Format = isUPortal5(encryptionFormat);
+            if (writeUPortal5Format) {
+                log.warn(
+                        "Property {} is uportal5, so soffits get tokens with the weaker encryption"
+                                + " of uPortal 5",
+                        ENCRYPTION_FORMAT_PROPERTY);
+            }
         }
+    }
+
+    private static boolean isUPortal5(String format) {
+        return switch (format.trim().toLowerCase(Locale.ROOT)) {
+            case "aes256gcm" -> false;
+            case "uportal5" -> true;
+            default ->
+                    throw new IllegalStateException(
+                            ENCRYPTION_FORMAT_PROPERTY
+                                    + " must be aes256gcm or uportal5, but is "
+                                    + format);
+        };
+    }
+
+    private String encrypt(String jwt) {
+        return writeUPortal5Format ? uPortal5Encryptor.encrypt(jwt) : encryptor.encrypt(jwt);
+    }
+
+    private String decrypt(String jwt) {
+        if (AesTextEncryptor.isEncryptedText(jwt)) {
+            return encryptor.decrypt(jwt);
+        }
+        final String result = uPortal5Encryptor.decrypt(jwt);
+        if (!writeUPortal5Format && !uPortal5TokenLogged.getAndSet(true)) {
+            log.warn(
+                    "A token has the encryption of uPortal 5. Its sender has an older version of"
+                            + " uPortal, or {} is uportal5 there",
+                    ENCRYPTION_FORMAT_PROPERTY);
+        }
+        return result;
     }
 
     public String encryptIfConfigured(String jwt) {
         if (encryptJwtYN) {
-            return textEncryptor.encrypt(jwt);
+            return encrypt(jwt);
         } else {
             return jwt;
         }
@@ -83,7 +130,7 @@ public class JwtEncryptor {
 
     public String decryptIfConfigured(String jwt) {
         if (encryptJwtYN) {
-            return textEncryptor.decrypt(jwt);
+            return decrypt(jwt);
         }
         return jwt;
     }
@@ -103,7 +150,7 @@ public class JwtEncryptor {
         if (encryptJwtYN) {
             Matcher m = JWT_PATTERN.matcher(jwt);
             if (!m.matches()) {
-                return textEncryptor.decrypt(jwt);
+                return decrypt(jwt);
             }
         }
         return jwt;

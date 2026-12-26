@@ -16,6 +16,8 @@ package org.apereo.portal.soffit.service;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -25,7 +27,8 @@ import org.junit.Test;
 
 /**
  * The format of an encrypted token. Soffit applications read it with the version of
- * uPortal-soffit-renderer they were built with, and up to 5.17 that used jasypt 1.9.3.
+ * uPortal-soffit-renderer they were built with. Up to 5.17 that used jasypt 1.9.3, and knows only
+ * its format.
  */
 public class JwtEncryptorFormatTest {
 
@@ -38,11 +41,26 @@ public class JwtEncryptorFormatTest {
             made.load(in);
         }
         setField("encryptJwtYN", true);
+        setField("encryptionFormat", "aes256gcm");
         setField("encryptionPassword", made.getProperty("key.plain"));
         encryptor.init();
     }
 
+    private JwtEncryptor encryptorOf(String format) throws ReflectiveOperationException {
+        final JwtEncryptor result = new JwtEncryptor();
+        setField(result, "encryptJwtYN", true);
+        setField(result, "encryptionFormat", format);
+        setField(result, "encryptionPassword", made.getProperty("key.plain"));
+        result.init();
+        return result;
+    }
+
     private void setField(String name, Object value) throws ReflectiveOperationException {
+        setField(encryptor, name, value);
+    }
+
+    private static void setField(JwtEncryptor encryptor, String name, Object value)
+            throws ReflectiveOperationException {
         final Field field = JwtEncryptor.class.getDeclaredField(name);
         field.setAccessible(true);
         field.set(encryptor, value);
@@ -57,13 +75,48 @@ public class JwtEncryptorFormatTest {
     }
 
     @Test
-    public void aTokenIsEncryptedInAnotherWayEachTime() {
+    public void aTokenIsEncryptedWithAes() {
         final String token = made.getProperty("text.jwt");
         final String first = encryptor.encryptIfConfigured(token);
         final String second = encryptor.encryptIfConfigured(token);
         assertNotEquals(first, second);
+        assertTrue(AesTextEncryptor.isEncryptedText(first));
         assertEquals(token, encryptor.decryptIfConfigured(first));
         assertEquals(token, encryptor.decryptIfConfigured(second));
-        assertEquals(made.getProperty("basic.plain.jwt").length(), first.length());
+        assertEquals(token, encryptor.decryptIfInvalidFormat(first));
+    }
+
+    @Test
+    public void theFormatOfUPortal5CanBeWritten() throws Exception {
+        final JwtEncryptor current = encryptorOf("aes256gcm");
+        setField("encryptionFormat", " uPortal5 ");
+        encryptor.init();
+
+        final String token = made.getProperty("text.jwt");
+        final String encrypted = encryptor.encryptIfConfigured(token);
+        assertEquals(made.getProperty("basic.plain.jwt").length(), encrypted.length());
+        assertEquals(token, encryptor.decryptIfConfigured(encrypted));
+
+        assertEquals("a soffit of 6.0", token, current.decryptIfConfigured(encrypted));
+        assertEquals(token, encryptor.decryptIfConfigured(current.encryptIfConfigured(token)));
+    }
+
+    @Test
+    public void anotherFormatStopsTheStart() throws Exception {
+        setField("encryptionFormat", "aes");
+        final IllegalStateException e =
+                assertThrows(IllegalStateException.class, () -> encryptor.init());
+        assertEquals(
+                "org.apereo.portal.soffit.jwt.encryptionFormat must be aes256gcm or uportal5, but"
+                        + " is aes",
+                e.getMessage());
+    }
+
+    /** An ID token is signed only. */
+    @Test
+    public void aTokenThatIsNotEncryptedIsLeftAlone() {
+        final String token = made.getProperty("text.jwt");
+        assertEquals(token, encryptor.decryptIfInvalidFormat(token));
+        assertThrows(IllegalArgumentException.class, () -> encryptor.decryptIfConfigured(token));
     }
 }
