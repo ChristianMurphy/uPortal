@@ -3395,6 +3395,7 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I857 | Groups | A sign-in cleared only part of what the portal had cached about the person. | **Fixed** in landing 49: a sign-in clears the cached attributes, groups and permissions of the person. A site's listener that clears a source of attributes needs an order below -1. |
 | MOD-I858 | Groups | A page with a long list of people read up to 500 of them again for each person that it listed, while many others signed in. 1,500 people took 55 s at 50 sign-ins per second. | **Fixed** in landing 49: the list takes less than 1 s, because the next read after a sign-in has 10 people and the number then doubles up to 500. |
 | MOD-I859 | Portlets | The caches of the portlet definitions had room for 1,000 entries. With 1,310 more portlets than the quickstart data has, each request for the portlet registry ran 271 statements. | **Fixed** in landing 49: the caches have room for 5,000 portlets, and the request doesn't run a statement. They take less than 23 MB of heap when full. |
+| MOD-I860 | Data upgrade | Most of the time to copy into PostgreSQL went into a foreign key check for each row and into single INSERTs. | **Fixed** in landing 50 (`perf(db-migrate)`): the keys are checked once after the copy, and rows arrive with COPY. The verification compares doubles by their bits. 189 s instead of 481 s for the campus without raw events (`notes/db-migrate-downtime.md`). |
 
 ## Open questions
 
