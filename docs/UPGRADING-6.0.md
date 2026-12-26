@@ -2269,7 +2269,12 @@ date of the last password change doesn't change. An account whose owner never si
 old hash.
 
 The new hash is slow to compute on purpose, so a sign-in with a user name and password costs the
-server a fraction of a second of CPU time. A site that signs users in through LDAP pays this too if
+server a fraction of a second of CPU time. 600,000 iterations are what OWASP advises. To use more, set
+`org.apereo.portal.security.passwordHash.iterations`, up to 10,000,000. The time grows with the
+number. A sign-in then also replaces a hash that has fewer. A lower setting is refused at the start,
+and if you go back to a lower one, the hashes with more stay as they are.
+
+A site that signs users in through LDAP pays this too if
 the local context (`SimpleSecurityContextFactory`) also runs, because the portal computes a hash
 even when there is no local account with that name. Turn the local context off in
 `security.properties` if you don't need it.
@@ -2301,9 +2306,9 @@ query finds them:
 SELECT USER_NAME FROM UP_PERSON_DIR WHERE ENCRPTD_PSWD LIKE '{pbkdf2%'
 ```
 
-uPortal 5 can't read a new hash. Keep the database backup from before the upgrade if you may go
-back, or reset the passwords there. uPortal 5 also refuses these hashes in user files that 6.0
-exports.
+uPortal 5 up to 5.17.9 can't read a new hash. Keep the database backup from before the upgrade if you
+may go back, or reset the passwords there. uPortal 5 also refuses these hashes in user files that
+6.0 exports.
 
 **Encrypted property values.** Values in `ENC(...)` that you encrypted with jasypt and the key in
 `UP_JASYPT_KEY` work as before, and so do new ones made with jasypt's command line tool in its

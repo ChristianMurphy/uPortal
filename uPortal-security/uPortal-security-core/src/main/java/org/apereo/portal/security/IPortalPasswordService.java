@@ -18,6 +18,12 @@ public interface IPortalPasswordService {
 
     String encryptPassword(String cleartext);
 
+    /**
+     * Whether the password is the one of the stored hash. A wrong password takes as long as {@link
+     * #encryptPassword}, whatever is stored, so the time doesn't tell which accounts exist.
+     *
+     * @param encrypted the stored hash, or null if there is no account or it has no password
+     */
     boolean validatePassword(String cleartext, String encrypted);
 
     /**
