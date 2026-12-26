@@ -36,16 +36,15 @@ public class RDBMEntityLockStore implements IEntityLockStore {
     private static IEntityLockStore singleton;
 
     // Constants for the LOCK table:
-    private static String LOCK_TABLE = "UP_ENTITY_LOCK";
-    private static String ENTITY_TYPE_COLUMN = "ENTITY_TYPE_ID";
-    private static String ENTITY_KEY_COLUMN = "ENTITY_KEY";
-    private static String EXPIRATION_TIME_COLUMN = "EXPIRATION_TIME";
-    private static String LOCK_OWNER_COLUMN = "LOCK_OWNER";
-    private static String LOCK_TYPE_COLUMN = "LOCK_TYPE";
-    private static String EQ = " = ";
-    private static String GT = " > ";
-    private static String LT = " < ";
-    private static String QUOTE = "'";
+    private static final String LOCK_TABLE = "UP_ENTITY_LOCK";
+    private static final String ENTITY_TYPE_COLUMN = "ENTITY_TYPE_ID";
+    private static final String ENTITY_KEY_COLUMN = "ENTITY_KEY";
+    private static final String EXPIRATION_TIME_COLUMN = "EXPIRATION_TIME";
+    private static final String LOCK_OWNER_COLUMN = "LOCK_OWNER";
+    private static final String LOCK_TYPE_COLUMN = "LOCK_TYPE";
+    private static final String EQ = " = ";
+    private static final String GT = " > ";
+    private static final String LT = " < ";
 
     private static final String ALL_LOCK_COLUMNS =
             ENTITY_TYPE_COLUMN
@@ -60,15 +59,6 @@ public class RDBMEntityLockStore implements IEntityLockStore {
     private static String addSql;
     private static String deleteLockSql;
     private static String updateSql;
-
-    // Prior to jdk 1.4, java.sql.Timestamp.getTime() truncated milliseconds.
-    private static boolean timestampHasMillis;
-
-    static {
-        Date testDate = new Date();
-        Timestamp testTimestamp = new Timestamp(testDate.getTime());
-        timestampHasMillis = (testDate.getTime() == testTimestamp.getTime());
-    }
 
     /** RDBMEntityGroupStore constructor. */
     public RDBMEntityLockStore() throws LockingException {
@@ -420,36 +410,62 @@ public class RDBMEntityLockStore implements IEntityLockStore {
     private void primDeleteExpired(
             Date expiration, Class entityType, String entityKey, Connection conn)
             throws LockingException, SQLException {
-        Statement stmnt = null;
-        Timestamp ts = new Timestamp(expiration.getTime());
-
-        StringBuilder buff = new StringBuilder(100);
-        buff.append("DELETE FROM " + LOCK_TABLE + " WHERE " + EXPIRATION_TIME_COLUMN + LT);
-        buff.append(printTimestamp(ts));
+        final List<Object> parameters = new ArrayList<>();
+        final StringBuilder buff =
+                new StringBuilder(
+                        "DELETE FROM "
+                                + LOCK_TABLE
+                                + " WHERE "
+                                + EXPIRATION_TIME_COLUMN
+                                + LT
+                                + "?");
+        parameters.add(new Timestamp(expiration.getTime()));
         if (entityType != null) {
-            Integer typeID = EntityTypesLocator.getEntityTypes().getEntityIDFromType(entityType);
-            buff.append(" AND " + ENTITY_TYPE_COLUMN + EQ + typeID);
+            addTypeCondition(buff, parameters, entityType);
         }
-        if (entityKey != null) {
-            buff.append(" AND " + ENTITY_KEY_COLUMN + EQ + sqlQuote(entityKey));
-        }
+        addCondition(buff, parameters, ENTITY_KEY_COLUMN, entityKey);
 
-        String sql = buff.toString();
+        final String sql = buff.toString();
+        if (log.isDebugEnabled())
+            log.debug("RDBMEntityLockStore.deleteExpired(): " + sql + " " + parameters);
 
-        if (log.isDebugEnabled()) log.debug("RDBMEntityLockStore.deleteExpired(): " + sql);
-
-        try {
-            stmnt = conn.createStatement();
-            int rc = stmnt.executeUpdate(sql);
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            setParameters(ps, parameters);
+            int rc = ps.executeUpdate();
             if (log.isDebugEnabled()) {
                 String msg = "Deleted " + rc + " expired locks.";
                 log.debug("RDBMEntityLockStore.deleteExpired(): " + msg);
             }
-
         } catch (SQLException sqle) {
             throw new LockingException("Problem deleting expired locks", sqle);
-        } finally {
-            if (stmnt != null) stmnt.close();
+        }
+    }
+
+    /** A type without an id has no locks. */
+    private static void addTypeCondition(
+            StringBuilder sql, List<Object> parameters, Class entityType) {
+        final Integer id = EntityTypesLocator.getEntityTypes().getEntityIDFromType(entityType);
+        if (id == null) {
+            sql.append(" AND 1 = 0");
+        } else {
+            addCondition(sql, parameters, ENTITY_TYPE_COLUMN, id);
+        }
+    }
+
+    /** Adds {@code AND column = ?} with the value, unless the value is null. */
+    private static void addCondition(
+            StringBuilder sql, List<Object> parameters, String column, Object value) {
+        if (value != null) {
+            sql.append(" AND ").append(column).append(EQ).append('?');
+            parameters.add(value);
+        }
+    }
+
+    private static void setParameters(PreparedStatement ps, List<Object> parameters)
+            throws SQLException {
+        int index = 1;
+        for (final Object parameter : parameters) {
+            ps.setObject(index++, parameter);
         }
     }
 
@@ -457,30 +473,25 @@ public class RDBMEntityLockStore implements IEntityLockStore {
      * Retrieve IEntityLocks from the underlying store.
      *
      * @param sql String - the sql string used to select the entity lock rows.
+     * @param parameters the values of its placeholders
      * @exception LockingException - wraps an Exception specific to the store.
      */
-    private IEntityLock[] primSelect(String sql) throws LockingException {
+    private IEntityLock[] primSelect(String sql, List<Object> parameters) throws LockingException {
         Connection conn = null;
-        Statement stmnt = null;
-        ResultSet rs = null;
-        List locks = new ArrayList();
+        final List<IEntityLock> locks = new ArrayList<>();
 
-        if (log.isDebugEnabled()) log.debug("RDBMEntityLockStore.primSelect(): " + sql);
+        if (log.isDebugEnabled())
+            log.debug("RDBMEntityLockStore.primSelect(): " + sql + " " + parameters);
 
         try {
             conn = RDBMServices.getConnection();
-            stmnt = conn.createStatement();
-            try {
-                rs = stmnt.executeQuery(sql);
-                try {
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                setParameters(ps, parameters);
+                try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         locks.add(instanceFromResultSet(rs));
                     }
-                } finally {
-                    rs.close();
                 }
-            } finally {
-                stmnt.close();
             }
         } catch (SQLException sqle) {
             log.error(sqle, sqle);
@@ -489,7 +500,7 @@ public class RDBMEntityLockStore implements IEntityLockStore {
             RDBMServices.releaseConnection(conn);
         }
 
-        return ((IEntityLock[]) locks.toArray(new IEntityLock[locks.size()]));
+        return locks.toArray(new IEntityLock[0]);
     }
 
     /**
@@ -554,31 +565,29 @@ public class RDBMEntityLockStore implements IEntityLockStore {
     private IEntityLock[] select(
             Class entityType, String entityKey, Integer lockType, Date expiration, String lockOwner)
             throws LockingException {
-        StringBuilder sqlQuery = new StringBuilder(getSelectSql() + " WHERE 1 = 1");
-
-        if (entityType != null) {
-            Integer typeID = EntityTypesLocator.getEntityTypes().getEntityIDFromType(entityType);
-            sqlQuery.append(" AND " + ENTITY_TYPE_COLUMN + EQ + typeID);
-        }
-
-        if (entityKey != null) {
-            sqlQuery.append(" AND " + ENTITY_KEY_COLUMN + EQ + sqlQuote(entityKey));
-        }
-
-        if (lockType != null) {
-            sqlQuery.append(" AND " + LOCK_TYPE_COLUMN + EQ + lockType);
-        }
-
+        final StringBuilder sql = new StringBuilder(getSelectSql() + " WHERE 1 = 1");
+        final List<Object> parameters = new ArrayList<>();
+        addConditions(sql, parameters, entityType, entityKey, lockType, lockOwner);
         if (expiration != null) {
-            Timestamp ts = new Timestamp(expiration.getTime());
-            sqlQuery.append(" AND " + EXPIRATION_TIME_COLUMN + EQ + printTimestamp(ts));
+            addCondition(
+                    sql, parameters, EXPIRATION_TIME_COLUMN, new Timestamp(expiration.getTime()));
         }
+        return primSelect(sql.toString(), parameters);
+    }
 
-        if (lockOwner != null) {
-            sqlQuery.append(" AND " + LOCK_OWNER_COLUMN + EQ + sqlQuote(lockOwner));
+    private static void addConditions(
+            StringBuilder sql,
+            List<Object> parameters,
+            Class entityType,
+            String entityKey,
+            Integer lockType,
+            String lockOwner) {
+        if (entityType != null) {
+            addTypeCondition(sql, parameters, entityType);
         }
-
-        return primSelect(sqlQuery.toString());
+        addCondition(sql, parameters, ENTITY_KEY_COLUMN, entityKey);
+        addCondition(sql, parameters, LOCK_TYPE_COLUMN, lockType);
+        addCondition(sql, parameters, LOCK_OWNER_COLUMN, lockOwner);
     }
 
     /**
@@ -593,28 +602,12 @@ public class RDBMEntityLockStore implements IEntityLockStore {
     private IEntityLock[] selectUnexpired(
             Timestamp ts, Class entityType, String entityKey, Integer lockType, String lockOwner)
             throws LockingException {
-        StringBuilder sqlQuery = new StringBuilder(getSelectSql());
-
-        sqlQuery.append(" WHERE " + EXPIRATION_TIME_COLUMN + GT + printTimestamp(ts));
-
-        if (entityType != null) {
-            Integer typeID = EntityTypesLocator.getEntityTypes().getEntityIDFromType(entityType);
-            sqlQuery.append(" AND " + ENTITY_TYPE_COLUMN + EQ + typeID);
-        }
-
-        if (entityKey != null) {
-            sqlQuery.append(" AND " + ENTITY_KEY_COLUMN + EQ + sqlQuote(entityKey));
-        }
-
-        if (lockType != null) {
-            sqlQuery.append(" AND " + LOCK_TYPE_COLUMN + EQ + lockType);
-        }
-
-        if (lockOwner != null) {
-            sqlQuery.append(" AND " + LOCK_OWNER_COLUMN + EQ + sqlQuote(lockOwner));
-        }
-
-        return primSelect(sqlQuery.toString());
+        final StringBuilder sql =
+                new StringBuilder(getSelectSql() + " WHERE " + EXPIRATION_TIME_COLUMN + GT + "?");
+        final List<Object> parameters = new ArrayList<>();
+        parameters.add(ts);
+        addConditions(sql, parameters, entityType, entityKey, lockType, lockOwner);
+        return primSelect(sql.toString(), parameters);
     }
 
     /**
@@ -625,13 +618,6 @@ public class RDBMEntityLockStore implements IEntityLockStore {
             singleton = new RDBMEntityLockStore();
         }
         return singleton;
-    }
-
-    /**
-     * @return java.lang.String
-     */
-    private static java.lang.String sqlQuote(Object o) {
-        return QUOTE + o + QUOTE;
     }
 
     /**
@@ -665,23 +651,5 @@ public class RDBMEntityLockStore implements IEntityLockStore {
         } finally {
             RDBMServices.releaseConnection(conn);
         }
-    }
-
-    /**
-     * @return long
-     */
-    private static long getTimestampMillis(Timestamp ts) {
-        if (timestampHasMillis) {
-            return ts.getTime();
-        } else {
-            return (ts.getTime() + ts.getNanos() / 1000000);
-        }
-    }
-
-    /**
-     * @return java.lang.String
-     */
-    private static java.lang.String printTimestamp(Timestamp ts) {
-        return RDBMServices.getDbMetaData().sqlTimeStamp(getTimestampMillis(ts));
     }
 }

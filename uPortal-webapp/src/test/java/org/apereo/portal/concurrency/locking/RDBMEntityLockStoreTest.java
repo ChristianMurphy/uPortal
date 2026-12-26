@@ -1,0 +1,211 @@
+/**
+ * Licensed to Apereo under one or more contributor license agreements. See the NOTICE file
+ * distributed with this work for additional information regarding copyright ownership. Apereo
+ * licenses this file to you under the Apache License, Version 2.0 (the "License"); you may not use
+ * this file except in compliance with the License. You may obtain a copy of the License at the
+ * following location:
+ *
+ * <p>http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * <p>Unless required by applicable law or agreed to in writing, software distributed under the
+ * License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either
+ * express or implied. See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package org.apereo.portal.concurrency.locking;
+
+import static org.junit.Assert.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.Timestamp;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.stream.Collectors;
+import javax.sql.DataSource;
+import org.apereo.portal.EntityTypes;
+import org.apereo.portal.IBasicEntity;
+import org.apereo.portal.concurrency.IEntityLock;
+import org.apereo.portal.jdbc.RDBMServices;
+import org.apereo.portal.spring.locator.EntityTypesLocator;
+import org.apereo.portal.test.golden.DatabaseVendor;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.mockito.MockedStatic;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+
+/**
+ * What the store finds and deletes, on HSQLDB or on the database of the uportal.test.db.*
+ * properties, with the types of the columns that the portal has there.
+ */
+public class RDBMEntityLockStoreTest {
+
+    private interface Page extends IBasicEntity {}
+
+    private interface Note extends IBasicEntity {}
+
+    private interface Unknown extends IBasicEntity {}
+
+    private static final Date PAST = new Date(1_000_000_000_123L);
+    private static final Date NOW = new Date(1_500_000_000_000L);
+    private static final Date FUTURE = new Date(2_000_000_000_456L);
+
+    private DataSource database;
+    private JdbcTemplate jdbc;
+    private MockedStatic<RDBMServices> services;
+    private MockedStatic<EntityTypesLocator> locator;
+    private RDBMEntityLockStore store;
+
+    @Before
+    public void setUp() throws Exception {
+        database =
+                new DriverManagerDataSource(
+                        System.getProperty("uportal.test.db.url", "jdbc:hsqldb:mem:lockStoreTest"),
+                        System.getProperty("uportal.test.db.username", "sa"),
+                        System.getProperty("uportal.test.db.password", ""));
+        jdbc = new JdbcTemplate(database);
+        dropTable();
+        jdbc.execute(createTable());
+        final EntityTypes types = mock(EntityTypes.class);
+        when(types.getEntityIDFromType(Page.class)).thenReturn(1);
+        when(types.getEntityIDFromType(Note.class)).thenReturn(2);
+        when(types.getEntityTypeFromID(1)).thenAnswer(call -> Page.class);
+        when(types.getEntityTypeFromID(2)).thenAnswer(call -> Note.class);
+        locator = mockStatic(EntityTypesLocator.class);
+        locator.when(EntityTypesLocator::getEntityTypes).thenReturn(types);
+        services = mockStatic(RDBMServices.class);
+        services.when(RDBMServices::getConnection).thenAnswer(call -> database.getConnection());
+        services.when(() -> RDBMServices.releaseConnection(any()))
+                .thenAnswer(
+                        call -> {
+                            call.<Connection>getArgument(0).close();
+                            return null;
+                        });
+
+        store = new RDBMEntityLockStore();
+        insert(1, "a", 0, FUTURE, "amy");
+        insert(1, "b", 1, FUTURE, "O'Brien");
+        insert(1, "c", 1, PAST, "amy");
+        insert(2, "a", 1, PAST, "bob");
+    }
+
+    @After
+    public void tearDown() {
+        services.close();
+        locator.close();
+        dropTable();
+    }
+
+    private void dropTable() {
+        jdbc.execute("DROP TABLE IF EXISTS UP_ENTITY_LOCK");
+    }
+
+    private String createTable() throws IOException {
+        final String file =
+                switch (DatabaseVendor.of(database)) {
+                    case HSQLDB -> "hsqldb";
+                    case POSTGRESQL -> "postgres-16";
+                    case MYSQL -> "mysql-8.4";
+                    case MARIADB -> "mariadb-11.4";
+                    case SQLSERVER -> "sqlserver-2022";
+                    case ORACLE -> "oracle-23";
+                };
+        try (InputStream ddl =
+                getClass()
+                        .getResourceAsStream("/org/apereo/portal/hibernate/ddl/" + file + ".sql")) {
+            return new String(ddl.readAllBytes(), StandardCharsets.UTF_8)
+                    .lines()
+                    .filter(line -> line.startsWith("create table UP_ENTITY_LOCK "))
+                    .findFirst()
+                    .orElseThrow()
+                    .replaceFirst(";\\s*$", "");
+        }
+    }
+
+    private void insert(int type, String key, int lockType, Date expiration, String owner) {
+        jdbc.update(
+                "INSERT INTO UP_ENTITY_LOCK VALUES (?, ?, ?, ?, ?)",
+                type,
+                key,
+                lockType,
+                new Timestamp(expiration.getTime()),
+                owner);
+    }
+
+    private static List<String> describe(IEntityLock[] locks) {
+        return Arrays.stream(locks)
+                .map(lock -> lock.getEntityType().getSimpleName() + " " + lock.getEntityKey())
+                .sorted()
+                .collect(Collectors.toList());
+    }
+
+    private List<String> all() throws Exception {
+        return describe(store.find(null, null, null, null, null));
+    }
+
+    @Test
+    public void findsByEachCondition() throws Exception {
+        assertEquals(List.of("Note a", "Page a", "Page b", "Page c"), all());
+        assertEquals(List.of("Note a"), describe(store.find(Note.class, null, null, null, null)));
+        assertEquals(
+                List.of("Note a", "Page a"), describe(store.find(null, "a", null, null, null)));
+        assertEquals(List.of("Page a"), describe(store.find(null, null, 0, null, null)));
+        if (!wholeSecondsOnly()) {
+            assertEquals(
+                    List.of("Note a", "Page c"),
+                    describe(store.find(null, null, null, PAST, null)));
+            assertEquals(List.of("Page c"), describe(store.find(Page.class, "c", 1, PAST, "amy")));
+        }
+        assertEquals(List.of("Page b"), describe(store.find(null, null, null, null, "O'Brien")));
+    }
+
+    @Test
+    public void findsUnexpiredLocks() throws Exception {
+        assertEquals(
+                List.of("Page a", "Page b"),
+                describe(store.findUnexpired(NOW, null, null, null, null)));
+        assertEquals(
+                List.of("Page b"),
+                describe(store.findUnexpired(NOW, Page.class, "b", 1, "O'Brien")));
+        assertEquals(List.of(), describe(store.findUnexpired(NOW, Note.class, null, null, null)));
+    }
+
+    @Test
+    public void deletesExpiredLocks() throws Exception {
+        store.deleteExpired(NOW, Page.class, "a");
+        assertEquals(4, all().size());
+        store.deleteExpired(NOW, Page.class, "c");
+        assertEquals(List.of("Note a", "Page a", "Page b"), all());
+        store.deleteExpired(NOW);
+        assertEquals(List.of("Page a", "Page b"), all());
+    }
+
+    /** A class that isn't in UP_ENTITY_TYPE. */
+    @Test
+    public void anUnknownTypeHasNoLocks() throws Exception {
+        assertEquals(List.of(), describe(store.find(Unknown.class, null, null, null, null)));
+        assertEquals(
+                List.of(), describe(store.findUnexpired(NOW, Unknown.class, null, null, null)));
+        store.deleteExpired(NOW, Unknown.class, null);
+        assertEquals(4, all().size());
+    }
+
+    /** The column of MariaDB and MySQL has no fractions of a second. */
+    private boolean wholeSecondsOnly() {
+        return jdbc.queryForObject(
+                                        "SELECT EXPIRATION_TIME FROM UP_ENTITY_LOCK WHERE LOCK_OWNER = 'bob'",
+                                        Timestamp.class)
+                                .getTime()
+                        % 1000
+                == 0;
+    }
+}
