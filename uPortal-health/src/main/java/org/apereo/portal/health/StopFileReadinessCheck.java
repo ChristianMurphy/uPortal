@@ -14,7 +14,6 @@
  */
 package org.apereo.portal.health;
 
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -34,15 +33,12 @@ import org.springframework.stereotype.Component;
  * <p>A file from before the start is deleted.
  */
 @Component
-public class StopFileReadinessCheck implements IReadinessCheck {
+public final class StopFileReadinessCheck implements IReadinessCheck {
 
     private static final Logger logger = LoggerFactory.getLogger(StopFileReadinessCheck.class);
 
     private final Path file;
 
-    @SuppressFBWarnings(
-            value = "PATH_TRAVERSAL_IN",
-            justification = "The path is a setting of the site. No request can change it")
     public StopFileReadinessCheck(
             @Value("${org.apereo.portal.readiness.stopFile:${java.io.tmpdir}/uportal-is-stopping}")
                     String file)
