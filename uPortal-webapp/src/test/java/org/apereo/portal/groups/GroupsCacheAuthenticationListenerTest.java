@@ -21,7 +21,10 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
 import java.util.Collections;
+import java.util.List;
+import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.EntityTypes;
+import org.apereo.portal.UserRemovedEvent;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
@@ -110,5 +113,34 @@ public class GroupsCacheAuthenticationListenerTest {
         listener.userAuthenticated(person);
 
         assertNull(storedGroupsCache.get("mock.person:2"));
+    }
+
+    /** The members of a group are looked up by the group's key in the database. */
+    @Test
+    public void forgetsTheGroupsAndMembershipsOfARemovedUser() {
+        final EntityIdentifier removed = new EntityIdentifier("mock.person", IPerson.class);
+        final Cache parentGroupsCache = new ConcurrentMapCache("parentGroupsCache");
+        parentGroupsCache.put(removed, Collections.emptySet());
+        final EntityIdentifier group = new CompositeEntityIdentifier("14", IEntityGroup.class);
+        final EntityIdentifier otherGroup = new CompositeEntityIdentifier("15", IEntityGroup.class);
+        final Cache childrenCache = new ConcurrentMapCache("childrenCache");
+        childrenCache.put(group, new Object());
+        childrenCache.put(otherGroup, new Object());
+        final Cache storedGroupsCache = new ConcurrentMapCache("storedGroupsCache");
+        storedGroupsCache.put("mock.person:2", Collections.emptyList());
+        final LocalGroupsCacheAuthenticationListener listener =
+                new LocalGroupsCacheAuthenticationListener();
+        listener.setParentGroupsCache(
+                new SourceAwareCache(parentGroupsCache, new ConcurrentMapCache("incomplete")));
+        listener.setChildrenCache(
+                new SourceAwareCache(childrenCache, new ConcurrentMapCache("incomplete")));
+        listener.setStoredGroupsCache(storedGroupsCache);
+
+        listener.userRemoved(new UserRemovedEvent(this, "mock.person", 7, List.of("14")));
+
+        assertNull(parentGroupsCache.get(removed));
+        assertNull(storedGroupsCache.get("mock.person:2"));
+        assertNull(childrenCache.get(group));
+        assertNotNull(childrenCache.get(otherGroup));
     }
 }

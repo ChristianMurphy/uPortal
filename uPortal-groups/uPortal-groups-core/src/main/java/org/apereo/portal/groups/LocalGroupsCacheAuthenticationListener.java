@@ -16,6 +16,7 @@ package org.apereo.portal.groups;
 
 import java.util.Set;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.UserRemovedEvent;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.services.IAuthenticationListener;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
@@ -26,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -109,6 +111,17 @@ public class LocalGroupsCacheAuthenticationListener implements IAuthenticationLi
                     user.getUserName(),
                     Long.toBinaryString(System.currentTimeMillis() - timestamp),
                     parentGroups);
+        }
+    }
+
+    /** Runs after the commit, so that a reader can't cache the old members again. */
+    @EventListener
+    public void userRemoved(UserRemovedEvent event) {
+        forgetGroups(new EntityIdentifier(event.getUserName(), IPerson.class));
+        for (final String groupId : event.getGroupIds()) {
+            childrenCache.evict(
+                    new CompositeEntityIdentifier(
+                            groupId, ICompositeGroupService.GROUP_ENTITY_TYPE));
         }
     }
 
