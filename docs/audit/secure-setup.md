@@ -23,8 +23,8 @@ Give each environment its own values. Keep them out of a public repository.
 
 `etc/portal/uPortal.properties` in uPortal-start has commands that make the first two values.
 
-A value may be encrypted as `ENC(...)`. The portal reads the key from the environment variable
-`UP_JASYPT_KEY`.
+Put them in environment variables or in files outside of the configuration. [Passwords and keys of the
+portal](../sysadmin/secrets.md) says how, and how to encrypt a value that has to stay in a properties file.
 
 ## Demo data and accounts
 

@@ -20,20 +20,28 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.core.env.PropertiesPropertySource;
 import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 public class PortalPropertySourcesPlaceholderConfigurerTest {
 
     PortalPropertySourcesPlaceholderConfigurer propConfig =
             new PortalPropertySourcesPlaceholderConfigurer();
     Properties props = new Properties();
+
+    @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
     @Before
     public void init() {
@@ -117,7 +125,7 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         props.setProperty("notEncrypted", "oZmRK3mEJJdiw95guAEIsg==");
         propConfig.setProperties(props);
 
-        final Properties merged = propConfig.mergeProperties("CHANGEME");
+        final Properties merged = propConfig.mergeProperties("CHANGEME", null);
         assertEquals("secret", merged.getProperty("secret"));
         assertEquals("secret", merged.getProperty("spaces"));
         assertEquals("", merged.getProperty("empty"));
@@ -134,7 +142,7 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         props.setProperty("dev.secret", "ENC(oZmRK3mEJJdiw95guAEIsg==)");
         propConfig.setProperties(props);
 
-        final Properties merged = propConfig.mergeProperties("CHANGEME");
+        final Properties merged = propConfig.mergeProperties("CHANGEME", null);
         propConfig.honorClusterOverrides("dev", merged);
         assertEquals("secret", merged.getProperty("secret"));
     }
@@ -146,7 +154,7 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
 
         assertEquals(
                 "ENC(oZmRK3mEJJdiw95guAEIsg==)",
-                propConfig.mergeProperties(null).getProperty("secret"));
+                propConfig.mergeProperties(null, null).getProperty("secret"));
     }
 
     @Test
@@ -154,7 +162,7 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         props.setProperty("secret", "ENC(oZmRK3mEJJdiw95guAEIsg==)");
         propConfig.setProperties(props);
 
-        final Properties merged = propConfig.mergeProperties("another key");
+        final Properties merged = propConfig.mergeProperties("another key", null);
         assertEquals("another value is still read", "jwick", merged.getProperty("user"));
         final IllegalArgumentException e =
                 assertThrows(IllegalArgumentException.class, () -> merged.getProperty("secret"));
@@ -176,5 +184,62 @@ public class PortalPropertySourcesPlaceholderConfigurerTest {
         expected.put("a", "https://example.org/a");
         expected.put("b.c", "plain");
         assertEquals(expected, propConfig.getPropertiesStartingWith("site."));
+    }
+
+    /** As Kubernetes mounts a secret: links to files in a directory that is replaced as a whole. */
+    @Test
+    public void aDirectoryHasOneFileForEachSecret() throws IOException {
+        final Path directory = folder.getRoot().toPath();
+        final Path data = Files.createDirectory(directory.resolve("..2026_12_26"));
+        Files.writeString(data.resolve("hibernate.connection.password"), "päss word \n");
+        Files.writeString(data.resolve("user"), "two\nlines\n\n");
+        Files.writeString(data.resolve("key"), "ENC(oZmRK3mEJJdiw95guAEIsg==)\n");
+        Files.createSymbolicLink(directory.resolve("..data"), data.getFileName());
+        for (final String name : new String[] {"hibernate.connection.password", "user", "key"}) {
+            Files.createSymbolicLink(directory.resolve(name), Path.of("..data", name));
+        }
+        Files.createDirectory(directory.resolve("subdirectory"));
+        propConfig.setProperties(props);
+
+        final Properties merged = propConfig.mergeProperties("CHANGEME", directory.toString());
+
+        assertEquals("päss word ", merged.getProperty("hibernate.connection.password"));
+        assertEquals("wins over a properties file", "two\nlines\n", merged.getProperty("user"));
+        assertEquals("secret", merged.getProperty("key"));
+        assertEquals("bjagg", merged.getProperty("dev.user"));
+        assertEquals(props.size() + 2, merged.size());
+    }
+
+    @Test
+    public void aMissingDirectoryStopsTheStart() {
+        assertThrows(IOException.class, () -> propConfig.mergeProperties(null, "/nowhere"));
+    }
+
+    /** The documentation tells sites to use environment variables for secrets. */
+    @Test
+    public void anEnvironmentVariableWinsOverAProperty() {
+        final StandardEnvironment environment = new StandardEnvironment();
+        environment
+                .getPropertySources()
+                .replace(
+                        StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                        new SystemEnvironmentPropertySource(
+                                StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                                Map.of(
+                                        "ORG_APEREO_PORTAL_SOFFIT_JWT_SIGNATUREKEY",
+                                        "from the environment")));
+        props.setProperty("org.apereo.portal.soffit.jwt.signatureKey", "from the file");
+        propConfig.setProperties(props);
+        propConfig.setEnvironment(environment);
+        final DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
+        beans.registerBeanDefinition(
+                "key",
+                BeanDefinitionBuilder.genericBeanDefinition(String.class)
+                        .addConstructorArgValue("${org.apereo.portal.soffit.jwt.signatureKey}")
+                        .getBeanDefinition());
+
+        propConfig.postProcessBeanFactory(beans);
+
+        assertEquals("from the environment", beans.getBean("key"));
     }
 }
