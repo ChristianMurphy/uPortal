@@ -144,7 +144,7 @@ public class SignInDuringAReadOfGroupsTest {
                 new ConcurrentMapCache("parentGroups") {
                     @Override
                     public void evict(Object key) {
-                        inOneStep.set(Thread.holdsLock(ParentGroupsCacheGuard.class));
+                        inOneStep.set(ParentGroupsCacheGuard.inStep());
                         super.evict(key);
                     }
                 };

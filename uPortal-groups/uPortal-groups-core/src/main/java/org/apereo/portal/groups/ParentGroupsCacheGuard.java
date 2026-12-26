@@ -36,6 +36,9 @@ public final class ParentGroupsCacheGuard {
     /** With more sign-ins than this during one read, the answer of the read isn't stored. */
     static final int MAX_MEMBERS = 10_000;
 
+    /** Not the class, which other code could lock too */
+    private static final Object LOCK = new Object();
+
     private static long changes = 0;
     private static long lastForEveryone = 0;
 
@@ -44,43 +47,58 @@ public final class ParentGroupsCacheGuard {
 
     private ParentGroupsCacheGuard() {}
 
-    public static synchronized long changes() {
-        return changes;
+    /** Whether the current thread is inside a step of the guard. Tests ask this. */
+    public static boolean inStep() {
+        return Thread.holdsLock(LOCK);
+    }
+
+    public static long changes() {
+        synchronized (LOCK) {
+            return changes;
+        }
     }
 
     static void putIfUnchanged(Cache cache, Object key, Object value, long since) {
         runIfUnchanged(() -> cache.put(key, value), since);
     }
 
-    static synchronized void runIfUnchanged(Runnable put, long since) {
-        if (lastForEveryone <= since) {
-            put.run();
+    static void runIfUnchanged(Runnable put, long since) {
+        synchronized (LOCK) {
+            if (lastForEveryone <= since) {
+                put.run();
+            }
         }
     }
 
     /** For the groups of a member, which also change with a sign-in. */
-    public static synchronized void runIfUnchanged(String memberKey, Runnable put, long since) {
-        if (LAST_BY_MEMBER.getOrDefault(memberKey, 0L) <= since) {
-            runIfUnchanged(put, since);
+    public static void runIfUnchanged(String memberKey, Runnable put, long since) {
+        synchronized (LOCK) {
+            if (LAST_BY_MEMBER.getOrDefault(memberKey, 0L) <= since) {
+                runIfUnchanged(put, since);
+            }
         }
     }
 
-    static synchronized void changed(Runnable evictions) {
-        lastForEveryone = ++changes;
-        LAST_BY_MEMBER.clear();
-        evictions.run();
-        ReadAhead.changed(); // After the evictions, because it can come from those entries
+    static void changed(Runnable evictions) {
+        synchronized (LOCK) {
+            lastForEveryone = ++changes;
+            LAST_BY_MEMBER.clear();
+            evictions.run();
+            ReadAhead.changed(); // After the evictions, because it can come from those entries
+        }
     }
 
-    public static synchronized void memberChanged(String memberKey, Runnable evictions) {
-        LAST_BY_MEMBER.remove(memberKey);
-        LAST_BY_MEMBER.put(memberKey, ++changes);
-        if (LAST_BY_MEMBER.size() > MAX_MEMBERS) {
-            // Without its entry, a change has to count for everyone
-            final String oldest = LAST_BY_MEMBER.keySet().iterator().next();
-            lastForEveryone = LAST_BY_MEMBER.remove(oldest);
+    public static void memberChanged(String memberKey, Runnable evictions) {
+        synchronized (LOCK) {
+            LAST_BY_MEMBER.remove(memberKey);
+            LAST_BY_MEMBER.put(memberKey, ++changes);
+            if (LAST_BY_MEMBER.size() > MAX_MEMBERS) {
+                // Without its entry, a change has to count for everyone
+                final String oldest = LAST_BY_MEMBER.keySet().iterator().next();
+                lastForEveryone = LAST_BY_MEMBER.remove(oldest);
+            }
+            evictions.run();
+            ReadAhead.changed();
         }
-        evictions.run();
-        ReadAhead.changed();
     }
 }

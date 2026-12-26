@@ -78,7 +78,7 @@ public class AuthenticationTest {
                                 events.add("purge");
                                 assertTrue(
                                         "in one step with the count",
-                                        Thread.holdsLock(ParentGroupsCacheGuard.class));
+                                        ParentGroupsCacheGuard.inStep());
                                 return null;
                             })
                     .when(purger)
