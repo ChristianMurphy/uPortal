@@ -51,6 +51,7 @@ stringData:
 
 * The value in such a file replaces the one in a properties file, also when the properties file has a value
   for the portal's cluster (`UP_CLUSTER`). An environment variable replaces both.
+* In a cluster, a file `<cluster>.<setting>` replaces the file `<setting>`, as in a properties file.
 * One line break at the end of the file isn't part of the value.
 * Files whose names start with a dot, and directories, are left out.
 * The content is the value as it is. `${...}` in it isn't replaced. The portal doesn't start if a value has the
@@ -97,5 +98,5 @@ start.
 Values that you made with jasypt for uPortal 5 can still be read, with the same key. The portal logs the
 names of the properties that have one. To replace one in `uPortal.properties`, encrypt it again as above.
 
-`ENC(...)` works in properties files and in the files of `UP_SECRETS_DIR`. It doesn't work in other environment
+`ENC(...)` works in properties files and in the files of `UP_SECRETS_DIR`. It doesn't work in environment
 variables.
