@@ -14,16 +14,28 @@
  */
 package org.apereo.portal.security;
 
+import org.apereo.portal.soffit.service.AesTextEncryptor;
 import org.apereo.portal.soffit.service.PasswordBasedTextEncryptor;
 
 /**
- * An {@link IStringEncryptionService} that encrypts with a password. Values that uPortal 5
- * encrypted with jasypt can be read.
+ * An {@link IStringEncryptionService} that encrypts with a password. Give it either the password,
+ * for AES-256-GCM, or an encryptor for the format of jasypt, which uPortal 5 used.
  */
 public class PasswordBasedStringEncryptionService implements IStringEncryptionService {
 
+    private AesTextEncryptor aesEncryptor;
     private PasswordBasedTextEncryptor encryptor;
 
+    /**
+     * Encrypts with AES-256-GCM.
+     *
+     * @since 6.0
+     */
+    public void setPassword(String password) {
+        this.aesEncryptor = new AesTextEncryptor(password, "string-encryption-service");
+    }
+
+    /** Encrypts in the format of jasypt, for a site that stores such values. */
     public void setStringEncryptor(PasswordBasedTextEncryptor encryptor) {
         this.encryptor = encryptor;
     }
@@ -31,12 +43,23 @@ public class PasswordBasedStringEncryptionService implements IStringEncryptionSe
     /** {@inheritDoc} */
     @Override
     public String encrypt(String plaintext) {
-        return this.encryptor.encrypt(plaintext);
+        if (this.encryptor != null) {
+            return this.encryptor.encrypt(plaintext);
+        }
+        // An empty text has nothing to hide, and its length shows in any case
+        return plaintext == null || plaintext.isEmpty()
+                ? plaintext
+                : this.aesEncryptor.encrypt(plaintext);
     }
 
     /** {@inheritDoc} */
     @Override
     public String decrypt(String cryptotext) {
-        return this.encryptor.decrypt(cryptotext);
+        if (this.encryptor != null) {
+            return this.encryptor.decrypt(cryptotext);
+        }
+        return cryptotext == null || cryptotext.isEmpty()
+                ? cryptotext
+                : this.aesEncryptor.decrypt(cryptotext);
     }
 }

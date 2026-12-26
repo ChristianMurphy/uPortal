@@ -15,16 +15,18 @@
 package org.apereo.portal.security;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import org.apereo.portal.soffit.service.AesTextEncryptor;
 import org.apereo.portal.soffit.service.PasswordBasedTextEncryptor;
 import org.junit.Test;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 
-/** The service as securityContext.xml configures it. */
+/** The service as securityContext.xml configures it, and as the one of uPortal 5 did. */
 public class PasswordBasedStringEncryptionServiceTest {
 
     private static IStringEncryptionService service(String property, Object value) {
@@ -40,6 +42,19 @@ public class PasswordBasedStringEncryptionServiceTest {
                         .addPropertyValue("stringEncryptor", encryptor.getBeanDefinition())
                         .getBeanDefinition());
         return beans.getBean(IStringEncryptionService.class);
+    }
+
+    @Test
+    public void withAPasswordItUsesAes() {
+        final PasswordBasedStringEncryptionService service =
+                new PasswordBasedStringEncryptionService();
+        service.setPassword("CHANGEME");
+        final String encrypted = service.encrypt("Zo\u00eb");
+        assertTrue(encrypted, AesTextEncryptor.isEncryptedText(encrypted));
+        assertEquals("Zo\u00eb", service.decrypt(encrypted));
+        // Somebody may type no password, and another context may accept that
+        assertEquals("", service.decrypt(service.encrypt("")));
+        assertNull(service.decrypt(service.encrypt(null)));
     }
 
     @Test
