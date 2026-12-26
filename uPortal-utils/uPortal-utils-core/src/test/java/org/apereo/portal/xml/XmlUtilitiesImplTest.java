@@ -50,8 +50,7 @@ public class XmlUtilitiesImplTest {
     private Document loadTestDocument() throws IOException, SAXException {
         final InputStream testDocStream =
                 this.getClass().getResourceAsStream("/org/apereo/portal/xml/xmlUtilitiesTest.xml");
-        final Document testDoc =
-                DocumentFactory.getDocumentFromStream(testDocStream, "xmlUtilitiesTest.xml");
+        final Document testDoc = DocumentFactory.getThreadDocumentBuilder().parse(testDocStream);
         IOUtils.closeQuietly(testDocStream);
         return testDoc;
     }

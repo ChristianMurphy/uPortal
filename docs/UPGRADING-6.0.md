@@ -2160,6 +2160,12 @@ library in your own build.
 
 Guava goes from 32.0.0-android to 33.8.0-jre.
 
+These static methods of uPortal are gone too. Use `DocumentFactory.getThreadDocumentBuilder().parse(...)`:
+
+* `DocumentFactory.getDocumentFromStream(InputStream, String)` and
+  `DocumentFactory.getDocumentFromStream(InputStream, EntityResolver, String)`
+* `ResourceLoader.getResourceAsDocument(Class, String, boolean)`
+
 Bouncy Castle goes from the `jdk15on` artifacts 1.70 to `bcprov-jdk18on`, `bcpkix-jdk18on` and
 `bcutil-jdk18on` 1.87. The packages have the same names. If your overlay declares a `jdk15on`
 artifact, declare the `jdk18on` one, or the web application has the classes twice.
