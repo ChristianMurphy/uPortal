@@ -3181,6 +3181,13 @@ as in the membership of a PAGS group, the old attributes can count for about 20 
 Tenant Manager imports the contact's account from `tenant-admin.user.xml` when you add a tenant and when you
 update one. If the contact already has an account, attributes that this file doesn't have go too.
 
+## The data tools don't run the portal's scheduled tasks
+
+`dataImport`, `dataExport` and the other tools start most of the portal. In 5.17 they also ran its scheduled
+tasks once they had worked for two minutes: counting and deleting events, deleting cookies and updating the
+state of portlets. So a long export changed the database that it read. The tools now leave these tasks to the
+portal.
+
 ## A data export goes on after a failure
 
 When `dataExport` can't export an item, it logs the failure and goes on with the other items and types. At
