@@ -75,8 +75,10 @@ public class SimpleSecurityContext extends ChainingSecurityContext implements IS
 
                 // A new hash takes much longer to make or check than an old one.  Make one also
                 // when there is nothing to check, so that the time of the answer is about the same.
+                // An empty password is refused without a hash for every name.
                 String newHash = null;
-                if (hash == null || passwordService.isUpgradeNeeded(hash)) {
+                if (!loginPassword.isEmpty()
+                        && (hash == null || passwordService.isUpgradeNeeded(hash))) {
                     newHash = passwordService.encryptPassword(loginPassword);
                 }
 

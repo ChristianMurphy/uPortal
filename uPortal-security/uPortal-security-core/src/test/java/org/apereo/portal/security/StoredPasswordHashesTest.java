@@ -54,6 +54,8 @@ public class StoredPasswordHashesTest {
             names.add(key.substring(0, key.indexOf('.')));
         }
         assertEquals("passwords in the file", 6, names.size());
+        // Never matches, see anEmptyPasswordMatchesNothing
+        assertTrue(names.remove("empty"));
         return names;
     }
 
@@ -88,6 +90,16 @@ public class StoredPasswordHashesTest {
     public void anAccountWithoutAPasswordMatchesNothing() {
         assertFalse(service.validatePassword("", null));
         assertFalse(service.validatePassword("secret", null));
+    }
+
+    @Test
+    public void anEmptyPasswordMatchesNothing() {
+        assertFalse(service.validatePassword("", made.getProperty("empty.md5")));
+        assertFalse(service.validatePassword("", made.getProperty("empty.sha256")));
+        for (String format : new String[] {"pbkdf2", "sha256"}) {
+            final PortalPasswordServiceImpl passwords = new PortalPasswordServiceImpl(format);
+            assertFalse(format, passwords.validatePassword("", passwords.encryptPassword("")));
+        }
     }
 
     @Test(expected = IllegalArgumentException.class)

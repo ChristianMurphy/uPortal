@@ -92,8 +92,10 @@ public class PortalPasswordServiceImpl implements IPortalPasswordService {
 
     @Override
     public boolean validatePassword(String cleartext, String encrypted) {
-        // If local account has no password, do not allow login.
+        // If local account has no password, do not allow login. An empty password never matches,
+        // whatever the hash. Spring Security 7 has the same rule.
         return cleartext != null
+                && !cleartext.isEmpty()
                 && encrypted != null
                 && encoder.matches(normalize(cleartext), encrypted);
     }

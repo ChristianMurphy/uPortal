@@ -168,4 +168,16 @@ public class SimpleSecurityContextTest {
         assertFalse(signIn("zoe", "wrong"));
         verify(passwordService, times(3)).encryptPassword("wrong");
     }
+
+    @Test
+    public void anEmptyPasswordIsRefusedWithoutAHashForEveryName() throws Exception {
+        account("empty", new PortalPasswordServiceImpl().encryptPassword(""));
+        account("admin", OLD_HASH);
+
+        for (String name : new String[] {"empty", "admin", "zoe", "nobody"}) {
+            assertFalse(name, signIn(name, ""));
+        }
+
+        verify(passwordService, never()).encryptPassword(anyString());
+    }
 }
