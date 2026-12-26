@@ -22,14 +22,12 @@
     <Match><Class name="org.apereo.portal.portlets.permissionsadmin.PermissionDefinitionForm"/><Field name="activity"/><Bug pattern="SE_BAD_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlets.permissionsadmin.PermissionDefinitionForm"/><Field name="owner"/><Bug pattern="SE_BAD_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.portlets.permissionsadmin.PermissionDefinitionForm"/><Field name="target"/><Bug pattern="SE_BAD_FIELD"/></Match>
-    <Match><Class name="org.apereo.portal.rest.AjaxSuccessController"/><Method name="sendJsonSuccess"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="createSourceXmlEventReader"/><Bug pattern="XXE_XMLSTREAMREADER"/></Match>
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="deleteEntity"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="exportEntity"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="exportEntity"/><Bug pattern="XSS_SERVLET"/></Match>
     <Match><Class name="org.apereo.portal.rest.ImportExportController"/><Method name="importEntity"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
-    <Match><Class name="org.apereo.portal.rest.MarketplaceRESTController"/><Method name="marketplaceEntryFeed"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
     <Match><Class name="org.apereo.portal.rest.PortletsRESTController"/><Method name="getAuthorizationPrincipal"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.rest.PortletsRESTController$PortletTuple"/><Bug pattern="SE_BAD_FIELD_INNER_CLASS"/></Match>
     <Match><Class name="org.apereo.portal.rest.RemoteCookieCheckController"/><Method name="verifyCookiesEnabled"/><Bug pattern="UNVALIDATED_REDIRECT"/></Match>
@@ -38,10 +36,6 @@
     <Match><Class name="org.apereo.portal.rest.oauth.OidcUserInfoController"/><Method name="userInfo"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>
     <Match><Class name="org.apereo.portal.rest.oauth.OidcUserInfoController"/><Method name="userInfo"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
     <Match><Class name="org.apereo.portal.rest.permissions.PermissionsRESTController"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.rest.permissions.PermissionsRESTController"/><Method name="getAssignmentsForEntity"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.rest.permissions.PermissionsRESTController"/><Method name="getAssignmentsForPrincipal"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.rest.permissions.PermissionsRESTController"/><Method name="getAssignmentsForUser"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
-    <Match><Class name="org.apereo.portal.rest.permissions.PermissionsRESTController"/><Method name="getAssignmentsOnTarget"/><Bug pattern="SPRING_CSRF_UNRESTRICTED_REQUEST_MAPPING"/></Match>
     <Match><Class name="org.apereo.portal.rest.permissions.PermissionsRESTController"/><Method name="getOwners"/><Bug pattern="DM_BOXED_PRIMITIVE_FOR_PARSING"/></Match>
     <Match><Class name="org.apereo.portal.rest.permissions.PermissionsRESTController"/><Method name="getTargets"/><Bug pattern="UC_USELESS_OBJECT"/></Match>
     <Match><Class name="org.apereo.portal.rest.portletlist.PortletListRESTController"/><Method name="createPortletList"/><Bug pattern="NP_NULL_ON_SOME_PATH_FROM_RETURN_VALUE"/></Match>

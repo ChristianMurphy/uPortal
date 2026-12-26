@@ -12,12 +12,9 @@
     <Match><Class name="org.apereo.portal.concurrency.locking.ClusterMutex_"/><Field name="name"/><Bug pattern="UWF_UNWRITTEN_PUBLIC_OR_PROTECTED_FIELD"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.MemoryEntityLockStore"/><Method name="singleton"/><Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="deleteAll"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="primAdd"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="primDelete"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="primDeleteExpired"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="primSelect"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
-    <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="primUpdate"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.RDBMEntityLockStore"/><Method name="singleton"/><Bug pattern="USO_UNSAFE_STATIC_METHOD_SYNCHRONIZATION"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.ReferenceEntityLockService"/><Method name="&lt;init&gt;"/><Bug pattern="CT_CONSTRUCTOR_THROW"/></Match>
     <Match><Class name="org.apereo.portal.concurrency.locking.ReferenceEntityLockService"/><Method name="isLocked"/><Bug pattern="UPM_UNCALLED_PRIVATE_METHOD"/></Match>
@@ -42,7 +39,6 @@
     <Match><Class name="org.apereo.portal.utils.JdbcUtils"/><Method name="dropTableIfExists"/><Bug pattern="SQL_INJECTION_SPRING_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.utils.PortalApplicationContextLocator"/><Method name="contextDestroyed"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
     <Match><Class name="org.apereo.portal.utils.PortalApplicationContextLocator"/><Method name="contextInitialized"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
-    <Match><Class name="org.apereo.portal.utils.ResourceLoader"/><Method name="getResourceAsDocument"/><Bug pattern="XXE_DOCUMENT"/></Match>
     <Match><Class name="org.apereo.portal.utils.ResourceLoader"/><Method name="getResourceAsStream"/><Bug pattern="URLCONNECTION_SSRF_FD"/></Match>
     <Match><Class name="org.apereo.portal.utils.ResourceLoader"/><Method name="setResourceUrlCache"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
     <Match><Class name="org.apereo.portal.utils.ResourceLoader"/><Method name="setResourceUrlNotFoundCache"/><Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/></Match>
@@ -55,9 +51,7 @@
     <Match><Class name="org.apereo.portal.utils.threading.QualityOfServiceBlockingQueue"/><Method name="offer"/><Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/></Match>
     <Match><Class name="org.apereo.portal.utils.threading.QualityOfServiceBlockingQueue"/><Method name="waitOnCondition"/><Bug pattern="WA_AWAIT_NOT_IN_LOOP"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.AbstractHttpServletResponseWrapper"/><Method name="encodeRedirectURL"/><Bug pattern="URL_REWRITING"/></Match>
-    <Match><Class name="org.apereo.portal.utils.web.AbstractHttpServletResponseWrapper"/><Method name="encodeRedirectUrl"/><Bug pattern="URL_REWRITING"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.AbstractHttpServletResponseWrapper"/><Method name="encodeURL"/><Bug pattern="URL_REWRITING"/></Match>
-    <Match><Class name="org.apereo.portal.utils.web.AbstractHttpServletResponseWrapper"/><Method name="encodeUrl"/><Bug pattern="URL_REWRITING"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.AbstractHttpServletResponseWrapper"/><Method name="sendError"/><Bug pattern="XSS_SERVLET"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.AbstractHttpServletResponseWrapper"/><Method name="sendRedirect"/><Bug pattern="UNVALIDATED_REDIRECT"/></Match>
     <Match><Class name="org.apereo.portal.utils.web.AbstractHttpServletResponseWrapper"/><Method name="setStatus"/><Bug pattern="XSS_SERVLET"/></Match>

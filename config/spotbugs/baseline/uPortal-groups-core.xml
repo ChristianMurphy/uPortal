@@ -24,7 +24,6 @@
     <Match><Class name="org.apereo.portal.groups.RDBMEntityGroupStore"/><Method name="findMemberGroups"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.groups.RDBMEntityGroupStore"/><Method name="findParentGroupsForEntity"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.groups.RDBMEntityGroupStore"/><Method name="findParentGroupsForGroup"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
-    <Match><Class name="org.apereo.portal.groups.RDBMEntityGroupStore"/><Method name="primDelete"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.groups.RDBMEntityGroupStore"/><Method name="primUpdateMembers"/><Bug pattern="SQL_INJECTION_JDBC"/></Match>
     <Match><Class name="org.apereo.portal.groups.RDBMEntityGroupStore"/><Method name="searchForGroups"/><Bug pattern="REC_CATCH_EXCEPTION"/></Match>
     <Match><Class name="org.apereo.portal.groups.RDBMEntityGroupStore"/><Method name="singleton"/><Bug pattern="USO_UNSAFE_METHOD_SYNCHRONIZATION"/></Match>
