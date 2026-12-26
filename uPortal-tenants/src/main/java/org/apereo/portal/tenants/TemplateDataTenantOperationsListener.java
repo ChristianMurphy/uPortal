@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import javax.xml.transform.Source;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.io.xml.IDataTemplatingStrategy;
 import org.apereo.portal.io.xml.IPortalDataHandlerService;
 import org.apereo.portal.io.xml.IPortalDataType;
@@ -259,7 +260,9 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
                             tuple.getSysid(), PortalSpELServiceImpl.TemplateParserContext.INSTANCE);
             final String sysid = x.getValue(ctx, String.class);
             try {
-                dataHandlerService.deleteData(tuple.getType(), sysid);
+                if (!dataHandlerService.deleteData(tuple.getType(), sysid)) {
+                    continue; // The report has only what this removal deleted
+                }
                 successfulEntitiesMessage
                         .append("\n  <li><span class=\"label label-info\">")
                         .append(tuple.getType())
@@ -269,11 +272,15 @@ public final class TemplateDataTenantOperationsListener extends AbstractTenantOp
                         .append("</li>");
                 didAtLeastOneCommandSucceed = true;
             } catch (Exception e) {
-                log.error(
-                        "Failed to process the specified delete command:  type={}, sysid={}",
-                        tuple.getType(),
-                        tuple.getSysid(),
-                        e);
+                if (e instanceof InvalidInputException) {
+                    log.warn("Kept the {} {}: {}", tuple.getType(), sysid, e.getMessage());
+                } else {
+                    log.error(
+                            "Failed to process the specified delete command:  type={}, sysid={}",
+                            tuple.getType(),
+                            tuple.getSysid(),
+                            e);
+                }
                 failedEntitiesMessage
                         .append("\n  <li><span class=\"label label-info\">")
                         .append(tuple.getType())
