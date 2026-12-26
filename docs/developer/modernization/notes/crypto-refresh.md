@@ -2,7 +2,7 @@
 
 # Current cryptography settings
 
-Branch `feat/crypto-refresh` in uPortal and uPortal-start, from the integration branches at
+Branch `feat/crypto-refresh-2` in uPortal and uPortal-start, from the integration branches at
 `6a0b416977` and `a570f5e5b`. Facts from outside were looked up on 2026-12-26.
 
 ## 1. Password hashes
@@ -24,13 +24,13 @@ HMAC-SHA-256, in hexadecimal. It reads this, `(SHA256)` and `(MD5)`. 5.17 writes
 
 ### 5.17
 
-A site can go back from 6.0 to 5.17 without new passwords if 5.17 reads the new hash. The patch is
-prepared on local branches and isn't pushed. It adds a third format to
+A site can go back from 6.0 to 5.17 without new passwords if 5.17 reads the new hash. It needs the change on
+the branch `fix/read-newer-password-hashes`, which both repositories have. The change adds a third format to
 `PortalPasswordServiceImpl.validatePassword`, with the JDK's `PBKDF2WithHmacSHA256`, for any count up to
 10,000,000. 5.17 still writes `(SHA256)`. The CAS server of uPortal-start 5
 (`PersonDirAuthenticationHandler`) gets the same. The tests use hashes that 6.0 made, with 600,000 and
 700,000 iterations, an empty password, and one with an accent in both forms. They fail without the
-patch.
+change.
 
 ## 2. Tokens for soffits
 
@@ -101,7 +101,9 @@ Node.js 22 (OpenSSL 3.5) as the client, and the JDKs were clients of a Node.js s
 | X25519MLKEM768 only, to Tomcat | refused | accepted |
 | X25519 only, to Tomcat | accepted | accepted |
 | TLS 1.1, to Tomcat | refused | refused |
+| TLS 1.0, to Tomcat | refused | refused |
 | Java as the client of a server with X25519MLKEM768 only | refused | accepted |
+| Java as the client of a server with X25519 only | accepted | accepted |
 | `jdk.tls.namedGroups` with SecP384r1MLKEM1024 | not tried | accepted |
 
 In Tomcat's `groups`, `X25519` in capitals was ignored with a warning, and `x25519` worked. Colons
@@ -109,23 +111,24 @@ between the names didn't work.
 
 ## 6. Other places
 
-| Place | What it uses | Done |
+| Use | Algorithm | Stays because |
 | --- | --- | --- |
-| `PortalImplicitNamingStrategy` | MD5 for the names of constraints that existing databases have | stays |
-| `AwsS3DynamicSkinService` | MD5 for the checksum that S3 checks | stays |
-| Names of aggregated skin files | MD5 of the content | stays |
-| `DistributedLayoutManager` | `java.util.Random` for a cache key | stays |
-| `CasAssertionSecurityContext` | RSA with PKCS #1 padding, for the password that CAS sends. The format is that of CAS | stays |
-| `ZeroLeggedOAuthInterceptor` | HMAC-SHA-1 of OAuth 1.0 | stays |
-| `PasswordBasedTextEncryptor` | The old format of jasypt, for reading, and for writing only if a site sets it | stays |
-| Demo accounts, `perf.gradle` | `(MD5)` hashes, which 5.17 reads too. A sign-in replaces them | stay, and jasypt is gone from `perf.gradle` |
+| `PortalImplicitNamingStrategy`, names of constraints | MD5 | Existing databases have these names |
+| `AwsS3DynamicSkinService`, checksum of an upload | MD5 | S3 expects it |
+| Names of aggregated skin files | MD5 | They name the content |
+| `DistributedLayoutManager`, cache key | `java.util.Random` | It only has to differ from the last one |
+| `CasAssertionSecurityContext`, password from CAS | RSA with PKCS #1 padding | CAS sends this format |
+| `ZeroLeggedOAuthInterceptor`, signature | HMAC-SHA-1 | OAuth 1.0 defines it |
+| `PasswordBasedTextEncryptor` | The format of jasypt | It reads stored values |
+| Demo accounts and `perf.gradle` | `(MD5)` hashes | 5.17 reads them too. A sign-in replaces them |
 
 ## Proposed LOG rows
 
 * MOD-I? (Security): the number of iterations of a password hash was fixed. **Fixed**: a setting, from
   600,000 up.
 * MOD-I? (Security): uPortal 5.17 can't read the hashes of 6.0, so a site can't go back without new
-  passwords. **Prepared**: a patch for 5.17 and its CAS server, not pushed.
+  passwords. **Fixed** for 5.17 and its CAS server on the
+  branch `fix/read-newer-password-hashes`.
 * MOD-I? (Soffit): the tokens for soffits had the format of jasypt. **Fixed**: AES-256-GCM. A soffit with an
   older renderer needs a new build or the setting `uportal5`.
 * MOD-I? (Sessions): the connection to Redis had no setting for TLS or a user name. **Fixed.**

@@ -778,9 +778,8 @@ If you have portlets or other Java code of your own, check these changes between
 
 ### TLS with Java 21 and 25
 
-On Java 25.0.5 or later, connections with TLS 1.3 use the key exchange X25519MLKEM768 if the other side has it.
-It protects recorded traffic from future quantum computers. Java 21.0.13 doesn't have it. Old versions of TLS
-are off in both. [Encrypted connections (TLS)](sysadmin/tls.md) has the details, and the settings for Tomcat,
+On Java 25.0.5 or later, a connection with TLS 1.3 negotiates the key exchange X25519MLKEM768 if the other side
+has it. Java 21.0.13 negotiates X25519. TLS 1.2 and 1.3 are on in both, and TLS 1.0 and 1.1 are off. [Encrypted connections (TLS)](sysadmin/tls.md) has the details, and the settings for Tomcat,
 CAS, LDAP and the databases. If you set `jdk.tls.namedGroups` for 5.17, remove it, or it turns the new key exchange
 off.
 
@@ -2306,7 +2305,7 @@ accounts, LDAP and JAAS.
 `CliPasswordUpdateTool` reads the new password from standard input as UTF-8. Run it in a terminal
 that uses UTF-8 when the password has letters outside ASCII.
 
-## Stronger password hashes, and no jasypt
+## New password hashes, and no jasypt
 
 **Local accounts.** uPortal 5 stored a password as an MD5 or SHA-256 hash made with jasypt. 6.0
 makes new hashes with Spring Security's PBKDF2 encoder. They start with
@@ -2340,9 +2339,8 @@ org.apereo.portal.security.passwordHash=sha256
 ```
 
 Then a sign-in replaces no hash, and new and changed passwords get an `(SHA256)` hash as in uPortal
-5, which that CAS server reads. The portal logs a warning at the start. If some users already have a
-new hash, checking a password takes about 0.2 s longer for them, until they get a new password or you
-remove the setting.
+5, which that CAS server reads. The portal logs a warning at the start. The portal still checks the new
+hashes that are stored. A check of a new hash takes about 0.2 s.
 Move CAS to a user store of its own, or change the other program to read the new format. Remove the
 setting after that. The new format is the prefix and then, in hexadecimal, a salt of 16 bytes and the 32 bytes
 of PBKDF2 with HMAC-SHA-256. The password is in Unicode normal form C and UTF-8.
@@ -2355,7 +2353,8 @@ query finds them:
 SELECT USER_NAME FROM UP_PERSON_DIR WHERE ENCRPTD_PSWD LIKE '{pbkdf2%'
 ```
 
-uPortal 5.17 without the patch for these hashes can't check a new hash. Its import takes a user file that
+To check a new hash, uPortal 5.17 and its CAS server need the change on the branch
+`fix/read-newer-password-hashes`. Without it, the import of 5.17 takes a user file that
 6.0 exported, but the user can't sign in with that hash. Keep the database backup from before the upgrade
 if you may go back, or reset the passwords there.
 
