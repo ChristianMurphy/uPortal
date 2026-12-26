@@ -49,6 +49,11 @@ They had jasypt's format: DES with a key from one password and 1000 rounds of MD
   UPGRADING tells sites to rebuild them first or to set
   `org.apereo.portal.soffit.jwt.encryptionFormat=uportal5`. Both sides read both formats.
 
+**The bundled portlets.** Read from the deployed web applications: NotificationPortlet 4.8.4 has
+`uPortal-soffit-renderer` 5.17.5, but uses only `SoffitApiPreAuthenticatedProcessingFilter`, for the ID token,
+which is signed and not encrypted. WebProxyPortlet 2.4.1 has `uPortal-soffit-core` 5.17.3 in its libraries and
+doesn't use it. The data files have no soffit. The quickstart works without `uportal5`.
+
 `AesTextEncryptorTest` checks the key against one that OpenSSL made.
 
 ## 3. Redis, Valkey and mail over TLS
@@ -77,6 +82,9 @@ They had jasypt's format: DES with a key from one password and 1000 rounds of MD
   no new library, and other JOSE tools can read them. Each value has a salt of its own, because these
   values often are in a repository. The tokens for soffits can't have that at a fair price.
   220,000 iterations are OWASP's number. jjwt refuses more than 300,000 for this algorithm.
+* **`global.properties` keeps the old format.** The bundled portlets read it with their own
+  `uPortal-spring` 5.1 to 5.17.7 and `UP_JASYPT_KEY`, and know only jasypt's format. They don't read
+  `UP_SECRETS_DIR` either. The docs say so. New portlet releases would have to come first.
 * **The passwords that the portal keeps for portlets** during a session are encrypted with
   `AesTextEncryptor` too.
 
@@ -133,4 +141,5 @@ here.
 * A soffit built with the renderer of 5.17 against a portal of 6.0, and one of 6.0, in a running portal.
 * Redis with TLS as a cluster or with Sentinel, against real servers.
 * The JDBC options in `tls.md`, with a running portal.
+* New `ENC(...)` values and `UP_SECRETS_DIR` in the bundled portlets.
 * `uportal5` and the reader of jasypt's format can go in a later major release.

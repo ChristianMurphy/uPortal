@@ -56,6 +56,9 @@ stringData:
   read the directory.
 * It reads the files at the start only.
 
+The bundled portlets don't read this directory. They need some settings of `global.properties` too, such as
+the database password. Use an environment variable for those, or leave them in that file.
+
 `UP_JASYPT_KEY` and `UP_SECRETS_DIR` themselves have to be environment variables.
 
 ## 3. An encrypted value in a properties file
@@ -79,12 +82,17 @@ The result goes into the file as it is:
 hibernate.connection.password=ENC(eyJwMmMiOjIyMDAwMCwi...)
 ```
 
+**Use the new values in `uPortal.properties` only, not in `global.properties`.** The bundled portlets read
+`global.properties` too, with an older version of uPortal's classes. They know only the values that jasypt made.
+With a new value there, they can't connect to the database. Keep the old value in `global.properties`, or
+use an environment variable.
+
 The value is a JWE (RFC 7516) with the algorithms `PBES2-HS512+A256KW` and `A256GCM`: AES-256 with a key made
 from yours with 220,000 iterations of PBKDF2 and a random salt. Each value takes a fraction of a second at the
 start.
 
 Values that you made with jasypt for uPortal 5 can still be read, with the same key. The portal logs their
-names at the start, because their encryption is weak. Encrypt them again. If the repository is or was public,
+names at the start, because their encryption is weak. Encrypt those in `uPortal.properties` again. If the repository is or was public,
 change the secret itself too.
 
 `ENC(...)` works in properties files and in the files of `UP_SECRETS_DIR`. It doesn't work in other environment

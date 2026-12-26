@@ -2354,8 +2354,9 @@ properties. You have two better ways:
 * Take the secret out of the file. [Passwords and keys of the portal](sysadmin/secrets.md) says how to
   use an environment variable or a file for each secret, as Kubernetes, Docker and Amazon ECS give
   them. A directory for such files is new in 6.0.
-* Encrypt the value again with AES-256-GCM. The same page has the command. uPortal 5 can't read the
-  new values.
+* Encrypt the value again with AES-256-GCM. The same page has the command. Do this in `uPortal.properties`
+  only. uPortal 5 can't read the new values, and neither can the bundled portlets, which read
+  `global.properties` too.
 
 **Soffits.** `uPortal-soffit-core` no longer brings jasypt. Add `org.jasypt:jasypt` to your build if
 your own code uses it. The encryption of the tokens is new, see
@@ -2387,6 +2388,9 @@ sign-in. Without it, old hashes remain.
 The portal sends a soffit signed tokens with the user, the preferences and the request, and encrypts
 them. 5.17 did this with DES and a key made with MD5. 6.0 uses AES-256-GCM. The setting
 `org.apereo.portal.soffit.jwt.encryptionPassword` stays, and so does the signature.
+
+The bundled portlets don't read these tokens. The API of the notification portlet takes the ID token, which
+is only signed and doesn't change.
 
 **Before you upgrade the portal, check your soffits.** A soffit reads the tokens with the version of
 `uPortal-soffit-renderer` that it was built with, and versions before 6.0 can't read the new ones.
