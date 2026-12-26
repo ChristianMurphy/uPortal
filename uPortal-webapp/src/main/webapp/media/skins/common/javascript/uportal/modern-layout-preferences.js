@@ -74,6 +74,9 @@ class LayoutPreferences {
                 this.options.gallerySelector,
                 {
                     isOpen: false,
+                    portalContext: this.options.portalContext,
+                    layoutPersistenceUrl: this.options.layoutPersistenceUrl,
+                    channelRegistryUrl: this.options.channelRegistryUrl,
                     messages: this.options.messages,
                 }
             );
@@ -201,7 +204,8 @@ class LayoutPreferences {
                             new window.ModernLayoutPreferencesPersistence(
                                 document.body,
                                 {
-                                    saveLayoutUrl: '/uPortal/api/layout',
+                                    saveLayoutUrl:
+                                        this.options.layoutPersistenceUrl,
                                     // The dialog below tells the user
                                     showErrors: false,
                                 }
