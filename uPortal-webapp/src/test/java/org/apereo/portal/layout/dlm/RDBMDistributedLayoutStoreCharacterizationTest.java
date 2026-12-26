@@ -3735,6 +3735,46 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     }
 
     /**
+     * The first page after a new tab takes the tab's position out of the stored layout. When the
+     * user adds another tab while that page loads, the page must not save the layout without it.
+     */
+    @Test
+    public void aPageThatLoadsDuringAChangeKeepsTheChange() throws Exception {
+        importAll();
+        final IPerson person = person("fixture-zoe", ZOE);
+        final IUserProfile profile = profile(person);
+        final DistributedLayoutManager manager = signIn(profile);
+        addTab(manager, "First");
+        manager.saveUserLayout();
+        person.setAttribute(Constants.PLF, store.getFragmentLayout(person, profile));
+
+        addTab(manager, "Second");
+        manager.saveUserLayout();
+        final List<String> saved = rows(ZOE);
+        layout(person, profile);
+
+        assertTrue(saved.toString(), saved.toString().contains("name=Second "));
+        assertEquals(saved, rows(ZOE));
+    }
+
+    /** Without a change in between, the page saves what its merge took out. */
+    @Test
+    public void aPageSavesWhatItsMergeTookOut() throws Exception {
+        importAll();
+        final IUserProfile profile = profile(person("fixture-zoe", ZOE));
+        final DistributedLayoutManager manager = signIn(profile);
+        addTab(manager, "First");
+        manager.saveUserLayout();
+        final List<String> saved = rows(ZOE);
+
+        layout(person("fixture-zoe", ZOE), profile);
+
+        final List<String> cleaned = rows(ZOE);
+        assertTrue(cleaned.toString(), cleaned.toString().contains("name=First "));
+        assertTrue(saved.size() + " " + cleaned.size(), cleaned.size() < saved.size());
+    }
+
+    /**
      * The earlier session then renames its tab, which the stored layout no longer has. The layout
      * action answers 400 and leaves the layout as it is; it answered 500 with a stack trace.
      */

@@ -81,6 +81,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
 import org.springframework.dao.DataRetrievalFailureException;
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.transaction.annotation.Transactional;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -1561,6 +1562,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             final List<Document> applicableLayouts =
                     this.fragmentUtils.getFragmentDefinitionUserViewLayouts(
                             applicableFragmentDefinitions, locale);
+            // The merge changes the PLF
+            final Document readPLF = (Document) PLF.cloneNode(true);
             final IntegrationResult integrationResult = new IntegrationResult();
             fragmentMissing =
                     this.hasChangesToMissingFragment(PLF, applicableFragmentDefinitions, locale);
@@ -1592,7 +1595,8 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
                             "Saving PLF for {} due to changes during merge.",
                             person.getAttribute(IPerson.USERNAME));
                 }
-                super.setUserLayout(person, profile, PLF, false);
+                // Another request can have saved a change since the PLF was read
+                this.savePLFIfUnchanged(person, profile, PLF, readPLF);
             }
             fragmentNames.addAll(
                     this.fragmentUtils.getFragmentNames(applicableFragmentDefinitions));
@@ -1711,6 +1715,35 @@ public class RDBMDistributedLayoutStore extends RDBMUserLayoutStore {
             }
         }
         return false;
+    }
+
+    /**
+     * Saves what a merge changed, unless the stored layout is no longer the one that was read. Each
+     * page merges, so a page that loads during a change of the user would take the change back.
+     */
+    private void savePLFIfUnchanged(
+            final IPerson person,
+            final IUserProfile profile,
+            final Document PLF,
+            final Document readPLF) {
+        transactionOperations.executeWithoutResult(
+                status -> {
+                    // First, so that a save that runs now is over before the layout is read
+                    jdbcOperations.execute(
+                            (ConnectionCallback<Object>)
+                                    con -> {
+                                        lockUserProfiles(con, person.getID());
+                                        return null;
+                                    });
+                    final Document stored = this._safeGetUserLayout(person, profile);
+                    if (stored.getDocumentElement().isEqualNode(readPLF.getDocumentElement())) {
+                        super.setUserLayout(person, profile, PLF, false);
+                    } else {
+                        logger.debug(
+                                "Not saving PLF for {}, because it changed since it was read",
+                                person.getUserName());
+                    }
+                });
     }
 
     private Document getPLF(final IPerson person, final IUserProfile profile) {
