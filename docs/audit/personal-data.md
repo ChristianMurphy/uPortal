@@ -134,7 +134,7 @@ tables of the bundled portlets. Read them with SQL.
 | --- | --- |
 | User Administration, Remove | The local account with its password and attributes. The page lists what stays |
 | `deleteUser` of the portal shell, `portalShellBuildHelper.deleteUser('data-delete', '<user name>')` | The local account, `UP_USER`, layout, profiles, language, portlet preferences, theme settings, permissions, memberships, ratings, portlet lists and profile choice |
-| `DELETE /api/entity/user/<user name>`, or `dataDelete` with the type `user` | The same as `deleteUser` |
+| `DELETE /api/entity/user/<user name>`, or `dataDelete` with the type `user` | The same as `deleteUser`. They refuse the owner of a layout fragment |
 
 uPortal-start has no Gradle task for `deleteUser`. After each of the last two, these rows are still
 there. Delete them with SQL after a backup:

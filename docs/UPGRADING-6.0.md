@@ -3720,7 +3720,8 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `/api/import` without a file | 400 |
 | `addFavorite` in `/api/layout` for an unknown portlet | 400 |
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
-| `DELETE /api/entity/{type}/{id}` for something that doesn't exist | 404, where 5.x answered 204. See [The REST API deletes users](#the-rest-api-deletes-users) |
+| `DELETE /api/entity/{type}/{id}` for a user, portlet, portlet type or stylesheet that doesn't exist | 404, where 5.x answered 204. See [The REST API deletes users](#the-rest-api-deletes-users) |
+| `DELETE /api/entity/permission-owner/{name}` | 400. The portal can't delete a permission owner |
 | `/s/{service}` for a portlet that doesn't exist or that the user may not see | 404 |
 | Any address that Spring Security's firewall refuses, such as one with `%3B` | 400 |
 | An address with an encoded letter in its first part, such as `/%61pi/groups` | 400 |
@@ -3737,32 +3738,44 @@ an unknown one. Each address answers as it does for any other unknown `fname`. T
 In 4.x and 5.x, `DELETE /api/entity/user/{name}` answered 204, but the user stayed. `dataDelete` with
 the type `user` had the same fault. In 6.0 both remove the user from the portal:
 
-* the local account with its password and attributes
+* the local account
 * the layout, the profiles, the language, and the preferences in portlets and themes
 * the permissions of the user and on the user, and the memberships in the portal's own groups
 * the ratings, lists of portlets and choice of profile
 
-Check scripts that call it. A call that did nothing before removes the user now. The caller needs the
-permission `DELETE` of the owner `UP_SYSTEM` on the target `user`, as before.
+Check scripts that call it. A call that did nothing before removes the user now.
+
+The caller needs the permission `DELETE_ENTITY` of the owner `UP_SYSTEM` on the target `user`, as before. One
+such permission is for all users, administrators included. It had no effect before 6.0, so review who has it.
 
 | Request | Answer |
 | --- | --- |
 | A user who exists | 204 |
 | An unknown name | 404 |
-| The caller's own name | 403 |
+| The caller's own name. For a caller who acts as someone else, both names | 403 |
 | A guest user name, or `system` | 400. The portal needs these users |
+| The owner of a layout fragment | 400. The text of the answer has the name of the fragment |
 
-If the user is signed in, their session ends with its next request, on every server of a cluster. This is
-also so after `dataDelete`, or `deleteUser` in the portal shell, because these tools join the cluster. A portal with
-`org.apereo.portal.cache.cluster.enabled=false` doesn't hear of a removal by a tool. The pages of an open
-session there answer 500 until it ends. Use the REST API in that case.
+Whether a name in another case is the same user depends on the database. MariaDB, MySQL and SQL Server find
+`student` for `STUDENT`.
+
+If the user is signed in, their session ends with its next request, on each server of the cluster that runs
+at the time of the removal. This is also so after `dataDelete`, or `deleteUser` in the portal shell, because these
+tools join the cluster. The pages of an open session answer 500 until it ends in two cases:
+
+* The server started after the removal and took over the session from a file or another server.
+* A tool removed the user, and the portal has `org.apereo.portal.cache.cluster.enabled=false`. Use the REST API
+  there.
+
+`dataDelete` refuses the same users as the REST API. `deleteUser` refuses only the guests.
+
+The Delete page of the Import/Export portlet asks before it deletes, and shows the answer.
 
 The next sign-in of a person from LDAP or CAS creates a new and empty portal user. User Administration still deletes only the local account and says what stays.
 
-Removing a tenant now removes the user `{fname}-lo`, the owner of the tenant's fragment. It keeps the user in
-`adminContactUsername`, as before, because that person can have rights elsewhere in the portal. If your site
-has its own `servicesContext.xml`, remove the entry for `adminContactUsername` from
-`entitiesToRemoveOnDelete`. With that entry, removing the tenant deletes that person.
+Removing a tenant keeps its fragments, as before, and so their owners such as `{fname}-lo`. The report lists
+them under the entities that it couldn't delete. If your site has its own `servicesContext.xml`, remove the
+entry for `adminContactUsername` from `entitiesToRemoveOnDelete`.
 
 ## Rating a portlet needs a sign-in
 
