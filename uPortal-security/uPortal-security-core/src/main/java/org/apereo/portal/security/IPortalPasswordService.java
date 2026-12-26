@@ -27,8 +27,8 @@ public interface IPortalPasswordService {
     boolean validatePassword(String cleartext, String encrypted);
 
     /**
-     * Whether {@link #encryptPassword} now makes a stronger hash than this one. A sign-in, which
-     * knows the password, can then store a new hash.
+     * Whether {@link #encryptPassword} now makes a hash of another format or with more iterations
+     * than this one. A sign-in, which knows the password, can then store a new hash.
      *
      * @since 6.0
      */
