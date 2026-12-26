@@ -17,6 +17,7 @@ package org.apereo.portal.io.xml;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -48,6 +49,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -57,6 +59,8 @@ import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.stream.StreamSource;
 import org.apereo.portal.EntityIdentifier;
+import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.groups.ComponentGroupServiceDescriptor;
 import org.apereo.portal.groups.CompositeEntityIdentifier;
 import org.apereo.portal.groups.EntityGroupImpl;
@@ -73,6 +77,7 @@ import org.apereo.portal.io.PropertiesFilesIsIncludedUser;
 import org.apereo.portal.permission.IPermissionOwner;
 import org.apereo.portal.permission.dao.IPermissionOwnerDao;
 import org.apereo.portal.permission.target.IPermissionTargetProviderRegistry;
+import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.portlet.dao.IPortletDefinitionDao;
 import org.apereo.portal.portlet.om.IPortletDefinition;
 import org.apereo.portal.portlet.registry.IPortletTypeRegistry;
@@ -85,6 +90,9 @@ import org.apereo.portal.security.IdentitySwapperManagerImpl;
 import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.services.GroupService;
 import org.apereo.portal.services.IAuthenticationListener;
+import org.apereo.portal.tenants.ITenant;
+import org.apereo.portal.tenants.TemplateDataTenantOperationsListener;
+import org.apereo.portal.tenants.TenantOperationResponse;
 import org.apereo.services.persondir.IPersonAttributeDao;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
@@ -525,6 +533,106 @@ public class RootContextImportExportTest {
             importData(group("hall", "second", "<literal>bob</literal>"));
             assertEquals(Arrays.asList("Hall first [amy]", "hall second [bob]"), groups("hall"));
         }
+    }
+
+    @Test
+    public void aDeletedUserIsGone() throws Exception {
+        createUser("leaver");
+        final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
+        final ILocalAccountDao accounts = context.getBean(ILocalAccountDao.class);
+        final IUserIdentityStore users = context.getBean(IUserIdentityStore.class);
+        assertNotNull(accounts.getPerson("leaver"));
+        assertNotNull(users.getPortalUserId("leaver"));
+
+        assertTrue(data.deleteData("user", "leaver"));
+
+        assertNull(accounts.getPerson("leaver"));
+        assertNull(users.getPortalUserId("leaver"));
+        assertFalse(data.deleteData("user", "leaver"));
+    }
+
+    /** Whether a name in another case is the same user depends on the database. */
+    @Test
+    public void theNameOfAUserHasTheCaseRulesOfTheDatabase() throws Exception {
+        createUser("leaver-case");
+        final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
+        final IUserIdentityStore users = context.getBean(IUserIdentityStore.class);
+        final boolean sameUser = users.getPortalUserId("LEAVER-CASE") != null;
+
+        assertEquals(sameUser, data.deleteData("user", "LEAVER-CASE"));
+
+        assertEquals(sameUser, users.getPortalUserId("leaver-case") == null);
+        assertEquals(
+                sameUser, context.getBean(ILocalAccountDao.class).getPerson("leaver-case") == null);
+        assertEquals(!sameUser, data.deleteData("user", "leaver-case"));
+    }
+
+    @Test
+    public void theUsersThatThePortalNeedsCannotBeDeleted() throws Exception {
+        final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
+        final IUserIdentityStore users = context.getBean(IUserIdentityStore.class);
+        for (final String name : List.of("guest", "system")) {
+            createUser(name);
+            assertThrows(InvalidInputException.class, () -> data.deleteData("user", name));
+            if (users.getPortalUserId(name.toUpperCase(Locale.ROOT)) != null) {
+                assertThrows(
+                        InvalidInputException.class,
+                        () -> data.deleteData("user", name.toUpperCase(Locale.ROOT)));
+            }
+            assertNotNull(users.getPortalUserId(name));
+        }
+    }
+
+    @Test
+    public void aPermissionOwnerCannotBeDeleted() {
+        final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
+        assertThrows(
+                InvalidInputException.class, () -> data.deleteData("permission-owner", "UP_USERS"));
+    }
+
+    /**
+     * The portal can't delete a fragment, so the owner stays when the tenant is removed. The report
+     * says so. The contact is a person, and stays too.
+     */
+    @Test
+    public void removingATenantKeepsTheOwnerOfItsFragmentAndItsContact() throws Exception {
+        createUser("rt-tenant-lo");
+        createUser("rt-contact");
+        importData(
+                "<fragment-definition script=\"classpath://org/jasig/portal/io/import-fragment-definition_v3-1.crn\">"
+                        + "<dlm:fragment xmlns:dlm=\"http://org.jasig.portal.layout.dlm.config\""
+                        + " name=\"rt-tenant\" ownerID=\"rt-tenant-lo\" precedence=\"80\"/>"
+                        + "</fragment-definition>");
+        final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
+        final InvalidInputException refused =
+                assertThrows(
+                        InvalidInputException.class, () -> data.deleteData("user", "rt-tenant-lo"));
+        assertEquals("The user rt-tenant-lo owns the fragment rt-tenant", refused.getMessage());
+        final ITenant tenant = mock(ITenant.class);
+        when(tenant.getName()).thenReturn("RT Tenant");
+        when(tenant.getFname()).thenReturn("rt-tenant");
+        when(tenant.getAttributesMap()).thenReturn(Map.of("adminContactUsername", "rt-contact"));
+
+        startRequest("admin", false);
+        final TenantOperationResponse report;
+        try {
+            report = tenantListener(TemplateDataTenantOperationsListener.class).onDelete(tenant);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertEquals(TenantOperationResponse.Result.FAIL, report.getResult());
+        assertEquals(1, report.getMessages().size());
+        assertTrue(
+                report.getMessages().get(0), report.getMessages().get(0).contains("rt-tenant-lo"));
+        final IUserIdentityStore users = context.getBean(IUserIdentityStore.class);
+        assertNotNull(users.getPortalUserId("rt-tenant-lo"));
+        assertNotNull(users.getPortalUserId("rt-contact"));
+    }
+
+    private static <T> T tenantListener(Class<T> type) {
+        return ((List<?>) context.getBean("tenantOperationsListeners"))
+                .stream().filter(type::isInstance).map(type::cast).findFirst().orElseThrow();
     }
 
     /**

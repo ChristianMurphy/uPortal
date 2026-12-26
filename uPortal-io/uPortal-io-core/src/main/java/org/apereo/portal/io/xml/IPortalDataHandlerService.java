@@ -221,6 +221,7 @@ public interface IPortalDataHandlerService {
      *
      * @param typeId id of the portal type to delete data from
      * @param dataId the id of the data to delete
+     * @return whether there was such data
      */
-    public void deleteData(String typeId, String dataId);
+    public boolean deleteData(String typeId, String dataId);
 }

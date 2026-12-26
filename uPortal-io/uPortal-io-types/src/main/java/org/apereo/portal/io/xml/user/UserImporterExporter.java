@@ -27,14 +27,20 @@ import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.apereo.portal.ICounterStore;
+import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.InvalidInputException;
 import org.apereo.portal.io.xml.AbstractJaxbDataHandler;
 import org.apereo.portal.io.xml.IPortalData;
 import org.apereo.portal.io.xml.IPortalDataType;
 import org.apereo.portal.io.xml.PortalDataKey;
 import org.apereo.portal.io.xml.SimpleStringPortalData;
 import org.apereo.portal.jpa.BasePortalJpaDao;
+import org.apereo.portal.layout.dlm.FragmentDefinition;
+import org.apereo.portal.layout.dlm.IFragmentDefinitionDao;
 import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.persondir.ILocalAccountPerson;
+import org.apereo.portal.security.PersonFactory;
+import org.apereo.portal.security.SystemPerson;
 import org.apereo.portal.utils.SafeFilenameUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.support.DataAccessUtils;
@@ -55,6 +61,13 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
     private DataSource dataSource;
     private ILocalAccountDao localAccountDao;
     private ICounterStore counterStore;
+    private IUserIdentityStore userIdentityStore;
+    private IFragmentDefinitionDao fragmentDefinitionDao;
+
+    @Autowired
+    public void setFragmentDefinitionDao(IFragmentDefinitionDao fragmentDefinitionDao) {
+        this.fragmentDefinitionDao = fragmentDefinitionDao;
+    }
 
     @Autowired
     public void setUserPortalDataType(UserPortalDataType userPortalDataType) {
@@ -64,6 +77,11 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
     @Autowired
     public void setCounterStore(ICounterStore counterStore) {
         this.counterStore = counterStore;
+    }
+
+    @Autowired
+    public void setUserIdentityStore(IUserIdentityStore userIdentityStore) {
+        this.userIdentityStore = userIdentityStore;
     }
 
     @Resource(name = BasePortalJpaDao.PERSISTENCE_UNIT_NAME)
@@ -232,9 +250,51 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
         return SafeFilenameUtils.makeSafeFilename(data.getUsername());
     }
 
+    /**
+     * Removes the user with everything that {@link IUserIdentityStore#removePortalUID} removes. The
+     * portal doesn't work without its guests and its own user, and a fragment not without its
+     * owner, so they stay.
+     *
+     * @param id the name, also in another case if the database finds the user then
+     */
     @Transactional
     @Override
-    public ExternalUser deleteData(String id) {
-        return null;
+    public UserType deleteData(String id) {
+        final Integer userId = this.userIdentityStore.getPortalUserId(id);
+        if (isUser(SystemPerson.INSTANCE.getUserName(), id, userId)
+                || PersonFactory.getGuestUsernames().stream()
+                        .anyMatch(guest -> isUser(guest, id, userId))) {
+            throw new InvalidInputException("The portal needs the user " + id);
+        }
+        for (final FragmentDefinition fragment : this.fragmentDefinitionDao.getAllFragments()) {
+            if (isUser(fragment.getOwnerId(), id, userId)) {
+                throw new InvalidInputException(
+                        "The user " + id + " owns the fragment " + fragment.getName());
+            }
+        }
+        final ILocalAccountPerson account = this.localAccountDao.getPerson(id);
+        if (userId == null && account == null) {
+            return null;
+        }
+
+        final String userName =
+                userId != null
+                        ? this.userIdentityStore.getPortalUserName(userId)
+                        : account.getName();
+        final UserType user = this.exportData(userName);
+        try {
+            this.userIdentityStore.removePortalUID(userName);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("Can't remove the user " + userName, e);
+        }
+        return user;
+    }
+
+    /** Lets the database compare the names, because some find a name in another case. */
+    private boolean isUser(String name, String id, Integer userId) {
+        return name.equals(id)
+                || userId != null && userId.equals(this.userIdentityStore.getPortalUserId(name));
     }
 }
