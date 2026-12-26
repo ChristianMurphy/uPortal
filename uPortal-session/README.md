@@ -68,9 +68,35 @@ The following properties can optionally be used to additionally configure the
 Redis connection:
 
 - org.apereo.portal.session.redis.timeout
+- org.apereo.portal.session.redis.username (a user of the server's ACL)
 - org.apereo.portal.session.redis.password
 - org.apereo.portal.session.redis.database
 - org.apereo.portal.session.redis.skipconfigcommand (see below)
+
+#### TLS
+
+Sessions hold personal data.  Use TLS when the server is on another computer.
+Without it, the portal logs a warning at the start.
+
+- org.apereo.portal.session.redis.tls.enabled: `true` to connect with TLS.  All
+  nodes of a cluster, and Sentinel too, then need TLS.
+- org.apereo.portal.session.redis.tls.ca: a PEM file with the certificates to
+  trust.  Without it, the portal trusts what the JVM trusts.
+- org.apereo.portal.session.redis.tls.certificate and
+  org.apereo.portal.session.redis.tls.key: PEM files with the portal's own
+  certificate and its key (PKCS #8), if the server asks for one.  A key with a
+  password needs org.apereo.portal.session.redis.tls.key.password.
+
+The portal checks that the certificate of the server is valid and is for the
+host name in the settings.  No setting turns this off.  A cluster tells the
+portal the addresses of its nodes, so their certificates have to be for those
+addresses.  With `cluster-preferred-endpoint-type hostname` the nodes give their
+names.
+
+A server for such a portal could start like this:
+
+    valkey-server --port 0 --tls-port 6379 --tls-cert-file server.crt \
+        --tls-key-file server.key --tls-ca-cert-file ca.crt --tls-auth-clients no
 
 ## Notifications about ended sessions
 
