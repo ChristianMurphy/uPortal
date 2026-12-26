@@ -199,6 +199,27 @@ public class RDBMEntityLockStoreTest {
         assertEquals(4, all().size());
     }
 
+    /** SQL Server rounds a time to 0, 3 or 7 milliseconds. */
+    @Test
+    public void findsChangesAndDeletesALockByItsTime() throws Exception {
+        for (final int millis : wholeSecondsOnly() ? new int[] {0} : new int[] {0, 123, 124, 999}) {
+            final Date first = new Date(2_100_000_000_000L + millis);
+            final Date second = new Date(2_200_000_000_000L + millis);
+            final IEntityLock lock = new EntityLockImpl(Page.class, "timed", 0, first, "amy");
+            store.add(lock);
+            assertEquals(1, store.find(Page.class, "timed", 0, first, "amy").length);
+
+            store.update(lock, second, 1);
+
+            assertEquals(0, store.find(Page.class, "timed", null, first, null).length);
+            assertEquals(1, store.find(Page.class, "timed", 1, second, "amy").length);
+            store.delete(new EntityLockImpl(Page.class, "timed", 1, first, "amy"));
+            assertEquals(1, store.find(Page.class, "timed", null, null, null).length);
+            store.delete(new EntityLockImpl(Page.class, "timed", 1, second, "amy"));
+            assertEquals(0, store.find(Page.class, "timed", null, null, null).length);
+        }
+    }
+
     /** The column of MariaDB and MySQL has no fractions of a second. */
     private boolean wholeSecondsOnly() {
         return jdbc.queryForObject(
