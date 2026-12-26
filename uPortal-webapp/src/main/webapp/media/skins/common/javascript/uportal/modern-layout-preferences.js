@@ -74,6 +74,7 @@ class LayoutPreferences {
                 this.options.gallerySelector,
                 {
                     isOpen: false,
+                    messages: this.options.messages,
                 }
             );
             // Store global reference for PortletBrowser access

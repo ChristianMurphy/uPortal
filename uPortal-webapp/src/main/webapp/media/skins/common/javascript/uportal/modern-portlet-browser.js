@@ -8,7 +8,7 @@ class PortletBrowser {
     constructor(container, gallery, options = {}) {
         this.container = container;
         this.gallery = gallery;
-        this.options = {buttonText: 'Add', buttonAction: 'add', ...options};
+        this.options = {buttonAction: 'add', ...options};
         this.registry = null;
         this.dragManager = null;
         this.state = {
@@ -273,7 +273,7 @@ class CategoryListView {
 
         // Build categories list
         const categories = [
-            {id: '', name: 'ALL', description: 'All Categories'},
+            {id: '', name: this.browser.gallery.messages.allCategories},
             ...this.browser.registry
                 .getAllCategories()
                 .filter(
@@ -467,7 +467,7 @@ class PortletListView {
 
         portletElement.innerHTML = `
             <div class="ri-wrapper portlet-wrapper">
-                <a class="ri-utility portlet-thumb-gripper" href="#" title="Drag to add content"><span>Drag Handle</span></a>
+                <a class="ri-utility portlet-thumb-gripper" href="#" title="${this.browser.gallery.messages.dragToAdd}"><span></span></a>
                 <a href="#" class="ri-link portlet-thumb-link">
                     <span>${this.browser.options.buttonText}</span>
                 </a>
