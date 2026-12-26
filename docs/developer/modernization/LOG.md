@@ -3421,6 +3421,7 @@ portlet that calls one when it starts can need more. Its site gives it a longer 
 | MOD-I887 | Tests | The theme's scripts had no unit test | **Started** in landing 52 with Vitest. (`notes/customize-panel.md`) |
 | MOD-I888 | Gallery | The arrows of the Customize panel have no accessible name | **Open.** (`notes/customize-panel.md`) |
 | MOD-I889 | UI | The entity selector has a fixed `/uPortal` path for PAGS groups | **Open.** (`notes/customize-panel.md`) |
+| MOD-I890 | Soffit | No test had a soffit in a running portal. | **Done** in landing 52: one smoke test in uPortal-start's Integration workflow. |
 
 ## Open questions
 
