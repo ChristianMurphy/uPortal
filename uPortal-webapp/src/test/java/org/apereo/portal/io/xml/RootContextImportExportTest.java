@@ -596,13 +596,6 @@ public class RootContextImportExportTest {
                 "DENY");
     }
 
-    /**
-     * A portlet definition goes in with a category, two subscribe groups, two parameters and two
-     * preferences, and is exported. A second import moves it to another category and drops one
-     * group and one preference; the export follows. The first file imported again restores the
-     * category, the dropped group and the dropped preference, and the export matches the first
-     * file.
-     */
     /** Whole seconds, because MySQL and MariaDB don't store the rest. */
     @Test
     public void thePermissionsOfAFileKeepTheirDates() throws Exception {
@@ -658,6 +651,13 @@ public class RootContextImportExportTest {
         }
     }
 
+    /**
+     * A portlet definition goes in with a category, two subscribe groups, two parameters and two
+     * preferences, and is exported. A second import moves it to another category and drops one
+     * group and one preference; the export follows. The first file imported again restores the
+     * category, the dropped group and the dropped preference, and the export matches the first
+     * file.
+     */
     @Test
     public void aPortletDefinitionExportedFileReimports() throws Exception {
         importData(portletType("RoundTripPortletType", "https://example.org/rt-portlet-type"));

@@ -18,6 +18,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.Date;
 import javax.sql.DataSource;
@@ -98,10 +99,13 @@ public final class PermissionDates {
         return Instant.ofEpochMilli(asDate(date).getTime()).toString();
     }
 
-    /** Oracle's driver has a class of its own, which isn't a Date. */
+    /** MySQL's driver gives a LocalDateTime, and Oracle's a class of its own. */
     private static Date asDate(Object date) {
         if (date instanceof Date) {
             return (Date) date;
+        }
+        if (date instanceof LocalDateTime) {
+            return Timestamp.valueOf((LocalDateTime) date);
         }
         try {
             return (Date) date.getClass().getMethod("timestampValue").invoke(date);
