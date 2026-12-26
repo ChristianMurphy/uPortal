@@ -69,7 +69,7 @@ class PortletBrowser {
                           'iu'
                       )
                     : null;
-                this.portletView.refresh();
+                this.portletView.showFirstPage();
             });
         }
     }
@@ -77,7 +77,7 @@ class PortletBrowser {
     onCategorySelect(category) {
         this.state.currentCategory = category.id;
         this.categoryView.refresh();
-        this.portletView.refresh();
+        this.portletView.showFirstPage();
     }
 
     onPortletSelect(portlet) {
@@ -420,6 +420,12 @@ class PortletListView {
         // Render portlets
         this.renderPortlets(pagePortlets);
         this.renderPagination(portlets.length);
+    }
+
+    /** For another search or category, whose list can be shorter than the page shown now */
+    showFirstPage() {
+        this.currentPage = 0;
+        this.refresh();
     }
 
     getFilteredPortlets() {
