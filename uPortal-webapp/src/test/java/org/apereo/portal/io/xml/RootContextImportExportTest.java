@@ -44,6 +44,8 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -601,6 +603,61 @@ public class RootContextImportExportTest {
      * category, the dropped group and the dropped preference, and the export matches the first
      * file.
      */
+    /** Whole seconds, because MySQL and MariaDB don't store the rest. */
+    @Test
+    public void thePermissionsOfAFileKeepTheirDates() throws Exception {
+        final String withoutDates = permissionSet("admin", "DATED", "dated", "GRANT");
+        final String dated =
+                withoutDates.replace(
+                        "<target ",
+                        "<target effective=\"2026-08-31T22:00:00Z\""
+                                + " expires=\"2031-02-28T23:59:59+01:00\" ");
+        importData(dated);
+        assertEquals(
+                List.of(
+                        Timestamp.from(Instant.parse("2026-08-31T22:00:00Z")),
+                        Timestamp.from(Instant.parse("2031-02-28T22:59:59Z"))),
+                datesOfThePermission());
+
+        final String id = "UP_SYSTEM|org.apereo.portal.security.IPerson|admin|DATED|2";
+        final String exported = exportToFile("permission-set", id);
+        assertTrue(exported, exported.contains("effective=\"2026-08-31T22:00:00Z\""));
+        assertTrue(exported, exported.contains("expires=\"2031-02-28T22:59:59Z\""));
+
+        try (Statement statement = database.createStatement()) {
+            statement.executeUpdate("DELETE FROM UP_PERMISSION WHERE ACTIVITY = 'DATED'");
+        }
+        importData(exported);
+        assertEquals(exported, exportToFile("permission-set", id));
+
+        // An export of 5.17 doesn't have the dates
+        importData(withoutDates);
+        assertEquals(exported, exportToFile("permission-set", id));
+
+        importData(dated.replace(" expires=\"2031-02-28T23:59:59+01:00\"", ""));
+        assertEquals(
+                Arrays.asList(Timestamp.from(Instant.parse("2026-08-31T22:00:00Z")), null),
+                datesOfThePermission());
+
+        assertThrows(
+                RuntimeException.class,
+                () -> importData(dated.replace("2026-08-31T22:00:00Z", "tomorrow")));
+    }
+
+    private static List<Timestamp> datesOfThePermission() throws SQLException {
+        try (Statement statement = database.createStatement();
+                ResultSet row =
+                        statement.executeQuery(
+                                "SELECT EFFECTIVE, EXPIRES FROM UP_PERMISSION"
+                                        + " WHERE ACTIVITY = 'DATED'")) {
+            assertTrue(row.next());
+            final List<Timestamp> dates =
+                    Arrays.asList(row.getTimestamp("EFFECTIVE"), row.getTimestamp("EXPIRES"));
+            assertFalse(row.next());
+            return dates;
+        }
+    }
+
     @Test
     public void aPortletDefinitionExportedFileReimports() throws Exception {
         importData(portletType("RoundTripPortletType", "https://example.org/rt-portlet-type"));

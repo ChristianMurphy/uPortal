@@ -3075,6 +3075,28 @@ as in the membership of a PAGS group, the old attributes can count for about 20 
 Tenant Manager imports the contact's account from `tenant-admin.user.xml` when you add a tenant and when you
 update one. If the contact already has an account, attributes that this file doesn't have go too.
 
+## Exports of permissions have the start and end dates
+
+A permission can have a date from which it counts and one until which it counts, in the columns `EFFECTIVE`
+and `EXPIRES` of `UP_PERMISSION`. In 5.17 the export of a permission set left both out, so after an import
+the permission counted without limit. A target in the file now has them, in UTC:
+
+```xml
+<target permission-type="GRANT" effective="2026-08-31T22:00:00Z" expires="2027-08-31T22:00:00Z">
+```
+
+Both attributes are optional. The import takes any offset from UTC in place of `Z`. If a target has neither,
+an existing permission keeps its dates, because a file from 5.17 doesn't say whether there were any. To
+remove the dates, delete the permission before the import.
+
+Permissions to see or use a portlet are in the file of the portlet, which still has no place for dates.
+
+If you moved data with an export from 5.17, look for permissions with dates in the old database:
+
+```sql
+SELECT * FROM UP_PERMISSION WHERE EFFECTIVE IS NOT NULL OR EXPIRES IS NOT NULL;
+```
+
 ## The data tools don't run the portal's scheduled tasks
 
 `dataImport`, `dataExport` and the other tools start most of the portal. In 5.17 they also ran its scheduled

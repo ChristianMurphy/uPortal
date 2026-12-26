@@ -108,7 +108,7 @@
                     <!-- targets -->
                     <sql-query>
                         <sql> 
-                            SELECT UPP.TARGET, UPP.PERMISSION_TYPE
+                            SELECT UPP.TARGET, UPP.PERMISSION_TYPE, UPP.EFFECTIVE, UPP.EXPIRES
                             FROM UP_PERMISSION UPP
                             WHERE NOT (UPP.ACTIVITY = 'SUBSCRIBE' AND UPP.TARGET LIKE 'PORTLET_ID.%')
                                 AND NOT (UPP.ACTIVITY = 'BROWSE' AND UPP.TARGET LIKE 'PORTLET_ID.%')
@@ -140,6 +140,9 @@
                                                         <group>${groovy(org.apereo.portal.io.GroupKeyOrLiteralPhrase.textFor(GROUP))}</group>
                                                     </target>
                                                 </append-node>
+                                                <groovy>
+                                                    <script>org.apereo.portal.io.PermissionDates.write(Attributes.NODE.elements('target').last(), EFFECTIVE, EXPIRES)</script>
+                                                </groovy>
                                             </otherwise>
                                         </choose>
                                     </when>
@@ -149,6 +152,9 @@
                                                 <literal>${TARGET}</literal>
                                             </target>
                                         </append-node>
+                                        <groovy>
+                                            <script>org.apereo.portal.io.PermissionDates.write(Attributes.NODE.elements('target').last(), EFFECTIVE, EXPIRES)</script>
+                                        </groovy>
                                     </otherwise>
                                 </choose>
                             </with-attribute>

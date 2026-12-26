@@ -29,6 +29,7 @@
                 <choose>
                     <when test="${groovy(ACTIVITY.equals('MAX_INACTIVE'))}">
                         <node-iterator xpath="target">
+                        <with-attribute key="TARGET_KEY" value="${org.apereo.portal.io.GroupKeyOrLiteralPhrase(${singleNode(*)})}">
                             <sql-upsert>
                                 <update-statement>
                                     UPDATE up_permission
@@ -40,16 +41,24 @@
                                     VALUES(?, ?, ?, ?, ?, ?)
                                 </insert-statement>
                                 <parameter value="${valueOf(@permission-type)}"/>
-                                <parameter value="${org.apereo.portal.io.GroupKeyOrLiteralPhrase(${singleNode(*)})}"/>
+                                <parameter value="${TARGET_KEY}"/>
                                 <parameter value="${OWNER}"/>
                                 <parameter value="${ENTITY_TYPE_ID}"/>
                                 <parameter value="${PRINCIPAL}"/>
                                 <parameter value="${ACTIVITY}"/>
                             </sql-upsert>
+                            <groovy>
+                                <script>
+                                    org.apereo.portal.io.PermissionDates.store(SqlAttributes.DATA_SOURCE, OWNER, ENTITY_TYPE_ID, PRINCIPAL,
+                                            ACTIVITY, TARGET_KEY, Attributes.NODE)
+                                </script>
+                            </groovy>
+                        </with-attribute>
                         </node-iterator>
                     </when>
                     <otherwise>
                         <node-iterator xpath="target">
+                        <with-attribute key="TARGET_KEY" value="${org.apereo.portal.io.GroupKeyOrLiteralPhrase(${singleNode(*)})}">
                             <sql-upsert>
                                 <update-statement>
                                     UPDATE up_permission
@@ -65,8 +74,15 @@
                                 <parameter value="${ENTITY_TYPE_ID}"/>
                                 <parameter value="${PRINCIPAL}"/>
                                 <parameter value="${ACTIVITY}"/>
-                                <parameter value="${org.apereo.portal.io.GroupKeyOrLiteralPhrase(${singleNode(*)})}"/>
+                                <parameter value="${TARGET_KEY}"/>
                             </sql-upsert>
+                            <groovy>
+                                <script>
+                                    org.apereo.portal.io.PermissionDates.store(SqlAttributes.DATA_SOURCE, OWNER, ENTITY_TYPE_ID, PRINCIPAL,
+                                            ACTIVITY, TARGET_KEY, Attributes.NODE)
+                                </script>
+                            </groovy>
+                        </with-attribute>
                         </node-iterator>
                     </otherwise>
                 </choose>
