@@ -19,6 +19,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -189,22 +190,31 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
     }
 
     @Override
-    public void removePortalUID(final String userName) {
+    public void removePortalUID(final String requestedName) {
         this.transactionOperations.execute(
                 new TransactionCallbackWithoutResult() {
                     @Override
                     protected void doInTransactionWithoutResult(TransactionStatus arg0) {
-                        if (PersonFactory.getGuestUsernames().contains(userName)) {
+                        // A local account gets its row in UP_USER at the first sign-in
+                        final Integer userId = getPortalUserId(requestedName);
+                        final ILocalAccountPerson person = localAccountDao.getPerson(requestedName);
+
+                        // Some databases find a name in another case. The rest needs the stored one
+                        final Set<String> names = new LinkedHashSet<>();
+                        if (userId != null) {
+                            names.add(getPortalUserName(userId));
+                        }
+                        if (person != null) {
+                            names.add(person.getName());
+                        }
+                        if (isGuest(requestedName, userId)) {
                             throw new IllegalArgumentException(
                                     "CANNOT RESET LAYOUT FOR A GUEST USER");
                         }
-
-                        // A local account gets its row in UP_USER at the first sign-in
-                        final Integer userId = getPortalUserId(userName);
-                        final ILocalAccountPerson person = localAccountDao.getPerson(userName);
-                        if (userId == null && person == null) {
-                            throw new EmptyResultDataAccessException("No user " + userName, 1);
+                        if (names.isEmpty()) {
+                            throw new EmptyResultDataAccessException("No user " + requestedName, 1);
                         }
+                        final String userName = names.iterator().next();
 
                         // A primary key: a row has one, and no row throws (MOD-I225)
                         final int type =
@@ -264,11 +274,20 @@ public class RDBMUserIdentityStore implements IUserIdentityStore {
                             localAccountDao.deleteAccount(person);
                         }
 
-                        publishAfterCommit(
-                                new UserRemovedEvent(
-                                        RDBMUserIdentityStore.this, userName, userId, groupIds));
+                        for (final String name : names) {
+                            publishAfterCommit(
+                                    new UserRemovedEvent(
+                                            RDBMUserIdentityStore.this, name, userId, groupIds));
+                        }
                     }
                 });
+    }
+
+    private boolean isGuest(String userName, Integer userId) {
+        final List<String> guests = PersonFactory.getGuestUsernames();
+        return guests.contains(userName)
+                || userId != null
+                        && guests.stream().anyMatch(guest -> userId.equals(getPortalUserId(guest)));
     }
 
     private void removeDataOf(int userId) {

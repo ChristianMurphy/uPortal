@@ -35,6 +35,8 @@ import org.apereo.portal.io.xml.IPortalDataType;
 import org.apereo.portal.io.xml.PortalDataKey;
 import org.apereo.portal.io.xml.SimpleStringPortalData;
 import org.apereo.portal.jpa.BasePortalJpaDao;
+import org.apereo.portal.layout.dlm.FragmentDefinition;
+import org.apereo.portal.layout.dlm.IFragmentDefinitionDao;
 import org.apereo.portal.persondir.ILocalAccountDao;
 import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.apereo.portal.security.PersonFactory;
@@ -60,6 +62,12 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
     private ILocalAccountDao localAccountDao;
     private ICounterStore counterStore;
     private IUserIdentityStore userIdentityStore;
+    private IFragmentDefinitionDao fragmentDefinitionDao;
+
+    @Autowired
+    public void setFragmentDefinitionDao(IFragmentDefinitionDao fragmentDefinitionDao) {
+        this.fragmentDefinitionDao = fragmentDefinitionDao;
+    }
 
     @Autowired
     public void setUserPortalDataType(UserPortalDataType userPortalDataType) {
@@ -244,28 +252,49 @@ public class UserImporterExporter extends AbstractJaxbDataHandler<UserType> {
 
     /**
      * Removes the user with everything that {@link IUserIdentityStore#removePortalUID} removes. The
-     * portal doesn't work without its guests and its own user, so they stay.
+     * portal doesn't work without its guests and its own user, and a fragment not without its
+     * owner, so they stay.
+     *
+     * @param id the name, also in another case if the database finds the user then
      */
     @Transactional
     @Override
     public UserType deleteData(String id) {
-        if (PersonFactory.getGuestUsernames().contains(id)
-                || SystemPerson.INSTANCE.getUserName().equals(id)) {
+        final Integer userId = this.userIdentityStore.getPortalUserId(id);
+        if (isUser(SystemPerson.INSTANCE.getUserName(), id, userId)
+                || PersonFactory.getGuestUsernames().stream()
+                        .anyMatch(guest -> isUser(guest, id, userId))) {
             throw new InvalidInputException("The portal needs the user " + id);
         }
-        if (this.userIdentityStore.getPortalUserId(id) == null
-                && this.localAccountDao.getPerson(id) == null) {
+        for (final FragmentDefinition fragment : this.fragmentDefinitionDao.getAllFragments()) {
+            if (isUser(fragment.getOwnerId(), id, userId)) {
+                throw new InvalidInputException(
+                        "The user " + id + " owns the fragment " + fragment.getName());
+            }
+        }
+        final ILocalAccountPerson account = this.localAccountDao.getPerson(id);
+        if (userId == null && account == null) {
             return null;
         }
 
-        final UserType user = this.exportData(id);
+        final String userName =
+                userId != null
+                        ? this.userIdentityStore.getPortalUserName(userId)
+                        : account.getName();
+        final UserType user = this.exportData(userName);
         try {
-            this.userIdentityStore.removePortalUID(id);
+            this.userIdentityStore.removePortalUID(userName);
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalStateException("Can't remove the user " + id, e);
+            throw new IllegalStateException("Can't remove the user " + userName, e);
         }
         return user;
+    }
+
+    /** Lets the database compare the names, because some find a name in another case. */
+    private boolean isUser(String name, String id, Integer userId) {
+        return name.equals(id)
+                || userId != null && userId.equals(this.userIdentityStore.getPortalUserId(name));
     }
 }

@@ -243,10 +243,43 @@ public class RemovalOfAUserTest {
         assertEquals(List.of("library-staff"), events.get(0).getGroupIds());
     }
 
+    /** MariaDB, MySQL and SQL Server find a name in another case. This column does too. */
+    @Test
+    public void findsTheStoredNameForANameInAnotherCase() {
+        ignoreTheCaseOfNames();
+        final List<String> removed = new ArrayList<>();
+        identityStore.setEventPublisher(
+                event -> removed.add(((UserRemovedEvent) event).getUserName()));
+        jdbc.update(
+                "INSERT INTO UP_PERMISSION VALUES (2, ?, 'UP_USERS', 'EDIT_USER', 'x')", STUDENT);
+
+        identityStore.removePortalUID("STUDENT");
+
+        assertEquals(List.of(STUDENT), removed);
+        assertEquals(List.of(), jdbc.queryForList("SELECT * FROM UP_PERMISSION"));
+        assertEquals(
+                List.of(STAFF), jdbc.queryForList("SELECT USER_NAME FROM UP_USER", String.class));
+    }
+
+    @Test
+    public void refusesAGuestInAnotherCase() {
+        ignoreTheCaseOfNames();
+        jdbc.update("INSERT INTO UP_USER VALUES (1, 'guest')");
+
+        for (final String name : List.of("guest", "GUEST")) {
+            assertThrows(IllegalArgumentException.class, () -> identityStore.removePortalUID(name));
+        }
+    }
+
+    private void ignoreTheCaseOfNames() {
+        jdbc.execute("ALTER TABLE UP_USER ALTER COLUMN USER_NAME VARCHAR_IGNORECASE(100)");
+    }
+
     /** An account that was made for a person who hasn't signed in yet. */
     @Test
     public void removesALocalAccountWithoutAPortalUser() {
         final ILocalAccountPerson account = mock(ILocalAccountPerson.class);
+        when(account.getName()).thenReturn("new");
         when(accounts.getPerson("new")).thenReturn(account);
 
         identityStore.removePortalUID("new");
