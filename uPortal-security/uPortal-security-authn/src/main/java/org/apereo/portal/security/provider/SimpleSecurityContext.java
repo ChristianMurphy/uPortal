@@ -123,10 +123,17 @@ public class SimpleSecurityContext extends ChainingSecurityContext implements IS
     private void upgrade(ILocalAccountDao accountStore, ILocalAccountPerson account, String hash) {
         try {
             if (accountStore.upgradePasswordHash(account, hash)) {
-                log.info("Stored a stronger hash of the password of " + this.myPrincipal.UID);
+                log.info(
+                        "Replaced the stored password hash of "
+                                + this.myPrincipal.UID
+                                + " with a PBKDF2 hash");
             }
         } catch (RuntimeException e) {
-            log.warn("No stronger hash of the password of " + this.myPrincipal.UID + " stored", e);
+            log.warn(
+                    "The stored password hash of "
+                            + this.myPrincipal.UID
+                            + " could not be replaced",
+                    e);
         }
     }
 }
