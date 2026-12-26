@@ -95,8 +95,10 @@ Built from this, copy and verify together:
 
 * **Foreign keys.** `session_replication_role = replica` for the transaction of each chunk. Triggers don't
   fire then, and those check the keys. After the copy one query per key looks for rows without a
-  parent, which took 3 s for all 92.
-* **COPY**, a chunk at a time. Tables with large objects stay with INSERT.
+  parent, which took 3 s for all 92. The setting also turns off triggers and rules of a site, and the
+  check of a deferrable unique key. A table with one of these keeps the checks for each row on.
+* **COPY**, a chunk at a time. It ignores rules and doesn't convert between types. So INSERT still
+  loads tables with large objects, with a rule or with a column of another type than the value.
 * **Doubles** are verified by their bytes instead of 15 digits of text, except with Oracle.
 
 Not built:

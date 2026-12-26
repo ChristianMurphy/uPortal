@@ -119,7 +119,8 @@ both databases and the tool, so yours will differ. "Everything else" is 16.9 mil
    ```
 
    The tool uses it only while it inserts rows, and says at the start of the copy which way it goes.
-   With triggers of your own on the portal's tables it checks each row, or they wouldn't run.
+   It still checks each row if the portal's tables have triggers, rules or deferrable unique keys of
+   your own, because those would be left out too.
 3. On a PostgreSQL source with many raw events, let the tool sign in as the owner of the 5.17
    database. A read-only account needs a `GRANT` on each large object, one per raw event, which
    takes about 45 seconds for a million.
