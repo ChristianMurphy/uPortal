@@ -467,9 +467,9 @@ class PortletListView {
 
         portletElement.innerHTML = `
             <div class="ri-wrapper portlet-wrapper">
-                <a class="ri-utility portlet-thumb-gripper" href="#" title="${this.browser.gallery.messages.dragToAdd}"><span></span></a>
+                <a class="ri-utility portlet-thumb-gripper" href="#"><span></span></a>
                 <a href="#" class="ri-link portlet-thumb-link">
-                    <span>${this.browser.options.buttonText}</span>
+                    <span></span>
                 </a>
                 <div class="ri-content portlet-thumb-content ui-helper-clearfix">
                     <div class="ri-titlebar portlet-thumb-titlebar">${portlet.title}</div>
@@ -479,8 +479,12 @@ class PortletListView {
             </div>
         `;
 
+        portletElement.querySelector('.portlet-thumb-gripper').title =
+            this.browser.gallery.messages.dragToAdd;
         const linkElement = portletElement.querySelector('.portlet-thumb-link');
         if (linkElement) {
+            linkElement.querySelector('span').textContent =
+                this.browser.options.buttonText;
             linkElement.addEventListener('click', (event_) => {
                 event_.preventDefault();
                 this.browser.onPortletSelect(portlet);
