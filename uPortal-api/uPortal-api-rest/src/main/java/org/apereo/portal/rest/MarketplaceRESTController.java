@@ -79,7 +79,7 @@ public class MarketplaceRESTController {
         return JsonAnswer.of("portlets", marketplaceEntries);
     }
 
-    @RequestMapping(value = "/marketplace/entry/{fname}.json")
+    @RequestMapping(value = "/marketplace/entry/{fname}.json", method = RequestMethod.GET)
     public ResponseEntity<Map<String, ?>> marketplaceEntryFeed(
             HttpServletRequest request, HttpServletResponse response, @PathVariable String fname) {
         final IPerson user = personManager.getPerson(request);

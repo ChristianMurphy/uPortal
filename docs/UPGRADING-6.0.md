@@ -3822,6 +3822,7 @@ stack trace for each. A client that took 500 as a sign for "not found" or "not a
 | `addFavorite` and `addTab` in `/api/layout` for a guest | 401 |
 | `DELETE /api/entity/{type}/{id}` for a user, portlet, portlet type or stylesheet that doesn't exist | 404, where 5.x answered 204. See [The REST API deletes users](#the-rest-api-deletes-users) |
 | `DELETE /api/entity/permission-owner/{name}` | 400. The portal can't delete a permission owner |
+| `POST` and the other writing methods to `/api/ajax-success`, `/api/marketplace/entry/{fname}.json`, `/api/assignments/...`, `/api/v5-5/permissions/assignments/users/{username}` and `/s/{service}` | 405. 5.x answered them like `GET`. `OPTIONS` answers 200 with `Allow`. A request with a session and without a CSRF token gets 403 first |
 | `/s/{service}` for a portlet that doesn't exist or that the user may not see | 404 |
 | Any address that Spring Security's firewall refuses, such as one with `%3B` | 400 |
 | An address with an encoded letter in its first part, such as `/%61pi/groups` | 400 |

@@ -447,6 +447,23 @@ public class SecurityFilterChainTest {
         assertEquals(403, post(session, tokenOnAPageOf(signIn(new MockHttpSession(), ADMIN))));
     }
 
+    /** These controllers answer 405, but the chain comes first. */
+    @Test
+    public void aPostToAnAddressThatOnlyReadsNeedsTheTokenToo() throws Exception {
+        final HttpSession session = signIn(new MockHttpSession(), STUDENT);
+        final String token = tokenOnAPageOf(session);
+        for (final String path :
+                List.of(
+                        "/api/ajax-success",
+                        "/api/marketplace/entry/news.json",
+                        "/api/assignments/person/jdoe.json",
+                        "/api/v5-5/permissions/assignments/users/jdoe",
+                        "/s/person/jdoe")) {
+            assertEquals(path, 403, post(path, session, null));
+            assertEquals(path, 200, post(path, session, token));
+        }
+    }
+
     /** Hides the token from an attack on the size of compressed pages (BREACH). */
     @Test
     public void theTokenHasAnotherTextOnEachPageAndEachTextIsAccepted() throws Exception {
@@ -480,7 +497,11 @@ public class SecurityFilterChainTest {
     }
 
     private int post(HttpSession session, String token) throws Exception {
-        final MockHttpServletRequest request = get("/api/favorites", session);
+        return post("/api/favorites", session, token);
+    }
+
+    private int post(String path, HttpSession session, String token) throws Exception {
+        final MockHttpServletRequest request = get(path, session);
         request.setMethod("POST");
         if (token != null) {
             request.addHeader("X-CSRF-TOKEN", token);

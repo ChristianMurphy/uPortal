@@ -39,6 +39,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.UrlPathHelper;
 
@@ -76,7 +77,9 @@ public class PortletRedirectionController {
         this.services = services;
     }
 
-    @RequestMapping(value = {"{serviceKey}/*/**", "{serviceKey}", "{serviceKey}/"})
+    @RequestMapping(
+            value = {"{serviceKey}/*/**", "{serviceKey}", "{serviceKey}/"},
+            method = RequestMethod.GET)
     public void redirectExtra(
             HttpServletRequest request,
             HttpServletResponse response,
