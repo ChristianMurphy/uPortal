@@ -22,7 +22,11 @@ import org.springframework.beans.factory.xml.XmlBeanDefinitionReader;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
 
-/** The import and export tools use the portal's own contexts, without its scheduled tasks. */
+/**
+ * The import and export tools use the portal's own contexts, without its scheduled tasks. This
+ * looks at the bean definitions. The context isn't refreshed, because that needs the portal's
+ * database.
+ */
 public class ScheduledTasksOfToolsTest {
 
     @Test
