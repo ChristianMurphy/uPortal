@@ -324,15 +324,17 @@ public class JpaPortletDefinitionDao extends BasePortalJpaDao
         // first, then several definitions at a time, and gives null for one that is gone.
         final List<Long> ids =
                 this.createCachedQuery(this.findAllPortletDefinitionIds).getResultList();
+        final Session session = this.getEntityManager().unwrap(Session.class);
         final List<IPortletDefinition> portletDefinitions =
                 new ArrayList<>(
-                        this.getEntityManager()
-                                .unwrap(Session.class)
-                                .byMultipleIds(PortletDefinitionImpl.class)
-                                .enableSessionCheck(true)
-                                .with(CacheMode.NORMAL)
-                                .withBatchSize(DEFINITIONS_PER_STATEMENT)
-                                .multiLoad(ids));
+                        loadAndRelease(
+                                session,
+                                () ->
+                                        session.byMultipleIds(PortletDefinitionImpl.class)
+                                                .enableSessionCheck(true)
+                                                .with(CacheMode.NORMAL)
+                                                .withBatchSize(DEFINITIONS_PER_STATEMENT)
+                                                .multiLoad(ids)));
         portletDefinitions.removeIf(Objects::isNull);
         return portletDefinitions;
     }

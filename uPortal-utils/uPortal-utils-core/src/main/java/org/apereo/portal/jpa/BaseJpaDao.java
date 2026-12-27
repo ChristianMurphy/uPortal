@@ -24,9 +24,11 @@ import jakarta.persistence.criteria.ParameterExpression;
 import jakarta.persistence.criteria.Root;
 import jakarta.persistence.metamodel.Attribute;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.hibernate.LockOptions;
 import org.hibernate.NaturalIdLoadAccess;
 import org.hibernate.Session;
+import org.hibernate.engine.spi.SharedSessionContractImplementor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -136,8 +138,25 @@ public abstract class BaseJpaDao implements InitializingBean, ApplicationContext
                     "The DAO Method that calls createNaturalIdQuery must be annotated with @OpenEntityManager or @Transactional",
                     e);
         }
-        final NaturalIdLoadAccess naturalIdLoadAccess = session.byNaturalId(entityType);
-        return new NaturalIdQuery<>(entityType, naturalIdLoadAccess);
+        return new NaturalIdQuery<>(entityType, session);
+    }
+
+    /**
+     * Runs a load and then lets the session give its connection back, unless a transaction is open.
+     * Hibernate does that by itself after {@link Session#find} by id and after a query, but not
+     * after a load by natural id or of several ids. The session of a request would keep the
+     * connection while the portlets render, and JDBC code would need another one.
+     */
+    protected static <R> R loadAndRelease(Session session, Supplier<R> load) {
+        boolean loaded = false;
+        try {
+            final R result = load.get();
+            loaded = true;
+            return result;
+        } finally {
+            // Not a cast: this can be the proxy of a shared EntityManager
+            session.unwrap(SharedSessionContractImplementor.class).afterOperation(loaded);
+        }
     }
 
     /**
@@ -171,11 +190,13 @@ public abstract class BaseJpaDao implements InitializingBean, ApplicationContext
      */
     public static final class NaturalIdQuery<T> {
         private final Class<T> type;
-        private final NaturalIdLoadAccess naturalIdLoadAccess;
+        private final Session session;
+        private final NaturalIdLoadAccess<T> naturalIdLoadAccess;
 
-        public NaturalIdQuery(Class<T> type, NaturalIdLoadAccess naturalIdLoadAccess) {
+        public NaturalIdQuery(Class<T> type, Session session) {
             this.type = type;
-            this.naturalIdLoadAccess = naturalIdLoadAccess;
+            this.session = session;
+            this.naturalIdLoadAccess = session.byNaturalId(type);
         }
 
         /**
@@ -200,14 +221,14 @@ public abstract class BaseJpaDao implements InitializingBean, ApplicationContext
          * @see NaturalIdLoadAccess#getReference()
          */
         public T getReference() {
-            return type.cast(naturalIdLoadAccess.getReference());
+            return type.cast(loadAndRelease(session, naturalIdLoadAccess::getReference));
         }
 
         /**
          * @see NaturalIdLoadAccess#load()
          */
         public T load() {
-            return type.cast(naturalIdLoadAccess.load());
+            return type.cast(loadAndRelease(session, naturalIdLoadAccess::load));
         }
     }
 }
