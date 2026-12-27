@@ -13,17 +13,28 @@ asked to measure.
 | First sign-in | `getUserProfileByFname` kept one while it read the system user's profile, read the person's profiles, took an id and inserted the copy | One after the other |
 | Layout load | The nodes were built, with a look at each portlet definition, while the rows' connection was open | The nodes are built after it |
 
-Spring refuses a transaction with an isolation level of its own while Hibernate may release the connection,
-because it restores the level at the end. The layout store, the locale store, the counter and the
-cluster locks ask for READ COMMITTED. `ReleasingHibernateJpaDialect` sets the level at the start, and
-`IsolationRestoringDataSource` restores it when Hibernate closes the connection.
+Hibernate gives the connection back by itself after a find by id, a query and a lazy load. It does not
+after a load by natural id or of several ids, so those go through `BaseJpaDao.loadAndRelease`. A new DAO
+that calls Hibernate's `Session` for such a load has to use it too.
+
+Spring's dialect prepares and restores the connection of a transaction only if the connection is held. Without that it
+refuses an isolation level, and doesn't mark the connection of a read-only transaction. The layout store, the
+locale store, the counter and the cluster locks run in READ COMMITTED. `ReleasingHibernateJpaDialect`
+prepares the connection at the start. `IsolationRestoringDataSource` restores it when Hibernate closes it, and
+rolls back a transaction that a failed commit left open.
+
+A transaction of its own within another one (`REQUIRES_NEW`) still needs a second connection. The counter that
+hands out ids does that when it takes its next block inside a caller's transaction, and so does the next
+structure id of a layout. The groups look up an entity type while they read a person's groups, once after a start
+or after all caches are emptied. Both are as before.
 
 ### Before Hibernate 7.4
 
 Both classes compile against Hibernate 7.4.18 with Spring 7.1.1. Hibernate 7.4 releases the connection at the same
 point, within the commit or rollback, so the level still has to be restored when the connection is closed.
-`ConnectionHandlingTest` checks the levels, the release and that JDBC code joins the transaction. It ran on Hibernate 6.6
-only.
+By the bytecode, its `findMultiple` gives the connection back and its `find` with `KeyType.NATURAL` doesn't.
+`SharedSessionContractImplementor.afterOperation` is still there, so `loadAndRelease` stays around the second at least.
+`ConnectionHandlingTest` checks all of this, and ran on Hibernate 6.6 only.
 
 ## Measured
 
@@ -58,6 +69,12 @@ connection only if the last test is a few seconds old.
 | Only the change to Hibernate | 33 | 86 |
 | All changes | 60 | 0 |
 
+With empty caches, on HSQLDB with Spring 7.1: a guest and three people each opened ten pages right after a start, and
+again after all caches were emptied. A thread that still had a connection took another one in 2 of about 1,370 cases
+each time, for the entity type above. That was the same before the loads by natural id gave theirs back. A load by
+natural id kept the connection only if it found nothing, or for an entity without collections. No page here
+needed JDBC right after one.
+
 ## What else the review asked
 
 * **`NEXT_STRUCT_ID`.** The first load of a new layout read the number, and then set it. A node that the
@@ -69,7 +86,7 @@ connection only if the last test is a few seconds old.
   their own. The request's thread would have gone on with the entity from before the save, and
   storing one without preferences deletes the saved ones.
 * **A portlet that is deleted between two lookups** no longer ends in a NullPointerException. The page has no
-  window for it, as for any other deleted portlet.
+  window for it, as for any other deleted portlet. That includes an event that looks for the windows of the portlet.
 
 ## Fonts from Google
 
