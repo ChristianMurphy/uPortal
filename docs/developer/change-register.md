@@ -9,6 +9,11 @@ give the reasons of the large decisions, and the [pages on how parts of uPortal 
 describe them in detail. Paths without a repository name are in uPortal, except where the text says
 uPortal-start. Numbers that are missing were never used.
 
+A fork keeps notes from the 6.0 work, for
+[uPortal](https://github.com/ChristianMurphy/uPortal/tree/archive/uportal-6-work-notes) and
+[uPortal-start](https://github.com/ChristianMurphy/uPortal-start/tree/archive/uportal-6-work-notes).
+Nobody updates them.
+
 ## Decisions
 
 | Number | Area | What it is |
