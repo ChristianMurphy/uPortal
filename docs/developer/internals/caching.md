@@ -124,7 +124,10 @@ of a deleted row makes every load of the owner fail.
 change. In `CachedCollectionRaceTest`, every collection with `NONSTRICT_READ_WRITE` kept removed
 elements, and none did with `READ_WRITE`.
 
-It has a cost and some limits:
+Its locks don't make a page measurably slower. The median times of a guest page and of a sign-in, also with
+8 sign-ins at once, were the same with both strategies on HSQLDB.
+
+It has some limits:
 
 * A change that is rolled back leaves its lock. The row is read from the database until the lock
   times out after 60 seconds.
