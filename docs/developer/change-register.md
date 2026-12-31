@@ -937,7 +937,9 @@ Nobody updates them.
 | MOD-I920 | Caching | `hibernate.cache.use_minimal_puts` is off. With Hibernate 7 it kept cached data without a version, such as the rows of the statistics, out of the cache after its first change. |
 | MOD-I921 | Portlet administration | Administrators can open the list of portlets for a new portlet together. The page sorts copies of the container's lists, which all requests share. |
 | MOD-I922 | Sessions | A page load that comes back with the old session id before the cookie of the sign-in has arrived gets a page that loads itself again after a second, up to two times. Before, it got 409. This could happen in a second tab during a sign-out. |
-| MOD-I980 | Build | The tests of all modules run on the JUnit Platform, the JUnit 4 tests with its Vintage engine. CI fails when a module executes fewer tests than `config/test-counts.txt` says. |
+| MOD-I980 | Build | The tests of all modules run on the JUnit Platform. CI fails when a module executes fewer tests than `config/test-counts.txt` says. |
+| MOD-I981 | Build | The tests are JUnit Jupiter 6. JUnit 4 is left in `uPortal-pluto` and `uPortal-spring-portlet` only, and a JUnit 4 import in another module doesn't compile. |
+| MOD-I982 | Import and export | `PortletDefinitionImporterExporterTest`, which checks the lifecycle dates and permissions of an imported portlet definition with mocks, is ignored. Gradle never found it before the move to the JUnit Platform. `RootContextImportExportTest` imports, updates and exports a definition with a database. |
 
 ## Questions and their answers
 
