@@ -308,7 +308,8 @@ class ModernConfigLightbox {
      * Only module scripts are run. They have the same access to the page as any other script.
      * Classic scripts stay off, as before; forms that need them don't work in this window.
      */
-    runModules(container) {
+    async runModules(container) {
+        const {opening} = this;
         for (const script of container.querySelectorAll(
             'script[type="module"]'
         )) {
@@ -322,10 +323,20 @@ class ModernConfigLightbox {
             }
             // The attribute is empty once the script is in the page
             copy.nonce = script.nonce;
-            // Those that aren't async run in their order, as in a page
             copy.async = script.hasAttribute('async');
             copy.textContent = script.textContent;
+            // Firefox doesn't keep the order of scripts that are created in the page, so the next
+            // one waits for a file
+            const loaded =
+                script.hasAttribute('src') &&
+                !copy.async &&
+                new Promise((resolve) => {
+                    copy.addEventListener('load', resolve);
+                    copy.addEventListener('error', resolve);
+                });
             script.replaceWith(copy);
+            await loaded;
+            if (this.opening !== opening) return;
         }
     }
 

@@ -52,9 +52,16 @@ test('creates the module scripts of a form again, and only those', async () => {
         expect(document.querySelector('#classic')).not.toBeNull()
     );
 
-    const scripts = created.mock.results
-        .map(({value}) => value)
-        .filter((element) => element.localName === 'script');
+    const made = () =>
+        created.mock.results
+            .map(({value}) => value)
+            .filter((element) => element.localName === 'script');
+    // The second waits for the file of the first
+    await settled();
+    expect(made()).toHaveLength(1);
+    made()[0].dispatchEvent(new Event('load'));
+    await settled();
+    const scripts = made();
     created.mockRestore();
     expect(scripts.map((script) => script.isConnected)).toEqual([true, true]);
     expect(scripts.map((script) => script.type)).toEqual(['module', 'module']);
@@ -65,6 +72,30 @@ test('creates the module scripts of a form again, and only those', async () => {
     expect(content().querySelectorAll('script')).toHaveLength(3);
     // The stray quotation mark is no reason to leave the page
     expect(follow).not.toHaveBeenCalled();
+});
+
+test.each([
+    ['goes on after a file that does not load', false, 2],
+    ['runs nothing more once the window is closed', true, 1],
+])('%s', async (_name, closed, count) => {
+    link('a').click();
+    answers[0].resolve(
+        page(`<script type="module" src="/m.js"></script>
+            <script type="module" data-second></script>`)
+    );
+    await vi.waitFor(() =>
+        expect(content().querySelector('script')).not.toBeNull()
+    );
+    const second = content().querySelector('[data-second]');
+    if (closed) {
+        document
+            .querySelector('#config-lightbox')
+            .dispatchEvent(new Event('hidden.bs.modal'));
+    }
+    content().querySelector('script').dispatchEvent(new Event('error'));
+    await settled();
+    // A script that ran was replaced by the one that was created
+    expect(second.isConnected).toBe(count === 1);
 });
 
 test('shows the form that was opened last, whichever answer comes first', async () => {
