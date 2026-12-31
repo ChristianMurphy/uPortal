@@ -939,6 +939,8 @@ Nobody updates them.
 | MOD-I922 | Sessions | A page load that comes back with the old session id before the cookie of the sign-in has arrived gets a page that loads itself again after a second, up to two times. Before, it got 409. This could happen in a second tab during a sign-out. |
 | MOD-I923 | Portlets | CI checks the copies of Pluto and Spring Portlet MVC against the official source jars. Each module records its differences in `expected-import.diff`, and a change to a copy has to change that file. The idea is from issue #3075. |
 | MOD-I1010 | Web components | The web components are built and tested with Vite+ 1.12.0, Vitest 5.1.2 and Playwright 1.66.1. The unit tests of the theme use the same Vitest. |
+| MOD-I1011 | Web components | `<up-html-editor>` edits the HTML of a form's text box, with a formatted view and an HTML view. It is built on Tiptap and CodeMirror. It writes a fixed list of elements and shows what stored content has besides. |
+| MOD-I1012 | Web components | The HTML editor has no upload and no file browser. An image is added by its address. |
 
 ## Questions and their answers
 
