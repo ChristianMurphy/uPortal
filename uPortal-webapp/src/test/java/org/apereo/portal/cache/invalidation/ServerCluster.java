@@ -65,8 +65,8 @@ final class ServerCluster implements AutoCloseable {
     private final Map<String, Long> committed = new ConcurrentHashMap<>();
 
     /**
-     * What a server that crashed may have changed without sending the removal: the key it changed
-     * last, and each version that it didn't live to print.
+     * What a server that crashed may have changed without sending the removal: the two keys that it
+     * changed last, one of each kind, and each version that it didn't live to print.
      */
     private final Set<Integer> unsent = new HashSet<>();
 
@@ -260,6 +260,7 @@ final class ServerCluster implements AutoCloseable {
         /** Whether the test ended it before the others. */
         private boolean ended;
 
+        private volatile int previousChanged = -1;
         private volatile int lastChanged = -1;
         private volatile boolean ready;
         private volatile long starting;
@@ -292,6 +293,7 @@ final class ServerCluster implements AutoCloseable {
                             ready = true;
                             break;
                         case "W":
+                            previousChanged = lastChanged;
                             lastChanged = Integer.parseInt(words[1]);
                             committed.put(words[1] + " " + words[2], Long.parseLong(words[3]));
                             break;
@@ -366,6 +368,7 @@ final class ServerCluster implements AutoCloseable {
             ended = true;
             process.destroyForcibly().waitFor(10, TimeUnit.SECONDS);
             output.join(10_000);
+            unsent.add(previousChanged);
             unsent.add(lastChanged);
             try (Statement statement = connection.createStatement();
                     ResultSet row = statement.executeQuery("SELECT ID, VERSION FROM TRUTH")) {
