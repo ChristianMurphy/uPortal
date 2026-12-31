@@ -947,6 +947,7 @@ Nobody updates them.
 | MOD-I1012 | Web components | The HTML editor has no upload and no file browser. An image is added by its address. |
 | MOD-I1030 | Search | The portlet search uses Lucene 10.6. The indexer deletes an index of Lucene 8, which Lucene 10 can't open, and writes it again from the database. |
 | MOD-I1031 | Search | Lucene 10 counts each word of a search once for each field. uPortal raises the limit, so a search can have about 1,000 words as before. |
+| MOD-I1032 | Import and export | `dataImport` with an archive also takes a `.tar` or `.tar.gz` of GNU tar, the `tar` of Linux. |
 
 ## Questions and their answers
 
