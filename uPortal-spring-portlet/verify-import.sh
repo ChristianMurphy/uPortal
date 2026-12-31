@@ -147,4 +147,5 @@ done < <(cd "$work/uPortal/test" && find . -type f | sed 's|^\./||' | sort)
     (cd "$work" && diff -r upstream uPortal > raw) || [ $? -eq 1 ]
     sed 's/^diff -r upstream/diff upstream/' "$work/raw"
 } > "$work/differences"
+require_notices
 finish
