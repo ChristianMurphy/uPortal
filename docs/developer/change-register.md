@@ -942,6 +942,7 @@ Nobody updates them.
 | MOD-I925 | Portlets | uPortal's copy of Spring Portlet MVC started and stopped portlet contexts in another way than Spring. A `DispatcherPortlet` without `contextConfigLocation` started with an empty context instead of reading `/WEB-INF/<name>-portlet.xml`, and beans in the `application` scope weren't destroyed when the portal stopped. uPortal's own portlets weren't affected. |
 | MOD-I926 | Portlets | The unit tests that Pluto and Spring have for the classes uPortal copied run in uPortal's build, and CI compares them with their origin as it does the classes. |
 | MOD-I927 | Portlets | The tag `<portlet:resourceURL>` takes the attribute `cacheability` of JSR-286. In Apache Pluto, and in uPortal 5, a JSP with it didn't compile. |
+| MOD-I928 | Portlets | The build tests Pluto's tags in JSPs and its request dispatcher on a real Tomcat 11. The same tests give the same results on Apache's jars with Tomcat 9, apart from MOD-I927. |
 
 ## Questions and their answers
 
