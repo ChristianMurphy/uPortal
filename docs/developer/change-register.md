@@ -940,6 +940,7 @@ Nobody updates them.
 | MOD-I923 | Portlets | CI checks the copies of Pluto and Spring Portlet MVC against the official source jars. Each module records its differences in `expected-import.diff`, and a change to a copy has to change that file. The idea is from issue #3075. |
 | MOD-I924 | Build | After a change of the version in `gradle.properties`, the portal could still report the old one, because Gradle kept the filtered property files. The version is now an input of that task. |
 | MOD-I925 | Portlets | uPortal's copy of Spring Portlet MVC started and stopped portlet contexts in another way than Spring. A `DispatcherPortlet` without `contextConfigLocation` started with an empty context instead of reading `/WEB-INF/<name>-portlet.xml`, and beans in the `application` scope weren't destroyed when the portal stopped. uPortal's own portlets weren't affected. |
+| MOD-I926 | Portlets | The unit tests that Pluto and Spring have for the classes uPortal copied run in uPortal's build, and CI compares them with their origin as it does the classes. |
 
 ## Questions and their answers
 
