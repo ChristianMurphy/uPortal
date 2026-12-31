@@ -5,7 +5,7 @@ uPortal-api/uPortal-api-rest 413
 uPortal-content/uPortal-content-portlet 12
 uPortal-content/uPortal-content-publishing 2
 uPortal-core 91
-uPortal-db-migrate 238
+uPortal-db-migrate 239
 uPortal-events 40
 uPortal-groups/uPortal-groups-core 34
 uPortal-groups/uPortal-groups-filesystem 17
@@ -45,6 +45,6 @@ uPortal-tenants 14
 uPortal-tools 10
 uPortal-url 36
 uPortal-utils/uPortal-utils-cache 99
-uPortal-utils/uPortal-utils-core 100
+uPortal-utils/uPortal-utils-core 101
 uPortal-web 131
 uPortal-webapp 1263
