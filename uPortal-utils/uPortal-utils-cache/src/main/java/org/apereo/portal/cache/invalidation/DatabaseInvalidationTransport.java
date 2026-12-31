@@ -14,6 +14,7 @@
  */
 package org.apereo.portal.cache.invalidation;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.io.ByteArrayOutputStream;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -97,10 +98,12 @@ public final class DatabaseInvalidationTransport implements InvalidationTranspor
     /** Whether a send is under way or the last one failed. */
     private volatile boolean unsent;
 
+    /** Whether the database makes a read wait for a transaction that has the row locked. */
+    private volatile boolean readsWaitForLocks;
+
     // Only start() and the poller's thread use them. A server stays here after its row is gone: the
     // row comes back when its deletion is rolled back, and this server then goes on where it was.
     private final Map<String, Seen> servers = new HashMap<>();
-    private boolean readsWaitForLocks;
     private boolean ownRowSeen = true;
 
     /** Whether this server has reported that it couldn't read for long. */
@@ -504,6 +507,9 @@ public final class DatabaseInvalidationTransport implements InvalidationTranspor
         }
     }
 
+    @SuppressFBWarnings(
+            value = "SQL_INJECTION_JDBC",
+            justification = "Every statement is a constant of this class; values are bound")
     private PreparedStatement prepare(Connection connection, String sql) throws SQLException {
         final PreparedStatement statement = connection.prepareStatement(sql);
         try {
