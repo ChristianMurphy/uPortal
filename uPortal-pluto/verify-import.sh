@@ -63,4 +63,5 @@ done
 # line above each file.
 (cd "$work" && diff -r -x MANIFEST.MF -x DEPENDENCIES -x NOTICE.vm upstream uPortal > raw) || [ $? -eq 1 ]
 sed 's/^diff -r .* upstream/diff upstream/' "$work/raw" > "$work/differences"
+require_notices
 finish

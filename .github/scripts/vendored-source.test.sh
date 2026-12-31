@@ -108,6 +108,29 @@ export EXPECTED=0000
 row "another commit" 3 "and not the recorded 0000. Nothing was compared."
 unset EXPECTED
 
+# Notices, with the directories that the real scripts have
+rm -rf "$upstream" "$WORK/module/src"
+cat > "$WORK/module/verify-import.sh" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+. "$LIBRARY"
+parse_arguments "\$@"
+mkdir "\$work/upstream" "\$work/uPortal"
+echo one > "\$work/upstream/A.java"
+echo "\$TEXT" > "\$work/uPortal/A.java"
+(cd "\$work" && diff -r upstream uPortal || true) | sed 's/^diff -r /diff /' > "\$work/differences"
+require_notices
+finish
+EOF
+export TEXT="two"
+row "a changed file without the notice" 1 "1 changed files don't say"
+row "no record without the notice" 1 "1 changed files don't say" --update
+export TEXT="two // Changed by uPortal (see module/README.md)"
+row "a changed file with the notice" 0 "Changed by uPortal" --print
+export TEXT=one
+row "an unchanged file needs no notice" 0 "are the recorded ones"
+unset TEXT
+
 cases=$((cases + 1))
 if [ -f "$record" ] && [ ! -s "$record" ]; then
     echo "ok   the record is empty after all rows"
