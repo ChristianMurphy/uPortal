@@ -2,7 +2,7 @@ name: Vendored sources
 on:
   push:
     branches:
-      - tmp/vendored-sources-import
+      - tmp/vendored-sources-tests
 permissions:
   contents: read
 concurrency:
