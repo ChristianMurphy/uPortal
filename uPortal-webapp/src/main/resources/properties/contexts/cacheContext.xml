@@ -40,6 +40,9 @@
           depends-on="systemPropertySetter, authDao"
           p:regions="classpath:/properties/cache-regions.properties"
           p:clusterEnabled="${org.apereo.portal.cache.cluster.enabled:true}"
+          p:transport="${org.apereo.portal.cache.cluster.transport:jgroups}"
+          p:dataSource-ref="PortalDb"
+          p:pollMillis="${org.apereo.portal.cache.cluster.database.pollInterval:500}"
           p:clearOnMerge="${org.apereo.portal.cache.clearCachesOnMerge:true}"
           p:formerEhcacheFile="${org.apereo.portal.ehcache.filename:}">
         <property name="siteRegions">
