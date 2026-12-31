@@ -83,20 +83,6 @@ To find other users of these methods, start the JVM with `--sun-misc-unsafe-memo
 which reports each use, or with `=deny`. With `deny`, the portal starts on JDK 25 and users can sign
 in.
 
-### person-directory stays on 1.8.16
-
-It works on Spring 7. The last release on Maven Central was 3.0.1, of November 2022, and it costs
-more than it gives:
-
-* It changes `IPersonAttributeDao`, which touches about 25 to 30 files of uPortal.
-* It has no `LdapPersonAttributeDao`, so every site with an LDAP source would rewrite its bean. The
-  replacement escapes `*`, so a directory search for `S*` finds nobody.
-
-uPortal has [copies of five of its
-classes](../../UPGRADING-6.0.md#the-request-attribute-classes-moved-into-uportal) in
-`org.apereo.portal.persondir.support`. `CopiedPersonDirectoryClassesTest` compares them with the
-originals. When uPortal leaves 1.8.x, delete the comparisons and keep the expected values.
-
 ## Libraries that were replaced
 
 * **resource-server.** Its classes are now part of uPortal ([upgrade
@@ -111,4 +97,7 @@ originals. When uPortal leaves 1.8.x, delete the comparisons and keep the expect
   both now. It brought several old libraries, and `checkWarRemovedLibraries` has the list. jaxen stays,
   because dom4j needs it for XPath. Version 2.1.0 finds the same nodes as 1.1.1 for the XPath
   expressions of uPortal. It only returns the attributes of an element in another order.
+* **person-directory.** [ADR 0019](../adr/0019-read-user-attributes-with-uportals-own-interface.md) says why.
+  `uPortal-persondir` has thin classes with its names, for the XML files of sites. The build excludes the library, so
+  that no other one brings it back and the names exist once.
 * **jasypt.** See [Passwords and encryption](passwords-and-encryption.md).
