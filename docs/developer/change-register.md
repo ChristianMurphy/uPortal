@@ -938,6 +938,7 @@ Nobody updates them.
 | MOD-I921 | Portlet administration | Administrators can open the list of portlets for a new portlet together. The page sorts copies of the container's lists, which all requests share. |
 | MOD-I922 | Sessions | A page load that comes back with the old session id before the cookie of the sign-in has arrived gets a page that loads itself again after a second, up to two times. Before, it got 409. This could happen in a second tab during a sign-out. |
 | MOD-I1032 | Import and export | `dataImport` with an archive also takes a `.tar` or `.tar.gz` of GNU tar, the `tar` of Linux. |
+| MOD-I1033 | Import and export | Tika 4.3 tells what kind of archive a file is. The import doesn't take `.tar.xz`, because the web application has no library that unpacks it. |
 
 ## Questions and their answers
 
