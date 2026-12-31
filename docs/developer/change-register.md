@@ -941,6 +941,7 @@ Nobody updates them.
 | MOD-I980 | Build | The tests of all modules run on the JUnit Platform. CI fails when a module executes fewer tests than `config/test-counts.txt` says. |
 | MOD-I981 | Build | The tests are JUnit Jupiter 6. JUnit 4 is left in `uPortal-pluto` and `uPortal-spring-portlet` only, and a JUnit 4 import in another module doesn't compile. |
 | MOD-I982 | Import and export | `PortletDefinitionImporterExporterTest`, which checks the lifecycle dates and permissions of an imported portlet definition with mocks, is ignored. Gradle never found it before the move to the JUnit Platform. `RootContextImportExportTest` imports, updates and exports a definition with a database. |
+| MOD-I1032 | Import and export | `dataImport` with an archive also takes a `.tar` or `.tar.gz` of GNU tar, the `tar` of Linux. |
 
 ## Questions and their answers
 
