@@ -83,20 +83,6 @@ To find other users of these methods, start the JVM with `--sun-misc-unsafe-memo
 which reports each use, or with `=deny`. With `deny`, the portal starts on JDK 25 and users can sign
 in.
 
-### person-directory stays on 1.8.16
-
-It works on Spring 7. The last release on Maven Central was 3.0.1, of November 2022, and it costs
-more than it gives:
-
-* It changes `IPersonAttributeDao`, which touches about 25 to 30 files of uPortal.
-* It has no `LdapPersonAttributeDao`, so every site with an LDAP source would rewrite its bean. The
-  replacement escapes `*`, so a directory search for `S*` finds nobody.
-
-uPortal has [copies of five of its
-classes](../../UPGRADING-6.0.md#the-request-attribute-classes-moved-into-uportal) in
-`org.apereo.portal.persondir.support`. `CopiedPersonDirectoryClassesTest` compares them with the
-originals. When uPortal leaves 1.8.x, delete the comparisons and keep the expected values.
-
 ### Cernunnos stays on 1.4.0
 
 The import and export scripts (`.crn`) run on it. It has no Jakarta release and doesn't need one.
@@ -115,4 +101,7 @@ of `runtime.web` may appear.
   and [`.gz` files](theme-and-skins.md#why-there-are-gz-files) took the place of its page cache. The
   build still uses `resource-server-core` to aggregate the skin files, and that is why it needs JAXB
   2.
+* **person-directory.** [ADR 0019](../adr/0019-read-user-attributes-with-uportals-own-interface.md) says why.
+  `uPortal-persondir` has thin classes with its names, for the XML files of sites. The build excludes the library, so
+  that no other one brings it back and the names exist once.
 * **jasypt.** See [Passwords and encryption](passwords-and-encryption.md).
