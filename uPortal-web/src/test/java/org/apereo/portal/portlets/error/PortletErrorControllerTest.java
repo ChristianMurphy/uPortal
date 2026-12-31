@@ -28,6 +28,7 @@ import static org.mockito.Mockito.when;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.sql.SQLException;
 import javax.portlet.ActionRequest;
 import javax.portlet.ActionResponse;
 import javax.portlet.RenderRequest;
@@ -147,6 +148,26 @@ public class PortletErrorControllerTest {
         final String stackTrace = (String) model.get("stackTrace");
         assertTrue(stackTrace, stackTrace.contains("IllegalStateException: outer"));
         assertTrue(stackTrace, stackTrace.contains("Caused by"));
+    }
+
+    @Test
+    public void theNextExceptionOfTheDatabaseIsTheRootCause() {
+        final SQLException batch = new SQLException("batch failed", new RuntimeException("driver"));
+        batch.setNextException(new SQLException("duplicate key"));
+        failsWith(new IllegalStateException("outer", batch));
+
+        controller.renderError(request, null, model);
+
+        assertEquals("SQLException: duplicate key", model.get("rootCauseMessage"));
+    }
+
+    @Test
+    public void aFailureWithoutAnExceptionHasAnEmptyRootCause() {
+        failsWith(null);
+
+        controller.renderError(request, null, model);
+
+        assertEquals("", model.get("rootCauseMessage"));
     }
 
     @Test
