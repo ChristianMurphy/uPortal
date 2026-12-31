@@ -48,5 +48,12 @@ public interface InvalidationTransport extends AutoCloseable {
          * meanwhile may not have arrived.
          */
         void membersMerged();
+
+        /**
+         * Batches of another node were lost, or may have been. {@link #membersMerged()} is for a
+         * split that healed, and a site can turn off that this empties the caches. This one always
+         * does.
+         */
+        void batchesMissed();
     }
 }

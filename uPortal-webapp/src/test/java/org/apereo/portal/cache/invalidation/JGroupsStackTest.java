@@ -141,6 +141,9 @@ public class JGroupsStackTest {
                     public void receive(byte[] batch) {}
 
                     @Override
+                    public void batchesMissed() {}
+
+                    @Override
                     public void membersMerged() {}
                 });
         assertTrue(transport.isConnected());
