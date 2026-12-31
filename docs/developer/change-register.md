@@ -938,6 +938,7 @@ Nobody updates them.
 | MOD-I921 | Portlet administration | Administrators can open the list of portlets for a new portlet together. The page sorts copies of the container's lists, which all requests share. |
 | MOD-I922 | Sessions | A page load that comes back with the old session id before the cookie of the sign-in has arrived gets a page that loads itself again after a second, up to two times. Before, it got 409. This could happen in a second tab during a sign-out. |
 | MOD-I923 | Portlets | CI checks the copies of Pluto and Spring Portlet MVC against the official source jars. Each module records its differences in `expected-import.diff`, and a change to a copy has to change that file. The idea is from issue #3075. |
+| MOD-I1010 | Web components | The web components are built and tested with Vite+ 1.12.0, Vitest 5.1.2 and Playwright 1.66.1. The unit tests of the theme use the same Vitest. |
 
 ## Questions and their answers
 
