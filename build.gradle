@@ -110,6 +110,9 @@ allprojects {
         // uPortal doesn't load. Tomcat parses multipart requests, and Spring 6 removed
         // CommonsMultipartResolver.
         exclude group: 'commons-fileupload', module: 'commons-fileupload'
+        // uPortal has classes with the names of this library, for the XML files of sites
+        exclude group: 'org.apereo.service.persondir'
+        exclude group: 'org.jasig.service.persondir'
     }
 
     dependencies {

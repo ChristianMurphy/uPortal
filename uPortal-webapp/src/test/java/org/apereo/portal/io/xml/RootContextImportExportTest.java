@@ -55,6 +55,7 @@ import javax.xml.transform.stream.StreamSource;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.InvalidInputException;
+import org.apereo.portal.attribute.PersonAttributeSource;
 import org.apereo.portal.groups.ComponentGroupServiceDescriptor;
 import org.apereo.portal.groups.CompositeEntityIdentifier;
 import org.apereo.portal.groups.EntityGroupImpl;
@@ -87,7 +88,6 @@ import org.apereo.portal.services.IAuthenticationListener;
 import org.apereo.portal.tenants.ITenant;
 import org.apereo.portal.tenants.TemplateDataTenantOperationsListener;
 import org.apereo.portal.tenants.TenantOperationResponse;
-import org.apereo.services.persondir.IPersonAttributeDao;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -333,11 +333,12 @@ public class RootContextImportExportTest {
     @Test
     public void aPermissionCanBeImportedAfterItsMissingGroup() throws SQLException {
         final String permission =
-                "<permission-set script=\"classpath://org/apereo/portal/io/import-permission_set_v5-0.crn\">"
+                "<permission-set"
+                        + " script=\"classpath://org/apereo/portal/io/import-permission_set_v5-0.crn\">"
                         + "<owner>UP_SYSTEM</owner>"
                         + "<principal-type>org.apereo.portal.groups.IEntityGroup</principal-type>"
-                        + "<principal><group>Late</group></principal><activity>VIEW</activity>"
-                        + "<target permission-type=\"GRANT\"><literal>late</literal></target>"
+                        + "<principal><group>Late</group></principal><activity>VIEW</activity><target"
+                        + " permission-type=\"GRANT\"><literal>late</literal></target>"
                         + "</permission-set>";
         final Throwable refused =
                 assertThrows(RuntimeException.class, () -> importData(permission));
@@ -346,7 +347,8 @@ public class RootContextImportExportTest {
                 NestedExceptionUtils.getMostSpecificCause(refused).getMessage());
 
         importData(
-                "<group script=\"classpath://org/apereo/portal/io/import-group_membership_v5-0.crn\">"
+                "<group"
+                        + " script=\"classpath://org/apereo/portal/io/import-group_membership_v5-0.crn\">"
                         + "<name>Late</name><entity-type>org.apereo.portal.security.IPerson</entity-type>"
                         + "<creator>system</creator><description>Late</description></group>");
         importData(permission);
@@ -592,10 +594,10 @@ public class RootContextImportExportTest {
         createUser("rt-tenant-lo");
         createUser("rt-contact");
         importData(
-                "<fragment-definition script=\"classpath://org/jasig/portal/io/import-fragment-definition_v3-1.crn\">"
-                        + "<dlm:fragment xmlns:dlm=\"http://org.jasig.portal.layout.dlm.config\""
-                        + " name=\"rt-tenant\" ownerID=\"rt-tenant-lo\" precedence=\"80\"/>"
-                        + "</fragment-definition>");
+                "<fragment-definition"
+                        + " script=\"classpath://org/jasig/portal/io/import-fragment-definition_v3-1.crn\"><dlm:fragment"
+                        + " xmlns:dlm=\"http://org.jasig.portal.layout.dlm.config\" name=\"rt-tenant\""
+                        + " ownerID=\"rt-tenant-lo\" precedence=\"80\"/></fragment-definition>");
         final IPortalDataHandlerService data = context.getBean(IPortalDataHandlerService.class);
         final InvalidInputException refused =
                 assertThrows(
@@ -783,7 +785,8 @@ public class RootContextImportExportTest {
             xml.append("<portlet-preference><name>")
                     .append(preference)
                     .append(
-                            "</name><readOnly>false</readOnly><value>a value</value></portlet-preference>");
+                            "</name><readOnly>false</readOnly><value>a"
+                                    + " value</value></portlet-preference>");
         }
         return xml.append("</portlet-definition>").toString();
     }
@@ -919,16 +922,18 @@ public class RootContextImportExportTest {
         return "<layout xmlns:dlm=\"http://www.uportal.org/layout/dlm\""
                 + " script=\"classpath://org/jasig/portal/io/import-layout_v3-2.crn\" username=\""
                 + username
-                + "\"><folder hidden=\"false\" immutable=\"false\" name=\"Root folder\" type=\"root\""
-                + " unremovable=\"true\"><folder hidden=\"false\" immutable=\"false\" name=\"RT Tab\""
-                + " type=\"regular\" unremovable=\"false\"><folder hidden=\"false\" immutable=\"false\""
-                + " name=\"Column\" type=\"regular\" unremovable=\"false\"><channel fname=\""
+                + "\"><folder hidden=\"false\" immutable=\"false\" name=\"Root folder\""
+                + " type=\"root\" unremovable=\"true\"><folder hidden=\"false\" immutable=\"false\""
+                + " name=\"RT Tab\" type=\"regular\" unremovable=\"false\"><folder hidden=\"false\""
+                + " immutable=\"false\" name=\"Column\" type=\"regular\""
+                + " unremovable=\"false\"><channel fname=\""
                 + firstColumnPortlet
                 + "\" unremovable=\"false\" hidden=\"false\" immutable=\"false\"/></folder><folder"
                 + " hidden=\"false\" immutable=\"false\" name=\"Column\" type=\"regular\""
                 + " unremovable=\"false\"><channel fname=\""
                 + secondColumnPortlet
-                + "\" unremovable=\"false\" hidden=\"false\" immutable=\"false\"/></folder></folder></folder></layout>";
+                + "\" unremovable=\"false\" hidden=\"false\""
+                + " immutable=\"false\"/></folder></folder></folder></layout>";
     }
 
     private static String permissionSet(
@@ -1356,7 +1361,8 @@ public class RootContextImportExportTest {
     }
 
     private static String group(String name, String description, String members) {
-        return "<group script=\"classpath://org/apereo/portal/io/import-group_membership_v5-0.crn\">"
+        return "<group"
+                + " script=\"classpath://org/apereo/portal/io/import-group_membership_v5-0.crn\">"
                 + "<name>"
                 + name
                 + "</name><entity-type>org.apereo.portal.security.IPerson</entity-type>"
@@ -1466,8 +1472,8 @@ public class RootContextImportExportTest {
     }
 
     private static Object impersonating(String username) {
-        return context.getBean("personAttributeDao", IPersonAttributeDao.class)
-                .getPerson(username, null)
+        return context.getBean("personAttributeDao", PersonAttributeSource.class)
+                .getPerson(username)
                 .getAttributeValue("impersonating");
     }
 
@@ -1548,7 +1554,8 @@ public class RootContextImportExportTest {
     }
 
     private static String deviceGroup(String name, String tester) {
-        return "<pags-group script=\"classpath://org/jasig/portal/io/import-pags-group_v4-1.crn\"><name>"
+        return "<pags-group"
+                + " script=\"classpath://org/jasig/portal/io/import-pags-group_v4-1.crn\"><name>"
                 + name
                 + "</name><description>"
                 + name
