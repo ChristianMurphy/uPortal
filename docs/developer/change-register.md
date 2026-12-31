@@ -952,6 +952,7 @@ Nobody updates them.
 | MOD-I1011 | Web components | `<up-html-editor>` edits the HTML of a form's text box, with a formatted view and an HTML view. It is built on Tiptap and CodeMirror. It writes a fixed list of elements and shows what stored content has besides. |
 | MOD-I1012 | Web components | The HTML editor has no upload and no file browser. An image is added by its address. |
 | MOD-I1013 | Portlets | The window with a portlet's settings runs the module scripts of the form. A form that loads the HTML editor with a module script can use it there. |
+| MOD-I1035 | Libraries | The web application, `uPortal-tools` and the Groovy tests use one Groovy, 5.1.5 of `org.apache.groovy`. Spock is 2.5 and CodeNarc 4.0. |
 
 ## Questions and their answers
 
