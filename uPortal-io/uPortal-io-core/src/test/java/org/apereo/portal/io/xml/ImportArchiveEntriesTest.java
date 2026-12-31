@@ -118,7 +118,8 @@ public class ImportArchiveEntriesTest {
     public void refusesAnEntryWithAnAbsolutePath() throws Exception {
         final Path outside = folder.getRoot().toPath().resolve("absolute.xml");
 
-        assertRefuses(outside.toString());
+        // Formats of archives write names with slashes, on Windows too
+        assertRefuses(outside.toString().replace(File.separatorChar, '/'));
 
         assertFalse(Files.exists(outside));
     }

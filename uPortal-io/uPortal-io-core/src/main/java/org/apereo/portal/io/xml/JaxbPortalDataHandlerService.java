@@ -544,9 +544,10 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
         final String name = entry.getName();
         // Files and not Paths, which can't have letters that the locale of the JVM doesn't have
         final File root = directory.getCanonicalFile();
-        final File file = new File(root, name).getCanonicalFile();
-        if (name.startsWith("/")
-                || new File(name).isAbsolute()
+        // Checked first, as Windows can't resolve a name with a drive in another directory
+        final boolean absolute = name.startsWith("/") || new File(name).isAbsolute();
+        final File file = absolute ? null : new File(root, name).getCanonicalFile();
+        if (file == null
                 || !(file.equals(root)
                         || file.getPath().startsWith(root.getPath() + File.separator))) {
             throw new IllegalArgumentException(
