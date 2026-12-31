@@ -10,21 +10,7 @@ name: Vendored sources
 on:
   push:
     branches:
-      - master
-    paths:
-      - 'uPortal-pluto/**'
-      - 'uPortal-spring-portlet/**'
-      - '.github/scripts/vendored-source.sh'
-      - '.github/workflows/vendored-sources.yml'
-  pull_request:
-    branches:
-      - master
-    paths:
-      - 'uPortal-pluto/**'
-      - 'uPortal-spring-portlet/**'
-      - '.github/scripts/vendored-source.sh'
-      - '.github/workflows/vendored-sources.yml'
-  workflow_dispatch:
+      - tmp/vendored-sources-tests-3
 permissions:
   contents: read
 concurrency:
