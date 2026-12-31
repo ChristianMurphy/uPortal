@@ -298,7 +298,9 @@ class ModernConfigLightbox {
         // Clear content and append processed HTML
         contentElement.innerHTML = '';
         contentElement.append(temporaryDiv);
-        this.runModules(temporaryDiv);
+        this.runModules(temporaryDiv).catch((error) => {
+            console.error('Error running the scripts of the form:', error);
+        });
     }
 
     /**
@@ -325,8 +327,9 @@ class ModernConfigLightbox {
             copy.nonce = script.nonce;
             copy.async = script.hasAttribute('async');
             copy.textContent = script.textContent;
-            // Firefox doesn't keep the order of scripts that are created in the page, so the next
-            // one waits for a file
+            // Browsers should keep the order of scripts that are created in the page. Firefox
+            // doesn't, so the next one waits for a file. A script without src has no load event
+            // to wait for.
             const loaded =
                 script.hasAttribute('src') &&
                 !copy.async &&

@@ -98,6 +98,24 @@ test.each([
     expect(second.isConnected).toBe(count === 1);
 });
 
+test('keeps the form when its scripts can not be run', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const failure = new Error('no script');
+    const replaceWith = vi
+        .spyOn(HTMLScriptElement.prototype, 'replaceWith')
+        .mockImplementation(() => {
+            throw failure;
+        });
+    link('a').click();
+    answers[0].resolve(page('form<script type="module"></script>'));
+    await settled();
+    replaceWith.mockRestore();
+    expect(content().textContent).toBe('form');
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.any(String), failure);
+    error.mockRestore();
+    expect(follow).not.toHaveBeenCalled();
+});
+
 test('shows the form that was opened last, whichever answer comes first', async () => {
     link('a').click();
     link('b').click();
