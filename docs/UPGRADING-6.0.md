@@ -1853,6 +1853,10 @@ JGroups channel doesn't start either.
 Stop every server of a cluster before you start the first one on 6.0. Servers of 5.17 and 6.0 don't understand each
 other's cache messages.
 
+Do the same for each later update of 6.0: stop all servers before you start one on the new build.
+Servers with different builds must not run together. You can still restart servers of the same build
+one at a time.
+
 ### A cache that isn't configured
 
 Ehcache built a missing cache from `defaultCache`. Now:
