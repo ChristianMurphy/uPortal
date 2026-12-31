@@ -2,15 +2,7 @@ name: Vendored sources
 on:
   push:
     branches:
-      - master
-    paths:
-      - 'uPortal-pluto/**'
-      - '.github/workflows/vendored-sources.yml'
-  pull_request:
-    paths:
-      - 'uPortal-pluto/**'
-      - '.github/workflows/vendored-sources.yml'
-  workflow_dispatch:
+      - tmp/vendored-sources-first
 permissions:
   contents: read
 concurrency:
