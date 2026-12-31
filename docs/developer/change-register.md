@@ -937,6 +937,7 @@ Nobody updates them.
 | MOD-I920 | Caching | `hibernate.cache.use_minimal_puts` is off. With Hibernate 7 it kept cached data without a version, such as the rows of the statistics, out of the cache after its first change. |
 | MOD-I921 | Portlet administration | Administrators can open the list of portlets for a new portlet together. The page sorts copies of the container's lists, which all requests share. |
 | MOD-I922 | Sessions | A page load that comes back with the old session id before the cookie of the sign-in has arrived gets a page that loads itself again after a second, up to two times. Before, it got 409. This could happen in a second tab during a sign-out. |
+| MOD-I980 | Build | The tests of all modules run on the JUnit Platform, the JUnit 4 tests with its Vintage engine. CI fails when a module executes fewer tests than `config/test-counts.txt` says. |
 
 ## Questions and their answers
 
