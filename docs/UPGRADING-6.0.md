@@ -385,7 +385,7 @@ same JSON as before. The `getData` resource URL of the Google Analytics configur
 answers with the stored configuration. The portlet's page doesn't call that URL.
 
 If your overlay has a view or a controller that uses `net.sf.json.spring.web.servlet.view.JsonView`,
-use `MappingJackson2JsonView` instead. Cernunnos still brings the `json-lib` jar itself.
+use `MappingJackson2JsonView` instead.
 
 If your overlay puts its own objects in a `jsonView` model, check types that none of uPortal's
 models use. Jackson writes a `Date` as milliseconds, where json-lib wrote an object of its fields.
@@ -2328,6 +2328,9 @@ library in your own build.
 | `xstream` 1.4.21, `mxparser` 1.2.2 and `xmlpull` 1.1.3.1 | Wrote the XML answers of `/api`. See [Views of your own controllers under `/api`](#views-of-your-own-controllers-under-api) |
 | `jsr305` 3.0.2 | `@Nullable` and other annotations in `javax.annotation`. Came with Guava |
 | `checker-qual` 3.33.0 | The annotations of the Checker Framework. Came with Guava |
+| `commons-lang` 2.6 | `org.apache.commons.lang`. Use `commons-lang3`, which stays, or declare `commons-lang:commons-lang:2.6`. person-directory's `MicrosoftGraphPersonAttributeDao` needs it too |
+| `json-lib` 2.2.3 and `ezmorph` 1.0.6 | The JSON tasks and phrases of Cernunnos. Came with it, and need `commons-lang` 2.6 |
+| `cernunnos` 1.4.0 | The same classes are in `uPortal-io-cernunnos`. If your overlay declares `com.googlecode.cernunnos:cernunnos`, remove it |
 
 Guava goes from 32.0.0-android to 33.8.0-jre.
 
