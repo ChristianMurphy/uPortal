@@ -116,4 +116,9 @@ originals. When uPortal leaves 1.8.x, delete the comparisons and keep the expect
   the version of the pool. Before you raise it, compare the defaults: from 7 to 11, `validationInterval`
   went from 30 to 3 seconds and `SlowQueryReport` stopped logging failed queries. `datasourceContext.xml`
   sets both.
+* **Commons Math 3.** The classes in `org.apereo.portal.events.aggr.stat` compute the statistics. Rows in
+  the database go on from their columns, so the formulas can't change. `JpaStatisticalSummaryTest`
+  compares them with Commons Math 3, which only the test uses.
+* **net.oauth.core:oauth.** `ZeroLeggedOAuthInterceptor` signs with the `Mac` of the JDK. Its test has the
+  example of RFC 5849 and compares with the old library.
 * **jasypt.** See [Passwords and encryption](passwords-and-encryption.md).

@@ -709,6 +709,7 @@ the same without a deployment. Neither looks for the other old names in the tabl
 * A `web.xml` of your own needs the filter `apiTrailingSlashFilter`. Its mapping comes after the one
   of `springSecurityFilterChain`. Without the filter, API addresses that end in a slash, such as
   `/api/groups/`, answer 404.
+* A `persistence.xml` of your own loses the line with `META-INF/orm.xml`. uPortal no longer has that file.
 * If you replace `securityContext.xml`, use the new class names of the CAS client.
 
 ### Libraries
@@ -2336,6 +2337,8 @@ library in your own build.
 | `commons-lang` 2.6 | `org.apache.commons.lang`. Use `commons-lang3`, which stays, or declare `commons-lang:commons-lang:2.6` |
 | `cernunnos` 1.4.0 | Ran the `.crn` scripts. See [Your own `.crn` scripts](#your-own-crn-scripts) |
 | `commons-dbcp` 1.2.2, `commons-jexl` 1.1, `commons-pool` 1.3, `ezmorph` 1.0.6, `jdom` 1.0, `json-lib` 2.2.3, `junit` 3.8.1 and `nekohtml` 1.9.6.2 | Came with `cernunnos` |
+| `commons-math3` 3.6.1 | `org.apache.commons.math3`. uPortal computes its statistics itself |
+| `oauth` 20100527 | `net.oauth`. `ZeroLeggedOAuthInterceptor` signs its requests itself |
 
 If you use person-directory's `MicrosoftGraphPersonAttributeDao`, declare
 `commons-lang:commons-lang:2.6` too, because it calls that library.
