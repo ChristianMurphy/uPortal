@@ -35,9 +35,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import org.apereo.portal.persondir.support.FailureNotingMergingPersonAttributeDao;
+import org.apereo.portal.persondir.source.LdapAttributeSource;
+import org.apereo.portal.persondir.source.MergingAttributeSource;
 import org.apereo.portal.utils.SourceFailures;
-import org.apereo.services.persondir.support.ldap.LdapPersonAttributeDao;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -154,17 +154,16 @@ public class LdapContextTimeoutsTest {
         settings.put(TIMEOUTS + "user", "");
         settings.put(TIMEOUTS + "password", "");
         try (GenericXmlApplicationContext context = ldapContext(settings)) {
-            final LdapPersonAttributeDao ldap = new LdapPersonAttributeDao();
+            final LdapAttributeSource ldap = new LdapAttributeSource();
             ldap.setContextSource(context.getBean("defaultLdapContext", ContextSource.class));
             ldap.setQueryAttributeMapping(Collections.singletonMap("username", "uid"));
             ldap.afterPropertiesSet();
-            final FailureNotingMergingPersonAttributeDao attributes =
-                    new FailureNotingMergingPersonAttributeDao();
-            attributes.setPersonAttributeDaos(Collections.singletonList(ldap));
+            final MergingAttributeSource attributes = new MergingAttributeSource();
+            attributes.setSources(Collections.singletonList(ldap));
 
             for (final String person : new String[] {"zoe", "amy", "zoe"}) {
                 try (SourceFailures.Recorder failures = SourceFailures.record()) {
-                    assertNull(attributes.getPerson(person, null));
+                    assertNull(attributes.getPerson(person));
                     assertFalse(failures.isEmpty());
                 }
             }

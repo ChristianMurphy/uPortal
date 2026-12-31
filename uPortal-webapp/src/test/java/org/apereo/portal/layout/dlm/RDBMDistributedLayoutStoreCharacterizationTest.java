@@ -83,6 +83,9 @@ import org.apereo.portal.IUserIdentityStore;
 import org.apereo.portal.IUserProfile;
 import org.apereo.portal.PortalException;
 import org.apereo.portal.UserPreferencesManager;
+import org.apereo.portal.attribute.PersonAttributeSource;
+import org.apereo.portal.attribute.PersonAttributes;
+import org.apereo.portal.attribute.SimplePersonAttributes;
 import org.apereo.portal.events.IPortalLayoutEventFactory;
 import org.apereo.portal.i18n.ILocaleStore;
 import org.apereo.portal.io.xml.layout.LayoutExporter;
@@ -134,9 +137,6 @@ import org.apereo.portal.utils.Tuple;
 import org.apereo.portal.utils.cache.UsernameTaggedCacheEntryPurger;
 import org.apereo.portal.xml.XmlUtilities;
 import org.apereo.portal.xml.xpath.XPathOperations;
-import org.apereo.services.persondir.IPersonAttributeDao;
-import org.apereo.services.persondir.IPersonAttributes;
-import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.dom4j.io.SAXReader;
 import org.junit.After;
 import org.junit.Before;
@@ -272,7 +272,7 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
     /** Whether the permission for the forbidden ones depends on a source that doesn't answer */
     private boolean sourceFails;
 
-    @Autowired private IPersonAttributeDao personAttributeDao;
+    @Autowired private PersonAttributeSource personAttributeDao;
 
     @Autowired private SignInAttributes signInAttributes;
 
@@ -724,8 +724,8 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                         + " WHERE USER_ID = ? AND PROFILE_FNAME = 'respondr'",
                 NEWBIE);
 
-        for (final BiConsumer<IUserLayoutHelper, IPersonAttributes> reset :
-                List.<BiConsumer<IUserLayoutHelper, IPersonAttributes>>of(
+        for (final BiConsumer<IUserLayoutHelper, PersonAttributes> reset :
+                List.<BiConsumer<IUserLayoutHelper, PersonAttributes>>of(
                         IUserLayoutHelper::resetUserLayout,
                         IUserLayoutHelper::resetUserLayoutAllProfiles)) {
             reset(reset);
@@ -784,12 +784,13 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
         return Collections.frequency(tabNames(signInAsNewbie(profile).getUserLayoutDOM()), name);
     }
 
-    private void reset(BiConsumer<IUserLayoutHelper, IPersonAttributes> reset) {
+    private void reset(BiConsumer<IUserLayoutHelper, PersonAttributes> reset) {
         final Map<String, List<Object>> attributes =
                 Collections.singletonMap(IPerson.USERNAME, Collections.singletonList("newbie"));
         transaction.execute(
                 status -> {
-                    reset.accept(userLayoutHelper(), new NamedPersonImpl("newbie", attributes));
+                    reset.accept(
+                            userLayoutHelper(), new SimplePersonAttributes("newbie", attributes));
                     return null;
                 });
     }
@@ -1325,13 +1326,13 @@ public class RDBMDistributedLayoutStoreCharacterizationTest {
                                 new AttributeEvaluator("role", "equals", "staff"))));
         final Map<String, List<Object>> attributes = new HashMap<>();
         attributes.put(IPerson.USERNAME, Collections.singletonList("fixture-zoe"));
-        when(personAttributeDao.getPerson("fixture-zoe", null))
+        when(personAttributeDao.getPerson("fixture-zoe"))
                 .thenAnswer(
                         i -> {
                             if (!attributes.containsKey("role")) {
                                 failedSource();
                             }
-                            return new NamedPersonImpl("fixture-zoe", attributes);
+                            return new SimplePersonAttributes("fixture-zoe", attributes);
                         });
         final IPerson zoe = person("fixture-zoe", ZOE);
         signInAttributes.set(zoe);

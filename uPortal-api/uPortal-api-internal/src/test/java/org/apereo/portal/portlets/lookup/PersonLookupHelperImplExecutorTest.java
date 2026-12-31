@@ -17,7 +17,6 @@ package org.apereo.portal.portlets.lookup;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -28,11 +27,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.apereo.portal.attribute.PeopleFound;
+import org.apereo.portal.attribute.PersonAttributeSource;
+import org.apereo.portal.attribute.PersonAttributes;
+import org.apereo.portal.attribute.SimplePersonAttributes;
 import org.apereo.portal.security.IAuthorizationPrincipal;
 import org.apereo.portal.security.IPerson;
-import org.apereo.services.persondir.IPersonAttributeDao;
-import org.apereo.services.persondir.IPersonAttributes;
-import org.apereo.services.persondir.support.NamedPersonImpl;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -49,15 +49,15 @@ public class PersonLookupHelperImplExecutorTest {
 
     @Before
     public void setUp() {
-        final Set<IPersonAttributes> people = new HashSet<>();
+        final Set<PersonAttributes> people = new HashSet<>();
         for (int i = 0; i < SEARCH_RESULTS; i++) {
             final Map<String, List<Object>> attributes =
                     Collections.singletonMap(
                             "displayName", Collections.<Object>singletonList("User " + i));
-            people.add(new NamedPersonImpl("user" + i, attributes));
+            people.add(new SimplePersonAttributes("user" + i, attributes));
         }
-        final IPersonAttributeDao personAttributeDao = mock(IPersonAttributeDao.class);
-        when(personAttributeDao.getPeople(anyMap(), any())).thenReturn(people);
+        final PersonAttributeSource personAttributeDao = mock(PersonAttributeSource.class);
+        when(personAttributeDao.search(anyMap())).thenReturn(PeopleFound.all(people));
 
         context = new AnnotationConfigApplicationContext();
         context.registerBeanDefinition(
@@ -68,7 +68,7 @@ public class PersonLookupHelperImplExecutorTest {
         context.refresh();
         helper = context.getBean(ThreadRecordingPersonLookupHelper.class);
 
-        final List<IPersonAttributes> results =
+        final List<PersonAttributes> results =
                 helper.searchForPeople(
                         mock(IPerson.class), Collections.<String, Object>singletonMap("sn", "x"));
         assertEquals(SEARCH_RESULTS, results.size());
@@ -112,9 +112,9 @@ public class PersonLookupHelperImplExecutorTest {
         }
 
         @Override
-        protected IPersonAttributes getVisiblePerson(
+        protected PersonAttributes getVisiblePerson(
                 IAuthorizationPrincipal principal,
-                IPersonAttributes person,
+                PersonAttributes person,
                 Set<String> generallyPermittedAttributes) {
             workerThreads.add(Thread.currentThread());
             return person;

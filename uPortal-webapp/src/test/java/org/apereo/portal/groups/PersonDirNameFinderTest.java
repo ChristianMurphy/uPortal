@@ -14,19 +14,22 @@
  */
 package org.apereo.portal.groups;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import junit.framework.TestCase;
+import org.apereo.portal.attribute.PersonAttributeSource;
+import org.apereo.portal.attribute.SimplePersonAttributes;
 import org.apereo.portal.security.IPerson;
-import org.apereo.services.persondir.IPersonAttributeDao;
-import org.apereo.services.persondir.support.ComplexStubPersonAttributeDao;
 
 /** Testcase for PersonDirNameFinder */
 public class PersonDirNameFinderTest extends TestCase {
 
-    /** Test PersonDirNameFinder instance backed by a stub IPersonAttributeDao. */
+    /** Test PersonDirNameFinder instance backed by a stub PersonAttributeSource. */
     PersonDirNameFinder finder;
 
     @Override
@@ -55,9 +58,18 @@ public class PersonDirNameFinderTest extends TestCase {
         daoBackingMap.put("userWithEmptyDisplayName", userWithEmptyDisplayNameAttributes);
         daoBackingMap.put("userWithoutDisplayName", userWithoutDisplayNameAttributes);
 
-        IPersonAttributeDao paDao = new ComplexStubPersonAttributeDao(daoBackingMap);
+        PersonAttributeSource paDao = sourceOf(daoBackingMap);
 
         this.finder = new PersonDirNameFinder(paDao);
+    }
+
+    private static PersonAttributeSource sourceOf(Map<String, Map<String, List<Object>>> people) {
+        final PersonAttributeSource source = mock(PersonAttributeSource.class);
+        people.forEach(
+                (name, attributes) ->
+                        when(source.getPerson(name))
+                                .thenReturn(new SimplePersonAttributes(name, attributes)));
+        return source;
     }
 
     @Override
@@ -80,10 +92,7 @@ public class PersonDirNameFinderTest extends TestCase {
             attributes.put("displayName", Arrays.asList((Object) blank));
             final Map<String, Map<String, List<Object>>> people = new HashMap<>();
             people.put("kim", attributes);
-            assertEquals(
-                    "kim",
-                    new PersonDirNameFinder(new ComplexStubPersonAttributeDao(people))
-                            .getName("kim"));
+            assertEquals("kim", new PersonDirNameFinder(sourceOf(people)).getName("kim"));
         }
     }
 

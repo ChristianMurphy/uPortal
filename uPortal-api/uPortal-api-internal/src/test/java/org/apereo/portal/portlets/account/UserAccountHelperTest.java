@@ -55,6 +55,8 @@ import java.util.Set;
 import javax.naming.CompositeName;
 import org.apereo.portal.EntityIdentifier;
 import org.apereo.portal.IUserIdentityStore;
+import org.apereo.portal.attribute.PersonAttributeSource;
+import org.apereo.portal.attribute.PersonAttributes;
 import org.apereo.portal.groups.IEntity;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.persondir.ILocalAccountDao;
@@ -69,8 +71,6 @@ import org.apereo.portal.security.IPortalPasswordService;
 import org.apereo.portal.security.PersonFactory;
 import org.apereo.portal.services.AuthorizationServiceFacade;
 import org.apereo.portal.services.GroupService;
-import org.apereo.services.persondir.IPersonAttributeDao;
-import org.apereo.services.persondir.IPersonAttributes;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mock;
@@ -117,7 +117,7 @@ public class UserAccountHelperTest {
 
     @Mock private IPerson person;
 
-    private IPersonAttributeDao personAttributeDao;
+    private PersonAttributeSource personAttributeDao;
 
     private IUserIdentityStore userIdentityStore;
 
@@ -170,7 +170,7 @@ public class UserAccountHelperTest {
         final PersonFactory personFactory = new PersonFactory();
         personFactory.setGuestUsernamesProperty("guest, visitor");
         personFactory.init();
-        personAttributeDao = mock(IPersonAttributeDao.class);
+        personAttributeDao = mock(PersonAttributeSource.class);
         userIdentityStore = mock(IUserIdentityStore.class);
         when(userIdentityStore.getPortalUserId(any())).thenReturn(null);
         userAccountHelper.setPersonAttributeDao(personAttributeDao);
@@ -309,8 +309,7 @@ public class UserAccountHelperTest {
     @Test
     public void createsNoAccountForAPersonWhomThePortalKnows() {
         when(userIdentityStore.getPortalUserId("signed-in")).thenReturn(12);
-        when(personAttributeDao.getPerson("ldap-user", null))
-                .thenReturn(mock(IPersonAttributes.class));
+        when(personAttributeDao.getPerson("ldap-user")).thenReturn(mock(PersonAttributes.class));
 
         assertProblem("username.known", "signed-in", "ldap-user");
     }
@@ -358,7 +357,7 @@ public class UserAccountHelperTest {
     @Test
     public void createsAccountsWhenTheDirectoryAnswersForEveryName() {
         when(userIdentityStore.getPortalUserId("signed-in")).thenReturn(12);
-        when(personAttributeDao.getPerson(any(), any())).thenReturn(mock(IPersonAttributes.class));
+        when(personAttributeDao.getPerson(any())).thenReturn(mock(PersonAttributes.class));
 
         assertProblem(null, "new");
         assertProblem("username.known", "signed-in");

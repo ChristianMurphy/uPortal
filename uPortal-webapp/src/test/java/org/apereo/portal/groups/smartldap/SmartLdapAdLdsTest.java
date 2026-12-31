@@ -20,7 +20,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeNotNull;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -40,14 +39,14 @@ import javax.naming.directory.BasicAttribute;
 import javax.naming.directory.BasicAttributes;
 import javax.naming.directory.DirContext;
 import org.apereo.portal.EntityTypes;
+import org.apereo.portal.attribute.PersonAttributeSource;
+import org.apereo.portal.attribute.PersonAttributes;
 import org.apereo.portal.groups.EntityImpl;
 import org.apereo.portal.groups.IEntityGroup;
 import org.apereo.portal.groups.IGroupMember;
 import org.apereo.portal.security.IPerson;
 import org.apereo.portal.spring.locator.ApplicationContextLocator;
 import org.apereo.portal.spring.locator.EntityTypesLocator;
-import org.apereo.services.persondir.IPersonAttributeDao;
-import org.apereo.services.persondir.IPersonAttributes;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.BeforeClass;
@@ -83,7 +82,7 @@ public class SmartLdapAdLdsTest {
     private GenericApplicationContext context;
     private MockedStatic<ApplicationContextLocator> applicationContext;
     private MockedStatic<EntityTypesLocator> entityTypes;
-    private IPersonAttributeDao personAttributeDao;
+    private PersonAttributeSource personAttributeDao;
 
     @BeforeClass
     public static void createEntries() throws NamingException {
@@ -156,7 +155,7 @@ public class SmartLdapAdLdsTest {
         when(types.getEntityIDFromType(IPerson.class)).thenReturn(Integer.valueOf(1));
         entityTypes = mockStatic(EntityTypesLocator.class);
         entityTypes.when(EntityTypesLocator::getEntityTypes).thenReturn(types);
-        personAttributeDao = mock(IPersonAttributeDao.class);
+        personAttributeDao = mock(PersonAttributeSource.class);
     }
 
     @After
@@ -318,10 +317,10 @@ public class SmartLdapAdLdsTest {
         final Map<String, List<Object>> values = new HashMap<>();
         values.put("username", Collections.singletonList(username));
         values.put("memberOf", memberOf);
-        final IPersonAttributes attributes = mock(IPersonAttributes.class);
+        final PersonAttributes attributes = mock(PersonAttributes.class);
         when(attributes.getAttributes()).thenReturn(values);
         when(attributes.getAttributeValues("memberOf")).thenReturn(memberOf);
-        when(personAttributeDao.getPerson(eq(username), any())).thenReturn(attributes);
+        when(personAttributeDao.getPerson(eq(username))).thenReturn(attributes);
     }
 
     private static Set<String> groupsOf(SmartLdapGroupStore store, String username) {
