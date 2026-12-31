@@ -941,6 +941,7 @@ Nobody updates them.
 | MOD-I980 | Build | The tests of all modules run on the JUnit Platform. CI fails when a module executes fewer tests than `config/test-counts.txt` says. |
 | MOD-I981 | Build | The tests are JUnit Jupiter 6. JUnit 4 is left in `uPortal-pluto` and `uPortal-spring-portlet` only, and a JUnit 4 import in another module doesn't compile. |
 | MOD-I982 | Import and export | `PortletDefinitionImporterExporterTest`, which checks the lifecycle dates and permissions of an imported portlet definition with mocks, is ignored. Gradle never found it before the move to the JUnit Platform. `RootContextImportExportTest` imports, updates and exports a definition with a database. |
+| MOD-I1010 | Web components | The web components are built and tested with Vite+ 1.12.0, Vitest 5.1.2 and Playwright 1.66.1. The unit tests of the theme use the same Vitest. |
 
 ## Questions and their answers
 
