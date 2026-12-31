@@ -95,6 +95,22 @@ public class MergingAttributeSourceTest {
                 merging.getPerson("zoe").getAttributeValues("mail"));
     }
 
+    /** An empty list says that the person has no value. */
+    @Test
+    public void anAttributeWithoutAValueCountsLikeAnyOther() {
+        when(ldap.getPerson("zoe"))
+                .thenReturn(new SimplePersonAttributes("zoe", Map.of("mail", List.of())));
+
+        assertEquals(List.of(), merging.getPerson("zoe").getAttributeValues("mail"));
+        merging.setSameAttribute(SameAttribute.LAST_COUNTS);
+        assertEquals("zoe@example.org", merging.getPerson("zoe").getAttributeValue("mail"));
+        merging.setSources(List.of(local, ldap));
+        assertEquals(List.of(), merging.getPerson("zoe").getAttributeValues("mail"));
+        merging.setSameAttribute(SameAttribute.ALL_COUNT);
+        assertEquals(
+                List.of("zoe@example.org"), merging.getPerson("zoe").getAttributeValues("mail"));
+    }
+
     @Test
     public void aSearchFindsThePeopleOfAllSourcesOnce() {
         when(ldap.search(SMITHS))
