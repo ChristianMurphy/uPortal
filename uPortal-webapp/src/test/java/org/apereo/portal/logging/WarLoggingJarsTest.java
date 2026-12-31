@@ -14,8 +14,8 @@
  */
 package org.apereo.portal.logging;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -29,9 +29,8 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * The jars in WEB-INF/lib that SLF4J needs fit together. When they don't, SLF4J starts without a
@@ -64,7 +63,7 @@ public class WarLoggingJarsTest {
                     "org/apache/logging/slf4j/SLF4JLoggerContextFactory.class",
                     List.of("org/apache/logging/slf4j/Log4jLoggerFactory.class"));
 
-    @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    @TempDir public File folder;
 
     /** What is wrong with the jars, in one line for each problem. */
     static List<String> problems(List<File> jars) throws IOException {
@@ -122,7 +121,7 @@ public class WarLoggingJarsTest {
     }
 
     private File jar(String name, String... entries) throws IOException {
-        final File jar = new File(folder.getRoot(), name);
+        final File jar = new File(folder, name);
         try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(jar))) {
             for (String entry : entries) {
                 zip.putNextEntry(new ZipEntry(entry));
