@@ -6,6 +6,16 @@ $ErrorActionPreference = 'Stop'
 $port = 1389
 $base = 'DC=example,DC=edu'
 
+netsh int ipv4 show dynamicport tcp
+netsh int ipv4 show excludedportrange tcp
+netsh int ipv6 show excludedportrange tcp
+Get-NetTCPConnection | Where-Object LocalPort -in 50389, 50636, 1389, 1636 |
+    Format-Table LocalAddress, LocalPort, State, OwningProcess
+foreach ($p in 50389, 50636, 1389, 1636) {
+    $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Any, $p)
+    try { $l.Start(); "bind ${p}: free" } catch { "bind ${p}: $($_.Exception.InnerException.SocketErrorCode)" } finally { $l.Stop() }
+}
+
 Install-WindowsFeature ADLDS | Format-Table Success, RestartNeeded
 
 New-Item -ItemType Directory -Force C:\adlds | Out-Null
