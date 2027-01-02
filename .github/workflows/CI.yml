@@ -2,6 +2,7 @@ name: CI
 permissions:
   contents: write
 on:
+  workflow_dispatch:
   push:
     branches:
       - master
@@ -44,7 +45,7 @@ jobs:
         if: ${{ github.event_name == 'push' }}
         uses: gradle/actions/dependency-submission@v4
       - name: Build and Test
-        run: ./gradlew -S --stacktrace --no-daemon --no-parallel build jacocoAggregateReport coveralls
+        run: ./gradlew -S --stacktrace --no-daemon --no-parallel build
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v4
