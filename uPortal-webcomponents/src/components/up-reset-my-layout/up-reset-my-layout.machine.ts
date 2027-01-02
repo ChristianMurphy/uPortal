@@ -21,8 +21,9 @@
  * signed-in user, so a 403 is Spring Security refusing the CSRF token, which happens when the
  * session ended (a new session has a new token): like a 401, it means signing in again.
  */
-import { assign, enqueueActions, fromPromise, setup } from 'xstate';
+import { assign, emit, enqueueActions, fromPromise, setup } from 'xstate';
 import { ApiError, type ApiClient, type ApiErrorKind } from '../../lib/api-client';
+import { fromWrite } from '../../state/from-write';
 import { fetchLayoutReset, resetLayout, type LayoutReset } from './layout-reset-api';
 
 /** A visible notice about the last reset. */
@@ -36,6 +37,8 @@ export interface ResetMyLayoutContext {
     /** The signed-in user, whose layout a reset acts on; known once loaded. */
     userName: string;
     notice: Notice | undefined;
+    /** The user asked to load again, so what comes may take the focus. */
+    retried: boolean;
 }
 
 export interface ResetMyLayoutInput {
@@ -53,7 +56,10 @@ export type ResetMyLayoutEvent =
     /** The element's context path or CSRF token changed. */
     | { type: 'api.changed'; api: ApiClient };
 
-export type ResetMyLayoutEmitted = { type: 'layout.reset'; userName: string };
+export type ResetMyLayoutEmitted =
+    | { type: 'layout.reset'; userName: string }
+    /** The view changed under the user, and the new one takes the focus. */
+    | { type: 'focus.requested' };
 
 export function errorKind(error: unknown): ApiErrorKind {
     return error instanceof ApiError ? error.kind : 'malformed';
@@ -72,9 +78,7 @@ export const resetMyLayoutMachine = setup({
         loadReset: fromPromise<LayoutReset, { api: ApiClient }>(({ input, signal }) =>
             fetchLayoutReset(input.api, { signal }),
         ),
-        resetLayout: fromPromise<LayoutReset, { api: ApiClient }>(({ input, signal }) =>
-            resetLayout(input.api, { signal }),
-        ),
+        resetLayout: fromWrite<LayoutReset, { api: ApiClient }>(({ api }) => resetLayout(api)),
     },
     guards: {
         isSessionLost: (_, { error }: { error: unknown }) =>
@@ -87,13 +91,25 @@ export const resetMyLayoutMachine = setup({
             enqueue.emit({ type: 'layout.reset', userName: reset.userName });
         }),
         clearNotice: assign({ notice: undefined }),
+        moveFocus: emit({ type: 'focus.requested' }),
+        // Loading a page never takes the focus
+        moveFocusAfterRetry: enqueueActions(({ context, enqueue }) => {
+            if (context.retried) {
+                enqueue.emit({ type: 'focus.requested' });
+            }
+        }),
         resetFailed: assign((_, { error }: { error: unknown }) => ({
             notice: { kind: 'reset-failed' as const, reason: errorKind(error) },
         })),
     },
 }).createMachine({
     id: 'resetMyLayout',
-    context: ({ input }) => ({ api: input.api, userName: '', notice: undefined }),
+    context: ({ input }) => ({
+        api: input.api,
+        userName: '',
+        notice: undefined,
+        retried: false,
+    }),
     initial: 'loading',
     on: {
         'api.changed': { actions: assign({ api: ({ event }) => event.api }) },
@@ -107,7 +123,10 @@ export const resetMyLayoutMachine = setup({
                 input: ({ context }) => ({ api: context.api }),
                 onDone: {
                     target: 'ready',
-                    actions: { type: 'loaded', params: ({ event }) => ({ reset: event.output }) },
+                    actions: [
+                        { type: 'loaded', params: ({ event }) => ({ reset: event.output }) },
+                        'moveFocusAfterRetry',
+                    ],
                 },
                 onError: [
                     {
@@ -116,25 +135,26 @@ export const resetMyLayoutMachine = setup({
                             params: ({ event }) => ({ error: event.error }),
                         },
                         target: 'signedOut',
+                        actions: 'moveFocusAfterRetry',
                     },
-                    { target: 'failed' },
+                    { target: 'failed', actions: 'moveFocusAfterRetry' },
                 ],
             },
         },
         failed: {
-            on: { reload: 'loading' },
+            on: { reload: { target: 'loading', actions: assign({ retried: true }) } },
         },
         signedOut: {},
         ready: {
             initial: 'start',
             states: {
                 start: {
-                    on: { reset: 'confirming' },
+                    on: { reset: { target: 'confirming', actions: 'moveFocus' } },
                 },
                 confirming: {
                     on: {
-                        confirm: { target: 'resetting', actions: 'clearNotice' },
-                        cancel: { target: 'start', actions: 'clearNotice' },
+                        confirm: { target: 'resetting', actions: ['clearNotice', 'moveFocus'] },
+                        cancel: { target: 'start', actions: ['clearNotice', 'moveFocus'] },
                     },
                 },
                 resetting: {
@@ -145,10 +165,13 @@ export const resetMyLayoutMachine = setup({
                         input: ({ context }) => ({ api: context.api }),
                         onDone: {
                             target: 'done',
-                            actions: {
-                                type: 'resetDone',
-                                params: ({ event }) => ({ reset: event.output }),
-                            },
+                            actions: [
+                                {
+                                    type: 'resetDone',
+                                    params: ({ event }) => ({ reset: event.output }),
+                                },
+                                'moveFocus',
+                            ],
                         },
                         onError: [
                             {
@@ -157,19 +180,23 @@ export const resetMyLayoutMachine = setup({
                                     params: ({ event }) => ({ error: event.error }),
                                 },
                                 target: '#resetMyLayout.signedOut',
+                                actions: 'moveFocus',
                             },
                             {
                                 target: 'confirming',
-                                actions: {
-                                    type: 'resetFailed',
-                                    params: ({ event }) => ({ error: event.error }),
-                                },
+                                actions: [
+                                    {
+                                        type: 'resetFailed',
+                                        params: ({ event }) => ({ error: event.error }),
+                                    },
+                                    'moveFocus',
+                                ],
                             },
                         ],
                     },
                 },
                 done: {
-                    on: { continue: 'start' },
+                    on: { continue: { target: 'start', actions: 'moveFocus' } },
                 },
             },
         },
