@@ -161,10 +161,12 @@ export class UpFavorites extends UpElement {
             'favorite.removed': 'up-favorite-removed',
             'favorite.moved': 'up-favorite-moved',
         },
+        effects: {
+            'focus.requested': ({ request }) => {
+                this.#focus(request);
+            },
+        },
     });
-
-    /** The focus request applied last, so each one moves focus once. */
-    #focused = 0;
 
     protected override get defaultMessages(): Messages {
         return FAVORITES_MESSAGES;
@@ -241,15 +243,6 @@ export class UpFavorites extends UpElement {
             notice,
             announcement,
         );
-    }
-
-    protected override updated(changed: PropertyValues<this>): void {
-        super.updated(changed);
-        const focus = this.#favorites.snapshot.context.focus;
-        if (focus !== undefined && focus.id !== this.#focused) {
-            this.#focused = focus.id;
-            this.#focus(focus);
-        }
     }
 
     #renderList(

@@ -19,7 +19,7 @@
  * Changes are pessimistic: the list changes when the portal confirms, so a failure leaves it as
  * it was and only adds a notice. A favorite that is already gone (404) counts as removed.
  */
-import { and, assign, enqueueActions, fromPromise, setup, stateIn } from 'xstate';
+import { and, assign, emit, enqueueActions, fromPromise, setup, stateIn } from 'xstate';
 import { ApiError, type ApiClient, type ApiErrorKind } from '../../lib/api-client';
 import {
     fetchFavorites,
@@ -35,11 +35,11 @@ export type Control = 'link' | 'up' | 'down' | 'remove';
 
 /**
  * Where the element puts focus after an outcome: the first enabled control of a favorite, or an
- * element of the view. `id` grows with every request, so each one is applied once.
+ * element of the view.
  */
 export type FocusRequest =
-    | { id: number; nodeId: string; controls: readonly Control[] }
-    | { id: number; element: 'empty' | 'edit-toggle' };
+    | { nodeId: string; controls: readonly Control[] }
+    | { element: 'empty' | 'edit-toggle' };
 
 /** A visible notice about the last change. */
 export type Notice =
@@ -68,7 +68,6 @@ export interface FavoritesContext {
     favorites: FavoritesData;
     notice: Notice | undefined;
     announcement: Announcement | undefined;
-    focus: FocusRequest | undefined;
     pending: PendingRequest | undefined;
 }
 
@@ -92,7 +91,8 @@ export type FavoritesEvent =
 export type FavoritesEmitted =
     | { type: 'favorites.loaded'; collections: number; portlets: number }
     | { type: 'favorite.removed'; nodeId: string; name: string; kind: Favorite['kind'] }
-    | { type: 'favorite.moved'; nodeId: string; name: string; position: number };
+    | { type: 'favorite.moved'; nodeId: string; name: string; position: number }
+    | { type: 'focus.requested'; request: FocusRequest };
 
 const NO_FAVORITES: FavoritesData = { collections: [], portlets: [], marketplaceUrl: null };
 
@@ -129,10 +129,6 @@ function neighbourOf(
     return neighbour === undefined ? undefined : { favorite, neighbour };
 }
 
-function nextFocusId(context: FavoritesContext): number {
-    return (context.focus?.id ?? 0) + 1;
-}
-
 /** The pending removal; entering "removing" set it. */
 function pendingRemoval(context: FavoritesContext): Extract<PendingRequest, { kind: 'remove' }> {
     const pending = context.pending;
@@ -153,6 +149,18 @@ function pendingMove(context: FavoritesContext): Extract<PendingRequest, { kind:
     return pending;
 }
 
+/** The same control keeps the focus if it still applies, else the nearest one that does. */
+function focusAfterMove(
+    { nodeId }: Favorite,
+    direction: -1 | 1,
+    control: Control,
+): Extract<FavoritesEmitted, { type: 'focus.requested' }> {
+    return {
+        type: 'focus.requested',
+        request: { nodeId, controls: [control, direction < 0 ? 'down' : 'up', 'link'] },
+    };
+}
+
 export const favoritesMachine = setup({
     // oxlint-disable-next-line typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion -- XState reads the machine's types from it
     types: {} as {
@@ -166,6 +174,8 @@ export const favoritesMachine = setup({
         loadFavorites: fromPromise<FavoritesData, { api: ApiClient }>(({ input, signal }) =>
             fetchFavorites(input.api, { signal }),
         ),
+        // Both are safe to repeat after a move in the page: a favorite that is already gone counts
+        // as removed, and a move to the place where it is changes nothing
         removeFavorite: fromPromise<void, { api: ApiClient; nodeId: string }>(({ input, signal }) =>
             removeFavorite(input.api, input.nodeId, { signal }),
         ),
@@ -204,7 +214,6 @@ export const favoritesMachine = setup({
             const { favorite, index } = pendingRemoval(context);
             const before = allFavorites(context.favorites);
             const next = before[index + 1] ?? before[index - 1];
-            const id = nextFocusId(context);
             enqueue.assign({
                 favorites: {
                     ...context.favorites,
@@ -218,11 +227,6 @@ export const favoritesMachine = setup({
                 pending: undefined,
                 notice: { kind: 'removed', name: favorite.name },
                 announcement: { kind: 'removed', name: favorite.name },
-                // The next favorite, else the previous one, else the empty state
-                focus:
-                    next === undefined
-                        ? { id, element: 'empty' }
-                        : { id, nodeId: next.nodeId, controls: ['link', 'remove'] },
             });
             enqueue.emit({
                 type: 'favorite.removed',
@@ -230,18 +234,25 @@ export const favoritesMachine = setup({
                 name: favorite.name,
                 kind: favorite.kind,
             });
+            // The next favorite, else the previous one, else the empty state
+            enqueue.emit({
+                type: 'focus.requested',
+                request:
+                    next === undefined
+                        ? { element: 'empty' }
+                        : { nodeId: next.nodeId, controls: ['link', 'remove'] },
+            });
         }),
-        removalFailed: assign(({ context }, { error }: { error: unknown }) => {
+        removalFailed: enqueueActions(({ context, enqueue }, { error }: { error: unknown }) => {
             const { favorite } = pendingRemoval(context);
-            return {
+            enqueue.assign({
                 pending: undefined,
-                notice: {
-                    kind: 'remove-failed' as const,
-                    name: favorite.name,
-                    reason: errorKind(error),
-                },
-                focus: { id: nextFocusId(context), nodeId: favorite.nodeId, controls: ['remove'] },
-            };
+                notice: { kind: 'remove-failed', name: favorite.name, reason: errorKind(error) },
+            });
+            enqueue.emit({
+                type: 'focus.requested',
+                request: { nodeId: favorite.nodeId, controls: ['remove'] },
+            });
         }),
         startMove: assign(
             (
@@ -288,12 +299,6 @@ export const favoritesMachine = setup({
                         position: position + 1,
                         total: siblings.length,
                     },
-                    // The same control keeps focus if it still applies, else the nearest one that does
-                    focus: {
-                        id: nextFocusId(context),
-                        nodeId: favorite.nodeId,
-                        controls: [control, direction < 0 ? 'down' : 'up', 'link'],
-                    },
                 });
                 enqueue.emit({
                     type: 'favorite.moved',
@@ -301,27 +306,21 @@ export const favoritesMachine = setup({
                     name: favorite.name,
                     position,
                 });
+                enqueue.emit(focusAfterMove(favorite, direction, control));
             },
         ),
-        moveFailed: assign(({ context }, { error }: { error: unknown }) => {
+        moveFailed: enqueueActions(({ context, enqueue }, { error }: { error: unknown }) => {
             const { favorite, direction, control } = pendingMove(context);
-            return {
+            enqueue.assign({
                 pending: undefined,
-                notice: {
-                    kind: 'move-failed' as const,
-                    name: favorite.name,
-                    reason: errorKind(error),
-                },
-                focus: {
-                    id: nextFocusId(context),
-                    nodeId: favorite.nodeId,
-                    controls: [control, direction < 0 ? 'down' : 'up', 'link'],
-                },
-            };
+                notice: { kind: 'move-failed', name: favorite.name, reason: errorKind(error) },
+            });
+            enqueue.emit(focusAfterMove(favorite, direction, control));
         }),
-        focusEditToggle: assign(({ context }) => ({
-            focus: { id: nextFocusId(context), element: 'edit-toggle' as const },
-        })),
+        focusEditToggle: emit({
+            type: 'focus.requested',
+            request: { element: 'edit-toggle' },
+        } as const),
     },
 }).createMachine({
     id: 'favorites',
@@ -330,7 +329,6 @@ export const favoritesMachine = setup({
         favorites: NO_FAVORITES,
         notice: undefined,
         announcement: undefined,
-        focus: undefined,
         pending: undefined,
     }),
     initial: 'loading',
@@ -391,7 +389,10 @@ export const favoritesMachine = setup({
                         editing: {
                             on: {
                                 'edit.toggle': 'viewing',
-                                'edit.stop': { target: 'viewing', actions: 'focusEditToggle' },
+                                'edit.stop': {
+                                    target: 'viewing',
+                                    actions: 'focusEditToggle',
+                                },
                             },
                         },
                     },
