@@ -892,6 +892,56 @@ describe('result types and labels', () => {
     });
 });
 
+describe('up-search-box value', () => {
+    it('takes the value from before it was in the page, and follows typing', async () => {
+        const box = document.createElement('up-search-box');
+        expect(box.value).toBe('');
+        box.value = 'first';
+        expect(box.value).toBe('first');
+        const launcher = await fixture<UpSearchLauncher>(
+            `<up-search-launcher ${ATTRIBUTES}></up-search-launcher>`,
+        );
+        launcher.parentElement?.append(box);
+        await box.updateComplete;
+        expect(box.value).toBe('first');
+        expect(input(box).value).toBe('first');
+
+        await typeInto(box, '{End}!');
+        expect(box.value).toBe('first!');
+        box.value = 'other';
+        await box.updateComplete;
+        expect(input(box).value).toBe('other');
+    });
+
+    it('submits a value that was set just before, and nothing without one', async () => {
+        const launcher = await renderLauncher();
+        const box = boxOf(launcher);
+        const submitted = vi.fn();
+        launcher.addEventListener('up-search-submitted', submitted);
+        const form = shadow(box).querySelector('form');
+        box.value = 'just now';
+        form?.requestSubmit();
+        expect(detailOf(submitted)).toEqual({ query: 'just now' });
+
+        box.setAttribute('value', 'x');
+        box.removeAttribute('value');
+        form?.requestSubmit();
+        await box.updateComplete;
+        expect(submitted).toHaveBeenCalledOnce();
+        box.value = 'again';
+        form?.requestSubmit();
+        expect(submitted).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes the value attribute', async () => {
+        const box = await fixture<UpSearchBox>(
+            `<up-search-box ${ATTRIBUTES} value="cal"></up-search-box>`,
+        );
+        expect(box.value).toBe('cal');
+        expect(input(box).value).toBe('cal');
+    });
+});
+
 describe('navigation', () => {
     it('uses the window it was made for', () => {
         const view = {
