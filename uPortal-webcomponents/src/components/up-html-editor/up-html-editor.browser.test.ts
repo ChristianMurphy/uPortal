@@ -54,16 +54,15 @@ const focused = (element: UpHtmlEditor) => element.shadowRoot?.activeElement;
 async function select(element: UpHtmlEditor, selector: string, collapse = false): Promise<void> {
     text(element).focus();
     const target = find(element, `.ProseMirror ${selector}`);
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    if (collapse) {
-        range.collapse(true);
-    }
-    // The selection of a shadow root, which Chromium keeps apart from the document's
+    // The selection of a shadow root, which Chromium keeps apart from the document's. WebKit takes
+    // nodes of a shadow root only in this method, not as a range.
     const root = element.shadowRoot as unknown as { getSelection: () => Selection };
-    const selection = root.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
+    root.getSelection().setBaseAndExtent(
+        target,
+        0,
+        target,
+        collapse ? 0 : target.childNodes.length,
+    );
     await new Promise((resolve) => setTimeout(resolve, 30));
     await element.updateComplete;
 }
@@ -85,6 +84,9 @@ async function press(element: UpHtmlEditor, name: string): Promise<void> {
     await vi.waitFor(() => {
         expect(focused(element)).not.toBe(button);
     });
+    // In WebKit, Tiptap moves the focus at once and sets the selection in the next frame. A key that
+    // moves the cursor before that frame would have no effect.
+    await new Promise(requestAnimationFrame);
     await element.updateComplete;
 }
 
@@ -434,9 +436,10 @@ describe('writing', () => {
             'text/html',
             '<p class="x" style="color:red">b <b>c</b><img src="javascript:x()" onerror="x()"></p><script>x()</script>',
         );
-        text(element).dispatchEvent(
-            new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
-        );
+        const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+        // Firefox gives an event from a script an empty clipboard, whatever it is made with
+        Object.defineProperty(paste, 'clipboardData', { value: data });
+        text(element).dispatchEvent(paste);
         expect(stored(element)).toBe('<p>b <strong>c</strong></p>');
     });
 
