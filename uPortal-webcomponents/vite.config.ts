@@ -19,6 +19,9 @@ const components = [
     'up-html-editor',
 ];
 
+const testBrowser = (name: string | undefined) =>
+    name === 'firefox' || name === 'webkit' ? name : 'chromium';
+
 export default defineConfig({
     plugins: [
         {
@@ -92,7 +95,8 @@ export default defineConfig({
                         enabled: true,
                         headless: true,
                         provider: playwright(),
-                        instances: [{ browser: 'chromium' }],
+                        // CI runs some of the tests in the other two as well, see CI.yml
+                        instances: [{ browser: testBrowser(process.env['TEST_BROWSER']) }],
                         screenshotFailures: false,
                     },
                 },
