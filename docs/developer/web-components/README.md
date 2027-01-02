@@ -982,7 +982,11 @@ The editor has no upload and no file browser. An image is added by its address.
 
 The machine, `up-html-editor.machine.ts`, has two parallel regions: what is being done (`writing`,
 a `dialog` for a link, an image or a caption, or the HTML `source`, which is `loading` or `shown`),
-and whether the notice is shown. The text itself is Tiptap's state and not in the machine.
+and whether the notice is shown. The actor in `text-editor.ts` is
+Tiptap, the one in `source-editor.ts` is CodeMirror, and another one listens to the form. The machine gives the two
+editors commands, and they answer with plain data: the HTML, the toolbar's buttons and what a dialog
+changes. The element renders from that. The document, the selection and the undo history stay
+inside the editors, because they change them within the browser's own events.
 
 The toolbar is one stop for Tab. The arrow keys, Home and End move in it. Alt+F10 goes from the
 text to the toolbar, and Escape goes back. The editor keeps Escape to itself. To close a window
