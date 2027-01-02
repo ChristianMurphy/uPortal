@@ -219,4 +219,36 @@ describe('searchBoxMachine', () => {
 
         expect(actor.getSnapshot().context.api).toBe(api);
     });
+
+    it('submits the trimmed query of the field, and closes the suggestions', async () => {
+        const { actor } = start();
+        const submitted: unknown[] = [];
+        actor.on('search.submitted', (event) => submitted.push(event));
+        await ready(actor);
+        await typed(actor, ' cal ');
+        expect(actor.getSnapshot().matches({ popup: 'open' })).toBe(true);
+
+        actor.send({ type: 'submit' });
+
+        expect(submitted).toEqual([{ type: 'search.submitted', query: 'cal' }]);
+        expect(actor.getSnapshot().value).toEqual({ source: 'ready', popup: 'closed' });
+        expect(actor.getSnapshot().context.matches).toEqual([]);
+    });
+
+    it('submits nothing while the field is blank', () => {
+        const { actor } = start();
+        actor.send({ type: 'value.set', value: '  ' });
+        expect(actor.getSnapshot().can({ type: 'submit' })).toBe(false);
+    });
+
+    it('shows a value from outside without suggestions, and submits it', async () => {
+        const { actor, loadSuggestions } = start();
+        await ready(actor);
+        actor.send({ type: 'value.set', value: 'calendar' });
+        expect(actor.getSnapshot().value).toEqual({ source: 'ready', popup: 'closed' });
+        expect(actor.getSnapshot().context.value).toBe('calendar');
+        expect(actor.getSnapshot().can({ type: 'submit' })).toBe(true);
+        actor.send({ type: 'submit' });
+        expect(loadSuggestions).toHaveBeenCalledTimes(1);
+    });
 });

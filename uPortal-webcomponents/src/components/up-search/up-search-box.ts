@@ -4,10 +4,15 @@ import { repeat } from 'lit/directives/repeat.js';
 import type { Messages } from '../../lib/i18n';
 import { UpElement } from '../../lib/up-element';
 import { ActorController } from '../../state/actor-controller';
+import { supply } from '../../state/supply';
 import { searchIcon } from './icons';
 import { SEARCH_BOX_MESSAGES } from './messages';
 import { navigation, portletUrl } from './navigation';
-import { searchBoxMachine, type SearchBoxEmitted } from './up-search-box.machine';
+import {
+    searchBoxMachine,
+    type SearchBoxEmitted,
+    type SearchBoxMachine,
+} from './up-search-box.machine';
 
 /** The longest query the box accepts, as the Search portlet's box did. */
 export const MAX_QUERY_LENGTH = 200;
@@ -18,7 +23,10 @@ export interface SearchSubmittedDetail {
 }
 
 /** Details of the `up-suggestion-chosen` event. */
-export type SuggestionChosenDetail = Omit<SearchBoxEmitted, 'type'>;
+export type SuggestionChosenDetail = Omit<
+    Extract<SearchBoxEmitted, { type: 'suggestion.chosen' }>,
+    'type'
+>;
 
 /**
  * The search box of `<up-search>` and `<up-search-launcher>`: a labelled search field and a
@@ -109,14 +117,30 @@ export class UpSearchBox extends UpElement {
         `,
     ];
 
+    /** The query in the field. */
     declare value: string;
 
     declare iconButton: boolean;
 
-    readonly #typeAhead = new ActorController(this, searchBoxMachine, {
-        input: () => ({ api: this.api }),
-        events: { 'suggestion.chosen': 'up-suggestion-chosen' },
-    });
+    readonly #typeAhead: ActorController<SearchBoxMachine> = new ActorController(
+        this,
+        supply(searchBoxMachine, {
+            showValue: (_, { value }) => {
+                this.value = value;
+            },
+            // Maximized, and at once, whatever happens to the element meanwhile
+            openPortlet: (_, { fname }) => {
+                navigation.assign(portletUrl(this.contextPath ?? '', fname));
+            },
+        }),
+        {
+            input: () => ({ api: this.api, value: this.value }),
+            events: {
+                'suggestion.chosen': 'up-suggestion-chosen',
+                'search.submitted': 'up-search-submitted',
+            },
+        },
+    );
 
     constructor() {
         super();
@@ -135,6 +159,9 @@ export class UpSearchBox extends UpElement {
 
     protected override willUpdate(changed: PropertyValues<this>): void {
         super.willUpdate(changed);
+        if (changed.has('value')) {
+            this.#takeValue();
+        }
         if (this.hasUpdated && changed.has('contextPath')) {
             this.#typeAhead.send({ type: 'api.changed', api: this.api });
         }
@@ -153,7 +180,7 @@ export class UpSearchBox extends UpElement {
                     class="form-control"
                     type="search"
                     name="query"
-                    .value=${this.value}
+                    .value=${snapshot.context.value}
                     placeholder=${this.msg('search')}
                     title=${this.msg('search.terms')}
                     maxlength=${MAX_QUERY_LENGTH}
@@ -194,7 +221,7 @@ export class UpSearchBox extends UpElement {
                             aria-selected=${index === active ? 'true' : 'false'}
                             @mousedown=${this.#keepFocus}
                             @click=${() => {
-                                this.#choose(index);
+                                this.#typeAhead.send({ type: 'choose', index });
                             }}
                         >
                             <span class="suggestion-title">${suggestion.title}</span>
@@ -208,21 +235,9 @@ export class UpSearchBox extends UpElement {
         </form>`;
     }
 
-    /** Opens the chosen suggestion's portlet, maximized. */
-    #choose(index: number): void {
-        const snapshot = this.#typeAhead.snapshot;
-        const suggestion = snapshot.context.matches[index];
-        const choice = { type: 'choose', index } as const;
-        if (suggestion !== undefined && snapshot.can(choice)) {
-            this.#typeAhead.send(choice);
-            navigation.assign(portletUrl(this.contextPath ?? '', suggestion.fname));
-        }
-    }
-
     #onInput = (event: Event): void => {
         if (event.target instanceof HTMLInputElement) {
-            this.value = event.target.value;
-            this.#typeAhead.send({ type: 'typed', term: this.value });
+            this.#typeAhead.send({ type: 'typed', term: event.target.value });
         }
     };
 
@@ -252,7 +267,7 @@ export class UpSearchBox extends UpElement {
             snapshot.can({ type: 'choose', index: snapshot.context.active })
         ) {
             event.preventDefault();
-            this.#choose(snapshot.context.active);
+            this.#typeAhead.send({ type: 'choose', index: snapshot.context.active });
         }
     };
 
@@ -268,12 +283,14 @@ export class UpSearchBox extends UpElement {
 
     #onSubmit = (event: SubmitEvent): void => {
         event.preventDefault();
-        const query = this.value.trim();
-        if (query !== '') {
-            this.#typeAhead.send({ type: 'close' });
-            this.emit('up-search-submitted', { query } satisfies SearchSubmittedDetail);
-        }
+        // Also a value that was set just now, and is not rendered yet
+        this.#takeValue();
+        this.#typeAhead.send({ type: 'submit' });
     };
+
+    #takeValue(): void {
+        this.#typeAhead.send({ type: 'value.set', value: this.value ?? '' });
+    }
 }
 
 if (!customElements.get('up-search-box')) {
