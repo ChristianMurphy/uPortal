@@ -17,7 +17,6 @@ import {
 } from './table';
 import {
     popularPortletsMachine,
-    type FocusRequest,
     type PopularPortletsContext,
     type PopularPortletsEmitted,
 } from './up-popular-portlets.machine';
@@ -33,7 +32,10 @@ function selectOf(event: Event): HTMLSelectElement {
 }
 
 /** Details of the `up-popular-portlets-loaded` event. */
-export type PopularPortletsLoadedDetail = Omit<PopularPortletsEmitted, 'type'>;
+export type PopularPortletsLoadedDetail = Omit<
+    Extract<PopularPortletsEmitted, { type: 'popular-portlets.loaded' }>,
+    'type'
+>;
 
 const COLUMNS: readonly { column: Column; label: 'title' | 'number.times' }[] = [
     { column: 'title', label: 'title' },
@@ -190,10 +192,12 @@ export class UpPopularPortlets extends UpElement {
         // Properties in: at the first connect; later changes as events (willUpdate)
         input: () => ({ api: this.api, locale: this.resolvedLocale, days: this.days }),
         events: { 'popular-portlets.loaded': 'up-popular-portlets-loaded' },
+        effects: {
+            'focus.requested': ({ filter }) => {
+                this.#focus(filter);
+            },
+        },
     });
-
-    /** The focus request applied last, so each one moves focus once. */
-    #focused = 0;
 
     /**
      * Loads the same days again, showing the loading state meanwhile. Resolves once they are
@@ -262,15 +266,6 @@ export class UpPopularPortlets extends UpElement {
             ${this.#renderBody()}
             <p class="note">${this.msg('popular.portlets.aggregation.note')}</p>
         </div>`;
-    }
-
-    protected override updated(changed: PropertyValues<this>): void {
-        super.updated(changed);
-        const focus = this.#machine.snapshot.context.focus;
-        if (focus !== undefined && focus.id !== this.#focused) {
-            this.#focused = focus.id;
-            this.#focus(focus);
-        }
     }
 
     #renderBody(): TemplateResult {
@@ -532,10 +527,8 @@ export class UpPopularPortlets extends UpElement {
         }
     }
 
-    #focus(request: FocusRequest): void {
-        this.renderRoot
-            .querySelector<HTMLElement>(`select[data-filter="${request.filter}"]`)
-            ?.focus();
+    #focus(filter: Column): void {
+        this.renderRoot.querySelector<HTMLElement>(`select[data-filter="${filter}"]`)?.focus();
     }
 }
 
