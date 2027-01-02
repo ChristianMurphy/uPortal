@@ -19,7 +19,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: node --version && npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: sed -i "s/browser: 'chromium'/browser: '${{ matrix.browser }}'/" vite.config.ts && grep -n "instances" vite.config.ts
+      - run: |
+          sed -i "s/browser: 'chromium'/browser: '${{ matrix.browser }}'/" vite.config.ts && grep -n "instances" vite.config.ts
       - name: Real input with the fix
         if: success() || failure()
         run: npx vp build > /dev/null && node selection-probe.cjs ${{ matrix.browser }} 15
