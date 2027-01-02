@@ -237,26 +237,36 @@ describe('popularPortletsMachine: sorting, paging and filters', () => {
     });
 
     it('adds and removes filter values, and asks to focus the filter', async () => {
-        const { actor } = await loaded();
+        const { actor, emitted } = await loaded();
         actor.send({ type: 'filter.add', column: 'title', value: 'mail' });
         actor.send({ type: 'filter.add', column: 'count', value: '2' });
         expect(actor.getSnapshot().context.filters).toEqual({ title: ['mail'], count: ['2'] });
 
         actor.send({ type: 'filter.remove', column: 'title', value: 'mail' });
         expect(actor.getSnapshot().context.filters).toEqual({ title: [], count: ['2'] });
-        expect(actor.getSnapshot().context.focus).toEqual({ id: 1, filter: 'title' });
+        expect(emitted.at(-1)).toEqual({ type: 'focus.requested', filter: 'title' });
         actor.send({ type: 'filter.remove', column: 'count', value: '2' });
-        expect(actor.getSnapshot().context.focus).toEqual({ id: 2, filter: 'count' });
+        expect(emitted.at(-1)).toEqual({ type: 'focus.requested', filter: 'count' });
+    });
+
+    it('asks for the focus each time a filter value goes', async () => {
+        const { actor, emitted } = await loaded();
+        const before = emitted.length;
+        actor.send({ type: 'filter.add', column: 'count', value: '2' });
+        expect(emitted).toHaveLength(before);
+        actor.send({ type: 'filter.remove', column: 'count', value: '2' });
+        actor.send({ type: 'filter.remove', column: 'count', value: '2' });
+        expect(emitted.slice(before)).toEqual([{ type: 'focus.requested', filter: 'count' }]);
     });
 
     it('ignores filter values twice, unknown, or not set', async () => {
-        const { actor } = await loaded();
+        const { actor, emitted } = await loaded();
         actor.send({ type: 'filter.add', column: 'title', value: 'mail' });
         actor.send({ type: 'filter.add', column: 'title', value: 'mail' });
         actor.send({ type: 'filter.add', column: 'title', value: 'unknown' });
         actor.send({ type: 'filter.remove', column: 'count', value: '2' });
         expect(actor.getSnapshot().context.filters).toEqual({ title: ['mail'], count: [] });
-        expect(actor.getSnapshot().context.focus).toBeUndefined();
+        expect(emitted.map((event) => event.type)).not.toContain('focus.requested');
     });
 
     it('keeps the filters, sort and page size when other days load', async () => {
