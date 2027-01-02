@@ -232,6 +232,69 @@ describe('UpElement messages', () => {
         expect(element.shadowRoot?.querySelector('button')?.textContent).toBe('Hej då');
     });
 
+    it('waits for the messages across a move in the page', async () => {
+        let answer: ((response: Response) => void) | undefined;
+        server.on(
+            'GET',
+            `/uPortal${MESSAGES_PATH}`,
+            () =>
+                new Promise<Response>((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        const element = await fixture<TestElement>(
+            `<test-up-element ${portalAttributes}></test-up-element>`,
+        );
+        let ready = false;
+        const waiting = element.messagesReady.then(() => {
+            ready = true;
+        });
+        const place = document.createElement('div');
+        element.before(place);
+        place.append(element);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        expect(ready).toBe(false);
+
+        answer?.(json({ messages: { farewell: 'Hej då' } }));
+        await waiting;
+        await element.updateComplete;
+        expect(element.shadowRoot?.querySelector('button')?.textContent).toBe('Hej då');
+        expect(server.requestsTo(`/uPortal${MESSAGES_PATH}`)).toHaveLength(1);
+    });
+
+    it('asks only for the last locale after it was out of the page', async () => {
+        server.on('GET', `/uPortal${MESSAGES_PATH}`, () => json({ messages: {} }));
+        const element = await fixture<TestElement>(
+            `<test-up-element ${portalAttributes}></test-up-element>`,
+        );
+        const place = element.parentElement;
+        element.remove();
+        for (const locale of ['sv', 'de']) {
+            element.locale = locale;
+            // oxlint-disable-next-line no-await-in-loop -- One render for each
+            await element.updateComplete;
+        }
+        place?.append(element);
+        await element.updateComplete;
+        const asked = server.requestsTo(`/uPortal${MESSAGES_PATH}`).map(({ url }) => url);
+        expect(asked.map((url) => /locale=([\w-]+)/.exec(url)?.[1])).toEqual(['fr-CA', 'de']);
+    });
+
+    it('stops waiting for the messages when it leaves the page', async () => {
+        server.on('GET', `/uPortal${MESSAGES_PATH}`, () => new Promise<Response>(() => undefined));
+        const element = await fixture<TestElement>(
+            `<test-up-element ${portalAttributes}></test-up-element>`,
+        );
+        const waiting = element.messagesReady;
+        element.remove();
+        await expect(waiting).resolves.toBeUndefined();
+    });
+
+    it('has its defaults before it is in the page', () => {
+        const element = new TestElement();
+        expect(element.message('farewell')).toBe('Goodbye');
+    });
+
     it('keeps the defaults when the messages cannot be loaded', async () => {
         server.on('GET', `/uPortal${MESSAGES_PATH}`, () => new Response('', { status: 500 }));
         const element = await fixture<TestElement>(
