@@ -30,11 +30,11 @@ export class UpSearchLauncher extends UpElement {
                root font size to 10px, so Bootstrap's rem tokens would make it 24px tall with
                10px text. A skin sets other values on the element. */
             :host {
-                --btn-input-min-height: 34px;
-                --btn-input-padding-y: 6px;
-                --btn-input-padding-x: 12px;
-                --btn-input-font-size: 14px;
-                --btn-input-line-height: 20px;
+                --bs-btn-input-min-height: 34px;
+                --bs-btn-input-padding-y: 6px;
+                --bs-btn-input-padding-x: 12px;
+                --bs-btn-input-font-size: 14px;
+                --bs-btn-input-line-height: 20px;
                 /* The colors of the 5.17 button, also under the pointer */
                 --search-button-bg: #fff;
                 --search-button-border-color: #ccc;
@@ -42,11 +42,11 @@ export class UpSearchLauncher extends UpElement {
             }
 
             up-search-box {
-                --btn-input-min-height: inherit;
-                --btn-input-padding-y: inherit;
-                --btn-input-padding-x: inherit;
-                --btn-input-font-size: inherit;
-                --btn-input-line-height: inherit;
+                --bs-btn-input-min-height: inherit;
+                --bs-btn-input-padding-y: inherit;
+                --bs-btn-input-padding-x: inherit;
+                --bs-btn-input-font-size: inherit;
+                --bs-btn-input-line-height: inherit;
             }
         `,
     ];

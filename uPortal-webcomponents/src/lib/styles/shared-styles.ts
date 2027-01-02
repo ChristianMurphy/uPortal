@@ -1,5 +1,5 @@
 import { css, unsafeCSS } from 'lit';
-import bootstrapCss from './bootstrap.scss?inline';
+import bootstrapCss from './bootstrap.css?inline';
 import { remScaleHost, scaleRem } from './rem-scale';
 
 /**

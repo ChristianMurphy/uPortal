@@ -82,12 +82,12 @@ export class UpPopularPortlets extends UpElement {
             .popular {
                 display: flex;
                 flex-direction: column;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             h2 {
                 margin: 0;
-                font-size: var(--font-size-lg, 1.25rem);
+                font-size: var(--bs-font-size-lg, 1.25rem);
             }
 
             .toolbar,
@@ -98,16 +98,15 @@ export class UpPopularPortlets extends UpElement {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
             }
 
             .controls {
                 display: flex;
                 flex-direction: column;
-                gap: var(--spacer-2);
-                padding: var(--spacer-3);
-                border: 1px solid var(--border-color);
-                border-radius: var(--border-radius);
+                gap: var(--bs-spacer-2);
+                padding: var(--bs-spacer-3);
+                border: 1px solid var(--bs-border-color);
             }
 
             select.form-control {
@@ -125,7 +124,7 @@ export class UpPopularPortlets extends UpElement {
             }
 
             .filter-term {
-                padding: 0 var(--spacer-2);
+                padding: 0 var(--bs-spacer-2);
             }
 
             .pagination {
@@ -146,7 +145,7 @@ export class UpPopularPortlets extends UpElement {
                 align-items: center;
                 justify-content: space-between;
                 width: 100%;
-                padding: var(--spacer-2);
+                padding: var(--bs-spacer-2);
                 font-weight: inherit;
                 text-align: start;
                 /* Not in the middle of a word, as the host allows for long titles */
@@ -157,7 +156,7 @@ export class UpPopularPortlets extends UpElement {
             }
 
             .sort:focus-visible {
-                outline: var(--focus-ring);
+                outline: var(--bs-focus-ring);
             }
 
             .sort-icon {
@@ -172,14 +171,14 @@ export class UpPopularPortlets extends UpElement {
             }
 
             .note {
-                color: var(--fg-2);
-                font-size: var(--font-size-sm);
+                color: var(--bs-fg-2);
+                font-size: var(--bs-font-size-sm);
             }
 
             .loading {
                 display: flex;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
         `,
     ];

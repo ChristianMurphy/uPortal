@@ -294,7 +294,7 @@ describe('UpElement styles', () => {
         const element = await fixture<TestElement>('<test-up-element></test-up-element>');
         const button = element.shadowRoot?.querySelector('button') as HTMLButtonElement;
 
-        expect(getComputedStyle(element).getPropertyValue('--primary-base').trim()).not.toBe('');
+        expect(getComputedStyle(element).getPropertyValue('--bs-primary-base').trim()).not.toBe('');
         expect(getComputedStyle(button).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
         expect(getComputedStyle(element).display).toBe('block');
     });
@@ -320,7 +320,7 @@ describe('UpElement styles', () => {
 
     it('lets the page theme a component through its tokens', async () => {
         const style = document.createElement('style');
-        style.textContent = 'test-up-element { --primary-bg: rgb(1, 2, 3); }';
+        style.textContent = 'test-up-element { --bs-primary-bg: rgb(1, 2, 3); }';
         document.head.append(style);
         try {
             const element = await fixture<TestElement>('<test-up-element></test-up-element>');
@@ -330,6 +330,23 @@ describe('UpElement styles', () => {
         } finally {
             style.remove();
         }
+    });
+
+    it('has the colors of the theme class around it', async () => {
+        const element = await fixture<TestElement>('<test-up-element></test-up-element>');
+        const parent = element.parentElement as HTMLElement;
+        element.shadowRoot?.append(
+            Object.assign(document.createElement('a'), { href: '#a', textContent: 'A link' }),
+        );
+        const link = element.shadowRoot?.querySelector('a') as HTMLAnchorElement;
+        const before = getComputedStyle(link).color;
+
+        // As `.theme-danger` of the page's stylesheet does
+        parent.style.setProperty('--bs-theme-fg', 'rgb(1, 2, 3)');
+
+        expect(getComputedStyle(link).color).toBe('rgb(1, 2, 3)');
+        parent.style.removeProperty('--bs-theme-fg');
+        expect(getComputedStyle(link).color).toBe(before);
     });
 
     it('follows the color scheme of the page', async () => {
