@@ -18,6 +18,7 @@
  */
 import { assign, emit, fromCallback, fromPromise, setup } from 'xstate';
 import { ApiError, type ApiClient } from '../../lib/api-client';
+import { fromWrite } from '../../state/from-write';
 import { extendSession, fetchSession } from './session-api';
 import {
     DEFAULT_SESSION_TIMEOUT_SECONDS,
@@ -140,8 +141,8 @@ export const sessionTimeoutMachine = setup({
             }
             return startPeriod(input, seconds);
         }),
-        keepAlive: fromPromise<SessionPeriod | null, PeriodInput>(async ({ input, signal }) => {
-            const session = await extendSession(input.api, { signal });
+        keepAlive: fromWrite<SessionPeriod | null, PeriodInput>(async (input) => {
+            const session = await extendSession(input.api);
             return startPeriod(input, session.maxInactiveIntervalSeconds);
         }),
         waitForWarning: fromCallback<SessionTimeoutEvent, TimerInput>(({ input, sendBack }) => {
@@ -179,6 +180,8 @@ export const sessionTimeoutMachine = setup({
             logoutTime > periodOf(context).logoutTime,
     },
     actions: {
+        /** Goes to the logout page; the element provides it. */
+        leavePage: () => {},
         startedPeriod: assign((_, { period }: { period: SessionPeriod | null }) => {
             /* v8 ignore if -- unreachable: the neverExpires guard takes a null period first */
             if (period === null) {
@@ -296,6 +299,7 @@ export const sessionTimeoutMachine = setup({
                     actions: [
                         assign({ ended: 'expired' as const }),
                         emit({ type: 'session.ended', reason: 'expired' } as const),
+                        'leavePage',
                     ],
                 },
                 logout: {
@@ -303,6 +307,7 @@ export const sessionTimeoutMachine = setup({
                     actions: [
                         assign({ ended: 'logout' as const }),
                         emit({ type: 'session.ended', reason: 'logout' } as const),
+                        'leavePage',
                     ],
                 },
             },
