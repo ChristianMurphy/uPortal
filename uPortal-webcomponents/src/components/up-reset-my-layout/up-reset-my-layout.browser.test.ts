@@ -209,6 +209,19 @@ describe('up-reset-my-layout resetting', () => {
         await expect.poll(() => textOf(element)).toContain('Success');
     });
 
+    it('resets once when the element moves before the answer', async () => {
+        const reset = held();
+        server.on('POST', API, reset.respond);
+        const element = await confirmation();
+        await button(element, 'Reset Layout').click();
+        await expect.poll(() => posts()).toHaveLength(1);
+        element.parentElement?.append(element);
+        await element.updateComplete;
+        reset.answer(json(STUDENT));
+        await expect.poll(() => textOf(element)).toContain('Success');
+        expect(posts()).toHaveLength(1);
+    });
+
     it('says the layout has been reset, moves focus there and tells the page', async () => {
         const events: LayoutResetDetail[] = [];
         const element = await confirmation();
