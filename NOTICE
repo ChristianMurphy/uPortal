@@ -56,9 +56,7 @@ This project includes:
 
   A Hibernate O/RM Module under GNU Lesser General Public License
   An open source csv parser for Java. under The Apache Software License, Version 2.0
-  Antlr 3 Runtime under BSD License
   AntLR Parser Generator under BSD License
-  ANTLR StringTemplate 4.0.2 under BSD licence
   AOP alliance under Public Domain
   Apache Ant + ANTLR under The Apache Software License, Version 2.0
   Apache Ant + JUnit under The Apache Software License, Version 2.0

@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -27,12 +28,18 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import jakarta.mail.Message;
+import jakarta.mail.Multipart;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Locale;
 import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
@@ -42,6 +49,8 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 /** The reset email's log lines name the account, never the link, which carries the token. */
 public class EmailPasswordResetNotificationImplTest {
+
+    @TempDir private Path directory;
 
     private static final String TOKEN = "Tok3nInTheResetLink9";
 
@@ -81,6 +90,77 @@ public class EmailPasswordResetNotificationImplTest {
         assertEquals(
                 "rhea@example.org",
                 sent.getValue().getRecipients(Message.RecipientType.TO)[0].toString());
+    }
+
+    /** The body of the email for a template */
+    private String body(String template) throws Exception {
+        Files.writeString(directory.resolve("mine.st"), template);
+        notification.setTemplateDir(directory.toString());
+        notification.setTemplateName("mine");
+        notification.sendNotification(new URL("https://x.example/?a=1&b=$2"), account, Locale.US);
+
+        final ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(mailSender).send(sent.capture());
+        Object content = sent.getValue().getContent();
+        while (content instanceof Multipart parts) {
+            content = parts.getBodyPart(0).getContent();
+        }
+        return content.toString().replace("\r\n", "\n");
+    }
+
+    @Test
+    public void fillsInTheTemplate() throws Exception {
+        when(account.getAttributeValue(ILocalAccountPerson.ATTR_DISPLAY_NAME))
+                .thenReturn("Zo\u00eb $url$ \\1");
+
+        assertEquals(
+                """
+                <p>Bonjour Zo\u00eb $url$ \\1, \u00e7a co\u00fbte $5.</p>
+
+                  <a href="https://x.example/?a=1&b=$2">https://x.example/?a=1&b=$2</a>""",
+                body(
+                        """
+                        mine(displayName, url) ::= <<
+                        <p>Bonjour $displayName$, \u00e7a co\u00fbte \\$5.</p>
+
+                          <a href="$url$">$url$</a>
+                        >>
+                        """));
+    }
+
+    @Test
+    public void fillsInATemplateOnOneLine() throws Exception {
+        assertEquals("rhea", body("mine (displayName,url)::=<<$displayName$>>"));
+    }
+
+    @Test
+    public void fillsInATemplateWithComments() throws Exception {
+        assertEquals(
+                "rhea \\ > https://x.example/?a=1&b=$2",
+                body(
+                        """
+                        /* (c) 2027
+                           Example University */
+                        // for the mail
+                        mine(displayName, url) ::= <<$ displayName $ \\\\ \\> $url$>>
+                        // the end"""));
+    }
+
+    /** An email with $if(...)$ in its text, or without the link, would be worse than an error. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "mine(displayName, url) ::= <<$if(displayName)$Dear you$endif$>>",
+                "mine(displayName, url) ::= <<$displayname$>>",
+                "mine(displayName, url) ::= <<$url$ costs $5>>",
+                "<p>$displayName$</p>",
+                "mine(displayName, url) ::= <<$url$>>\nother() ::= <<x>>"
+            })
+    public void sendsNothingIfItCantFillInTheTemplate(String template) {
+        final MailSendException error = assertThrows(MailSendException.class, () -> body(template));
+
+        assertTrue(error.getCause().getMessage().contains("The template mine "));
+        verify(mailSender, never()).send(any(MimeMessage.class));
     }
 
     /** The caller learns of a failed send. The error has the account name, and never the token. */
