@@ -822,6 +822,30 @@ describe('the toolbar and the keyboard', () => {
         await textFocused(element);
     });
 
+    it('keeps the text as it is while the toolbar has the focus', async () => {
+        const element = await open('<p>abc</p>');
+        await select(element, 'p');
+        await userEvent.keyboard('{Alt>}{F10}{/Alt}x{Backspace}{Delete}');
+        expect(focused(element)).toBe(tool(element, 'undo'));
+        expect(stored(element)).toBe('<p>abc</p>');
+    });
+
+    it('presses a button with Enter and Space, and only once', async () => {
+        const element = await open('<p>abc</p>');
+        await select(element, 'p');
+        for (const key of ['{Enter}', ' ']) {
+            tool(element, 'bold').focus();
+            // One key after the other, as a person presses them
+            // oxlint-disable-next-line no-await-in-loop
+            await userEvent.keyboard(key);
+            // oxlint-disable-next-line no-await-in-loop
+            await textFocused(element);
+        }
+        expect(stored(element)).toBe('<p>abc</p>');
+        await press(element, 'undo');
+        expect(stored(element)).toBe('<p><strong>abc</strong></p>');
+    });
+
     it('leaves a table after its last cell', async () => {
         const content = '<table><tbody><tr><td>a</td><td>b</td></tr></tbody></table>';
         const element = await open(content);
