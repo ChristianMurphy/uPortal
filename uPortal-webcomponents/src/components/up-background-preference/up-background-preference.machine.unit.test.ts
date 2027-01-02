@@ -43,7 +43,14 @@ interface Call {
 
 function start(api = new ApiClient({ contextPath: '/uPortal' })) {
     const calls = { load: [] as Call[], save: [] as Call[] };
+    /** What changes in the page, in order. */
+    const effects: unknown[] = [];
     const machine: BackgroundPreferenceMachine = backgroundPreferenceMachine.provide({
+        actions: {
+            showBackground: (_, { data }) => {
+                effects.push({ shown: data.selected });
+            },
+        },
         actors: {
             loadBackground: fromPromise<BackgroundPreference, { api: ApiClient; fname: string }>(
                 ({ input }) => {
@@ -65,10 +72,10 @@ function start(api = new ApiClient({ contextPath: '/uPortal' })) {
     const actor = createActor(machine, { input: { api, fname: 'background-preference' } });
     const emitted: BackgroundPreferenceEmitted[] = [];
     actor.on('*', (event) => {
-        emitted.push(event);
+        (event.type === 'background.changed' ? emitted : effects).push(event);
     });
     actor.start();
-    return { actor, calls, emitted };
+    return { actor, calls, emitted, effects };
 }
 
 type Running = ReturnType<typeof start>;
@@ -281,6 +288,35 @@ describe('background preference machine: saving', () => {
         running.calls.save[0]?.answer.reject(error);
 
         await settled(running, (s) => s.matches('signedOut'));
+    });
+});
+
+describe('background preference machine: the page', () => {
+    const focus = { type: 'focus.requested' };
+
+    it('shows the background once it is loaded, and again once another is saved', async () => {
+        const running = await open(MOUNTAIN_CHOSEN);
+        expect(running.effects).toEqual([{ shown: MOUNTAIN.url }]);
+
+        running.actor.send({ type: 'choose', url: undefined });
+        expect(running.effects).toHaveLength(1);
+        running.calls.save[0]?.answer.resolve(NONE_CHOSEN);
+        await settled(running, (s) => s.matches({ ready: 'closed' }));
+        expect(running.effects.slice(1)).toEqual([{ shown: undefined }, focus]);
+    });
+
+    it.each(['toggle', 'close'] as const)('asks for the focus when %s closes', async (type) => {
+        const running = await open();
+        running.actor.send({ type });
+        expect(running.effects.slice(1)).toEqual([focus]);
+    });
+
+    it('changes nothing in the page when the save fails', async () => {
+        const running = await open();
+        running.actor.send({ type: 'choose', url: GALAXY.url });
+        running.calls.save[0]?.answer.reject(new ApiError('server', 500, 'boom'));
+        await settled(running, (s) => s.matches({ ready: 'open' }));
+        expect(running.effects).toHaveLength(1);
     });
 });
 

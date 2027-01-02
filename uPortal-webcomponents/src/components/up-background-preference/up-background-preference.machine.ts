@@ -19,8 +19,9 @@
  * The change is pessimistic: the page shows a new background only when the portal saved it. A
  * failed save keeps the list open with a notice. Only None and the offered images can be chosen.
  */
-import { assign, enqueueActions, fromPromise, setup } from 'xstate';
+import { assign, emit, enqueueActions, fromPromise, setup } from 'xstate';
 import { ApiError, type ApiClient, type ApiErrorKind } from '../../lib/api-client';
+import { fromWrite } from '../../state/from-write';
 import { fetchBackground, saveBackground, type BackgroundPreference } from './background-api';
 
 /** A visible notice about the last change. */
@@ -52,10 +53,10 @@ export type BackgroundPreferenceEvent =
     /** The element's context path or CSRF token changed. */
     | { type: 'api.changed'; api: ApiClient };
 
-export type BackgroundPreferenceEmitted = {
-    type: 'background.changed';
-    url: string | undefined;
-};
+export type BackgroundPreferenceEmitted =
+    | { type: 'background.changed'; url: string | undefined }
+    /** The list closed, so its button takes the focus. */
+    | { type: 'focus.requested' };
 
 const NO_BACKGROUNDS: BackgroundPreference = {
     containerSelector: '',
@@ -80,10 +81,10 @@ export const backgroundPreferenceMachine = setup({
         loadBackground: fromPromise<BackgroundPreference, { api: ApiClient; fname: string }>(
             ({ input, signal }) => fetchBackground(input.api, input.fname, { signal }),
         ),
-        saveBackground: fromPromise<
+        saveBackground: fromWrite<
             BackgroundPreference,
             { api: ApiClient; fname: string; url: string | undefined }
-        >(({ input, signal }) => saveBackground(input.api, input.fname, input.url, { signal })),
+        >(({ api, fname, url }) => saveBackground(api, fname, url)),
     },
     guards: {
         isOffered: ({ context }, { url }: { url: string | undefined }) =>
@@ -93,6 +94,9 @@ export const backgroundPreferenceMachine = setup({
     },
     actions: {
         loaded: assign((_, { data }: { data: BackgroundPreference }) => ({ data })),
+        /** Puts the background behind the page; the element provides it. */
+        showBackground: (_args, _params: { data: BackgroundPreference }) => {},
+        moveFocus: emit({ type: 'focus.requested' }),
         saved: enqueueActions(({ enqueue }, { data }: { data: BackgroundPreference }) => {
             enqueue.assign({ data, pending: undefined, notice: undefined });
             enqueue.emit({ type: 'background.changed', url: data.selected });
@@ -125,7 +129,13 @@ export const backgroundPreferenceMachine = setup({
                 input: ({ context }) => ({ api: context.api, fname: context.fname }),
                 onDone: {
                     target: 'ready',
-                    actions: { type: 'loaded', params: ({ event }) => ({ data: event.output }) },
+                    actions: [
+                        { type: 'loaded', params: ({ event }) => ({ data: event.output }) },
+                        {
+                            type: 'showBackground',
+                            params: ({ event }) => ({ data: event.output }),
+                        },
+                    ],
                 },
                 onError: [
                     {
@@ -151,8 +161,8 @@ export const backgroundPreferenceMachine = setup({
                 },
                 open: {
                     on: {
-                        toggle: { target: 'closed', actions: 'clearNotice' },
-                        close: { target: 'closed', actions: 'clearNotice' },
+                        toggle: { target: 'closed', actions: ['clearNotice', 'moveFocus'] },
+                        close: { target: 'closed', actions: ['clearNotice', 'moveFocus'] },
                         choose: {
                             guard: {
                                 type: 'isOffered',
@@ -178,10 +188,17 @@ export const backgroundPreferenceMachine = setup({
                         }),
                         onDone: {
                             target: 'closed',
-                            actions: {
-                                type: 'saved',
-                                params: ({ event }) => ({ data: event.output }),
-                            },
+                            actions: [
+                                {
+                                    type: 'saved',
+                                    params: ({ event }) => ({ data: event.output }),
+                                },
+                                {
+                                    type: 'showBackground',
+                                    params: ({ event }) => ({ data: event.output }),
+                                },
+                                'moveFocus',
+                            ],
                         },
                         onError: [
                             {
