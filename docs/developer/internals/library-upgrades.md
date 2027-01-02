@@ -113,4 +113,9 @@ in.
 * **Commons Collections 3 and Commons BeanUtils.** BeanUtils brings Collections 3, so both went together.
   `FillingMap` took the place of `LazyMap` in the forms of the portlets. It creates a missing value on
   `get` only, so a form page that asks for a new name gets an empty attribute.
+* **StaxMate, StringTemplate 4 and Apache Ant.** Each was there for one or two methods. `AbstractDom4jImporter`
+  reads a data file into the same tree as StaxMate, comments and CDATA sections included.
+  `AntPatternFileFilter` has Ant's patterns and default excludes, and its test has the answers of Ant 1.10.18.
+* **org.json stays.** `ImportExportController` uses its `XML.toJSONObject` to give an entity as JSON. Jackson
+  turns XML into other JSON: org.json makes numbers and booleans of texts and has its own order of names.
 * **jasypt.** See [Passwords and encryption](passwords-and-encryption.md).

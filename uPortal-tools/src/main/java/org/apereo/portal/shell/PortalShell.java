@@ -30,7 +30,6 @@ import org.apache.commons.cli.Option;
 import org.apache.commons.cli.Options;
 import org.apache.commons.cli.ParseException;
 import org.apache.commons.cli.PosixParser;
-import org.apache.tools.ant.util.FileUtils;
 import org.apereo.portal.utils.PortalApplicationContextLocator;
 import org.codehaus.groovy.control.CompilerConfiguration;
 import org.slf4j.Logger;
@@ -111,10 +110,8 @@ public class PortalShell {
     }
 
     protected static File getAbsoluteFile(final String filePath) {
-        final File file;
-        if (FileUtils.isAbsolutePath(filePath)) {
-            file = new File(filePath);
-        } else {
+        File file = new File(filePath);
+        if (!file.isAbsolute()) {
             file = new File(new File(System.getProperty("user.dir")), filePath);
         }
 

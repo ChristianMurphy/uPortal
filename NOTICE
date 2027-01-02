@@ -58,10 +58,6 @@ This project includes:
   An open source csv parser for Java. under The Apache Software License, Version 2.0
   AntLR Parser Generator under BSD License
   AOP alliance under Public Domain
-  Apache Ant + ANTLR under The Apache Software License, Version 2.0
-  Apache Ant + JUnit under The Apache Software License, Version 2.0
-  Apache Ant Core under The Apache Software License, Version 2.0
-  Apache Ant Launcher under The Apache Software License, Version 2.0
   Apache Commons Codec under The Apache Software License, Version 2.0
   Apache Commons Compress under The Apache Software License, Version 2.0
   Apache Commons FileUpload under The Apache Software License, Version 2.0
