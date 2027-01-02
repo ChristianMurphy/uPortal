@@ -43,11 +43,16 @@ function start(api = new ApiClient({ contextPath: '/uPortal' })) {
     });
     const actor = createActor(machine, { input: { api } });
     const emitted: ResetMyLayoutEmitted[] = [];
+    const focused: ResetMyLayoutEmitted[] = [];
     actor.on('*', (event) => {
-        emitted.push(event);
+        if (event.type === 'focus.requested') {
+            focused.push(event);
+        } else {
+            emitted.push(event);
+        }
     });
     actor.start();
-    return { actor, calls, emitted };
+    return { actor, calls, emitted, focused };
 }
 
 type Running = ReturnType<typeof start>;
@@ -250,6 +255,63 @@ describe('reset my layout machine: resetting', () => {
 
         await settled(running, (s) => s.matches('signedOut'));
         expect(running.emitted).toEqual([]);
+    });
+});
+
+describe('reset my layout machine: focus', () => {
+    it('does not ask for it while the page loads', async () => {
+        expect((await loaded()).focused).toEqual([]);
+        const failing = start();
+        failing.calls.load[0]?.answer.reject(new ApiError('server', 500, 'boom'));
+        await settled(failing, (s) => s.matches('failed'));
+        expect(failing.focused).toEqual([]);
+    });
+
+    it.each([
+        ['ready', undefined],
+        ['failed', new ApiError('server', 500, 'boom')],
+        ['signedOut', new ApiError('unauthorized', 401, 'expired')],
+    ] as const)('asks for it when loading again ends in %s', async (state, error) => {
+        const running = start();
+        running.calls.load[0]?.answer.reject(new ApiError('server', 500, 'boom'));
+        await settled(running, (s) => s.matches('failed'));
+        running.actor.send({ type: 'reload' });
+        expect(running.focused).toHaveLength(0);
+        if (error === undefined) {
+            running.calls.load[1]?.answer.resolve(STUDENT);
+        } else {
+            running.calls.load[1]?.answer.reject(error);
+        }
+        await settled(running, (s) => s.matches(state));
+        expect(running.focused).toHaveLength(1);
+    });
+
+    it('asks for it in every step', async () => {
+        const running = await confirming();
+        const { actor, calls, focused } = running;
+        expect(focused).toHaveLength(1);
+        actor.send({ type: 'cancel' });
+        expect(focused).toHaveLength(2);
+        actor.send({ type: 'reset' });
+        actor.send({ type: 'confirm' });
+        expect(focused).toHaveLength(4);
+        calls.reset[0]?.answer.reject(new ApiError('server', 500, 'boom'));
+        await settled(running, (s) => s.matches({ ready: 'confirming' }));
+        expect(focused).toHaveLength(5);
+        actor.send({ type: 'confirm' });
+        calls.reset[1]?.answer.resolve(STUDENT);
+        await settled(running, (s) => s.matches({ ready: 'done' }));
+        expect(focused).toHaveLength(7);
+        actor.send({ type: 'continue' });
+        expect(focused).toHaveLength(8);
+    });
+
+    it('asks for it when a reset finds the session gone', async () => {
+        const running = await confirming();
+        running.actor.send({ type: 'confirm' });
+        running.calls.reset[0]?.answer.reject(new ApiError('unauthorized', 401, 'expired'));
+        await settled(running, (s) => s.matches('signedOut'));
+        expect(running.focused).toHaveLength(3);
     });
 });
 

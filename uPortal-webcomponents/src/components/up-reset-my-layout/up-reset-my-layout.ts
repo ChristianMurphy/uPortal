@@ -6,7 +6,10 @@ import { RESET_MY_LAYOUT_MESSAGES } from './messages';
 import { resetMyLayoutMachine, type ResetMyLayoutEmitted } from './up-reset-my-layout.machine';
 
 /** Details of the `up-layout-reset` event. */
-export type LayoutResetDetail = Omit<ResetMyLayoutEmitted, 'type'>;
+export type LayoutResetDetail = Omit<
+    Extract<ResetMyLayoutEmitted, { type: 'layout.reset' }>,
+    'type'
+>;
 
 /**
  * Resets the signed-in user's layout to the default, the web-component replacement of the Reset
@@ -80,12 +83,12 @@ export class UpResetMyLayout extends UpElement {
         input: () => ({ api: this.api }),
         // Events out
         events: { 'layout.reset': 'up-layout-reset' },
+        effects: {
+            'focus.requested': () => {
+                this.renderRoot.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+            },
+        },
     });
-
-    /** The state rendered last, to move focus when the user goes to another step. */
-    #renderedState: string | undefined;
-    /** False until the first load has finished; loading a page never takes focus. */
-    #loadedOnce = false;
 
     protected override get defaultMessages(): Messages {
         return RESET_MY_LAYOUT_MESSAGES;
@@ -99,19 +102,6 @@ export class UpResetMyLayout extends UpElement {
         ) {
             this.#reset.send({ type: 'api.changed', api: this.api });
         }
-    }
-
-    protected override updated(changed: PropertyValues<this>): void {
-        super.updated(changed);
-        const state = JSON.stringify(this.#reset.snapshot.value);
-        if (state === this.#renderedState) {
-            return;
-        }
-        if (this.#loadedOnce) {
-            this.renderRoot.querySelector<HTMLElement>('[data-autofocus]')?.focus();
-        }
-        this.#loadedOnce = this.#renderedState !== undefined;
-        this.#renderedState = state;
     }
 
     override render(): TemplateResult {
