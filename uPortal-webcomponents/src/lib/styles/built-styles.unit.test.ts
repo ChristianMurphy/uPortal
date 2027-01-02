@@ -27,7 +27,7 @@ describe('the built stylesheets', () => {
     // never applies there: select arrows stayed on the right in Arabic and Hebrew.
     it('select right-to-left rules without :lang()', async () => {
         const code = await builtCode();
-        expect(code).toContain('--control-select-bg-position:left');
+        expect(code).toContain('--bs-control-select-bg-position:left');
         expect(code.match(/:lang\([^)]*\)/g) ?? []).toEqual([]);
     }, 60_000);
 

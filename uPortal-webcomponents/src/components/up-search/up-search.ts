@@ -77,13 +77,13 @@ export class UpSearch extends UpElement {
             .search {
                 display: flex;
                 flex-direction: column;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             .loading {
                 display: flex;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             .alert p {
@@ -96,21 +96,21 @@ export class UpSearch extends UpElement {
 
             .result {
                 display: flex;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             .result .icon {
                 flex: none;
                 width: calc(2 * var(--up-rem));
                 height: calc(2 * var(--up-rem));
-                color: var(--fg-2);
+                color: var(--bs-fg-2);
             }
 
             .result-title {
                 margin: 0;
-                margin-block-end: var(--spacer-2);
+                margin-block-end: var(--bs-spacer-2);
                 overflow-wrap: anywhere;
-                font-size: var(--font-size-lg);
+                font-size: var(--bs-font-size-lg);
                 font-weight: bold;
             }
 
@@ -126,7 +126,7 @@ export class UpSearch extends UpElement {
             dd {
                 display: inline;
                 margin: 0;
-                margin-inline-start: var(--spacer-1);
+                margin-inline-start: var(--bs-spacer-1);
                 overflow-wrap: anywhere;
             }
 
@@ -136,9 +136,9 @@ export class UpSearch extends UpElement {
             }
 
             .no-results {
-                margin-block: var(--spacer-3);
+                margin-block: var(--bs-spacer-3);
                 margin-inline: 0;
-                font-size: var(--font-size-lg);
+                font-size: var(--bs-font-size-lg);
                 text-align: center;
             }
         `,

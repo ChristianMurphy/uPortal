@@ -51,20 +51,20 @@ export class UpUserLocale extends UpElement {
                 display: flex;
                 flex-direction: column;
                 align-items: flex-start;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
                 /* A long name or message in any language wraps instead of overflowing */
                 overflow-wrap: anywhere;
             }
 
             h2 {
                 margin: 0;
-                font-size: var(--font-size-lg, 1.25rem);
+                font-size: var(--bs-font-size-lg, 1.25rem);
             }
 
             .locales {
                 display: flex;
                 flex-direction: column;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
             }
 
             .alert p {
@@ -74,7 +74,7 @@ export class UpUserLocale extends UpElement {
             .loading {
                 display: flex;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
         `,
     ];
