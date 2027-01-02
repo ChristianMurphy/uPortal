@@ -1,14 +1,3 @@
-import { Editor, getMarkRange, type JSONContent } from '@tiptap/core';
-import {
-    AllSelection,
-    NodeSelection,
-    Selection,
-    TextSelection,
-    type EditorState,
-    type SelectionBookmark,
-    type Transaction,
-} from '@tiptap/pm/state';
-import { findTable } from '@tiptap/pm/tables';
 import {
     css,
     html,
@@ -18,86 +7,53 @@ import {
     type TemplateResult,
 } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
+import { fromCallback } from 'xstate';
 import type { Messages } from '../../lib/i18n';
 import { isComposing } from '../../lib/keyboard';
 import { UpElement } from '../../lib/up-element';
 import { ActorController } from '../../state/actor-controller';
+import { supply } from '../../state/supply';
 import { isAlternativeText, isLinkAddress, isNewImageAddress, normalizeAddress } from './addresses';
-import { checkContent, mergeLost, type LostPart } from './content-check';
-import {
-    cleanContent,
-    contentExtensions,
-    parseContent,
-    positive,
-    serializeContent,
-} from './content-schema';
+import { checkContent, type LostPart } from './content-check';
+import { cleanContent } from './content-schema';
 import { formatSource } from './format-source';
 import { HTML_EDITOR_MESSAGES } from './messages';
-import type { SourceView } from './source-view';
-import { toolbarGroups, type ToolbarButton } from './toolbar';
-import { htmlEditorMachine, type DialogName } from './up-html-editor.machine';
+import { sourceEditor } from './source-editor';
+import { textEditor } from './text-editor';
+import {
+    htmlEditorMachine,
+    type DialogName,
+    type DialogValues,
+    type FocusTarget,
+    type HtmlEditorEvent,
+    type HtmlEditorMachine,
+    type Refusal,
+    type ToolState,
+} from './up-html-editor.machine';
 
-interface DialogTarget {
-    /** Another one each time a dialog opens, so that its fields start afresh. */
-    readonly key: symbol;
-    readonly selection: SelectionBookmark;
-    /** Nothing was selected, so that there is nothing to lose. */
-    readonly empty: boolean;
-    /** Where the table of a caption is. */
-    readonly table: number | undefined;
-    readonly attributes: DialogValues;
-}
+type Fields = Readonly<Record<string, string>>;
 
-type DialogValues = Readonly<Record<string, string | number | null | undefined>>;
+const DIALOGS: readonly DialogName[] = ['link', 'image', 'caption'];
 
-/** What a dialog changes: the whole link around the cursor, or what is selected. */
-function targetSelection(editor: Editor, dialog: DialogName): Selection {
-    const { doc, schema, selection } = editor.state;
-    const link = schema.marks['link'];
-    // A cursor beside a link is not in it, and gets a new one
-    if (dialog === 'link' && selection.empty && link && editor.isActive('link')) {
-        const range = getMarkRange(selection.$from, link);
-        return range ? TextSelection.create(doc, range.from, range.to) : selection;
+/** Why the dialog can't be applied with these values, if there is a reason. */
+function refusalOf(
+    dialog: DialogName,
+    fields: Fields,
+    attributes: DialogValues,
+): Refusal | undefined {
+    const address = normalizeAddress(fields['address'] ?? '');
+    if (dialog === 'link') {
+        return isLinkAddress(address) ? undefined : 'link-address';
     }
-    // Text that is added later isn't selected
-    return selection instanceof AllSelection
-        ? TextSelection.between(selection.$from, selection.$to)
-        : selection;
-}
-
-/** The table around the selection, or the first one in it. */
-function selectedTable({ doc, selection }: EditorState): number | undefined {
-    let table = findTable(selection.$from)?.pos;
-    doc.nodesBetween(selection.from, selection.to, (node, position) => {
-        if (node.type.name === 'table') {
-            table ??= position;
+    if (dialog === 'image') {
+        if (!isNewImageAddress(address) && address !== attributes['src']) {
+            return 'image-address';
         }
-    });
-    return table;
-}
-
-function openTarget(editor: Editor, dialog: DialogName): DialogTarget {
-    const { state } = editor;
-    const { selection } = state;
-    const target = targetSelection(editor, dialog);
-    const table = dialog === 'caption' ? selectedTable(state) : undefined;
-    const image =
-        selection instanceof NodeSelection && selection.node.type.name === 'image'
-            ? selection.node.attrs
-            : {};
-    const attributes = {
-        link: () => editor.getAttributes('link'),
-        // Nothing for an image that isn't there yet
-        image: () => image,
-        caption: () => (table === undefined ? {} : (state.doc.nodeAt(table)?.attrs ?? {})),
-    }[dialog]();
-    return {
-        key: Symbol(dialog),
-        selection: target.getBookmark(),
-        empty: target.empty,
-        table,
-        attributes,
-    };
+        return isAlternativeText((fields['description'] ?? '').trim())
+            ? undefined
+            : 'image-description';
+    }
+    return undefined;
 }
 
 /** Details of the `up-content-changed` event. */
@@ -330,28 +286,41 @@ export class UpHtmlEditor extends UpElement {
 
     declare label: string | undefined;
 
-    readonly #machine = new ActorController(this, htmlEditorMachine);
-    #editor: Editor | undefined;
-    #sourceView: SourceView | undefined;
-    /** The HTML of the content as the form would send it. */
-    #value = '';
+    readonly #machine: ActorController<HtmlEditorMachine> = new ActorController(
+        this,
+        supply(
+            htmlEditorMachine.provide({
+                actors: {
+                    text: textEditor(() => this.#place('.text')),
+                    source: sourceEditor(() => ({
+                        parent: this.#place('.source'),
+                        root: this.shadowRoot!,
+                    })),
+                    page: fromCallback<HtmlEditorEvent, undefined, HtmlEditorEvent>(() =>
+                        this.#listenToPage(),
+                    ),
+                },
+            }),
+            {
+                // At once, because the page's form may be sent before the next render
+                write: (_, { html: value }) => {
+                    if (this.#box) {
+                        this.#box.value = value;
+                    }
+                },
+            },
+        ),
+        {
+            events: { 'content.changed': 'up-content-changed' },
+            effects: {
+                'focus.requested': ({ target }) => {
+                    this.#focus(target);
+                },
+            },
+        },
+    );
     /** The text box whose content is being edited. */
     #box: HTMLTextAreaElement | null | undefined;
-    /** What a save loses of the stored content, whatever is edited meanwhile. */
-    #lost: readonly LostPart[] = [];
-    /** The text and the selection while the element is moved in the page. */
-    #moved: { doc: JSONContent; selection: unknown } | undefined;
-    /** The position of the toolbar's button that Tab goes to. */
-    #tool = 0;
-    /** What the open dialog changes, whatever is selected or typed meanwhile. */
-    #target: DialogTarget | undefined;
-    /** The target whose dialog has got the focus. */
-    #focused: DialogTarget['key'] | undefined;
-    /** The page's form is being sent, so the focus stays where it is. */
-    #sending = false;
-    /** The document or shadow root of the element, where the events of the page's form end. */
-    #root: Node | undefined;
-    #sourceFailed = false;
 
     constructor() {
         super();
@@ -365,7 +334,7 @@ export class UpHtmlEditor extends UpElement {
 
     /** The content's HTML, as stored until someone changes it. */
     get value(): string {
-        return this.#value;
+        return this.#machine.latest?.context.value ?? '';
     }
 
     protected override get defaultMessages(): Messages {
@@ -380,60 +349,58 @@ export class UpHtmlEditor extends UpElement {
         return this.querySelector('textarea');
     }
 
-    override connectedCallback(): void {
-        super.connectedCallback();
-        document.addEventListener('DOMContentLoaded', this.#pageParsed);
-        this.#root = this.getRootNode();
-        this.#root.addEventListener('reset', this.#pageReset);
-        this.#root.addEventListener('submit', this.#pageSubmit, { capture: true });
-        this.requestUpdate();
-    }
-
     override disconnectedCallback(): void {
+        // Before the actors stop: what they know has to survive a move in the page
+        this.#machine.send({ type: 'element.leaves' });
         super.disconnectedCallback();
-        document.removeEventListener('DOMContentLoaded', this.#pageParsed);
-        this.#root?.removeEventListener('reset', this.#pageReset);
-        this.#root?.removeEventListener('submit', this.#pageSubmit, { capture: true });
-        if (this.#editor !== undefined) {
-            const { doc, selection } = this.#editor.state;
-            // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- its own JSON
-            this.#moved = { doc: doc.toJSON() as JSONContent, selection: selection.toJSON() };
-        }
-        this.#editor?.destroy();
-        this.#editor = undefined;
-        this.#sourceView?.destroy();
-        this.#sourceView = undefined;
     }
 
     protected override updated(changed: PropertyValues<this>): void {
         super.updated(changed);
         // Until the page is parsed, the text box may hold only a part of its content
-        if (!this.isConnected || document.readyState === 'loading') {
-            return;
+        if (
+            this.isConnected &&
+            document.readyState !== 'loading' &&
+            this.#machine.snapshot.context.value === undefined
+        ) {
+            this.#read();
         }
-        if (this.#box === undefined) {
-            this.#take();
+        this.#label('.ProseMirror', this.label || this.#text('label'));
+        this.#label('.cm-content', this.#text('source.label'));
+    }
+
+    /** Names an editor, whose element isn't from the template. */
+    #label(selector: string, label: string): void {
+        const edited = this.renderRoot.querySelector(selector);
+        if (edited !== null && edited.getAttribute('aria-label') !== label) {
+            edited.setAttribute('aria-label', label);
         }
-        if (this.#editor === undefined) {
-            this.#editor = this.#createEditor();
-            // The toolbar shows the state of the editor, which exists only now
-            this.requestUpdate();
+    }
+
+    #focus(target: FocusTarget): void {
+        switch (target) {
+            case 'dialog':
+                this.renderRoot.querySelector<HTMLElement>('.panel input')?.focus();
+                break;
+            case 'refused':
+                this.renderRoot.querySelector<HTMLElement>('.panel [aria-invalid]')?.focus();
+                break;
+            case 'tool':
+                this.#tools()[this.#machine.snapshot.context.tool]?.focus();
+                break;
+            case 'source-tool':
+                if (this.#hasFocus()) {
+                    this.renderRoot.querySelector<HTMLElement>('[data-tool="source"]')?.focus();
+                }
+                break;
+            case 'source':
+                if (this.#hasFocus()) {
+                    this.#machine.send({ type: 'focus.back' });
+                }
+                break;
+            default:
+                this.#machine.send({ type: 'focus.back' });
         }
-        const { context } = this.#machine.snapshot;
-        if (this.#machine.snapshot.matches({ editing: { source: 'shown' } })) {
-            this.#showSource();
-        }
-        const key = this.#target?.key;
-        if (key !== undefined && key !== this.#focused) {
-            this.renderRoot.querySelector<HTMLElement>('.panel input')?.focus();
-        }
-        this.#focused = key;
-        if (context.sourceFailed && !this.#sourceFailed && this.#hasFocus()) {
-            this.renderRoot.querySelector<HTMLElement>('[data-tool="source"]')?.focus();
-        }
-        this.#sourceFailed = context.sourceFailed;
-        this.#editor.view.dom.setAttribute('aria-label', this.label || this.#text('label'));
-        this.#sourceView?.label(this.#text('source.label'));
     }
 
     /** Whether nobody has moved on to something else on the page or in the editor. */
@@ -449,52 +416,50 @@ export class UpHtmlEditor extends UpElement {
         return inside === null || inside.closest('.toolbar') !== null;
     }
 
-    /** Takes the content of the text box: at the start, and when there is another one. */
-    #take(): void {
+    /** Reads the text box: at the start, when there is another one and when the form is reset. */
+    #read(): void {
         const textarea = this.#textarea;
         this.#box = textarea;
         if (textarea !== null) {
             textarea.hidden = true;
         }
-        this.#value = textarea?.value ?? '';
-        this.#lost = checkContent(this.#value).lost;
-        this.#machine.send({ type: 'content.checked', lost: this.#lost });
+        const value = textarea?.value ?? '';
+        this.#machine.send({ type: 'content.opened', value, lost: checkContent(value).lost });
     }
-
-    /** Takes the content again and shows it. */
-    #retake(): void {
-        this.#take();
-        this.#moved = undefined;
-        this.#dropTarget();
-        // Another editor, so that undo doesn't bring back what is no longer there
-        this.#editor?.destroy();
-        this.#editor = undefined;
-        this.#sourceView?.destroy();
-        this.#sourceView = undefined;
-        this.requestUpdate();
-    }
-
-    readonly #pageParsed = (): void => {
-        this.requestUpdate();
-    };
 
     readonly #slotChanged = (): void => {
         const textarea = this.#textarea;
         if (this.#box !== undefined && textarea !== null && textarea !== this.#box) {
-            this.#retake();
+            this.#read();
         }
     };
 
-    readonly #pageReset = (event: Event): void => {
-        if (event.target === this.#box?.form) {
-            // The form's fields change after the event
-            setTimeout(() => {
-                if (this.isConnected && this.#box?.value !== this.#value) {
-                    this.#retake();
-                }
-            });
-        }
-    };
+    /** Listens to the page's form while the element is in the page. */
+    #listenToPage(): () => void {
+        const parsed = (): void => {
+            this.requestUpdate();
+        };
+        const reset = (event: Event): void => {
+            if (event.target === this.#box?.form) {
+                // The form's fields change after the event
+                setTimeout(() => {
+                    if (this.isConnected && this.#box?.value !== this.value) {
+                        this.#read();
+                    }
+                });
+            }
+        };
+        // The document or shadow root of the element, where the events of the form end
+        const root = this.getRootNode();
+        document.addEventListener('DOMContentLoaded', parsed);
+        root.addEventListener('reset', reset);
+        root.addEventListener('submit', this.#pageSubmit, { capture: true });
+        return () => {
+            document.removeEventListener('DOMContentLoaded', parsed);
+            root.removeEventListener('reset', reset);
+            root.removeEventListener('submit', this.#pageSubmit, { capture: true });
+        };
+    }
 
     /** Applies what was typed in an open dialog, or stops the page's form when that is refused. */
     readonly #pageSubmit = (event: Event): void => {
@@ -503,52 +468,11 @@ export class UpHtmlEditor extends UpElement {
             return;
         }
         const fields = [...panel.querySelectorAll('input')];
-        if (fields.some((field) => field.value !== field.defaultValue)) {
-            this.#sending = true;
-            panel.requestSubmit();
-            this.#sending = false;
-            if (this.#target !== undefined) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                void this.updateComplete.then(() => {
-                    panel.querySelector<HTMLElement>('[aria-invalid]')?.focus();
-                });
-            }
+        if (fields.some((field) => field.value !== field.defaultValue) && !this.#apply(panel)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
         }
     };
-
-    #createEditor(): Editor {
-        const moved = this.#moved;
-        this.#moved = undefined;
-        const editor = new Editor({
-            element: this.#place('.text'),
-            extensions: contentExtensions,
-            content: moved?.doc ?? parseContent(this.#value).toJSON(),
-            // The component's own styles hold what the editor needs; the page's head stays as it is
-            injectCSS: false,
-            editorProps: {
-                attributes: {
-                    role: 'textbox',
-                    'aria-multiline': 'true',
-                    'aria-describedby': 'keys',
-                },
-            },
-            onTransaction: ({ transaction, appendedTransactions }) => {
-                for (const each of [transaction, ...appendedTransactions]) {
-                    this.#follow(each);
-                }
-                this.requestUpdate();
-            },
-            onUpdate: ({ editor: { state } }) => {
-                this.#write(serializeContent(state.doc));
-            },
-        });
-        if (moved !== undefined) {
-            const { state, view } = editor;
-            view.dispatch(state.tr.setSelection(Selection.fromJSON(state.doc, moved.selection)));
-        }
-        return editor;
-    }
 
     #place(selector: string): HTMLElement {
         const place = this.renderRoot.querySelector<HTMLElement>(selector);
@@ -558,58 +482,11 @@ export class UpHtmlEditor extends UpElement {
         return place;
     }
 
-    #write(value: string): void {
-        this.#value = value;
-        if (this.#box) {
-            this.#box.value = value;
-        }
-        this.emit('up-content-changed', { html: value } satisfies ContentChangedDetail);
-    }
-
-    #showSource(): void {
-        const root = this.shadowRoot;
-        const { sourceView } = this.#machine.snapshot.context;
-        if (root === null || sourceView === undefined || this.#sourceView !== undefined) {
-            return;
-        }
-        this.#sourceView = sourceView.createSourceView({
-            parent: this.#place('.source'),
-            root,
-            text: formatSource(cleanContent(this.#value)),
-            changed: (text) => {
-                const { html: written, lost } = checkContent(text);
-                this.#write(written);
-                this.#machine.send({
-                    type: 'content.checked',
-                    lost: mergeLost([...this.#lost, ...lost]),
-                });
-            },
-        });
-        if (this.#hasFocus()) {
-            this.#sourceView.focus();
-        }
-    }
-
-    #hideSource(): void {
-        this.#sourceView?.destroy();
-        this.#sourceView = undefined;
-        this.#machine.send({ type: 'source.hide' });
-        this.#machine.send({ type: 'content.checked', lost: this.#lost });
-        const editor = this.#editor;
-        const content = parseContent(this.#value);
-        if (
-            editor !== undefined &&
-            serializeContent(editor.state.doc) !== serializeContent(content)
-        ) {
-            editor.commands.setContent(content.toJSON(), { emitUpdate: false });
-        }
-        void this.updateComplete.then(() => editor?.commands.focus());
-    }
-
     readonly #textKeydown = (event: KeyboardEvent): void => {
         if (!isComposing(event) && event.altKey && event.key === 'F10') {
             event.preventDefault();
-            this.#tools()[this.#tool]?.focus();
+            const { tool } = this.#machine.snapshot.context;
+            this.#machine.send({ type: 'tool.focused', position: tool });
         }
     };
 
@@ -627,29 +504,23 @@ export class UpHtmlEditor extends UpElement {
     };
 
     readonly #toolbarKeydown = (event: KeyboardEvent): void => {
-        const tools = this.#tools();
-        const last = tools.length - 1;
+        const { tool } = this.#machine.snapshot.context;
+        const last = this.#tools().length - 1;
         const forward = this.dir === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
         const back = this.dir === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
         const moves: Record<string, number> = {
-            [forward]: this.#tool === last ? 0 : this.#tool + 1,
-            [back]: this.#tool === 0 ? last : this.#tool - 1,
+            [forward]: tool === last ? 0 : tool + 1,
+            [back]: tool === 0 ? last : tool - 1,
             Home: 0,
             End: last,
         };
         const target = moves[event.key];
         if (target !== undefined) {
             event.preventDefault();
-            this.#tool = target;
-            tools[target]?.focus();
-            this.requestUpdate();
+            this.#machine.send({ type: 'tool.focused', position: target });
         } else if (event.key === 'Escape') {
             event.preventDefault();
-            if (this.#sourceView === undefined) {
-                this.#editor?.commands.focus();
-            } else {
-                this.#sourceView.focus();
-            }
+            this.#machine.send({ type: 'focus.back' });
         } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
             // WebKit would move the cursor in the text, and the focus with it
             event.preventDefault();
@@ -667,142 +538,36 @@ export class UpHtmlEditor extends UpElement {
         }
     };
 
-    #use(button: ToolbarButton, editor: Editor, index: number): void {
-        this.#tool = index;
-        if (button.enabled?.(editor) === false) {
-            return;
-        }
-        if (button.dialog !== undefined) {
-            this.#machine.send({ type: 'dialog.open', dialog: button.dialog });
-            this.#target = openTarget(editor, button.dialog);
-            this.requestUpdate();
-            return;
-        }
-        button.run?.(editor.chain().focus()).run();
-    }
-
-    /** Keeps the target of the open dialog in place, or closes the dialog when it is deleted. */
-    #follow({ mapping, before, doc }: Transaction): void {
-        const target = this.#target;
-        if (target === undefined || mapping.maps.length === 0) {
-            return;
-        }
-        let selection = target.selection.map(mapping);
-        const old = target.selection.resolve(before);
-        if (old instanceof TextSelection && !old.empty) {
-            // What is typed at its ends isn't a part of it
-            const from = mapping.map(old.from, 1);
-            const to = Math.max(from, mapping.map(old.to, -1));
-            selection = TextSelection.create(doc, from, to).getBookmark();
-        }
-        const { table } = target;
-        const deleted =
-            table === undefined
-                ? !target.empty && selection.resolve(doc).empty
-                : mapping.mapResult(table + 1).deletedAcross;
-        if (deleted) {
-            this.#dropTarget();
-        } else {
-            this.#target = {
-                ...target,
-                selection,
-                table: table === undefined ? undefined : mapping.map(table),
-            };
-        }
-    }
-
-    #dropTarget(): void {
-        this.#target = undefined;
-        this.#machine.send({ type: 'dialog.close' });
-    }
-
-    #closeDialog(): void {
-        this.#dropTarget();
-        if (!this.#sending) {
-            this.#editor?.commands.focus();
-        }
-    }
-
     readonly #dialogKeydown = (event: KeyboardEvent): void => {
         if (event.key === 'Escape' && !isComposing(event)) {
             event.preventDefault();
-            this.#closeDialog();
+            this.#machine.send({ type: 'dialog.close', focus: true });
         }
     };
 
-    #submit(event: SubmitEvent, apply: (field: (name: string) => string) => boolean): void {
-        event.preventDefault();
-        const form = event.currentTarget;
-        const data = form instanceof HTMLFormElement ? new FormData(form) : new FormData();
-        const done = apply((name) => {
-            const value = data.get(name);
-            return typeof value === 'string' ? value : '';
-        });
-        if (done) {
-            this.#closeDialog();
+    /** Applies the open dialog, or says why not. Returns whether it was applied. */
+    #apply(panel: HTMLFormElement, user = false): boolean {
+        const dialog = this.#dialog;
+        if (dialog === undefined) {
+            return true;
         }
+        const fields: Record<string, string> = {};
+        for (const { name, value } of panel.querySelectorAll('input')) {
+            fields[name] = value;
+        }
+        const { attributes } = this.#machine.snapshot.context.target;
+        const refusal = refusalOf(dialog, fields, attributes);
+        this.#machine.send(
+            refusal === undefined
+                ? { type: 'dialog.apply', dialog, fields, focus: user }
+                : { type: 'dialog.refuse', refusal, focus: !user },
+        );
+        return refusal === undefined;
     }
 
-    /** Selects again what was selected when the dialog opened. */
-    #selectTarget(): void {
-        const { state, view } = this.#editor ?? {};
-        if (state !== undefined && this.#target !== undefined) {
-            view?.dispatch(state.tr.setSelection(this.#target.selection.resolve(state.doc)));
-        }
-    }
-
-    #applyLink(field: (name: string) => string): boolean {
-        const href = normalizeAddress(field('address'));
-        if (!isLinkAddress(href)) {
-            this.#machine.send({ type: 'dialog.refuse', refusal: 'link-address' });
-            return false;
-        }
-        this.#selectTarget();
-        const editor = this.#editor;
-        const mark = { type: 'link', attrs: { href } };
-        if (editor?.state.selection.empty === true && !editor.isActive('link')) {
-            editor.commands.insertContent({ type: 'text', text: href, marks: [mark] });
-        } else {
-            editor?.chain().extendMarkRange('link').setMark('link', { href }).run();
-        }
-        return true;
-    }
-
-    #applyImage(field: (name: string) => string): boolean {
-        const src = normalizeAddress(field('address'));
-        const alt = field('description').trim();
-        const { attributes } = this.#target ?? {};
-        if (!isNewImageAddress(src) && src !== attributes?.['src']) {
-            this.#machine.send({ type: 'dialog.refuse', refusal: 'image-address' });
-            return false;
-        }
-        if (!isAlternativeText(alt)) {
-            this.#machine.send({ type: 'dialog.refuse', refusal: 'image-description' });
-            return false;
-        }
-        const attrs = {
-            src,
-            alt,
-            width: positive(field('width')),
-            height: positive(field('height')),
-        };
-        this.#selectTarget();
-        const editor = this.#editor;
-        if (attributes?.['src'] === undefined) {
-            editor?.commands.insertContent({ type: 'image', attrs });
-        } else {
-            editor?.commands.updateAttributes('image', attrs);
-        }
-        return true;
-    }
-
-    #applyCaption(field: (name: string) => string): boolean {
-        const { state, view } = this.#editor ?? {};
-        const table = this.#target?.table;
-        if (state !== undefined && table !== undefined) {
-            view?.dispatch(state.tr.setNodeAttribute(table, 'caption', field('caption').trim()));
-        }
-        return true;
+    get #dialog(): DialogName | undefined {
+        const { snapshot } = this.#machine;
+        return DIALOGS.find((dialog) => snapshot.matches({ editing: { dialog } }));
     }
 
     override render(): TemplateResult {
@@ -819,7 +584,7 @@ export class UpHtmlEditor extends UpElement {
             >
                 ${source ? this.#renderSourceTool() : this.#renderTools()}
             </div>
-            ${keyed(this.#target?.key, this.#renderDialog())} ${this.#renderNotice()}
+            ${keyed(snapshot.context.target.id, this.#renderDialog())} ${this.#renderNotice()}
             <p id="keys" class="visually-hidden">${this.#text('keys')}</p>
             <div
                 class="text"
@@ -841,18 +606,16 @@ export class UpHtmlEditor extends UpElement {
     }
 
     #renderTools(): TemplateResult | typeof nothing {
-        const editor = this.#editor;
-        if (editor === undefined) {
+        const { tools, tool } = this.#machine.snapshot.context;
+        if (tools.length === 0) {
             return nothing;
         }
-        const groups = toolbarGroups(editor);
-        const count = groups.reduce((sum, group) => sum + group.length, 1);
-        this.#tool = Math.min(this.#tool, count - 1);
+        const last = tools.flat().length;
         let index = 0;
-        return html`${groups.map(
+        return html`${tools.map(
                 (group) =>
                     html`<div class="group">
-                        ${group.map((button) => this.#renderTool(button, editor, index++))}
+                        ${group.map((button) => this.#renderTool(button, index++, tool))}
                     </div>`,
             )}
             <div class="group">
@@ -860,10 +623,8 @@ export class UpHtmlEditor extends UpElement {
                     type="button"
                     class="tool"
                     data-tool="source"
-                    tabindex=${this.#tool === count - 1 ? 0 : -1}
+                    tabindex=${tool === last ? 0 : -1}
                     @click=${() => {
-                        this.#tool = 0;
-                        this.#target = undefined;
                         this.#machine.send({ type: 'source.show' });
                     }}
                 >
@@ -872,12 +633,12 @@ export class UpHtmlEditor extends UpElement {
             </div>`;
     }
 
-    #renderTool(button: ToolbarButton, editor: Editor, index: number): TemplateResult {
+    #renderTool(button: ToolState, position: number, tool: number): TemplateResult {
         const name = this.#text(
             button.message,
             ...(button.argument === undefined ? [] : [button.argument]),
         );
-        const pressed = button.pressed?.(editor);
+        const { pressed } = button;
         return html`<button
             type="button"
             class="tool"
@@ -885,15 +646,15 @@ export class UpHtmlEditor extends UpElement {
             title=${name}
             aria-label=${name}
             aria-pressed=${pressed === undefined ? nothing : String(pressed)}
-            aria-disabled=${button.enabled?.(editor) === false ? 'true' : nothing}
-            tabindex=${index === this.#tool ? 0 : -1}
+            aria-disabled=${button.enabled ? nothing : 'true'}
+            tabindex=${position === tool ? 0 : -1}
             @click=${() => {
-                this.#use(button, editor, index);
+                this.#machine.send({ type: 'tool.used', name: button.name, position });
             }}
         >
             <span
                 aria-hidden="true"
-                class=${button.mirrored === true ? 'mirror-rtl' : nothing}
+                class=${button.mirrored ? 'mirror-rtl' : nothing}
                 data-glyph=${button.glyph}
             ></span>
         </button>`;
@@ -905,7 +666,7 @@ export class UpHtmlEditor extends UpElement {
             class="tool"
             data-tool="source-done"
             @click=${() => {
-                this.#hideSource();
+                this.#machine.send({ type: 'source.hide' });
             }}
         >
             ${this.#text('source.done')}
@@ -913,41 +674,25 @@ export class UpHtmlEditor extends UpElement {
     }
 
     #renderDialog(): TemplateResult | typeof nothing {
-        const snapshot = this.#machine.snapshot;
-        const attributes = this.#target?.attributes ?? {};
-        if (snapshot.matches({ editing: { dialog: 'link' } })) {
-            return this.#renderPanel(
-                'link',
-                (field) => this.#applyLink(field),
-                this.#renderField('address', 'address', attributes['href']),
-            );
+        const dialog = this.#dialog;
+        if (dialog === undefined) {
+            return nothing;
         }
-        if (snapshot.matches({ editing: { dialog: 'image' } })) {
-            return this.#renderPanel(
-                'image',
-                (field) => this.#applyImage(field),
+        const { attributes } = this.#machine.snapshot.context.target;
+        const fields = {
+            link: () => this.#renderField('address', 'address', attributes['href']),
+            image: () =>
                 html`${this.#renderField('address', 'address', attributes['src'])}
                     ${this.#renderField('description', 'description', attributes['alt'])}
                     <p id="help">${this.#text('description.help')}</p>
                     ${this.#renderField('width', 'width', attributes['width'], 'number')}
                     ${this.#renderField('height', 'height', attributes['height'], 'number')}`,
-            );
-        }
-        if (snapshot.matches({ editing: { dialog: 'caption' } })) {
-            return this.#renderPanel(
-                'caption',
-                (field) => this.#applyCaption(field),
-                this.#renderField('caption', 'caption', attributes['caption']),
-            );
-        }
-        return nothing;
+            caption: () => this.#renderField('caption', 'caption', attributes['caption']),
+        }[dialog]();
+        return this.#renderPanel(dialog, fields);
     }
 
-    #renderPanel(
-        dialog: DialogName,
-        apply: (field: (name: string) => string) => boolean,
-        fields: TemplateResult,
-    ): TemplateResult {
+    #renderPanel(dialog: DialogName, fields: TemplateResult): TemplateResult {
         const { refusal } = this.#machine.snapshot.context;
         return html`<form
             class="panel"
@@ -957,7 +702,10 @@ export class UpHtmlEditor extends UpElement {
             novalidate
             @keydown=${this.#dialogKeydown}
             @submit=${(event: SubmitEvent) => {
-                this.#submit(event, apply);
+                event.preventDefault();
+                if (event.currentTarget instanceof HTMLFormElement) {
+                    this.#apply(event.currentTarget, true);
+                }
             }}
         >
             ${fields}
@@ -976,7 +724,7 @@ export class UpHtmlEditor extends UpElement {
                     type="button"
                     class="btn-outline theme-secondary btn-sm cancel"
                     @click=${() => {
-                        this.#closeDialog();
+                        this.#machine.send({ type: 'dialog.close', focus: true });
                     }}
                 >
                     ${this.#text('cancel')}
@@ -1061,7 +809,7 @@ export class UpHtmlEditor extends UpElement {
                               role="region"
                               aria-labelledby="result-label"
                           >
-${formatSource(cleanContent(this.#value))}</pre>`
+${formatSource(cleanContent(this.value))}</pre>`
                     : nothing
             }`;
     }

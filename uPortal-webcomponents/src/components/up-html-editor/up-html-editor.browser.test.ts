@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { userEvent } from 'vite-plus/test/browser';
+import { EditorView } from '@tiptap/pm/view';
 import { clearMessageCache, MESSAGES_PATH } from '../../lib/i18n';
 import { axeViolations } from '../../test-support/axe';
 import { FetchStub, json } from '../../test-support/fetch-stub';
@@ -802,6 +803,162 @@ describe('the notice about content that is not kept', () => {
     it('is absent for content that is kept', async () => {
         const element = await open('<p>a</p>');
         expect(element.shadowRoot?.querySelector('[part="notice"]')).toBeNull();
+    });
+});
+
+/** Puts the element in another place of the page. */
+function moveTo(element: UpHtmlEditor): void {
+    const place = document.createElement('div');
+    element.before(place);
+    place.append(element);
+}
+
+describe('what must not get lost', () => {
+    it('writes what is typed after an error in a command', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const element = await open('<p>abc</p>');
+        await select(element, 'p');
+        vi.spyOn(EditorView.prototype, 'updateState').mockImplementationOnce(() => {
+            throw new Error('on purpose');
+        });
+        tool(element, 'bold').click();
+        expect(log).toHaveBeenCalledWith('The HTML editor failed.', expect.any(Error));
+        vi.restoreAllMocks();
+        await userEvent.click(text(element));
+        await userEvent.keyboard('{End}XYZ');
+        expect(stored(element)).toContain('XYZ');
+    });
+
+    it('goes back to the text when the HTML view fails', async () => {
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const element = await open('<p>abc</p>');
+        const root = element.shadowRoot as ShadowRoot;
+        const querySelector = root.querySelector.bind(root);
+        vi.spyOn(root, 'querySelector').mockImplementation((selector: string) => {
+            if (selector === '.source') {
+                throw new Error('on purpose');
+            }
+            return querySelector(selector);
+        });
+        tool(element, 'source').click();
+        await vi.waitFor(() => {
+            expect(log).toHaveBeenCalledWith('The HTML view failed.', expect.any(Error));
+        });
+        vi.restoreAllMocks();
+        await vi.waitFor(() => {
+            expect(find(element, '.failure').textContent).toContain('could not be loaded');
+        });
+        await userEvent.click(text(element));
+        await userEvent.keyboard('{End}d');
+        expect(stored(element)).toBe('<p>abcd</p>');
+    });
+
+    it('has the new value when the page hears of a change', async () => {
+        const element = await open('<p>a</p>');
+        const values: string[] = [];
+        element.addEventListener('up-content-changed', () => {
+            values.push(element.value);
+        });
+        await userEvent.click(text(element));
+        await userEvent.keyboard('{End}bc');
+        expect(values).toEqual(['<p>ab</p>', '<p>abc</p>']);
+    });
+
+    it('keeps what was typed when a listener moves the element', async () => {
+        const element = await open('<p>a</p>');
+        moveTo(element);
+        await vi.waitFor(() => tool(element, 'bold'));
+        await userEvent.click(text(element));
+        await userEvent.keyboard('{End}x');
+        element.addEventListener(
+            'up-content-changed',
+            () => {
+                moveTo(element);
+            },
+            { once: true },
+        );
+        await userEvent.keyboard('y');
+        await vi.waitFor(() => {
+            expect(text(element).textContent).toBe('axy');
+        });
+        expect(stored(element)).toBe('<p>axy</p>');
+    });
+
+    it('says nothing when the HTML view changed nothing, and keeps the undo history', async () => {
+        const element = await open('<p>a</p>');
+        await select(element, 'p');
+        await press(element, 'bold');
+        const changed = vi.fn();
+        element.addEventListener('up-content-changed', changed);
+        await showSource(element);
+        await userEvent.click(find(element, '[data-tool="source-done"]'));
+        await vi.waitFor(() => tool(element, 'undo'));
+        expect(changed).not.toHaveBeenCalled();
+        await press(element, 'undo');
+        expect(stored(element)).toBe('<p>a</p>');
+    });
+
+    it('says only once that the HTML was changed', async () => {
+        const element = await open('<p>a</p>');
+        await showSource(element);
+        await userEvent.keyboard('{Control>}a{/Control}<p>b</p>');
+        const changed = vi.fn();
+        element.addEventListener('up-content-changed', changed);
+        await userEvent.click(find(element, '[data-tool="source-done"]'));
+        await vi.waitFor(() => {
+            expect(text(element).textContent).toBe('b');
+        });
+        expect(changed).not.toHaveBeenCalled();
+    });
+
+    it('keeps the undo history when a reset changes nothing', async () => {
+        const { form, element } = await inForm('<p>a</p>');
+        await select(element, 'p');
+        await press(element, 'bold');
+        await press(element, 'undo');
+        form.reset();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await press(element, 'redo');
+        expect(stored(element)).toBe('<p><strong>a</strong></p>');
+    });
+
+    it('does not listen to a form that it has left', async () => {
+        const { form, element } = await inForm('<p>a</p>');
+        const other = document.createElement('div');
+        form.after(other);
+        const add = vi.spyOn(document, 'addEventListener');
+        const remove = vi.spyOn(document, 'removeEventListener');
+        other.append(element);
+        element.remove();
+        for (const type of ['reset', 'submit', 'DOMContentLoaded']) {
+            const count = (spy: typeof add | typeof remove) =>
+                spy.mock.calls.filter(([name]) => name === type).length;
+            // It listened before the first move too
+            expect([type, count(remove) - count(add)]).toEqual([type, 1]);
+        }
+        vi.restoreAllMocks();
+    });
+
+    it('does not take text typed before a link into it', async () => {
+        const element = await open('<p>abc</p>');
+        await select(element, 'p');
+        await press(element, 'link');
+        await userEvent.fill(find(element, '[name="address"]'), '/x');
+        await userEvent.click(text(element));
+        // For 200 ms after the focus, ProseMirror takes a cursor at the start for a mistake
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        await userEvent.keyboard('{Home}x');
+        await userEvent.click(find(element, '.panel [type="submit"]'));
+        expect(stored(element)).toBe('<p>x<a href="/x">abc</a></p>');
+    });
+
+    it('does nothing for a button that is off', async () => {
+        const element = await open('<pre><code>a</code></pre>');
+        await select(element, 'code');
+        expect(tool(element, 'image').getAttribute('aria-disabled')).toBe('true');
+        tool(element, 'image').click();
+        await element.updateComplete;
+        expect(element.shadowRoot?.querySelector('.panel')).toBeNull();
     });
 });
 
