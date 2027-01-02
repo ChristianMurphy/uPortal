@@ -1,16 +1,17 @@
 import { LitElement, type PropertyDeclarations, type PropertyValues } from 'lit';
+import { waitFor } from 'xstate';
+import { ActorController } from '../state/actor-controller';
 import { ApiClient } from './api-client';
 import { createEvent } from './events';
 import {
     formatMessage,
     intlLocale,
-    loadMessages,
-    messageKeys,
     pluralKey,
     textDirection,
     type MessageArg,
     type Messages,
 } from './i18n';
+import { messagesMachine } from './messages.machine';
 import { bootstrapStyles, hostStyles } from './styles/shared-styles';
 
 /**
@@ -36,7 +37,6 @@ export abstract class UpElement extends LitElement {
         fname: { reflect: true },
         csrfHeader: { attribute: 'csrf-header' },
         csrfToken: { attribute: 'csrf-token' },
-        localizedMessages: { state: true },
     };
 
     static override styles = [bootstrapStyles, hostStyles];
@@ -47,15 +47,12 @@ export abstract class UpElement extends LitElement {
     declare fname: string | undefined;
     declare csrfHeader: string | undefined;
     declare csrfToken: string | undefined;
+
+    readonly #messages = new ActorController(this, messagesMachine);
+
     /** Messages the portal returned for {@link resolvedLocale}. */
-    declare protected localizedMessages: Messages;
-
-    #messagesLocale: string | undefined;
-    #messagesReady: Promise<void> = Promise.resolve();
-
-    constructor() {
-        super();
-        this.localizedMessages = {};
+    protected get localizedMessages(): Messages {
+        return this.#messages.latest?.context.messages ?? {};
     }
 
     /** The `locale` attribute, else the nearest `lang`, else the browser's language. */
@@ -75,9 +72,25 @@ export abstract class UpElement extends LitElement {
         return this.windowState === 'maximized' || this.windowState === 'detached';
     }
 
-    /** Settles once the messages for the current locale have been loaded (or failed to load). */
+    /**
+     * Settles once the messages that the element has asked for are loaded (or failed to load). It
+     * asks for them when it renders.
+     */
     get messagesReady(): Promise<void> {
-        return this.#messagesReady;
+        return this.#messagesLoaded();
+    }
+
+    async #messagesLoaded(): Promise<void> {
+        const actor = this.#messages.actorRef;
+        if (actor === undefined) {
+            return;
+        }
+        try {
+            await waitFor(actor, (snapshot) => !snapshot.matches('loading'));
+        } catch {
+            // The element left the page before they arrived, perhaps for another place in it
+            await this.#messagesLoaded();
+        }
     }
 
     /** A client for the portal's REST APIs, authenticated as the current user. */
@@ -137,14 +150,13 @@ export abstract class UpElement extends LitElement {
         if (this.getAttribute('dir') !== dir) {
             this.setAttribute('dir', dir);
         }
-        const keys = messageKeys(Object.keys(this.defaultMessages));
-        if (keys.length > 0 && locale !== this.#messagesLocale) {
-            this.#messagesLocale = locale;
-            this.#messagesReady = loadMessages(this.api, locale, keys).then((messages) => {
-                // A newer locale may have been requested meanwhile
-                if (this.#messagesLocale === locale) {
-                    this.localizedMessages = messages;
-                }
+        // Out of the page the events would only pile up; after it is back, the element renders again
+        if (this.isConnected) {
+            this.#messages.send({
+                type: 'locale.used',
+                api: this.api,
+                locale,
+                keys: Object.keys(this.defaultMessages),
             });
         }
     }
