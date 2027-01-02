@@ -21,6 +21,7 @@
  */
 import { assign, enqueueActions, fromPromise, setup } from 'xstate';
 import { ApiError, type ApiClient, type ApiErrorKind } from '../../lib/api-client';
+import { fromWrite } from '../../state/from-write';
 import { fetchUserLocale, saveUserLocale, type UserLocaleData } from './locale-api';
 
 /** A visible notice about the last change. */
@@ -79,8 +80,8 @@ export const userLocaleMachine = setup({
         loadLocales: fromPromise<UserLocaleData, { api: ApiClient }>(({ input, signal }) =>
             fetchUserLocale(input.api, { signal }),
         ),
-        saveLocale: fromPromise<UserLocaleData, { api: ApiClient; code: string }>(
-            ({ input, signal }) => saveUserLocale(input.api, input.code, { signal }),
+        saveLocale: fromWrite<UserLocaleData, { api: ApiClient; code: string }>(({ api, code }) =>
+            saveUserLocale(api, code),
         ),
     },
     guards: {
@@ -89,6 +90,8 @@ export const userLocaleMachine = setup({
             context.data.locales.some((locale) => locale.code === code),
     },
     actions: {
+        /** Shows the page in the new language; the element provides it. */
+        reloadPage: (_args) => {},
         loaded: assign((_, { data }: { data: UserLocaleData }) => ({
             data,
             // The user's choice, else the language the page is in (the portlet checked nothing)
@@ -163,10 +166,13 @@ export const userLocaleMachine = setup({
                         input: ({ context }) => ({ api: context.api, code: choiceOf(context) }),
                         onDone: {
                             target: 'saved',
-                            actions: {
-                                type: 'saved',
-                                params: ({ event }) => ({ data: event.output }),
-                            },
+                            actions: [
+                                {
+                                    type: 'saved',
+                                    params: ({ event }) => ({ data: event.output }),
+                                },
+                                'reloadPage',
+                            ],
                         },
                         onError: {
                             target: 'idle',
