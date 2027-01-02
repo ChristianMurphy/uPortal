@@ -296,6 +296,25 @@ describe('selfEditAccountMachine', () => {
         await waitFor(actor, (snapshot) => snapshot.matches('viewing'));
     });
 
+    it('asks for the focus where the user goes on', async () => {
+        const { actor, calls } = await loaded();
+        const targets: string[] = [];
+        actor.on('focus.requested', ({ target }) => targets.push(target));
+        actor.send({ type: 'edit' });
+        actor.send({ type: 'cancel' });
+        actor.send({ type: 'edit' });
+        expect(targets).toEqual(['form', 'edit', 'form']);
+
+        actor.send({ type: 'submit' });
+        calls.save[0]?.answer.reject(new ApiError('server', 500, 'boom'));
+        await waitFor(actor, (snapshot) => snapshot.matches({ editing: 'idle' }));
+        actor.send({ type: 'submit' });
+        expect(targets).toHaveLength(3);
+        calls.save[1]?.answer.resolve(undefined);
+        await waitFor(actor, (snapshot) => snapshot.matches('saved'));
+        expect(targets.slice(3)).toEqual(['outcome']);
+    });
+
     it('uses the new API client after api.changed', async () => {
         const { actor, calls } = await editing();
         const api = new ApiClient({ contextPath: '/portal', csrfToken: 'token-2' });
