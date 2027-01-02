@@ -50,6 +50,16 @@ interface DialogTarget {
 
 type DialogValues = Readonly<Record<string, string | number | null | undefined>>;
 
+/** Whether the key writes or deletes text. Space isn't one here, because it presses a button. */
+function isTextKey({ key, altKey, ctrlKey, metaKey }: KeyboardEvent): boolean {
+    return (
+        !altKey &&
+        !ctrlKey &&
+        !metaKey &&
+        ((key.length === 1 && key !== ' ') || key === 'Backspace' || key === 'Delete')
+    );
+}
+
 /** What a dialog changes: the whole link around the cursor, or what is selected. */
 function targetSelection(editor: Editor, dialog: DialogName): Selection {
     const { doc, schema, selection } = editor.state;
@@ -650,6 +660,9 @@ export class UpHtmlEditor extends UpElement {
             } else {
                 this.#sourceView.focus();
             }
+        } else if (isTextKey(event)) {
+            // WebKit would change the text, where the selection still is
+            event.preventDefault();
         }
     };
 
