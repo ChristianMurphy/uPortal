@@ -2841,6 +2841,7 @@ library in your own build.
 | `oauth` 20100527 | `net.oauth`. `ZeroLeggedOAuthInterceptor` signs its requests itself |
 | `commons-collections` 3.2.2 | `org.apache.commons.collections`. uPortal uses the collections of the JDK and Guava |
 | `commons-beanutils` 1.11.0 | `org.apache.commons.beanutils`. Spring has a `BeanUtils` and a `BeanWrapper` |
+| `staxmate` 2.4.2 | `org.codehaus.staxmate` |
 
 Guava goes from 32.0.0-android to 33.8.0-jre.
 
