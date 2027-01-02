@@ -16,7 +16,6 @@ export interface SourceViewOptions {
 }
 
 export interface SourceView {
-    readonly label: (label: string) => void;
     readonly focus: () => void;
     readonly destroy: () => void;
 }
@@ -45,11 +44,6 @@ export function createSourceView(options: SourceViewOptions): SourceView {
         }),
     });
     return {
-        label: (label) => {
-            if (view.contentDOM.getAttribute('aria-label') !== label) {
-                view.contentDOM.setAttribute('aria-label', label);
-            }
-        },
         focus: () => {
             view.focus();
         },
