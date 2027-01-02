@@ -57,21 +57,21 @@ export class UpSearchBox extends UpElement {
             .submit {
                 display: inline-flex;
                 align-items: center;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
             }
 
             /* The colors of an icon-only button, which the launcher sets on its host; the
                theme's colors where they are not set */
             .submit.icon-only {
-                --btn-bg: var(--search-button-bg, var(--theme-bg));
-                --btn-color: var(--search-button-color, var(--theme-contrast));
-                --btn-border-color: var(--search-button-border-color, var(--theme-bg));
-                --btn-hover-bg: var(--search-button-bg, var(--theme-bg));
-                --btn-hover-color: var(--search-button-color, var(--theme-contrast));
-                --btn-hover-border-color: var(--search-button-border-color, var(--theme-bg));
-                --btn-active-bg: var(--search-button-bg, var(--theme-bg));
-                --btn-active-color: var(--search-button-color, var(--theme-contrast));
-                --btn-active-border-color: var(--search-button-border-color, var(--theme-bg));
+                --bs-btn-bg: var(--search-button-bg, var(--bs-theme-bg));
+                --bs-btn-color: var(--search-button-color, var(--bs-theme-contrast));
+                --bs-btn-border-color: var(--search-button-border-color, var(--bs-theme-bg));
+                --bs-btn-hover-bg: var(--search-button-bg, var(--bs-theme-bg));
+                --bs-btn-hover-color: var(--search-button-color, var(--bs-theme-contrast));
+                --bs-btn-hover-border-color: var(--search-button-border-color, var(--bs-theme-bg));
+                --bs-btn-active-bg: var(--search-button-bg, var(--bs-theme-bg));
+                --bs-btn-active-color: var(--search-button-color, var(--bs-theme-contrast));
+                --bs-btn-active-border-color: var(--search-button-border-color, var(--bs-theme-bg));
             }
 
             /* The size of the button text, so the icon follows the box's tokens */
@@ -86,10 +86,10 @@ export class UpSearchBox extends UpElement {
                 inset-inline: 0;
                 max-block-size: calc(20 * var(--up-rem));
                 margin: 0;
-                margin-block-start: var(--spacer-1);
+                margin-block-start: var(--bs-spacer-1);
                 overflow-y: auto;
                 text-align: start;
-                box-shadow: var(--box-shadow);
+                box-shadow: var(--bs-box-shadow);
             }
 
             .suggestion {
@@ -104,7 +104,7 @@ export class UpSearchBox extends UpElement {
 
             .suggestion-description {
                 display: block;
-                font-size: var(--font-size-sm);
+                font-size: var(--bs-font-size-sm);
             }
         `,
     ];

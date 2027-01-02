@@ -2,7 +2,7 @@
  * An oxlint rule, `uportal/logical-css`: the components' styles use logical CSS (`margin-inline-start`,
  * `inset-inline-end`, `text-align: start`), so a right-to-left locale mirrors them without other
  * styles. The rule reports physical sides in Lit `css` templates; logical-css.unit.test.ts runs
- * the same matcher over the SCSS files, which oxlint does not read.
+ * the same matcher over the CSS files, which oxlint does not read.
  */
 
 /** A physical declaration found in a style text. */

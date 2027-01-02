@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import plugin, { checkTemplate, findPhysicalCss } from './logical-css';
 
-const scssSources = import.meta.glob<string>('../**/*.scss', {
+const cssSources = import.meta.glob<string>('../**/*.css', {
     query: '?raw',
     import: 'default',
     eager: true,
@@ -71,8 +71,8 @@ describe('the uportal/logical-css rule', () => {
     });
 });
 
-describe('the SCSS files', () => {
-    it.each(Object.keys(scssSources))('%s has no physical CSS', (path) => {
-        expect(findPhysicalCss(scssSources[path] ?? '')).toEqual([]);
+describe('the CSS files', () => {
+    it.each(Object.keys(cssSources))('%s has no physical CSS', (path) => {
+        expect(findPhysicalCss(cssSources[path] ?? '')).toEqual([]);
     });
 });

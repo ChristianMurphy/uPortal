@@ -37,12 +37,12 @@ export class UpResetMyLayout extends UpElement {
                 display: flex;
                 flex-direction: column;
                 align-items: flex-start;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             h2 {
                 margin: 0;
-                font-size: var(--font-size-lg, 1.25rem);
+                font-size: var(--bs-font-size-lg, 1.25rem);
             }
 
             p {
@@ -52,7 +52,7 @@ export class UpResetMyLayout extends UpElement {
             .alert {
                 display: flex;
                 flex-direction: column;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
                 align-self: stretch;
                 margin: 0;
             }
@@ -60,13 +60,13 @@ export class UpResetMyLayout extends UpElement {
             .buttons {
                 display: flex;
                 flex-wrap: wrap;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
             }
 
             .loading {
                 display: flex;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             [tabindex='-1']:focus {
