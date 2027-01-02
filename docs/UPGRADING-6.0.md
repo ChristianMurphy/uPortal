@@ -4899,9 +4899,29 @@ fails. Pages then load without the groups from Grouper, and people keep their sa
 To change the pause, set `uportal.grouper.failurePauseSeconds` in `grouper.client.properties`. With `0` there
 is no pause.
 
-Also set `grouperClient.webService.httpSocketTimeoutMillis` to `10000` in that file. Its default is 90 seconds,
-and the first page during an outage waits that long: about 93 seconds in our test, and about 14 seconds with
-`10000`.
+Also set `grouperClient.webService.httpSocketTimeoutMillis` and
+`grouperClient.webService.httpConnectionManagerTimeoutMillis` to `10000` in that file. The default of both is 90
+seconds, and the first page during an outage waits that long: about 93 seconds in our test, and about 14 seconds
+with `10000`. The first setting is for a server that takes the connection and doesn't answer. The second one is
+for a host that doesn't take the connection.
+
+The portal now has Grouper's client 6.7.0 in place of 2.6.19. It gave the same answers as the old one with
+Grouper 2.5.69, 2.6.19, 4.28.0, 5.22.5, 6.7.0 and 7.11.0, so you don't have to upgrade Grouper for uPortal. You
+can keep your `grouper.client.properties`. Check these points before the upgrade, because the portal gets no
+groups from Grouper if one of the first four is wrong:
+
+- With `https`, the certificate of the Grouper server must be for the host name in
+  `grouperClient.webService.url`.
+- The client doesn't send a client certificate from `javax.net.ssl.keyStore`.
+- A proxy or load balancer in front of Grouper must leave the names of the response headers `X-Grouper-success`
+  and `X-Grouper-resultCode` as they are. Some change all names to lower case.
+- The client uses the proxy settings of the JVM, such as `https.proxyHost`. If Grouper has to be
+  called without the proxy, add its host to `http.nonProxyHosts`.
+- The client knows only one server. The settings that start with `grouperClient.discovery` or
+  `grouperClient.urlOfDiscovery` have no effect. Use a load balancer for several servers.
+- A class of your own in `grouperClient.https.customSocketFactory` has no effect.
+- The client logs through the portal's `logback.xml`, with loggers below `edu.internet2.middleware.grouperClient`.
+  `grouperClient.logging.logLevel` and `grouperClient.logging.logFile` have no effect.
 
 In the files of fragments and portlets, write the full name of a Grouper group with its folders, such as
 `test:lab`, not its display name. The portal looks people up by their subject identifier, so the login name must
