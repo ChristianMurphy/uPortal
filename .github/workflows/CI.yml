@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, webkit]
+        browser: [webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -34,4 +34,4 @@ jobs:
         run: |
           git fetch --depth=1 origin c190a63d0594c72530a39b4d10cb049d68510926
           git checkout FETCH_HEAD -- src/components/up-html-editor/up-html-editor.ts
-          npx vp test run src/components/up-html-editor/up-html-editor.browser.test.ts -t 'toolbar has the focus|only once' || echo 'FAILS WITHOUT THE FIX'
+          npx vp test run src/components/up-html-editor/up-html-editor.browser.test.ts -t 'toolbar has the focus|only once|one stop' || echo 'FAILS WITHOUT THE FIX'

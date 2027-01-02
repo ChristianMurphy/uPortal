@@ -824,8 +824,8 @@ describe('the toolbar and the keyboard', () => {
 
     it('keeps the text as it is while the toolbar has the focus', async () => {
         const element = await open('<p>abc</p>');
-        await select(element, 'p');
-        await userEvent.keyboard('{Alt>}{F10}{/Alt}x{Backspace}{Delete}');
+        await userEvent.click(text(element));
+        await userEvent.keyboard('{Alt>}{F10}{/Alt}{ArrowRight}{Home}x{Backspace}{Delete}');
         expect(focused(element)).toBe(tool(element, 'undo'));
         expect(stored(element)).toBe('<p>abc</p>');
     });
