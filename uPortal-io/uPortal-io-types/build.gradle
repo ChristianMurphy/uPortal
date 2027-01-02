@@ -7,7 +7,5 @@ dependencies {
     implementation project(':uPortal-io:uPortal-io-jaxb')
     api project(':uPortal-security:uPortal-security-permissions')
 
-    implementation "com.fasterxml.staxmate:staxmate:${staxmateVersion}"
-
     compileOnly project(':uPortal-pluto:uPortal-pluto-container-api')
 }
