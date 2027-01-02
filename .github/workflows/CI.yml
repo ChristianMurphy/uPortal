@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       nightly:
-        description: 'Run the nightly set: also Zulu and Corretto on Java 21 and 25 (Linux), macOS, and the HTML editor in Firefox and WebKit'
+        description: 'Run the nightly set: also Zulu and Corretto on Java 21 and 25 (Linux), macOS, and web component tests in Firefox and WebKit'
         type: boolean
         default: false
 permissions:
@@ -136,9 +136,9 @@ jobs:
           path: '**/build/reports/spotbugs/'
 
   # The HTML editor depends on how each browser handles a selection, the keyboard and the clipboard,
-  # so its tests run in the other two browsers as well. Every run has them in Chromium (vpTest).
+  # and every component depends on src/state. Their tests run in the other two browsers as well. Every run has them in Chromium (vpTest).
   editor-browsers:
-    name: 'HTML editor: ${{ matrix.browser }}'
+    name: 'Web components: ${{ matrix.browser }}'
     if: ${{ inputs.nightly == true }}
     strategy:
       fail-fast: false
@@ -158,10 +158,10 @@ jobs:
         run: npm ci
       - name: Install the browser
         run: npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Test the HTML editor
+      - name: Test the HTML editor and the base of the components
         env:
           TEST_BROWSER: ${{ matrix.browser }}
-        run: npx vp test run src/components/up-html-editor
+        run: npx vp test run src/components/up-html-editor src/state
   commits:
     name: Commit messages
     runs-on: ubuntu-latest
