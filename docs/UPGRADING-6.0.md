@@ -2842,6 +2842,7 @@ library in your own build.
 | `commons-collections` 3.2.2 | `org.apache.commons.collections`. uPortal uses the collections of the JDK and Guava |
 | `commons-beanutils` 1.11.0 | `org.apache.commons.beanutils`. Spring has a `BeanUtils` and a `BeanWrapper` |
 | `staxmate` 2.4.2 | `org.codehaus.staxmate` |
+| `ST4` 4.3.4 and `antlr-runtime` 3.5.3 | `org.stringtemplate.v4`. See [The emails with a link for a new password](#the-emails-with-a-link-for-a-new-password) |
 
 Guava goes from 32.0.0-android to 33.8.0-jre.
 
@@ -2865,6 +2866,14 @@ uses it declares it in its own build.
 2.12.7 that `jjwt-jackson` asks for. A soffit that sets its own Jackson 2 version, or gets one from
 Spring Boot's Maven parent or dependency management plugin, keeps that version. A Gradle build
 without them takes the higher version, so set yours with `strictly` if you need an older one.
+
+## The emails with a link for a new password
+
+uPortal fills in `passwordReset.st` and `newTenant.st` in `properties/templates` itself, without
+StringTemplate. A file still has one template with its text in `<<` and `>>`, and can have comments. A
+changed copy in your overlay works if the text only has `$displayName$` and `$url$`, and `\$` for a dollar
+sign. With anything else of StringTemplate, such as `$if(displayName)$`, uPortal doesn't send the email. The
+error in the log shows the part that it doesn't know.
 
 ## Tika 4
 

@@ -6,7 +6,6 @@ dependencies {
     api project(':uPortal-web')
 
     implementation "org.eclipse.angus:angus-mail:${angusMailVersion}"
-    api "org.antlr:ST4:${stringtemplateVersion}"
     api "org.springframework:spring-context-support:${springVersion}"
 
     testImplementation project(':uPortal-pluto:uPortal-pluto-container-api')

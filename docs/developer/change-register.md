@@ -990,6 +990,7 @@ Nobody updates them.
 | MOD-I1012 | Web components | The HTML editor has no upload and no file browser. An image is added by its address. |
 | MOD-I1013 | Portlets | The window with a portlet's settings runs the module scripts of the form. A form that loads the HTML editor with a module script can use it there. |
 | MOD-I1014 | Libraries | The web application has no Commons Collections 3 and no Commons BeanUtils. The JDK, Guava and Spring do their work, and the build fails if a library brings one back. |
+| MOD-I1016 | Accounts | The templates of the emails with a link for a new password can have `$displayName$`, `$url$` and `\$` only. With anything else the email isn't sent. |
 | MOD-I1030 | Search | The portlet search uses Lucene 10.6. The indexer deletes an index of Lucene 8, which Lucene 10 can't open, and writes it again from the database. |
 | MOD-I1031 | Search | Lucene 10 counts each word of a search once for each field. uPortal raises the limit, so a search can have about 1,000 words as before. |
 | MOD-I1032 | Import and export | `dataImport` with an archive also takes a `.tar` or `.tar.gz` of GNU tar, the `tar` of Linux. |

@@ -15,6 +15,7 @@
 package org.apereo.portal.portlets.account;
 
 import static org.hamcrest.CoreMatchers.containsString;
+import static org.hamcrest.CoreMatchers.not;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.IsEqual.equalTo;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,8 +36,9 @@ import java.util.Locale;
 import org.apache.commons.io.IOUtils;
 import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
@@ -70,8 +72,10 @@ public class EmailPasswordResetNotificationImplTest {
                         });
     }
 
-    @Test
-    public void testNotification() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"passwordReset", "newTenant"})
+    public void testNotification(String template) throws Exception {
+        service.setTemplateName(template);
         final String fromAddress = "portal@test.com";
         final String toAddress = "to@test.com";
         final String subject = "i18nSubject";
@@ -108,7 +112,10 @@ public class EmailPasswordResetNotificationImplTest {
 
         assertThat(fromCaptor.getValue().getAddress(), equalTo(fromAddress));
         assertThat(toCaptor.getValue().getAddress(), equalTo(toAddress));
-        assertThat(getBodyHtml(bodyCaptor.getValue()), containsString(resetUrl));
+        final String html = getBodyHtml(bodyCaptor.getValue());
+        assertThat(html, containsString("<p>Dear " + displayName + ","));
+        assertThat(html, containsString("<a href=\"" + resetUrl + "\">"));
+        assertThat(html, not(containsString("$")));
         final Multipart related = (Multipart) bodyCaptor.getValue().getBodyPart(0).getContent();
         assertThat(
                 related.getBodyPart(0).getDataHandler().getContentType(),

@@ -14,28 +14,46 @@
  */
 package org.apereo.portal.portlets.account;
 
-import jakarta.annotation.Resource;
 import jakarta.mail.internet.MimeMessage;
+import java.io.IOException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.apereo.portal.persondir.ILocalAccountPerson;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
-import org.stringtemplate.v4.ST;
-import org.stringtemplate.v4.STGroup;
-import org.stringtemplate.v4.STGroupDir;
 
 @Component("emailPasswordResetNotificationImpl")
 public class EmailPasswordResetNotificationImpl implements IPasswordResetNotification {
+    private static final String COMMENTS = "(?:\\s+|/\\*.*?\\*/|//[^\\n]*)*+";
+
+    /** name(arguments) ::= <<text>>, where a line break after << or before >> isn't in the text */
+    private static final Pattern TEMPLATE =
+            Pattern.compile(
+                    COMMENTS + "\\w+\\s*\\([^)]*\\)\\s*::=\\s*<<\\R?(?>(.*?)\\R?>>)" + COMMENTS,
+                    Pattern.DOTALL);
+
+    /** A character after a \, or $name$, or a $ alone, which is an error */
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\\\([$\\\\>}])|\\$([^$]*)\\$|\\$");
+
     protected final Logger log = LoggerFactory.getLogger(getClass());
 
     private String subjectMessageKey = "reset.your.password";
@@ -66,7 +84,7 @@ public class EmailPasswordResetNotificationImpl implements IPasswordResetNotific
         this.messageSource = messageSource;
     }
 
-    @Resource(name = "portalEmailAddress")
+    @jakarta.annotation.Resource(name = "portalEmailAddress")
     public void setPortalEmailAddress(final String portalEmailAddress) {
         this.portalEmailAddress = portalEmailAddress;
     }
@@ -119,15 +137,46 @@ public class EmailPasswordResetNotificationImpl implements IPasswordResetNotific
      * @param locale the locale of the user who reset the password
      * @return The message body as a string.
      */
-    private String formatBody(URL resetUrl, ILocalAccountPerson account, Locale locale) {
-        final STGroup group = new STGroupDir(templateDir, '$', '$');
-        final ST template = group.getInstanceOf(templateName);
+    private String formatBody(URL resetUrl, ILocalAccountPerson account, Locale locale)
+            throws IOException {
+        final String template = readTemplate();
+        final Matcher text = TEMPLATE.matcher(template);
+        if (!text.matches()) {
+            throw new IllegalArgumentException(
+                    "The template " + templateName + " isn't of the form name(...) ::= <<text>>");
+        }
 
-        String name = findDisplayNameFromLocalAccountPerson(account);
-        template.add("displayName", name);
-        template.add("url", resetUrl.toString());
+        final Map<String, String> values = new HashMap<>();
+        values.put("displayName", findDisplayNameFromLocalAccountPerson(account));
+        values.put("url", resetUrl.toString());
 
-        return template.render();
+        return PLACEHOLDER
+                .matcher(text.group(1))
+                .replaceAll(
+                        placeholder -> {
+                            if (placeholder.group(1) != null) {
+                                return Matcher.quoteReplacement(placeholder.group(1));
+                            }
+                            final String name = StringUtils.strip(placeholder.group(2));
+                            if (!values.containsKey(name)) {
+                                throw new IllegalArgumentException(
+                                        "The template "
+                                                + templateName
+                                                + " can only have $displayName$ and $url$, and \\$"
+                                                + " for a dollar sign. It has "
+                                                + placeholder.group());
+                            }
+                            return Matcher.quoteReplacement(Objects.toString(values.get(name), ""));
+                        });
+    }
+
+    /** The directory can be one of the file system or of the class path. */
+    private String readTemplate() throws IOException {
+        final String name = templateName + ".st";
+        final Resource file = new FileSystemResource(Path.of(templateDir, name));
+        final Resource template =
+                file.exists() ? file : new ClassPathResource(templateDir + "/" + name);
+        return template.getContentAsString(StandardCharsets.UTF_8);
     }
 
     /**
