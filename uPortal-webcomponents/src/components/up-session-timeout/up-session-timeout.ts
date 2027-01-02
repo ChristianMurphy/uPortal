@@ -3,6 +3,7 @@ import type { PropertyDeclarations } from 'lit';
 import type { Messages } from '../../lib/i18n';
 import { UpElement } from '../../lib/up-element';
 import { ActorController } from '../../state/actor-controller';
+import { supply } from '../../state/supply';
 import { SESSION_TIMEOUT_MESSAGES } from './messages';
 import {
     browserLogoutTimeStore,
@@ -10,7 +11,11 @@ import {
     type Clock,
     type LogoutTimeStore,
 } from './session-clock';
-import { sessionTimeoutMachine, type SessionTimeoutEmitted } from './up-session-timeout.machine';
+import {
+    sessionTimeoutMachine,
+    type SessionTimeoutMachine,
+    type SessionTimeoutEmitted,
+} from './up-session-timeout.machine';
 
 /** Details of the `up-session-warned` event. */
 export type SessionWarnedDetail = Omit<
@@ -92,23 +97,30 @@ export class UpSessionTimeout extends UpElement {
         window.location.assign(url);
     };
 
-    readonly #session = new ActorController(this, sessionTimeoutMachine, {
-        // Properties in: read at the first connect; later API changes arrive as events
-        input: () => ({
-            api: this.api,
-            clock: this.clock,
-            store: this.store,
-            enabled: (this.enabled ?? 'true').trim().toLowerCase() === 'true',
-            displaySeconds: this.dialogDisplaySeconds,
+    readonly #session: ActorController<SessionTimeoutMachine> = new ActorController(
+        this,
+        supply(sessionTimeoutMachine, {
+            // At once, so that it happens even if the element leaves the page just then
+            leavePage: () => {
+                this.navigate(this.resolvedLogoutUrl);
+            },
         }),
-        events: {
-            'session.warned': 'up-session-warned',
-            'session.extended': 'up-session-extended',
-            'session.ended': 'up-session-ended',
+        {
+            // Properties in: read at the first connect; later API changes arrive as events
+            input: () => ({
+                api: this.api,
+                clock: this.clock,
+                store: this.store,
+                enabled: (this.enabled ?? 'true').trim().toLowerCase() === 'true',
+                displaySeconds: this.dialogDisplaySeconds,
+            }),
+            events: {
+                'session.warned': 'up-session-warned',
+                'session.extended': 'up-session-extended',
+                'session.ended': 'up-session-ended',
+            },
         },
-    });
-
-    #navigated = false;
+    );
 
     protected override get defaultMessages(): Messages {
         return SESSION_TIMEOUT_MESSAGES;
@@ -122,14 +134,6 @@ export class UpSessionTimeout extends UpElement {
                 ? path
                 : DEFAULT_LOGOUT_PATH;
         return `${this.contextPath ?? ''}${safe}`;
-    }
-
-    override connectedCallback(): void {
-        super.connectedCallback();
-        // A move in the page takes an open dialog out of the top layer; render to restore it
-        if (this.hasUpdated) {
-            this.requestUpdate();
-        }
     }
 
     protected override willUpdate(changed: PropertyValues<this>): void {
@@ -198,10 +202,6 @@ export class UpSessionTimeout extends UpElement {
                 dialog.close();
             }
             dialog.showModal();
-        }
-        if (this.#session.snapshot.matches('ended') && !this.#navigated) {
-            this.#navigated = true;
-            this.navigate(this.resolvedLogoutUrl);
         }
     }
 
