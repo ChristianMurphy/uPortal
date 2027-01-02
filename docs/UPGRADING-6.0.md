@@ -2843,6 +2843,7 @@ library in your own build.
 | `commons-beanutils` 1.11.0 | `org.apache.commons.beanutils`. Spring has a `BeanUtils` and a `BeanWrapper` |
 | `staxmate` 2.4.2 | `org.codehaus.staxmate` |
 | `ST4` 4.3.4 and `antlr-runtime` 3.5.3 | `org.stringtemplate.v4`. See [The emails with a link for a new password](#the-emails-with-a-link-for-a-new-password) |
+| `ant` and `ant-launcher` 1.10.18 | `org.apache.tools.ant`. A Groovy script of yours that runs in the portal shell with Ant's classes needs the jar too |
 
 Guava goes from 32.0.0-android to 33.8.0-jre.
 

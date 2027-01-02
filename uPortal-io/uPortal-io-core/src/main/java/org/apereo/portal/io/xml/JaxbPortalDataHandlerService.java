@@ -89,10 +89,10 @@ import org.apache.tika.metadata.Metadata;
 import org.apache.tika.metadata.TikaCoreProperties;
 import org.apache.tika.mime.MediaType;
 import org.apache.tika.parser.ParseContext;
-import org.apache.tools.ant.DirectoryScanner;
 import org.apereo.portal.concurrency.CallableWithoutResult;
 import org.apereo.portal.utils.AntPatternFileFilter;
 import org.apereo.portal.utils.ConcurrentDirectoryScanner;
+import org.apereo.portal.utils.DirectoryScanner;
 import org.apereo.portal.utils.PeriodicFlushingBufferedWriter;
 import org.apereo.portal.utils.ResourceUtils;
 import org.apereo.portal.utils.SafeFilenameUtils;
@@ -155,8 +155,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
     // Ant path matcher patterns that a file must match when scanning directories (unless a pattern
     // is explicitly specified)
     private Set<String> dataFileIncludes = Collections.emptySet();
-    private Set<String> dataFileExcludes =
-            ImmutableSet.copyOf(DirectoryScanner.getDefaultExcludes());
+    private Set<String> dataFileExcludes = AntPatternFileFilter.DEFAULT_EXCLUDES;
 
     // Data upgraders mapped by PortalDataKey
     private Map<PortalDataKey, IDataUpgrader> portalDataUpgraders = Collections.emptyMap();
@@ -175,7 +174,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
     // Data deleters mapped by IPortalDateType#getTypeId()
     private Map<String, IDataDeleter<Object>> portalDataDeleters = Collections.emptyMap();
 
-    private org.apereo.portal.utils.DirectoryScanner directoryScanner;
+    private DirectoryScanner directoryScanner;
     private ExecutorService importExportThreadPool;
     private XmlUtilities xmlUtilities;
 
@@ -236,7 +235,7 @@ public class JaxbPortalDataHandlerService implements IPortalDataHandlerService {
 
     /**
      * Ant path matching patterns that exclude matched files. Defaults to {@link
-     * DirectoryScanner#addDefaultExcludes()}
+     * AntPatternFileFilter#DEFAULT_EXCLUDES}
      */
     public void setDataFileExcludes(Set<String> dataFileExcludes) {
         this.dataFileExcludes = dataFileExcludes;
