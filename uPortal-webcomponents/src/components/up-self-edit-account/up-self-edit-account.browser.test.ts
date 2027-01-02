@@ -303,6 +303,33 @@ describe('up-self-edit-account editing', () => {
         expect(await axeViolations(element)).toEqual([]);
     });
 
+    it('sends a new password once when the element moves before the answer', async () => {
+        const element = await openForm();
+        const pending = held();
+        let sent = 0;
+        server.on('PUT', API, () => {
+            sent += 1;
+            // The first request changes the password, so the current one is wrong in a second
+            return sent === 1 ? pending.respond() : json({ status: 400 }, 400);
+        });
+        await userEvent.fill(input(element, 'currentPassword'), 'old');
+        await userEvent.fill(input(element, 'password'), 'new');
+        await userEvent.fill(input(element, 'confirmPassword'), 'new');
+        await userEvent.click(find(element, '.save'));
+        await expect.poll(() => sent).toBe(1);
+
+        const place = document.createElement('div');
+        element.before(place);
+        place.append(element);
+        await element.updateComplete;
+        pending.answer(new Response(null, { status: 204 }));
+
+        await expect
+            .poll(() => heading(element))
+            .toBe(SELF_EDIT_ACCOUNT_MESSAGES['account.updated']);
+        expect(sent).toBe(1);
+    });
+
     it('saves with Enter', async () => {
         const element = await openForm();
         await userEvent.type(input(element, 'attribute-title'), 'Dr{Enter}');
