@@ -38,15 +38,6 @@ import {
     type Sort,
 } from './table';
 
-/**
- * Where the element puts focus: the filter of a column, after its last term went away with the
- * button that had focus. `id` grows with every request, so each one is applied once.
- */
-export interface FocusRequest {
-    id: number;
-    filter: Column;
-}
-
 export interface PopularPortletsContext {
     api: ApiClient;
     locale: string;
@@ -57,7 +48,6 @@ export interface PopularPortletsContext {
     pageSize: number;
     /** 0-based. */
     page: number;
-    focus: FocusRequest | undefined;
 }
 
 export interface PopularPortletsInput {
@@ -83,11 +73,10 @@ export type PopularPortletsEvent =
     /** The element's locale changed: titles and descriptions load again in it. */
     | { type: 'locale.changed'; locale: string };
 
-export type PopularPortletsEmitted = {
-    type: 'popular-portlets.loaded';
-    days: number;
-    portlets: number;
-};
+export type PopularPortletsEmitted =
+    | { type: 'popular-portlets.loaded'; days: number; portlets: number }
+    /** The button with the focus is gone; the filter of its column takes it. */
+    | { type: 'focus.requested'; filter: Column };
 
 export function errorKind(error: unknown): ApiErrorKind {
     return error instanceof ApiError ? error.kind : 'malformed';
@@ -162,7 +151,6 @@ export const popularPortletsMachine = setup({
         filters: NO_FILTERS,
         pageSize: DEFAULT_PAGE_SIZE,
         page: 0,
-        focus: undefined,
     }),
     initial: 'loading',
     on: {
@@ -265,19 +253,21 @@ export const popularPortletsMachine = setup({
                         type: 'hasFilter',
                         params: ({ event }) => ({ column: event.column, value: event.value }),
                     },
-                    actions: assign({
-                        filters: ({ context, event }) => ({
-                            ...context.filters,
-                            [event.column]: context.filters[event.column].filter(
-                                (value) => value !== event.value,
-                            ),
+                    actions: [
+                        assign({
+                            filters: ({ context, event }) => ({
+                                ...context.filters,
+                                [event.column]: context.filters[event.column].filter(
+                                    (value) => value !== event.value,
+                                ),
+                            }),
+                            page: 0,
                         }),
-                        page: 0,
-                        focus: ({ context, event }) => ({
-                            id: (context.focus?.id ?? 0) + 1,
+                        emit(({ event }) => ({
+                            type: 'focus.requested' as const,
                             filter: event.column,
-                        }),
-                    }),
+                        })),
+                    ],
                 },
             },
         },
