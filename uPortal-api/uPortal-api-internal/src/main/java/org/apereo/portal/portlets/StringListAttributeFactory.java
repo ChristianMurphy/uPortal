@@ -15,13 +15,13 @@
 package org.apereo.portal.portlets;
 
 import java.io.Serializable;
-import org.apache.commons.collections.Factory;
+import java.util.function.Supplier;
 
-public class StringListAttributeFactory implements Factory, Serializable {
+public class StringListAttributeFactory implements Supplier<StringListAttribute>, Serializable {
     private static final long serialVersionUID = 1L;
 
     @Override
-    public StringListAttribute create() {
+    public StringListAttribute get() {
         return new StringListAttribute();
     }
 }

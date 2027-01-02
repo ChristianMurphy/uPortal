@@ -15,14 +15,14 @@
 package org.apereo.portal.portlets;
 
 import java.io.Serializable;
-import org.apache.commons.collections.Factory;
+import java.util.function.Supplier;
 
-/** commons-collections Factory that creates new {@link Attribute}s */
-public class AttributeFactory implements Factory, Serializable {
+/** Creates new {@link Attribute}s */
+public class AttributeFactory implements Supplier<Attribute>, Serializable {
     private static final long serialVersionUID = 1L;
 
     @Override
-    public Attribute create() {
+    public Attribute get() {
         return new Attribute();
     }
 }
