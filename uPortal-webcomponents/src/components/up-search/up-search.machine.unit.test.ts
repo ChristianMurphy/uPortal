@@ -134,4 +134,37 @@ describe('searchMachine', () => {
         expect(errorKind(new ApiError('forbidden', 403, 'no'))).toBe('forbidden');
         expect(errorKind(new Error('boom'))).toBe('malformed');
     });
+
+    it('shows the query of another search, but not the first one', async () => {
+        const showQuery = vi.fn();
+        const actor = createActor(
+            searchMachine.provide({
+                actors: {
+                    search: fromPromise(({ input }) => Promise.resolve(results(input.query))),
+                },
+                actions: {
+                    showQuery: (_, { query }) => {
+                        showQuery(query);
+                    },
+                },
+            }),
+            { input: { api: API, query: 'cal', types: [] } },
+        ).start();
+        await settled(actor);
+        actor.send({ type: 'search', query: ' ' });
+        expect(showQuery).not.toHaveBeenCalled();
+        actor.send({ type: 'search', query: ' mail ' });
+        expect(showQuery.mock.calls).toEqual([['mail']]);
+    });
+
+    it('asks for the focus when the keyboard chose the tab, also the same one', async () => {
+        const { actor } = start('cal');
+        const focused = vi.fn();
+        actor.on('focus.requested', focused);
+        await settled(actor);
+        actor.send({ type: 'tab.select', resultType: 'portlets' });
+        expect(focused).not.toHaveBeenCalled();
+        actor.send({ type: 'tab.select', resultType: 'portlets', focus: true });
+        expect(focused).toHaveBeenCalledOnce();
+    });
 });

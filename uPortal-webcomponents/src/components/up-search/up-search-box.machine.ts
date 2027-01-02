@@ -3,7 +3,8 @@
  *
  * A pure module: no DOM. The portlet list comes from the invoked actor `loadSuggestions`, which
  * tests replace with `searchBoxMachine.provide({ actors })`; the 200 ms pause after typing is the
- * delay `typeAhead`.
+ * delay `typeAhead`. A move in the page would lose it, but that takes the focus too, which closes
+ * the suggestions anyway.
  *
  * ```
  * source (parallel with popup)
@@ -26,6 +27,8 @@ import { fetchSuggestions, matchSuggestions, type Suggestion } from './search-ap
 export interface SearchBoxContext {
     api: ApiClient;
     suggestions: readonly Suggestion[];
+    /** What the field shows. */
+    value: string;
     /** What the user typed last. */
     term: string;
     /** The suggestions shown while the popup is open. */
@@ -36,10 +39,14 @@ export interface SearchBoxContext {
 
 export interface SearchBoxInput {
     api: ApiClient;
+    value?: string;
 }
 
 export type SearchBoxEvent =
     | { type: 'typed'; term: string }
+    /** The element's `value` was set from outside. */
+    | { type: 'value.set'; value: string }
+    | { type: 'submit' }
     /** Arrow Down and Arrow Up: the next or previous match, through "none" at either end. */
     | { type: 'next' }
     | { type: 'previous' }
@@ -49,12 +56,30 @@ export type SearchBoxEvent =
     /** The element's context path changed. */
     | { type: 'api.changed'; api: ApiClient };
 
-export type SearchBoxEmitted = { type: 'suggestion.chosen'; fname: string; title: string };
+export type SearchBoxEmitted =
+    | { type: 'suggestion.chosen'; fname: string; title: string }
+    /** A query that is not blank. */
+    | { type: 'search.submitted'; query: string };
 
 /** How long type-ahead waits after the last keystroke, as the Search portlet's did. */
 export const TYPE_AHEAD_DELAY = 200;
 
 const isBlank = (_: unknown, { term }: { term: string }): boolean => term.trim() === '';
+
+/** The match with that index, which the isMatch guard checked. */
+function matchAt(context: SearchBoxContext, index: number): Suggestion {
+    const suggestion = context.matches[index];
+    /* v8 ignore if -- unreachable: see above */
+    if (suggestion === undefined) {
+        throw new Error(`No match ${index}`);
+    }
+    return suggestion;
+}
+
+const showTyped = {
+    type: 'showValue',
+    params: ({ event }: { event: { term: string } }) => ({ value: event.term }),
+} as const;
 
 /**
  * Typing, in every state of the popup: a blank term closes it, anything else (re)starts the
@@ -66,13 +91,17 @@ const typed = [
         target: 'closed',
         actions: [
             { type: 'remember', params: ({ event }: { event: { term: string } }) => event },
+            showTyped,
             'hide',
         ],
     },
     {
         target: 'waiting',
         reenter: true,
-        actions: { type: 'remember', params: ({ event }: { event: { term: string } }) => event },
+        actions: [
+            { type: 'remember', params: ({ event }: { event: { term: string } }) => event },
+            showTyped,
+        ],
     },
 ] as const;
 
@@ -95,12 +124,13 @@ export const searchBoxMachine = setup({
     guards: {
         isBlank,
         isLoading: stateIn({ source: 'loading' }),
+        hasQuery: ({ context }) => context.value.trim() !== '',
         hasMatches: ({ context }) => matchSuggestions(context.suggestions, context.term).length > 0,
         isMatch: ({ context }, { index }: { index: number }) =>
             index >= 0 && index < context.matches.length,
     },
     actions: {
-        remember: assign((_, { term }: { term: string }) => ({ term })),
+        remember: assign((_, { term }: { term: string }) => ({ term, value: term })),
         showMatches: assign(({ context }) => ({
             matches: matchSuggestions(context.suggestions, context.term),
             active: -1,
@@ -112,12 +142,12 @@ export const searchBoxMachine = setup({
         previous: assign(({ context }) => ({
             active: context.active < 0 ? context.matches.length - 1 : context.active - 1,
         })),
+        /** Gives the element's `value` what was typed; the element provides it. */
+        showValue: (_args, _params: { value: string }) => {},
+        /** Opens the portlet of the suggestion; the element provides it. */
+        openPortlet: (_args, _params: { fname: string }) => {},
         chosen: emit(({ context }, { index }: { index: number }) => {
-            const suggestion = context.matches[index];
-            /* v8 ignore if -- unreachable: the isMatch guard checked the index */
-            if (suggestion === undefined) {
-                throw new Error(`No match ${index}`);
-            }
+            const suggestion = matchAt(context, index);
             return {
                 type: 'suggestion.chosen' as const,
                 fname: suggestion.fname,
@@ -131,12 +161,14 @@ export const searchBoxMachine = setup({
     context: ({ input }) => ({
         api: input.api,
         suggestions: [],
+        value: input.value ?? '',
         term: '',
         matches: [],
         active: -1,
     }),
     on: {
         'api.changed': { actions: assign(({ event }) => ({ api: event.api })) },
+        'value.set': { actions: assign(({ event }) => ({ value: event.value })) },
     },
     states: {
         source: {
@@ -160,6 +192,19 @@ export const searchBoxMachine = setup({
         },
         popup: {
             initial: 'closed',
+            on: {
+                submit: {
+                    guard: 'hasQuery',
+                    target: '.closed',
+                    actions: [
+                        'hide',
+                        emit(({ context }) => ({
+                            type: 'search.submitted' as const,
+                            query: context.value.trim(),
+                        })),
+                    ],
+                },
+            },
             states: {
                 closed: {
                     on: { typed },
@@ -200,7 +245,16 @@ export const searchBoxMachine = setup({
                         choose: {
                             guard: { type: 'isMatch', params: ({ event }) => event },
                             target: 'closed',
-                            actions: [{ type: 'chosen', params: ({ event }) => event }, 'hide'],
+                            actions: [
+                                { type: 'chosen', params: ({ event }) => event },
+                                {
+                                    type: 'openPortlet',
+                                    params: ({ context, event }) => ({
+                                        fname: matchAt(context, event.index).fname,
+                                    }),
+                                },
+                                'hide',
+                            ],
                         },
                     },
                 },

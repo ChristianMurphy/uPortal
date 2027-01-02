@@ -16,7 +16,7 @@
  *
  * A `search` event with a query that is not blank starts a new search from any state.
  */
-import { assign, emit, fromPromise, setup } from 'xstate';
+import { assign, emit, enqueueActions, fromPromise, setup } from 'xstate';
 import { ApiError, type ApiClient, type ApiErrorKind } from '../../lib/api-client';
 import { fetchSearchResults, type SearchResults } from './search-api';
 
@@ -39,11 +39,14 @@ export interface SearchInput {
 export type SearchEvent =
     | { type: 'search'; query: string }
     | { type: 'retry' }
-    | { type: 'tab.select'; resultType: string }
+    /** `focus` when the keyboard chose the tab, which then takes the focus. */
+    | { type: 'tab.select'; resultType: string; focus?: boolean }
     /** The element's context path changed. */
     | { type: 'api.changed'; api: ApiClient };
 
-export type SearchEmitted = { type: 'search.completed'; query: string; results: number };
+export type SearchEmitted =
+    | { type: 'search.completed'; query: string; results: number }
+    | { type: 'focus.requested' };
 
 export function errorKind(error: unknown): ApiErrorKind {
     return error instanceof ApiError ? error.kind : 'malformed';
@@ -78,6 +81,8 @@ export const searchMachine = setup({
             results,
             selected: results.groups[0]?.type,
         })),
+        /** Shows the query of another search in the address; the element provides it. */
+        showQuery: (_args, _params: { query: string }) => {},
         completed: emit((_, { results }: { results: SearchResults }) => ({
             type: 'search.completed' as const,
             query: results.query,
@@ -99,7 +104,10 @@ export const searchMachine = setup({
             guard: { type: 'isQuery', params: ({ event }) => event },
             target: '.searching',
             reenter: true,
-            actions: assign(({ event }) => ({ query: event.query.trim() })),
+            actions: [
+                assign(({ event }) => ({ query: event.query.trim() })),
+                { type: 'showQuery', params: ({ context }) => ({ query: context.query }) },
+            ],
         },
         'api.changed': { actions: assign(({ event }) => ({ api: event.api })) },
     },
@@ -138,7 +146,13 @@ export const searchMachine = setup({
             on: {
                 'tab.select': {
                     guard: { type: 'isResultType', params: ({ event }) => event },
-                    actions: assign(({ event }) => ({ selected: event.resultType })),
+                    actions: enqueueActions(({ enqueue, event }) => {
+                        enqueue.assign({ selected: event.resultType });
+                        // Also when the tab is the same, such as Home on the first one
+                        if (event.focus === true) {
+                            enqueue.emit({ type: 'focus.requested' });
+                        }
+                    }),
                 },
             },
         },
