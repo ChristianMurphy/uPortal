@@ -9,6 +9,7 @@
  */
 import { assign, emit, fromPromise, not, setup } from 'xstate';
 import { ApiError, type ApiClient, type ApiErrorKind } from '../../lib/api-client';
+import { fromWrite } from '../../state/from-write';
 import { fetchAccount, saveAccount, type AccountChanges, type AccountData } from './account-api';
 
 /** A visible notice about the last save. */
@@ -51,7 +52,10 @@ export type SelfEditAccountEvent =
     /** The element's context path or CSRF token changed. */
     | { type: 'api.changed'; api: ApiClient };
 
-export type SelfEditAccountEmitted = { type: 'account.updated'; passwordChanged: boolean };
+export type SelfEditAccountEmitted =
+    | { type: 'account.updated'; passwordChanged: boolean }
+    /** Keeps the keyboard where the user is: in the form, on Edit after it, on the outcome. */
+    | { type: 'focus.requested'; target: 'form' | 'edit' | 'outcome' };
 
 const NO_ACCOUNT: AccountData = { username: '', details: [], canEdit: false, editable: [] };
 
@@ -85,8 +89,8 @@ export const selfEditAccountMachine = setup({
         loadAccount: fromPromise<AccountData, { api: ApiClient }>(({ input, signal }) =>
             fetchAccount(input.api, { signal }),
         ),
-        saveAccount: fromPromise<void, { api: ApiClient; changes: AccountChanges }>(
-            ({ input, signal }) => saveAccount(input.api, input.changes, { signal }),
+        saveAccount: fromWrite<void, { api: ApiClient; changes: AccountChanges }>(
+            ({ api, changes }) => saveAccount(api, changes),
         ),
     },
     guards: {
@@ -113,6 +117,10 @@ export const selfEditAccountMachine = setup({
             notice: undefined,
         })),
         closeForm: assign({ draft: {}, ...NO_PASSWORDS }),
+        moveFocus: emit((_, { target }: { target: 'form' | 'edit' | 'outcome' }) => ({
+            type: 'focus.requested' as const,
+            target,
+        })),
     },
 }).createMachine({
     id: 'selfEditAccount',
@@ -154,7 +162,11 @@ export const selfEditAccountMachine = setup({
         failed: {},
         viewing: {
             on: {
-                edit: { guard: 'canEdit', target: 'editing', actions: 'openForm' },
+                edit: {
+                    guard: 'canEdit',
+                    target: 'editing',
+                    actions: ['openForm', { type: 'moveFocus', params: { target: 'form' } }],
+                },
             },
         },
         editing: {
@@ -177,7 +189,13 @@ export const selfEditAccountMachine = setup({
                         'password.change': {
                             actions: assign(({ event }) => ({ [event.field]: event.value })),
                         },
-                        cancel: { target: '#selfEditAccount.viewing', actions: 'closeForm' },
+                        cancel: {
+                            target: '#selfEditAccount.viewing',
+                            actions: [
+                                'closeForm',
+                                { type: 'moveFocus', params: { target: 'edit' } },
+                            ],
+                        },
                         submit: [
                             {
                                 guard: not('passwordsMatch'),
@@ -219,6 +237,7 @@ export const selfEditAccountMachine = setup({
                                 })),
                                 'closeForm',
                                 assign({ notice: undefined }),
+                                { type: 'moveFocus', params: { target: 'outcome' } },
                             ],
                         },
                         onError: {

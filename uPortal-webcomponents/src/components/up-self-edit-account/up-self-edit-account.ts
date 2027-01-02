@@ -118,9 +118,12 @@ export class UpSelfEditAccount extends UpElement {
         input: () => ({ api: this.api }),
         // Events out
         events: { 'account.updated': 'up-account-updated' },
+        effects: {
+            'focus.requested': ({ target }) => {
+                this.#focus(target);
+            },
+        },
     });
-
-    #view: View | undefined;
 
     /** The light-DOM form with the user name and password inputs, while the form shows. */
     readonly #credentials: HTMLFormElement = this.#createCredentialsForm();
@@ -157,26 +160,18 @@ export class UpSelfEditAccount extends UpElement {
         }
     }
 
-    protected override updated(changed: PropertyValues<this>): void {
-        super.updated(changed);
+    protected override update(changed: PropertyValues<this>): void {
+        super.update(changed);
         this.#updateCredentials();
-        const view = this.#currentView();
-        const previous = this.#view;
-        this.#view = view;
-        if (previous === undefined || previous === view) {
-            return;
-        }
-        // Keep the keyboard where the user is: in the form, on Edit after it, on the outcome
-        if (view === 'editing') {
-            (
-                this.renderRoot.querySelector<HTMLInputElement>('form input') ??
-                this.#credentials.querySelector<HTMLInputElement>('input[type="password"]')
-            )?.focus();
-        } else if (view === 'viewing' && previous === 'editing') {
-            this.renderRoot.querySelector<HTMLButtonElement>('.edit')?.focus();
-        } else if (view === 'saved') {
-            this.renderRoot.querySelector<HTMLElement>('h2')?.focus();
-        }
+    }
+
+    #focus(target: 'form' | 'edit' | 'outcome'): void {
+        const element =
+            target === 'form'
+                ? (this.renderRoot.querySelector<HTMLElement>('form input') ??
+                  this.#credentials.querySelector<HTMLElement>('input[type="password"]'))
+                : this.renderRoot.querySelector<HTMLElement>(target === 'edit' ? '.edit' : 'h2');
+        element?.focus();
     }
 
     #currentView(): View {
