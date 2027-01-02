@@ -21,21 +21,9 @@ jobs:
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: |
           sed -i "s/browser: 'chromium'/browser: '${{ matrix.browser }}'/" vite.config.ts && grep -n "instances" vite.config.ts
-      - name: Real input with the fix
+      - name: Paste
         if: success() || failure()
-        run: npx vp build > /dev/null && node selection-probe.cjs ${{ matrix.browser }} 15
-      - name: New test with the fix, a few times
+        run: npx vp build > /dev/null && node paste-probe.cjs ${{ matrix.browser }}
+      - name: Whole test file
         if: success() || failure()
-        run: for i in 1 2 3 4 5; do npx vp test run src/components/up-html-editor/up-html-editor.browser.test.ts -t 'selectionchange event|adds a line' || exit 1; done
-      - name: Whole test file with the fix
-        if: success() || failure()
-        run: npx vp test run src/components/up-html-editor/up-html-editor.browser.test.ts
-      - name: Remove the fix
-        if: success() || failure()
-        run: sed -i '/@mousedown=/d; /#toolbarMousedown = /,/^    };/d' src/components/up-html-editor/up-html-editor.ts && ! grep -n toolbarMousedown src/components/up-html-editor/up-html-editor.ts
-      - name: Real input without the fix
-        if: success() || failure()
-        run: npx vp build > /dev/null && node selection-probe.cjs ${{ matrix.browser }} 15
-      - name: New test without the fix
-        if: success() || failure()
-        run: npx vp test run src/components/up-html-editor/up-html-editor.browser.test.ts -t 'selectionchange event' || echo 'FAILS WITHOUT THE FIX'
+        run: npx vp test run src/components/up-html-editor

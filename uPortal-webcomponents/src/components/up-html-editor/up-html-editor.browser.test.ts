@@ -54,16 +54,15 @@ const focused = (element: UpHtmlEditor) => element.shadowRoot?.activeElement;
 async function select(element: UpHtmlEditor, selector: string, collapse = false): Promise<void> {
     text(element).focus();
     const target = find(element, `.ProseMirror ${selector}`);
-    const range = document.createRange();
-    range.selectNodeContents(target);
-    if (collapse) {
-        range.collapse(true);
-    }
-    // The selection of a shadow root, which Chromium keeps apart from the document's
+    // The selection of a shadow root, which Chromium keeps apart from the document's. WebKit takes
+    // nodes of a shadow root only in this method, not as a range.
     const root = element.shadowRoot as unknown as { getSelection: () => Selection };
-    const selection = root.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
+    root.getSelection().setBaseAndExtent(
+        target,
+        0,
+        target,
+        collapse ? 0 : target.childNodes.length,
+    );
     await new Promise((resolve) => setTimeout(resolve, 30));
     await element.updateComplete;
 }
