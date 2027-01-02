@@ -140,8 +140,9 @@ this without JavaScript. That needs Chrome or Edge 111, Firefox 123, or Safari 1
 browser shows the portal page with an empty channel. Some colors of the stylesheet, such as those of
 a button under the pointer, need Chrome or Edge 122, Firefox 128, or Safari 18.
 
-The stylesheet is `uPortal-webcomponents/src/pages/up-admin-pages.scss`. It has the same Bootstrap
-parts and accessibility fixes as the web components. A page needs to know these things about a
+The stylesheet is `uPortal-webcomponents/src/pages/up-admin-pages.css`. It has the same Bootstrap
+parts and accessibility fixes as the web components, and the parts that only these pages need
+(`adminPageParts` in `bootstrap-parts.ts`). A page needs to know these things about a
 shadow root:
 
 * A link such as `href="#name"` doesn't find an element in it. To take the user to a field with an
@@ -153,7 +154,7 @@ shadow root:
   `document.querySelector('.up-admin-page').shadowRoot`, and not through `document`.
 
 A site changes the look of the pages by setting Bootstrap's custom properties on their element, such
-as `.up-admin-page { --primary-bg: #8c1d40; }` in its skin. The lengths in rem follow the skin's
+as `.up-admin-page { --bs-primary-bg: #8c1d40; }` in its skin. The lengths in rem follow the skin's
 `--up-rem-scale`, as in the
 [web components](../web-components/README.md#sizes-on-a-skins-root-font-size).
 
@@ -256,12 +257,12 @@ The example is a portlet `Demo` with the fname `demo-page`.
    * Headings start at `h3`, because the portal page has the page's title as an `h2`.
    * Use Bootstrap 6 classes, such as `btn-solid theme-primary` and `alert theme-danger`.
    * The page has to work without JavaScript. Put a script that improves it in its own file.
-   * A template that needs a part of Bootstrap that isn't in the stylesheet adds it to
-     `up-admin-pages.scss`.
+   * The stylesheet has only the parts of Bootstrap in `adminPageParts` of `bootstrap-parts.ts`. Add
+     a part there when a template needs one. A test fails when it is missing.
    * A word can break anywhere in a page (`overflow-wrap: anywhere`), so that a long name never makes it
      too wide. A table then squeezes its short columns until "Flush" takes two lines. The class
      `table-long-names` prevents that in a table of four columns with long names in the first. Another
-     table needs a rule of its own in `up-admin-pages.scss`.
+     table needs a rule of its own in `up-admin-pages.css`.
    * Don't link to another portlet in its `CONFIG` mode at `/p/<fname>/max/render.uP?pCm=config`
      when that portlet is also in a region of the page. It then shows the form in the region as
      well. The skin's portlet is in a region of every page and writes the skin's CSS, and the form
@@ -427,7 +428,7 @@ Administration. `PermissionAssignments` lists the permissions on a target or of 
 | `Messages.properties`, `Messages_es.properties`, `Messages_fr.properties` | Yes, the keys of a page are next to each other |
 | `uPortal-admin-pages/build.gradle` | Only when a page needs a module that no page used before |
 | `docs/UPGRADING-6.0.md` | Yes, one section per page |
-| `uPortal-webcomponents/src/pages/up-admin-pages.scss` | Only when a page needs another part of Bootstrap |
+| `uPortal-webcomponents/src/lib/styles/bootstrap-parts.ts` | Only when a page needs another part of Bootstrap |
 
 `web.xml`, the Spring contexts, `AdminPagesConfiguration` and `layout.html` don't change. The
 controllers are found by their package.

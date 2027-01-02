@@ -68,6 +68,9 @@ tasks.register('vpTest', NpmTask) {
     inputs.files(rootProject.allprojects.collect { module ->
         fileTree(module.file('src')) { include '*/resources/**/*Messages*.properties' }
     }).withPathSensitivity(PathSensitivity.RELATIVE)
+    // src/lib/styles/bootstrap-parts.unit.test.ts checks the classes in the admin pages' templates
+    inputs.files(rootProject.fileTree('uPortal-admin-pages/src/main/resources') { include '**/*.html' })
+            .withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.dir(layout.buildDirectory.dir('coverage'))
 }
 

@@ -113,7 +113,7 @@ The version is in `gradle.properties` (`bootstrapVersion`) and in `package.json`
 1. Look for classes and variables that are gone, in the files of the skin, `old-class-names.css` and
    the markup of uPortal.
 2. Measure the contrast of the colors that `common.css` sets, and remove a line that isn't needed any
-   more. The web components have the same lines in `bootstrap.scss`.
+   more. The web components have the same lines in `bootstrap.css`.
 3. Run `old-class-names.spec.ts`, the layout tests and the accessibility tests of uPortal-start.
 
 ### Class names of older Bootstrap versions

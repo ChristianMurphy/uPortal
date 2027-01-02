@@ -1,0 +1,31 @@
+/* uPortal's changes to Bootstrap 6 inside the shadow roots of the web components and admin pages.
+
+   Bootstrap's CSS does not reach into shadow DOM, so each component carries the parts it uses. The
+   build puts them before this file, from Bootstrap's compiled CSS (bootstrap-parts.ts). Lit turns
+   the result into one constructable CSSStyleSheet that every component instance on the page shares
+   (see shared-styles.ts). Bootstrap 6 sets its variables on `:root, :host`, so they apply to each
+   component's host element. */
+
+/* Accessibility fixes. In light mode Bootstrap 6.0.0-alpha.2 falls below the 4.5:1 contrast that
+   WCAG 2.2 AA asks of text: links (3.6:1), white on solid primary and danger buttons (3.6:1 and
+   4.4:1), and theme text on subtle alerts (3.1:1 to 3.7:1). Revisit when Bootstrap or the skin
+   changes these colors. */
+:host {
+    --bs-link-color: var(--bs-primary-fg);
+    --bs-primary-bg: light-dark(var(--bs-blue-600), var(--bs-blue-500));
+    --bs-danger-bg: light-dark(var(--bs-red-600), var(--bs-red-500));
+}
+
+@layer custom {
+    .alert {
+        color: var(--bs-theme-fg-emphasis, var(--bs-alert-color));
+    }
+
+    /* Bootstrap 6 pads a select at its inline end but draws the arrow at the right, over the
+       value in a right-to-left locale (found by the ar-XB pseudo-locale, MOD-D51). UpElement sets
+       `dir` on the host. Not `:dir(rtl)`: the build turns that into `:lang()` selectors, which
+       Firefox and WebKit don't match inside a shadow root (built-styles.unit.test.ts). */
+    :host([dir='rtl']) select.form-control {
+        --bs-control-select-bg-position: left 0.75rem center;
+    }
+}

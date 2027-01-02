@@ -63,22 +63,22 @@ export class UpSelfEditAccount extends UpElement {
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: var(--spacer-3);
-                margin-block-end: var(--spacer-3);
+                gap: var(--bs-spacer-3);
+                margin-block-end: var(--bs-spacer-3);
             }
 
             h2 {
                 margin: 0;
-                font-size: var(--font-size-lg, 1.25rem);
+                font-size: var(--bs-font-size-lg, 1.25rem);
             }
 
             h3 {
-                margin-block: var(--spacer-3) var(--spacer-2);
-                font-size: var(--font-size-md, 1.1rem);
+                margin-block: var(--bs-spacer-3) var(--bs-spacer-2);
+                font-size: var(--bs-font-size-md, 1.1rem);
             }
 
             h2:focus {
-                outline: var(--focus-ring);
+                outline: var(--bs-focus-ring);
             }
 
             table {
@@ -86,19 +86,19 @@ export class UpSelfEditAccount extends UpElement {
             }
 
             td {
-                padding: var(--spacer-1) var(--spacer-2);
+                padding: var(--bs-spacer-1) var(--bs-spacer-2);
                 vertical-align: middle;
             }
 
             .attribute-name {
                 width: 33%;
-                font-weight: var(--font-weight-bold, 700);
+                font-weight: var(--bs-font-weight-bold, 700);
             }
 
             .buttons {
                 display: flex;
-                gap: var(--spacer-2);
-                margin-block-start: var(--spacer-3);
+                gap: var(--bs-spacer-2);
+                margin-block-start: var(--bs-spacer-3);
             }
 
             .alert p {
@@ -108,7 +108,7 @@ export class UpSelfEditAccount extends UpElement {
             .loading {
                 display: flex;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
         `,
     ];

@@ -67,7 +67,7 @@ export class UpSessionTimeout extends UpElement {
             }
 
             .dialog-body p {
-                margin-block: 0 var(--spacer-3);
+                margin-block: 0 var(--bs-spacer-3);
                 margin-inline: 0;
             }
 

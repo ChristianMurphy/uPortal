@@ -3,8 +3,8 @@
  * sets on each component's host.
  *
  * A rem in a shadow root resolves against the page's `html` element. The Respondr skin sets
- * `html { font-size: 10px }`, so Bootstrap 6's rem tokens (`--body-font-size: 1rem`,
- * `--btn-input-min-height: 2.375rem`) and the rules that use rem directly would render at 62.5
+ * `html { font-size: 10px }`, so Bootstrap 6's rem tokens (`--bs-body-font-size: 1rem`,
+ * `--bs-btn-input-min-height: 2.375rem`) and the rules that use rem directly would render at 62.5
  * percent of the size Bootstrap intends.
  *
  * At-rule preludes, such as `@media (width >= 40rem)`, stay as they are: `var()` isn't allowed
