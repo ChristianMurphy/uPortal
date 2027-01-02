@@ -49,6 +49,18 @@ it('stays in the formatted text and says so when the HTML view does not load', a
     expect(await axeViolations(element)).toEqual([]);
 });
 
+it('leaves the focus where it is when the HTML view does not load', async () => {
+    const element = await open();
+    const other = document.createElement('input');
+    element.before(other);
+    (await find(element, '[data-tool="source"]')).click();
+    other.focus();
+    load.reject(new Error('offline'));
+    await find(element, '.failure');
+    await element.updateComplete;
+    expect(document.activeElement).toBe(other);
+});
+
 it.each(['resolve', 'reject'] as const)(
     'stays in the formatted text when it was closed before the promises %s',
     async (settle) => {
