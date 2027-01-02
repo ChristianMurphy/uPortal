@@ -47,7 +47,7 @@ export class UpBackgroundPreference extends UpElement {
             .toggle {
                 display: inline-flex;
                 align-items: center;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
             }
 
             .choices {
@@ -59,8 +59,8 @@ export class UpBackgroundPreference extends UpElement {
                 /* overflow-block where the browser has it, overflow-y where it doesn't */
                 overflow-y: auto;
                 overflow-block: auto;
-                background: var(--bg-body);
-                box-shadow: var(--box-shadow);
+                background: var(--bs-bg-body);
+                box-shadow: var(--bs-box-shadow);
             }
 
             .list-group {
@@ -71,7 +71,7 @@ export class UpBackgroundPreference extends UpElement {
                 display: flex;
                 flex-direction: column;
                 align-items: center;
-                gap: var(--spacer-1);
+                gap: var(--bs-spacer-1);
                 font-weight: bold;
             }
 
@@ -86,7 +86,7 @@ export class UpBackgroundPreference extends UpElement {
             .loading {
                 display: flex;
                 align-items: center;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
             }
         `,
     ];

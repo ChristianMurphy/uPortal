@@ -67,7 +67,7 @@ export class UpFavorites extends UpElement {
             .favorites {
                 display: flex;
                 flex-direction: column;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             .toolbar {
@@ -79,14 +79,14 @@ export class UpFavorites extends UpElement {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             .favorite-link {
                 display: flex;
                 flex: 1 1 0;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
                 min-width: 0;
             }
 
@@ -100,20 +100,20 @@ export class UpFavorites extends UpElement {
             .favorite-description {
                 flex-basis: 100%;
                 margin: 0;
-                color: var(--fg-2);
-                font-size: var(--font-size-sm);
+                color: var(--bs-fg-2);
+                font-size: var(--bs-font-size-sm);
             }
 
             .favorite-actions {
                 display: flex;
                 flex: none;
                 align-items: center;
-                gap: var(--spacer-1);
+                gap: var(--bs-spacer-1);
             }
 
             .lock {
                 display: inline-flex;
-                color: var(--fg-2);
+                color: var(--bs-fg-2);
             }
 
             .alert p,
@@ -126,8 +126,8 @@ export class UpFavorites extends UpElement {
             .help,
             .legend,
             .instruction {
-                color: var(--fg-2);
-                font-size: var(--font-size-sm);
+                color: var(--bs-fg-2);
+                font-size: var(--bs-font-size-sm);
             }
 
             .footer {
@@ -135,17 +135,17 @@ export class UpFavorites extends UpElement {
                 flex-wrap: wrap;
                 align-items: center;
                 justify-content: space-between;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             .loading {
                 display: flex;
                 align-items: center;
-                gap: var(--spacer-3);
+                gap: var(--bs-spacer-3);
             }
 
             .empty:focus {
-                outline: var(--focus-ring);
+                outline: var(--bs-focus-ring);
             }
         `,
     ];

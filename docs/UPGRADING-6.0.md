@@ -1582,9 +1582,12 @@ Lists also have 14px below them instead of 10px. They have no variable of their 
 `@layer reboot { ul, ol, dl { margin-bottom: 10px; } }`. Tables and quotes have 14px below them too,
 and `h5`, `h6` and `legend` are larger.
 
-Large buttons, alerts and cards take their corners from `--bs-radius-7`. Web components and the admin pages don't
-read these variables from `:root`. Set them on their elements, with a name without `bs-`, such as
-`.up-admin-page, up-favorites { --radius-5: 4px; }`.
+Large buttons, alerts and cards take their corners from `--bs-radius-7`. Web components and the
+admin pages don't read these variables from `:root`. Set them on their elements, with the same
+names, such as `.up-admin-page, up-favorites { --bs-radius-5: 4px; }`. Earlier snapshots of 6.0 had
+these variables without `bs-`, such as `--radius-5` or `--primary-bg`. Those names have no effect
+any more. The variables of a component itself, such as `--search-button-bg` and `--up-rem-scale`,
+have no `bs-`.
 
 **Portlets.** Bootstrap 6 renamed most of its classes. The skin has a compatibility stylesheet, so
 that portlets with the class names of Bootstrap 3 and 5 still work. It has these names:

@@ -377,7 +377,7 @@ describe('up-search-launcher in the page header', () => {
     it('takes other sizes from a skin', async () => {
         const skin = document.createElement('style');
         skin.textContent =
-            'up-search-launcher { --btn-input-min-height: 40px; --btn-input-font-size: 16px;' +
+            'up-search-launcher { --bs-btn-input-min-height: 40px; --bs-btn-input-font-size: 16px;' +
             ' --search-button-bg: #000; }';
         document.head.append(skin);
         try {

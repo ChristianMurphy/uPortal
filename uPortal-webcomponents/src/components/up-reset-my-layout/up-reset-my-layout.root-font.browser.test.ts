@@ -43,13 +43,13 @@ async function buttonSize(): Promise<{ fontSize: number; height: number }> {
 
 describe('<up-reset-my-layout> on the root font size of the page', () => {
     it('renders a button at the size of the 5.17 portlets on the 10 px root of Respondr', async () => {
-        // As Respondr's common.scss does: the factor on the document root, not on the element,
+        // As Respondr's common.css does: the factor on the document root, not on the element,
         // reaches the shadow root by inheritance
         document.documentElement.style.fontSize = '10px';
         document.documentElement.style.setProperty('--up-rem-scale', '1.4');
         document.body.style.fontSize = '14px';
 
-        // Bootstrap 6's --body-font-size 1rem and --btn-input-min-height 2.375rem on a 14 px rem.
+        // Bootstrap 6's --bs-body-font-size 1rem and --bs-btn-input-min-height 2.375rem on a 14 px rem.
         // The 5.17 portlets' buttons were 14 px text and 34 px tall.
         expect(await buttonSize()).toEqual({ fontSize: 14, height: 33.5 });
     });

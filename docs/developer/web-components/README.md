@@ -277,14 +277,14 @@ the property.
 
 ### Bootstrap 6 and shadow DOM
 
-Components render into a shadow root, so neither the portal's skin nor
-legacy CSS leaks into them, and Bootstrap's CSS does not reach in either. Each component
-adopts **one shared constructable stylesheet**: `src/lib/styles/bootstrap.scss`
-compiles the parts of Bootstrap 6 that the components use (root and color tokens, reboot,
-buttons, close button, form controls, input groups, navs, list group, alert, spinner,
-placeholder, theme colors, focus ring and visually-hidden helpers) from Bootstrap's Sass sources,
-and Lit adopts the resulting sheet, one `CSSStyleSheet` object, into every shadow root. It is
-about 76 kB minified (12 kB gzipped), loaded once per page with the first component.
+Components render into a shadow root, so neither the portal's skin nor legacy CSS leaks into them,
+and Bootstrap's CSS does not reach in either. Each component adopts **one shared constructable
+stylesheet**. The build takes the rules that the components use from Bootstrap's compiled CSS: its
+variables, its rules for plain elements, and those for the classes in the list `componentParts` of
+`src/lib/styles/bootstrap-parts.ts`. uPortal's own changes follow from
+`src/lib/styles/bootstrap.css`. Lit adopts the resulting sheet, one `CSSStyleSheet` object, into
+every shadow root. It is about 96 kB minified (15 kB gzipped), loaded once per page with the first
+component.
 
 Light DOM was rejected because the page's CSS would then style the markup. When the components were
 written that CSS was Bootstrap 5. The skin is on Bootstrap 6 now, but the rules of the theme and the
@@ -295,20 +295,21 @@ Consequences:
 * Markup is Bootstrap 6 from the start: `btn-solid theme-primary`, `list-group`,
   `alert theme-danger`, `visually-hidden`, and so on. Fonts and text color are inherited from the
   page.
-* Bootstrap 6 puts its design tokens on `:root, :host`. Compiled from source without Bootstrap's
-  PostCSS step, they are unprefixed (`--primary-bg`, `--spacer`). Those of the page start
-  with `--bs-`, because the skin has Bootstrap's compiled CSS. Because the tokens are set on each component's host, a
+* Bootstrap 6 puts its design tokens on `:root, :host`, with the same names as in the page, such as
+  `--bs-primary-bg` and `--bs-spacer`. Because the tokens are set on each component's host, a
   skin themes components by setting tokens on the elements themselves, as in
-  `up-favorites { --primary-bg: #8c1d40; }`. Tokens set only on the page's `:root` do not reach
+  `up-favorites { --bs-primary-bg: #8c1d40; }`. Tokens set only on the page's `:root` do not reach
   them.
+* The colors of a `theme-*` class do reach them, because Bootstrap sets them only there. Links in
+  a component inside an element with `theme-danger` are red, as they would be without a shadow root.
 * Components follow the page's `color-scheme` rather than Bootstrap's `light dark` default, so a
   component does not turn dark inside a light portal page. This needs the browser's own
   `light-dark()`, which came with Chrome and Edge 123, Firefox 120 and Safari 17.5.
 * Text sizes and lengths follow the skin's `--up-rem-scale` (see the next section).
 * Components draw their own small SVG icons; icon fonts (Font Awesome) do not reach into shadow
   roots.
-* Add a partial to `bootstrap.scss` only when a component needs it: the sheet is shared, but
-  every byte is parsed.
+* Add a part to `componentParts` only when a component needs it: the sheet is shared, but
+  every byte is parsed. A test fails for a class of Bootstrap in a template that no part has.
 
 The browser tests check that the sheet is shared, that tokens and components apply inside the
 shadow root, that the page can theme a component, and that the color scheme follows the page.
@@ -351,14 +352,14 @@ These alternatives were rejected:
 
 The rules of the skin don't reach into a shadow root. A component that has to look like the page
 around it sets tokens on its own host, where a skin can change them. `<up-search-launcher>`, the
-search in the page header, is the example. It sets Bootstrap's `--btn-input-*` tokens and its own
+search in the page header, is the example. It sets Bootstrap's `--bs-btn-input-*` tokens and its own
 `--search-button-bg`, `--search-button-border-color` and `--search-button-color` on `:host`, and
 passes the Bootstrap ones to the `<up-search-box>` inside it with `inherit`. The values are in px,
 because the header search has a fixed height of 34px. A skin changes them on the element:
 
 ```css
 up-search-launcher {
-    --btn-input-min-height: 40px;
+    --bs-btn-input-min-height: 40px;
 }
 ```
 
@@ -525,7 +526,7 @@ translates them. A site adds a language without changing code:
 **Right to left.** Components set `dir="rtl"` for Arabic, Hebrew, Persian and Urdu (and any
 language the browser's `Intl.Locale` says is written right to left), and their styles use
 logical properties only: the `uportal/logical-css` lint rule (`src/lint/logical-css.ts`) refuses
-`margin-left`, `text-align: right` and the like in `css` templates and SCSS. An icon that points
+`margin-left`, `text-align: right` and the like in `css` templates and CSS files. An icon that points
 left or right takes the `mirror-rtl` class. The page around the components mirrors as well. Respondr
 sets `<html dir>` from the same locale and links a mirrored stylesheet (see
 [Right-to-left pages](../internals/theme-and-skins.md#right-to-left-pages)).

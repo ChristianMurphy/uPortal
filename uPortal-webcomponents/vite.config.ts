@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
+import { adminPageParts, componentParts, pickParts } from './src/lib/styles/bootstrap-parts';
 import { remScaleHost, scaleRem } from './src/lib/styles/rem-scale';
 
 /**
@@ -22,13 +23,28 @@ const components = [
 export default defineConfig({
     plugins: [
         {
-            // The components' stylesheet is scaled when they load it (shared-styles.ts). The admin
-            // pages link theirs as a file, so the build scales it.
-            name: 'uportal:scale-page-styles',
-            transform: (code, id) =>
-                id.endsWith('/src/pages/up-admin-pages.scss')
-                    ? { code: scaleRem(code) + remScaleHost, map: null }
-                    : undefined,
+            name: 'uportal:bootstrap-parts',
+            enforce: 'pre',
+            async transform(code, id) {
+                const read = (file: string) =>
+                    this.fs.readFile(`${this.environment.config.root}/${file}`, {
+                        encoding: 'utf8',
+                    });
+                const bootstrap = async (parts: readonly string[]) =>
+                    pickParts(await read('node_modules/bootstrap/dist/css/bootstrap.css'), parts);
+
+                if (id.endsWith('/src/lib/styles/bootstrap.css?inline')) {
+                    return { code: (await bootstrap(componentParts)) + code, map: null };
+                }
+                if (id.endsWith('/src/pages/up-admin-pages.css')) {
+                    const ownCss = await read('src/lib/styles/bootstrap.css');
+                    const css = (await bootstrap(adminPageParts)) + ownCss + code;
+                    // The components' stylesheet is scaled when they load it (shared-styles.ts).
+                    // The admin pages link theirs as a file, so the build scales it.
+                    return { code: scaleRem(css) + remScaleHost, map: null };
+                }
+                return undefined;
+            },
         },
     ],
     // Built files import each other relatively, so the bundle works under any context path
@@ -49,7 +65,7 @@ export default defineConfig({
                     components.map((name) => [name, `src/components/${name}/${name}.ts`]),
                 ),
                 // The stylesheet of the server-rendered admin pages (uPortal-admin-pages)
-                'up-admin-pages': 'src/pages/up-admin-pages.scss',
+                'up-admin-pages': 'src/pages/up-admin-pages.css',
             },
             output: {
                 entryFileNames: 'assets/[name]-[hash].js',
@@ -81,6 +97,8 @@ export default defineConfig({
                     name: 'unit',
                     include: ['src/**/*.unit.test.ts'],
                     environment: 'node',
+                    // Vitest gives a test empty CSS files otherwise
+                    css: true,
                 },
             },
             {

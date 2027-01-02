@@ -143,7 +143,7 @@ export class UpHtmlEditor extends UpElement {
         ...UpElement.styles,
         css`
             :host {
-                --_border: var(--up-html-editor-border, 1px solid var(--border-color));
+                --_border: var(--up-html-editor-border, 1px solid var(--bs-border-color));
                 border: var(--_border);
             }
 
@@ -155,16 +155,16 @@ export class UpHtmlEditor extends UpElement {
             .toolbar {
                 display: flex;
                 flex-wrap: wrap;
-                gap: var(--spacer-1);
-                padding: var(--spacer-1);
-                background: var(--up-html-editor-toolbar-bg, var(--bg-1));
+                gap: var(--bs-spacer-1);
+                padding: var(--bs-spacer-1);
+                background: var(--up-html-editor-toolbar-bg, var(--bs-bg-1));
                 border-block-end: var(--_border);
             }
 
             .group {
                 display: flex;
                 flex-wrap: wrap;
-                padding-inline-end: var(--spacer-1);
+                padding-inline-end: var(--bs-spacer-1);
                 border-inline-end: var(--_border);
             }
 
@@ -175,7 +175,7 @@ export class UpHtmlEditor extends UpElement {
             .tool {
                 min-inline-size: max(24px, calc(2 * var(--up-rem)));
                 min-block-size: max(24px, calc(2 * var(--up-rem)));
-                padding: 0 var(--spacer-1);
+                padding: 0 var(--bs-spacer-1);
                 color: inherit;
                 white-space: nowrap;
                 background: transparent;
@@ -187,7 +187,7 @@ export class UpHtmlEditor extends UpElement {
             }
 
             .tool[aria-pressed='true'] {
-                background: var(--up-html-editor-pressed-bg, var(--bg-3));
+                background: var(--up-html-editor-pressed-bg, var(--bs-bg-3));
                 border-color: currentColor;
             }
 
@@ -232,8 +232,8 @@ export class UpHtmlEditor extends UpElement {
 
             .panel {
                 display: grid;
-                gap: var(--spacer-2);
-                padding: var(--spacer-3);
+                gap: var(--bs-spacer-2);
+                padding: var(--bs-spacer-3);
                 border-block-end: var(--_border);
             }
 
@@ -243,7 +243,7 @@ export class UpHtmlEditor extends UpElement {
 
             .actions {
                 display: flex;
-                gap: var(--spacer-2);
+                gap: var(--bs-spacer-2);
             }
 
             .result {
@@ -255,7 +255,7 @@ export class UpHtmlEditor extends UpElement {
             .ProseMirror {
                 position: relative;
                 min-block-size: inherit;
-                padding: var(--spacer-3);
+                padding: var(--bs-spacer-3);
                 overflow-wrap: break-word;
                 white-space: break-spaces;
                 font-variant-ligatures: none;
@@ -283,15 +283,15 @@ export class UpHtmlEditor extends UpElement {
             }
 
             .ProseMirror table {
-                margin-block-end: var(--spacer-3);
+                margin-block-end: var(--bs-spacer-3);
                 border-collapse: collapse;
             }
 
             .ProseMirror th,
             .ProseMirror td {
                 min-inline-size: calc(3 * var(--up-rem));
-                padding: var(--spacer-1) var(--spacer-2);
-                border: 1px solid var(--border-color);
+                padding: var(--bs-spacer-1) var(--bs-spacer-2);
+                border: 1px solid var(--bs-border-color);
             }
 
             .ProseMirror :is(th, td) > p {
