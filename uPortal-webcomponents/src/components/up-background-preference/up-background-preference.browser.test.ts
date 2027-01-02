@@ -303,6 +303,19 @@ describe('up-background-preference choosing', () => {
         await expect.poll(pageBackground).toContain('/uPortal/bg/mountain.jpg');
     });
 
+    it('saves the choice once when the element moves before the answer', async () => {
+        const save = held();
+        server.on('PUT', API, save.respond);
+        const element = await opened();
+        await button(element, 'Mountain').click();
+        await expect.poll(() => puts()).toHaveLength(1);
+        element.parentElement?.append(element);
+        await element.updateComplete;
+        save.answer(json({ ...NONE_CHOSEN, selected: MOUNTAIN }));
+        await expect.poll(pageBackground).toContain('/uPortal/bg/mountain.jpg');
+        expect(puts()).toHaveLength(1);
+    });
+
     it('closes the list, focuses the button, and tells the page', async () => {
         const events: BackgroundChangedDetail[] = [];
         const element = await opened();
