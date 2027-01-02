@@ -13,6 +13,7 @@ import {
     favoritesMachine,
     siblingsOf,
     type FavoritesEmitted,
+    type FocusRequest,
     type FavoritesMachine,
 } from './up-favorites.machine';
 
@@ -109,11 +110,16 @@ function start(api = new ApiClient({ contextPath: '/uPortal' })) {
     });
     const actor = createActor(machine, { input: { api } });
     const emitted: FavoritesEmitted[] = [];
+    const focused: FocusRequest[] = [];
     actor.on('*', (event) => {
-        emitted.push(event);
+        if (event.type === 'focus.requested') {
+            focused.push(event.request);
+        } else {
+            emitted.push(event);
+        }
     });
     actor.start();
-    return { actor, calls, emitted };
+    return { actor, calls, emitted, focused };
 }
 
 type Running = ReturnType<typeof start>;
@@ -212,7 +218,7 @@ describe('favorites machine: loading', () => {
 
 describe('favorites machine: editing', () => {
     it('toggles reordering, and stopping asks for focus on the toggle', async () => {
-        const { actor } = await loaded();
+        const { actor, focused } = await loaded();
 
         actor.send({ type: 'edit.toggle' });
         expect(actor.getSnapshot().matches({ list: { mode: 'editing' } })).toBe(true);
@@ -223,7 +229,7 @@ describe('favorites machine: editing', () => {
         actor.send({ type: 'edit.toggle' });
         actor.send({ type: 'edit.stop' });
         expect(actor.getSnapshot().matches({ list: { mode: 'viewing' } })).toBe(true);
-        expect(actor.getSnapshot().context.focus).toEqual({ id: 1, element: 'edit-toggle' });
+        expect(focused.at(-1)).toEqual({ element: 'edit-toggle' });
     });
 });
 
@@ -247,8 +253,7 @@ describe('favorites machine: removing', () => {
         expect(snapshot.context.favorites.portlets.map((p) => p.nodeId)).toEqual(['p1', 'p3']);
         expect(snapshot.context.notice).toEqual({ kind: 'removed', name: 'Mail' });
         expect(snapshot.context.announcement).toEqual({ kind: 'removed', name: 'Mail' });
-        expect(snapshot.context.focus).toEqual({
-            id: 1,
+        expect(running.focused.at(-1)).toEqual({
             nodeId: 'p3',
             controls: ['link', 'remove'],
         });
@@ -266,9 +271,9 @@ describe('favorites machine: removing', () => {
         running.actor.send({ type: 'remove', nodeId: 'p3' });
         running.calls.remove[0]?.answer.resolve(undefined);
 
-        const snapshot = await settled(running, (s) => !s.hasTag('busy'));
+        await settled(running, (s) => !s.hasTag('busy'));
 
-        expect(snapshot.context.focus).toMatchObject({ nodeId: 'p2' });
+        expect(running.focused.at(-1)).toMatchObject({ nodeId: 'p2' });
     });
 
     it('collections too', async () => {
@@ -290,7 +295,7 @@ describe('favorites machine: removing', () => {
         const snapshot = await settled(running, (s) => !s.hasTag('busy'));
 
         expect(snapshot.value).toBe('empty');
-        expect(snapshot.context.focus).toEqual({ id: 1, element: 'empty' });
+        expect(running.focused.at(-1)).toEqual({ element: 'empty' });
         expect(snapshot.context.notice).toEqual({ kind: 'removed', name: 'Calendar' });
     });
 
@@ -318,7 +323,7 @@ describe('favorites machine: removing', () => {
             name: 'Calendar',
             reason: 'forbidden',
         });
-        expect(snapshot.context.focus).toEqual({ id: 1, nodeId: 'p1', controls: ['remove'] });
+        expect(running.focused.at(-1)).toEqual({ nodeId: 'p1', controls: ['remove'] });
         expect(running.emitted).toHaveLength(1);
     });
 
@@ -367,8 +372,7 @@ describe('favorites machine: moving', () => {
             position: 2,
             total: 3,
         });
-        expect(snapshot.context.focus).toEqual({
-            id: 1,
+        expect(running.focused.at(-1)).toEqual({
             nodeId: 'p1',
             controls: ['down', 'up', 'link'],
         });
@@ -423,11 +427,48 @@ describe('favorites machine: moving', () => {
             name: 'Mail',
             reason: 'unauthorized',
         });
-        expect(snapshot.context.focus).toEqual({
-            id: 1,
+        expect(running.focused.at(-1)).toEqual({
             nodeId: 'p2',
             controls: ['up', 'down', 'link'],
         });
+    });
+});
+
+describe('favorites machine: focus', () => {
+    it('asks for the focus once after every outcome', async () => {
+        const running = await editing();
+        const { actor, calls, focused } = running;
+        const idle = () => settled(running, (s) => !s.hasTag('busy'));
+        const gone = new ApiError('not-found', 404, 'gone');
+        const refused = new ApiError('forbidden', 403, 'no');
+        expect(focused).toEqual([]);
+
+        actor.send({ type: 'move', nodeId: 'p1', direction: 1, control: 'down' });
+        expect(focused).toEqual([]);
+        calls.move[0]?.answer.resolve(data({ portlets: [MAIL, CALENDAR, COURSES] }));
+        await idle();
+        actor.send({ type: 'move', nodeId: 'p1', direction: -1, control: 'up' });
+        calls.move[1]?.answer.reject(refused);
+        await idle();
+        actor.send({ type: 'remove', nodeId: 'p1' });
+        calls.remove[0]?.answer.reject(refused);
+        await idle();
+        actor.send({ type: 'remove', nodeId: 'p1' });
+        calls.remove[1]?.answer.reject(gone);
+        await idle();
+        actor.send({ type: 'remove', nodeId: 'p2' });
+        calls.remove[2]?.answer.resolve(undefined);
+        await idle();
+        actor.send({ type: 'edit.stop' });
+
+        expect(focused).toEqual([
+            { nodeId: 'p1', controls: ['down', 'up', 'link'] },
+            { nodeId: 'p1', controls: ['up', 'down', 'link'] },
+            { nodeId: 'p1', controls: ['remove'] },
+            { nodeId: 'p3', controls: ['link', 'remove'] },
+            { nodeId: 'p3', controls: ['link', 'remove'] },
+            { element: 'edit-toggle' },
+        ]);
     });
 });
 
