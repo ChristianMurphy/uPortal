@@ -317,6 +317,27 @@ describe('up-session-timeout keeping the session', () => {
         },
     );
 
+    it('extends the session once when the element moves before the answer', async () => {
+        let answer: ((response: Response) => void) | undefined;
+        server.on(
+            'POST',
+            KEEP_ALIVE,
+            () =>
+                new Promise<Response>((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        const element = await mount();
+        await openWarning(element);
+        await userEvent.click(button(element, 'Yes, keep me signed in'));
+        await expect.poll(() => server.requestsTo(KEEP_ALIVE)).toHaveLength(1);
+        element.parentElement?.append(element);
+        await element.updateComplete;
+        answer?.(json({ maxInactiveIntervalSeconds: 1800 }));
+        await expect.poll(() => dialog(element)).toBeNull();
+        expect(server.requestsTo(KEEP_ALIVE)).toHaveLength(1);
+    });
+
     it('calls the portal with the new CSRF token after the attribute changes', async () => {
         const element = await mount();
         await openWarning(element);
