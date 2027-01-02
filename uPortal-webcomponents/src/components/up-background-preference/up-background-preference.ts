@@ -4,7 +4,7 @@ import type { Messages } from '../../lib/i18n';
 import { isComposing } from '../../lib/keyboard';
 import { UpElement } from '../../lib/up-element';
 import { ActorController } from '../../state/actor-controller';
-import type { BackgroundPreference } from './background-api';
+import { supply } from '../../state/supply';
 import { BACKGROUND_PREFERENCE_MESSAGES } from './messages';
 import { applyPageBackground } from './page-background';
 import {
@@ -13,10 +13,20 @@ import {
 } from './up-background-preference.machine';
 
 /** Details of the `up-background-changed` event. */
-export type BackgroundChangedDetail = Omit<BackgroundPreferenceEmitted, 'type'>;
+export type BackgroundChangedDetail = Omit<
+    Extract<BackgroundPreferenceEmitted, { type: 'background.changed' }>,
+    'type'
+>;
 
 /** The fname of the quickstart's channel, used when the element has none. */
 export const DEFAULT_FNAME = 'background-preference';
+
+/** The machine with what it does to the page, which doesn't wait for the element to render. */
+const backgroundMachine = supply(backgroundPreferenceMachine, {
+    showBackground: (_, { data }) => {
+        applyPageBackground(document, data.containerSelector, data.selected);
+    },
+});
 
 /**
  * The user's page background, the web-component replacement of the Background Preference
@@ -91,17 +101,17 @@ export class UpBackgroundPreference extends UpElement {
         `,
     ];
 
-    readonly #background = new ActorController(this, backgroundPreferenceMachine, {
+    readonly #background = new ActorController(this, backgroundMachine, {
         // Properties in: the API client at the first connect, later changes as events (willUpdate)
         input: () => ({ api: this.api, fname: this.fname || DEFAULT_FNAME }),
         // Events out
         events: { 'background.changed': 'up-background-changed' },
+        effects: {
+            'focus.requested': () => {
+                this.renderRoot.querySelector<HTMLElement>('.toggle')?.focus();
+            },
+        },
     });
-
-    /** The data last put behind the page. */
-    #applied: BackgroundPreference | undefined;
-    /** Whether the list was open at the last render, to give focus back to the button. */
-    #wasOpen = false;
 
     protected override get defaultMessages(): Messages {
         return BACKGROUND_PREFERENCE_MESSAGES;
@@ -115,21 +125,6 @@ export class UpBackgroundPreference extends UpElement {
         ) {
             this.#background.send({ type: 'api.changed', api: this.api });
         }
-    }
-
-    protected override updated(changed: PropertyValues<this>): void {
-        super.updated(changed);
-        const snapshot = this.#background.snapshot;
-        const { data } = snapshot.context;
-        if (snapshot.matches('ready') && data !== this.#applied) {
-            this.#applied = data;
-            applyPageBackground(document, data.containerSelector, data.selected);
-        }
-        const open = snapshot.matches({ ready: 'open' }) || snapshot.matches({ ready: 'saving' });
-        if (this.#wasOpen && !open && snapshot.matches('ready')) {
-            this.renderRoot.querySelector<HTMLElement>('.toggle')?.focus();
-        }
-        this.#wasOpen = open;
     }
 
     override render(): TemplateResult {
