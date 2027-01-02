@@ -4,18 +4,22 @@ import { repeat } from 'lit/directives/repeat.js';
 import type { Messages } from '../../lib/i18n';
 import { UpElement } from '../../lib/up-element';
 import { ActorController } from '../../state/actor-controller';
+import { supply } from '../../state/supply';
 import { personIcon, portletIcon } from './icons';
 import { SEARCH_MESSAGES, SHOWN_ATTRIBUTES } from './messages';
 import { navigation } from './navigation';
 import type { SearchResult, SearchResultGroup } from './search-api';
 import type { SearchSubmittedDetail } from './up-search-box';
-import { searchMachine, type SearchEmitted } from './up-search.machine';
+import { searchMachine, type SearchMachine, type SearchEmitted } from './up-search.machine';
 // The module defines both search elements and the box they share
 import './up-search-box';
 import './up-search-launcher';
 
 /** Details of the `up-search-completed` event. */
-export type SearchCompletedDetail = Omit<SearchEmitted, 'type'>;
+export type SearchCompletedDetail = Omit<
+    Extract<SearchEmitted, { type: 'search.completed' }>,
+    'type'
+>;
 
 /** Reads the `result-types` attribute: a JSON array (several values) or one type. */
 export function parseResultTypes(value: string | undefined): string[] {
@@ -147,18 +151,32 @@ export class UpSearch extends UpElement {
     declare query: string | undefined;
     declare resultTypes: string | undefined;
 
-    readonly #search = new ActorController(this, searchMachine, {
-        // Properties in: the query, types and API client at the first connect
-        input: () => ({
-            api: this.api,
-            query: this.query ?? navigation.query() ?? '',
-            types: parseResultTypes(this.resultTypes),
+    readonly #search: ActorController<SearchMachine> = new ActorController(
+        this,
+        supply(searchMachine, {
+            // At once: whoever calls search() in the page may read the query right after
+            showQuery: (_, { query }) => {
+                this.query = query;
+                navigation.replaceQuery(query);
+            },
         }),
-        events: { 'search.completed': 'up-search-completed' },
-    });
-
-    /** Set when the keyboard changed the tab, so the new tab gets the focus. */
-    #focusTab = false;
+        {
+            // Properties in: the query, types and API client at the first connect
+            input: () => ({
+                api: this.api,
+                query: this.query ?? navigation.query() ?? '',
+                types: parseResultTypes(this.resultTypes),
+            }),
+            events: { 'search.completed': 'up-search-completed' },
+            effects: {
+                'focus.requested': () => {
+                    this.renderRoot
+                        .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+                        ?.focus();
+                },
+            },
+        },
+    );
 
     protected override get defaultMessages(): Messages {
         return SEARCH_MESSAGES;
@@ -166,11 +184,7 @@ export class UpSearch extends UpElement {
 
     /** Searches for `query`, as if the user had submitted it in the element's search box. */
     search(query: string): void {
-        if (query.trim() !== '') {
-            this.query = query.trim();
-            navigation.replaceQuery(this.query);
-            this.#search.send({ type: 'search', query });
-        }
+        this.#search.send({ type: 'search', query });
     }
 
     protected override willUpdate(changed: PropertyValues<this>): void {
@@ -191,16 +205,6 @@ export class UpSearch extends UpElement {
             ></up-search-box>
             ${this.#renderState()}
         </div>`;
-    }
-
-    protected override updated(changed: PropertyValues<this>): void {
-        super.updated(changed);
-        if (this.#focusTab) {
-            this.#focusTab = false;
-            this.renderRoot
-                .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
-                ?.focus();
-        }
     }
 
     #renderState(): TemplateResult | typeof nothing {
@@ -360,10 +364,7 @@ export class UpSearch extends UpElement {
         const type = next === undefined ? undefined : types[next];
         if (type !== undefined) {
             event.preventDefault();
-            this.#focusTab = true;
-            this.#select(type);
-            // The selected tab may not change (Home on the first tab); focus it all the same
-            this.requestUpdate();
+            this.#search.send({ type: 'tab.select', resultType: type, focus: true });
         }
     };
 }
