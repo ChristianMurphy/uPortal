@@ -4,6 +4,7 @@ import { waitFor } from 'xstate';
 import type { Messages } from '../../lib/i18n';
 import { UpElement } from '../../lib/up-element';
 import { ActorController } from '../../state/actor-controller';
+import { supply } from '../../state/supply';
 import { ownName, type LocaleOption } from './locale-api';
 import { USER_LOCALE_MESSAGES } from './messages';
 import { userLocaleMachine, type UserLocaleEmitted } from './up-user-locale.machine';
@@ -25,6 +26,14 @@ export const page = {
         window.location.reload();
     },
 };
+
+const localeMachine = supply(userLocaleMachine, {
+    // The portal renders the page in the user's language, so a new one needs a new page. At
+    // once, so that it happens even if the element leaves the page just then.
+    reloadPage: () => {
+        page.reload();
+    },
+});
 
 /**
  * The user's language, the web-component replacement of the User Locales Selector portlet. It
@@ -79,20 +88,12 @@ export class UpUserLocale extends UpElement {
         `,
     ];
 
-    readonly #locale = new ActorController(this, userLocaleMachine, {
+    readonly #locale = new ActorController(this, localeMachine, {
         // Properties in: the API client at the first connect, later changes as events (willUpdate)
         input: () => ({ api: this.api }),
         // Events out
         events: { 'locale.changed': 'up-locale-changed' },
     });
-
-    constructor() {
-        super();
-        // The portal renders the page in the user's language, so a new one needs a new page
-        this.addEventListener('up-locale-changed', () => {
-            page.reload();
-        });
-    }
 
     protected override get defaultMessages(): Messages {
         return USER_LOCALE_MESSAGES;

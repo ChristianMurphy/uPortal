@@ -286,6 +286,27 @@ describe('up-user-locale changing the language', () => {
         await expect.element(updateButton(element)).toBeDisabled();
     });
 
+    it('saves and reloads once when the element moves before the answer', async () => {
+        let answer: ((response: Response) => void) | undefined;
+        server.on(
+            'PUT',
+            API,
+            () =>
+                new Promise<Response>((resolve) => {
+                    answer = resolve;
+                }),
+        );
+        const element = await render();
+        await userEvent.click(radio(element, 'Français (French)'));
+        await userEvent.click(updateButton(element));
+        await expect.poll(() => puts()).toHaveLength(1);
+        element.parentElement?.append(element);
+        await element.updateComplete;
+        answer?.(json(IN_FRENCH));
+        await expect.poll(() => reload.mock.calls.length).toBe(1);
+        expect(puts()).toHaveLength(1);
+    });
+
     it('saves with the keyboard: arrow keys pick, Enter submits', async () => {
         server.on('PUT', API, json(IN_FRENCH));
         const element = await render();
