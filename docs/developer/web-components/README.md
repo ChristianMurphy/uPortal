@@ -399,17 +399,63 @@ that table's columns and rows as plain JSON, and the component passes the rows t
 
 ### State machines
 
-**Rule:** a component with more than trivial state models it as an
-[XState v5](https://stately.ai/docs/xstate) state machine and runs it through
-`ActorController`. Trivial means one or two independent flags, such as a disclosure that is open
-or closed; anything with loading, failures, requests in flight or modes is not trivial.
+**Rule:** the state of a component is an [XState v5](https://stately.ai/docs/xstate) state
+machine, which it runs through `ActorController`. Only an element without any state has none.
+
+1. Properties come in as the machine's input at the first connect, and as events after the first
+   render. Set them before the element is in the page.
+2. The element renders only from the snapshot.
+3. Invoked actors do the work that takes time or listens: `fromPromise` for a request,
+   `fromCallback` for a timer, a listener or an editor from another library.
+4. What the element does in the page follows the table below.
+5. The element itself keeps only references to other elements, what tests replace (a clock, the
+   navigation), and what Lit or the browser needs. It has no field that remembers what was done
+   or shown before.
+
+`src/state/patterns.browser.test.ts` has an example with a test for each case here.
+
+| What the element does | Where it belongs |
+| --- | --- |
+| Something that needs the nodes of the next render, such as moving the focus to a new field | The machine emits an event, and `effects` has the function for it. It runs once, after the render. If the element leaves the page first, it doesn't run. The focus then stays where it is when the element comes back. |
+| Anything else that happens once, such as opening another page or scrolling, or moving the focus away from an item before it goes | A named action in the machine, which does nothing there. The element gives it a function with `supply(machine, { … })` from `src/state/supply.ts`. It runs at once, even if the element then leaves the page. |
+| A condition inside the element that lasts as long as a state, such as a modal dialog or a panel next to its button | `updated()`, which compares the page with the snapshot and changes only what differs. It runs after every render, also one for another machine of the element. After a move, and when the browser closes a dialog, call only `requestUpdate()`. `ActorController` does that for a move. |
+| A change outside the element that lasts as long as a state, such as a page that doesn't scroll behind a dialog | A `fromCallback` actor that the state invokes. Its cleanup undoes the change, also when the element is removed. |
+| Measuring what only a render can tell, such as the number of slides | `updated()` sends an event with a guard that lets through only a change. Without the guard, each render changes the context and the element renders forever. Don't send events from `render()`. |
+| Measuring what changes without a render, such as a size | A `ResizeObserver` in a `fromCallback` actor. |
+
+Effects run before the element's own `firstUpdated()` and `updated()`. If `updated()` opens a dialog, it is still closed
+in an effect of the same render. Open the dialog and move the focus in the same place.
+
+**When something fails**, the element logs it. An error in an effect or in a supplied function
+doesn't stop the machine. Where the machine has to know about a failure, use an actor with
+`onError` instead. An error in what a `fromCallback` actor does with an event stops the machine, so
+catch it there with `runSafely` from `src/state/log-error.ts`.
+
+**When the element moves in the page**, its actor is stopped and restored:
+
+* A `fromPromise` request in flight is sent again. Use it only for a request that is safe to
+  repeat, such as a GET. One that must not be sent twice is a `fromWrite` actor
+  (`src/state/from-write.ts`): the restored machine waits for the answer to the first request. Use
+  it for a request of one machine. If several elements share one, keep it outside them.
+  Its `input` has to be a function that returns an object.
+* An event that is sent in the same step in which the element leaves the page can be lost. Let the
+  machine do both in one transition.
+* A delayed transition (`after`) is lost. Use a timer in a `fromCallback` actor, which starts
+  again.
+* An invoked actor gets the input of its first start, not the current context.
+* XState walks through the whole context to save it. An object that refers to itself, such as an
+  element or a window, can't be saved, and the machine then starts again. Keep such objects, and
+  what the whole page shares, out of the context. If the machine needs one, the context can have a
+  function that returns it, because XState doesn't look into functions.
+
+The parts of a component are these:
 
 * **The machine** is a pure module next to the component, `<tag>.machine.ts`, built with
   `setup({ types, actors, guards, actions }).createMachine(...)`. It has no DOM access. Side
-  effects such as REST calls are `fromPromise` actors declared in `setup` (pass their `signal`
-  to `ApiClient`), so tests replace them with `machine.provide({ actors })`. The machine does not
-  format what the element shows. Notices, focus targets and live region text are plain data in
-  the context, and the element turns them into messages and DOM.
+  effects such as REST calls are actors declared in `setup` (`fromPromise` passes its `signal` to
+  `ApiClient`), so tests replace them with `machine.provide({ actors })`. The machine does not
+  format what the element shows. Notices and live region text are plain data in the context, and
+  the element turns them into messages and DOM.
 * **The template** renders from the snapshot: `snapshot.matches(...)` for states,
   `snapshot.hasTag(...)` for cross-cutting facts such as `busy` (rendered as `aria-busy`), and
   context data. Boolean properties don't repeat the machine's state. User actions send
@@ -424,6 +470,7 @@ or closed; anything with loading, failures, requests in flight or modes is not t
 readonly #favorites = new ActorController(this, favoritesMachine, {
     input: () => ({ api: this.api }),                       // properties in, at the first connect
     events: { 'favorite.removed': 'up-favorite-removed' },  // emitted events out, as DOM events
+    effects: { 'focus.requested': (event) => this.#focus(event) },  // once, after the next render
     // selector: (snapshot) => ..., compare: (a, b) => ...  // re-render only when this changes
 });
 
@@ -442,10 +489,11 @@ The adapter behaves as follows:
 | --- | --- |
 | First connect | Creates the actor with `input()` and starts it. Its first snapshot joins the element's first update, and the element renders once. |
 | Disconnect | Unsubscribes, keeps `getPersistedSnapshot()` and stops the actor. It doesn't update the host afterwards. |
-| Reconnect (the element moved) | Restores the actor from that snapshot, with the state it had before the move. |
-| A promise in flight across a move | Stopping aborts it (its `signal` fires) and ignores its result. The restored actor starts it again with the same input. Invoked requests must be safe to repeat, as the favorites API's DELETE (404 counts as removed) and move (no-op when in place) are. |
+| Reconnect (the element moved) | Restores the actor from that snapshot, with the state it had before the move, and the element renders again. |
+| A request in flight across a move | `fromPromise`: stopping aborts it (its `signal` fires) and ignores its result, and the restored actor sends it again with the same input. It must be safe to repeat, as the favorites API's DELETE (404 counts as removed) and move (no-op when in place) are. `fromWrite`: it goes on, and the restored actor takes its answer. |
 | Events sent while disconnected | Queued and delivered in order once the actor runs. |
 | Rendering | `requestUpdate()` only when the selected value changes (`Object.is`, or `compare`). |
+| Effects | The function for an emitted event runs once, after the first render that began after the event, and after its DOM event. An emitted event always leads to a render, also when the selected value stays the same. Effects of one actor run in the order of their events. With several actors, the order is that of their controllers in the element. A disconnect drops the ones that wait. |
 | Machine `emit` | Mapped emitted events become bubbling, composed `CustomEvent`s on the host whose `detail` is the emitted event without its `type` (`toCustomEvent`). |
 
 Alternatives considered:
@@ -454,6 +502,10 @@ Alternatives considered:
   the model-based tests and the Stately tooling understand.
 * **@xstate/store:** event-driven stores, not statecharts: no hierarchy, parallel regions,
   guards, invoked actors or the graph tooling.
+* **An event to the machine after every render**, with the effects as actions. It is one way
+  for all cases, but the machine has to remember which effects are still to do. An event that
+  changes the context each time also renders forever. With `effects` the controller remembers it,
+  and `updated()` covers what has to hold.
 * **Plain reactive properties:** flags such as `busy` and `editing` hold the states, and a test has
   no list of them to walk through.
 * **`xstate-lit` 2.0.5:** rejected. It was last published in January 2024 and lists no
