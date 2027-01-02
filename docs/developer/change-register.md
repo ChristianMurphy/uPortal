@@ -995,6 +995,7 @@ Nobody updates them.
 | MOD-I1033 | Import and export | Tika 4.3 tells what kind of archive a file is. The import doesn't take `.tar.xz`, because the web application has no library that unpacks it. |
 | MOD-I1034 | Import and export | `dataImport` unpacks the entries of an archive only inside its temporary directory. It refuses an entry with a path outside it, a link in a tar archive and a symbolic link in a cpio archive. |
 | MOD-I1035 | Libraries | The web application, `uPortal-tools` and the Groovy tests use one Groovy, 5.1.5 of `org.apache.groovy`. Spock is 2.5 and CodeNarc 4.0. |
+| MOD-I1014 | Libraries | The web application has no Commons Collections 3 and no Commons BeanUtils. The JDK, Guava and Spring do their work, and the build fails if a library brings one back. |
 
 ## Questions and their answers
 
